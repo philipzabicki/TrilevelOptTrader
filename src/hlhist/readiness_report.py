@@ -207,7 +207,7 @@ def run(test_summary: str | None = None) -> int:
       "badanie sygnałów może używać ważnych minut, a dokładność ścieżki wykonania w epizodach z `path_uncertain` "
       "jest raportowana osobno (bez usuwania epizodów po fakcie); zlecenie zwiększające ryzyko, które nie wykona się "
       "na najbliższym wykonywalnym barze, jest anulowane;")
-    A("- dane sprzed 2025-03-22 nie istnieją w sprawdzonych źródłach oficjalnych; okres V1 to dostępny zakres od "
+    A("- danych transakcyjnych sprzed 2025-03-22 nie znaleziono w sprawdzonych źródłach oficjalnych; okres V1 to dostępny zakres od "
       "marca 2025; cel pozyskania starszej historii pozostaje otwarty.")
     # ---- 4 1x definition
     A("\n## 4. Limit 1× – definicja i integracja\n")
@@ -217,8 +217,12 @@ def run(test_summary: str | None = None) -> int:
     A("- **Kontrola przed transakcją** (`sizing.max_increase_qty`, `check_order`): stan po wykonaniu zlecenia i "
       "wszystkich oczekujących zleceń zwiększających ryzyko, cena referencyjna + rezerwa slippage (5 bps), equity "
       "pomniejszone o rezerwę prowizji (0,045%), ilość zaokrąglana w dół do 0,00001 BTC; zlecenie dostaje cenę "
-      "ochronną (IOC-limit), więc skok ceny między decyzją a wykonaniem nie przekroczy capu. Reduce-only zawsze "
-      "dozwolone i nigdy nie odwraca pozycji. Limit nie jest nakazem pełnego 1×.")
+      "ochronną (IOC-limit). Sama cena ochronna nie wystarcza: dokupienie shorta przy skoku ceny w górę spełnia "
+      "limit sprzedaży, a dźwignia rośnie przez stratę na istniejącym shorcie (wykryte w smoke teście 2025-10-10: "
+      "1,024× przy wypełnieniu). Dlatego w chwili wykonania stan po wypełnieniu jest sprawdzany ponownie po cenie "
+      "wykonania (z rezerwą kosztów), a zlecenie zwiększające ryzyko jest przycinane albo anulowane "
+      "(`orders_clipped_at_execution`; test `test_short_top_up_into_gap_up_open_is_clipped_at_execution`). "
+      "Reduce-only zawsze dozwolone i nigdy nie odwraca pozycji. Limit nie jest nakazem pełnego 1×.")
     A("- **Kontrola dryfu** (`sizing.drift_order`): przy każdej decyzji (zamknięcie świecy 1m) na equity "
       "mark-to-market; powyżej capu zlecenie reduce-only do 98% capu na najbliższym wykonywalnym barze. "
       "Brak gwarancji intrabar: świece 1m nie dowodzą, że cap był dotrzymany wewnątrz minuty.")
@@ -304,9 +308,11 @@ def run(test_summary: str | None = None) -> int:
     if sm and "error" not in sm:
         A(f"- Integracja na prawdziwych danych ({sm.get('range')}, {_fmt(sm.get('minutes'))} minut, stały naprzemienny cel "
           f"±1× co 6 h – **test integracji, nie wynik inwestycyjny**): wypełnień {_fmt(sm.get('n_fills'))}, max dźwignia "
-          f"przy wypełnieniu {sm.get('max_gross_lev_at_fill'):.4f}, max dźwignia w logu {sm.get('max_gross_lev_logged'):.4f}, "
+          f"przy wypełnieniu {sm.get('max_gross_lev_at_fill'):.4f}, max dźwignia w logu {sm.get('max_gross_lev_logged'):.4f} "
+          f"(dryf mark-to-market między decyzjami, korygowany reduce-only; zgodne z polityką dryfu), "
           f"prowizje {_fmt(sm.get('fees'), 2)} USD ({sm.get('fee_status_counts')}), funding {_fmt(sm.get('funding'), 2)} USD "
-          f"({sm.get('funding_status_counts')}), anulowane zlecenia {sm.get('orders_cancelled')}, minut `path_uncertain` "
+          f"({sm.get('funding_status_counts')}), anulowane zlecenia {sm.get('orders_cancelled')}, przycięte przy wykonaniu "
+          f"{sm.get('orders_clipped_at_execution')}, minut `path_uncertain` "
           f"{sm.get('path_uncertain_minutes')}, reszta księgowa {sm.get('accounting_residual'):.2e}.")
     # ---- 8 transfer
     A("\n## 8. Transfer, miejsce, czas\n")

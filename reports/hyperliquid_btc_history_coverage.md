@@ -1,12 +1,12 @@
 # Hyperliquid BTC perp: history coverage report
 
-Generated 2026-11-03 16:41 UTC by `python -m hlhist report`. Coin: native BTC perpetual (`coin="BTC"`), no spot/UBTC/index/oracle mixing.
+Generated 2026-11-03 20:34 UTC by `python -m hlhist report`. Coin: native BTC perpetual (`coin="BTC"`), no spot/UBTC/index/oracle mixing.
 
 ## 1. Summary / status per dataset
 
 | dataset | status | range claimed | notes |
 |---|---|---|---|
-| OHLCV 1m (from trades) | COMPLETE_FOR_REQUESTED_RANGE for available S3 trade data; **BLOCKED** for 2023-02-26..2025-03-22 | 2025-03-22T10:00:00+00:00 .. 2026-11-03T13:00:00+00:00 (+1h) | no official trade-level archive before 2025-03-22; internal source gaps listed below |
+| OHLCV 1m (from trades) | COMPLETE_FOR_REQUESTED_RANGE for available S3 trade data; **BLOCKED** for 2023-02-26..2025-03-22 | 2025-03-22T10:00:00+00:00 .. 2026-11-03T17:00:00+00:00 (+1h) | no official trade-level archive before 2025-03-22; internal source gaps listed below |
 | funding events | COMPLETE_FOR_REQUESTED_RANGE | 2023-05-12T00:00:00.048000+00:00 .. 2026-11-03T14:00:00.009000+00:00 (frozen end 2026-11-03T14:47:03.792000+00:00) | API history starts 2023-05-12; earlier funding (if any) not served |
 | oracle/asset_ctxs | COMPLETE | 2023-05-20T00:00:00+00:00 .. 2026-11-02T00:00:00+00:00 | daily files; missing ['2026-07-08T00:00:00+00:00'] |
 | fee schedule history | PARTIAL | 2023 closed alpha .. 2026-11-03 | exact start days of 2023-06 and boundary hours are unknown and encoded as uncertainty windows |
@@ -29,18 +29,18 @@ Sources (precedence when overlapping: node_trades > node_fills_by_block > node_f
 | source | objects | GB compressed | first hour | last hour | missing hours |
 |---|---|---|---|---|---|
 | node_trades | 1542 | 15.1 | 2025-03-22T10:00:00+00:00 | 2025-06-21T09:00:00+00:00 | 642 |
-| node_fills_by_block | 11142 | 331.3 | 2025-07-27T08:00:00+00:00 | 2026-11-03T13:00:00+00:00 | 0 |
+| node_fills_by_block | 11146 | 331.5 | 2025-07-27T08:00:00+00:00 | 2026-11-03T17:00:00+00:00 | 0 |
 | node_fills | 1507 | 31.8 | 2025-05-25T14:00:00+00:00 | 2025-07-27T08:00:00+00:00 | 0 |
 | asset_ctxs | 1262 | 10.3 | 2023-05-20T00:00:00+00:00 | 2026-11-02T00:00:00+00:00 | 1 |
 
 `node_trades` effectively ends 2025-05-25 14:23:41 (a few empty stub files exist up to 2025-06-21); hourly keys from 2025-05-25 15:00 to 2025-06-15 are absent.
 
-- Minutes in covered range: **851,232** (2025-03-22 10:48:00+00:00 .. 2026-11-03 13:59:00+00:00)
-- Status counts: `trades`=850,871, `source_gap`=341, `no_trades_confirmed`=20
-- Bars with trades: 850,871; trades aggregated: 230,759,339; BTC volume 19,995,344.99; quote volume $1,748,248,682,252
-- Bars by source: `node_fills_by_block`=668,284, `node_trades`=92,338, `node_fills`=90,249
-- `order_uncertain` bars (equal-timestamp trades with different prices at open/close and no block-level order): 52,549; `thin_source_minute` bars with trades: 56; `adjacent_to_gap`: 202
-- Source-gap minutes: 341 in 105 runs; by kind: `no_source_data`=177, `degraded_source`=118, `blocks_without_fills`=46
+- Minutes in covered range: **851,472** (2025-03-22 10:48:00+00:00 .. 2026-11-03 17:59:00+00:00)
+- Status counts: `trades`=851,110, `source_gap`=362
+- Bars with trades: 851,110; trades aggregated: 230,800,052; BTC volume 19,987,311.48; quote volume $1,747,276,685,952
+- Bars by source: `node_fills_by_block`=668,523, `node_trades`=92,338, `node_fills`=90,249
+- `order_uncertain` bars (equal-timestamp trades with different prices at open/close and no block-level order): 52,549; `thin_source_minute` bars with trades: 55; `adjacent_to_gap`: 215
+- Source-gap minutes: 362 in 112 runs; by kind: `no_source_data`=177, `degraded_source`=139, `blocks_without_fills`=46
 
 Largest gap runs (UTC, inclusive minute starts):
 
@@ -54,7 +54,7 @@ Largest gap runs (UTC, inclusive minute starts):
 | 2025-04-30 10:29 | 2025-04-30 10:32 | 4 | {'no_source_data': 2, 'degraded_source': 2} |
 | 2025-05-04 09:17 | 2025-05-04 09:20 | 4 | {'no_source_data': 3, 'degraded_source': 1} |
 | 2025-05-18 14:47 | 2025-05-18 14:50 | 4 | {'no_source_data': 2, 'degraded_source': 2} |
-| 2025-05-25 14:24 | 2025-05-25 14:31 | 8 | {'no_source_data': 8} |
+| 2025-05-25 14:24 | 2025-05-25 14:34 | 11 | {'no_source_data': 10, 'degraded_source': 1} |
 | 2025-06-01 11:17 | 2025-06-01 11:20 | 4 | {'no_source_data': 4} |
 | 2025-06-08 09:45 | 2025-06-08 10:26 | 42 | {'no_source_data': 42} |
 | 2025-06-08 10:28 | 2025-06-08 10:32 | 5 | {'no_source_data': 4, 'degraded_source': 1} |
@@ -66,7 +66,7 @@ Largest gap runs (UTC, inclusive minute starts):
 | 2025-07-12 08:48 | 2025-07-12 08:53 | 6 | {'no_source_data': 6} |
 | 2025-07-19 09:54 | 2025-07-19 10:15 | 22 | {'no_source_data': 22} |
 | 2025-07-27 08:46 | 2025-07-27 08:49 | 4 | {'no_source_data': 3, 'blocks_without_fills': 1} |
-| 2025-07-27 11:54 | 2025-07-27 12:01 | 8 | {'no_source_data': 7, 'blocks_without_fills': 1} |
+| 2025-07-27 11:54 | 2025-07-27 12:02 | 9 | {'no_source_data': 7, 'blocks_without_fills': 1, 'degraded_source': 1} |
 | 2025-08-02 09:16 | 2025-08-02 09:20 | 5 | {'no_source_data': 2, 'blocks_without_fills': 2, 'degraded_source': 1} |
 | 2025-08-23 08:48 | 2025-08-23 08:57 | 10 | {'no_source_data': 8, 'blocks_without_fills': 2} |
 | 2025-09-06 08:31 | 2025-09-06 08:33 | 3 | {'blocks_without_fills': 2, 'degraded_source': 1} |
@@ -80,12 +80,12 @@ Largest gap runs (UTC, inclusive minute starts):
 | 2026-03-21 09:33 | 2026-03-21 09:35 | 3 | {'degraded_source': 3} |
 | 2026-04-04 07:35 | 2026-04-04 07:37 | 3 | {'degraded_source': 2, 'blocks_without_fills': 1} |
 | 2026-05-02 07:37 | 2026-05-02 07:39 | 3 | {'degraded_source': 3} |
+| 2026-05-30 08:35 | 2026-05-30 08:37 | 3 | {'degraded_source': 3} |
 | 2026-06-13 09:01 | 2026-06-13 09:03 | 3 | {'degraded_source': 2, 'blocks_without_fills': 1} |
 | 2026-07-11 07:20 | 2026-07-11 07:22 | 3 | {'degraded_source': 2, 'blocks_without_fills': 1} |
 | 2026-07-25 07:35 | 2026-07-25 07:37 | 3 | {'degraded_source': 2, 'blocks_without_fills': 1} |
 | 2026-08-01 09:05 | 2026-08-01 09:07 | 3 | {'degraded_source': 2, 'blocks_without_fills': 1} |
 | 2026-08-08 08:35 | 2026-08-08 08:37 | 3 | {'degraded_source': 3} |
-| 2026-08-15 08:05 | 2026-08-15 08:07 | 3 | {'degraded_source': 3} |
 
 - Days with zero gap minutes: 509 of 592; days with >60 gap minutes: 0
 - Longest gap-free stretch: 2026-05-07 09:48:00+00:00 .. 2026-05-23 08:23:00+00:00 (22,956 minutes)
@@ -101,148 +101,13 @@ Largest gap runs (UTC, inclusive minute starts):
 
 ### Comparison with candleSnapshot
 
-```json
-{
- "common_minutes": 4936,
- "range": [
-  "2026-10-31 03:38:00+00:00",
-  "2026-11-03 13:58:00+00:00"
- ],
- "open_mismatch": 0,
- "open_max_abs_diff": 0.0,
- "high_mismatch": 5,
- "high_max_abs_diff": 5.0,
- "low_mismatch": 8,
- "low_max_abs_diff": 264.0,
- "close_mismatch": 2,
- "close_max_abs_diff": 3.0,
- "volume_mismatch_gt_1e-6": 1,
- "volume_rel_diff_p99": 0.0,
- "volume_total_own": 65710.94194,
- "volume_total_api": 65710.93492,
- "trade_count_exact_match_frac": 0.9997974068071313,
- "trade_count_ratio_api_over_own_median": 1.0,
- "ohlc_mismatch_with_order_uncertain": 0,
- "api_candles": 5100,
- "api_range": [
-  "2026-10-31 03:38:00+00:00",
-  "2026-11-03 16:37:00+00:00"
- ],
- "own_last_minute": "2026-11-03 23:59:00+00:00",
- "fetched_at": "20261103T163851Z"
-}
-```
-Mismatch sample:
-```json
-[
- {
-  "minute_start": "2026-11-01 04:32:00+00:00",
-  "open": "77800.0",
-  "o": "77800.0",
-  "high": "77800.0",
-  "h": "77800.0",
-  "low": "77505.0",
-  "l": "77769.0",
-  "close": "77785.0",
-  "c": "77785.0",
-  "order_uncertain": "False",
-  "source": "node_fills_by_block"
- },
- {
-  "minute_start": "2026-11-01 08:35:00+00:00",
-  "open": "78065.0",
-  "o": "78065.0",
-  "high": "78175.0",
-  "h": "78174.0",
-  "low": "78064.0",
-  "l": "78064.0",
-  "close": "78158.0",
-  "c": "78158.0",
-  "order_uncertain": "False",
-  "source": "node_fills_by_block"
- },
- {
-  "minute_start": "2026-11-01 23:39:00+00:00",
-  "open": "78337.0",
-  "o": "78337.0",
-  "high": "78413.0",
-  "h": "78410.0",
-  "low": "78312.0",
-  "l": "78312.0",
-  "close": "78312.0",
-  "c": "78312.0",
-  "order_uncertain": "False",
-  "source": "node_fills_by_block"
- },
- {
-  "minute_start": "2026-11-02 00:00:00+00:00",
-  "open": "78326.0",
-  "o": "78326.0",
-  "high": "78405.0",
-  "h": "78405.0",
-  "low": "78326.0",
-  "l": "78326.0",
-  "close": "78397.0",
-  "c": "78395.0",
-  "order_uncertain": "False",
-  "source": "node_fills_by_block"
- },
- {
-  "minute_start": "2026-11-02 00:01:00+00:00",
-  "open": "78397.0",
-  "o": "78397.0",
-  "high": "78410.0",
-  "h": "78409.0",
-  "low": "78341.0",
-  "l": "78341.0",
-  "close": "78386.0",
-  "c": "78386.0",
-  "order_uncertain": "False",
-  "source": "node_fills_by_block"
- },
- {
-  "minute_start": "2026-11-02 03:24:00+00:00",
-  "open": "78559.0",
-  "o": "78559.0",
-  "high": "78687.0",
-  "h": "78683.0",
-  "low": "78558.0",
-  "l": "78558.0",
-  "close": "78676.0",
-  "c": "78676.0",
-  "order_uncertain": "False",
-  "source": "node_fills_by_block"
- },
- {
-  "minute_start": "2026-11-02 03:25:00+00:00",
-  "open": "78676.0",
-  "o": "78676.0",
-  "high": "78748.0",
-  "h": "78743.0",
-  "low": "78658.0",
-  "l": "78658.0",
-  "close": "78658.0",
-  "c": "78658.0",
-  "order_uncertain": "False",
-  "source": "node_fills_by_block"
- },
- {
-  "minute_start": "2026-11-02 13:17:00+00:00",
-  "open": "77677.0",
-  "o": "77677.0",
-  "high": "77682.0",
-  "h": "77682.0",
-  "low": "77625.0",
-  "l": "77626.0",
-  "close": "77639.0",
-  "c": "77639.0",
-  "order_uncertain": "False",
-  "source": "node_fills_by_block"
- }
-]
-```
+| variant | minutes | open | high | low | close | volume | trade_count |
+|---|---|---|---|---|---|---|---|
+| main_market | 5177 | 0 | 5 | 7 | 2 | 0 | 0 |
+| api_definition | 5177 | 0 | 0 | 0 | 0 | 0 | 0 |
+| v1_audit_all_trades | 4937 | 0 | 5 | 8 | 2 | 1 | 1 |
 
-**All OHLC mismatches involve liquidation fills** (inspected in the raw by_block files): e.g. 2026-11-01 04:32 low 77,505 vs API 77,769 is a single 0.00702 BTC *backstop* liquidation (`liquidation.method=backstop`, off-book transfer to the liquidator at a price far from the book); the one volume mismatch equals exactly that size, so `candleSnapshot` excludes backstop liquidations from OHLCV, volume and trade count. Other mismatches (1-5 USD in high/low/close) coincide with `method=market` liquidation fills. The extracted trades do not yet carry the `liquidation` field, so own bars include these fills (more extreme highs/lows in ~0.3% of minutes). Flagging/excluding them requires re-extracting the fills archives (another ~360 GB requester-pays read); not done.
+API range ['2026-10-31 03:38:00+00:00', '2026-11-03 20:30:00+00:00']; bars D:\Cloud\filips19\github\TrilevelOptTrader\data\hyperliquid\BTC\ohlcv_1m_market\market-2_parser2.0_cls2.1. Event classes, the measured API definition and the main bar definition: `reports/hyperliquid_v1_1x_readiness.md`.
 
 ## 4. Funding
 
@@ -268,9 +133,9 @@ Full tiers, staking discounts, rebates and sources: `src/hlhist/fee_schedule_his
 ## 6. Transfer, disk, time, cost
 
 - Pre-run estimate: 388.5 GB compressed, ~$34.97 egress at list price (uncertain: free tier/region/discounts not verified).
-- Bytes read by the last run of each extractor (resumed runs count only their own reads): node_trades=14.7 GB, node_fills_by_block=330.2 GB, node_fills=30.7 GB, asset_ctxs=10.3 GB; total 385.8 GB. Pilot reads (~3 GB) are additional.
-- Elapsed per extractor (s): node_trades=313, node_fills_by_block=5101, node_fills=589, asset_ctxs=None
-- Local disk: {'trades': 8.91, 'ohlcv_1m': 0.09, 'oracle': 0.16, 'funding': 0.001}; free 231.7 GB. No temporary files on disk (decompression in memory).
+- Bytes read by the last run of each extractor (resumed runs count only their own reads): node_trades=8.7 GB, node_fills_by_block=331.5 GB, node_fills=31.8 GB, asset_ctxs=10.3 GB; total 382.3 GB. Pilot reads (~3 GB) are additional.
+- Elapsed per extractor (s): node_trades=370, node_fills_by_block=7506, node_fills=938, asset_ctxs=None
+- Local disk: {'trades_v1_audit': 8.91, 'trades_v2': 11.41, 'ohlcv_1m_v1_audit': 0.09, 'ohlcv_1m_market': 0.11, 'oracle': 0.16, 'funding': 0.001}; free 189.1 GB. No temporary files on disk (decompression in memory).
 - AWS-side storage/compute: none created.
 
 ## 7. PowerShell commands

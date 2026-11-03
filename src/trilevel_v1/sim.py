@@ -7,7 +7,9 @@ Execution model (declared before any result):
     open * (1 +/- slippage_bps); never at the bar high/low;
   * risk-increasing orders carry a protection price (decision close +/- slippage reserve) and are
     cancelled if the next open is beyond it or if the next bar is not executable (the decision went
-    stale); reduce-only (drift) orders wait for the next executable bar;
+    stale); at execution the post-fill state is re-checked at the execution open (incl. fee and
+    slippage reserve) and the order is clipped or cancelled, so a fill never leaves gross > cap at the
+    fill price; reduce-only (drift) orders wait for the next executable bar;
   * while bars are unusable (gaps) no decision is taken; minutes with an open position inside a gap
     are flagged `path_uncertain` (stops/targets cannot be verified there);
   * mark price proxy = last traded close (the venue mark is oracle based: declared approximation);
@@ -79,7 +81,7 @@ def simulate(bars: pd.DataFrame, target: pd.Series, cfg: V1Config, funding: pd.D
     pending: Order | None = None
     logs, fills, fund_rows = [], [], []
     cum_fee = cum_fund = cum_real = 0.0
-    cancelled = 0
+    cancelled = clipped = 0
     for i in range(len(bars)):
         # 1) execution at this bar's open
         if pending is not None and not pending.reduce_only:
@@ -89,6 +91,18 @@ def simulate(bars: pd.DataFrame, target: pd.Series, cfg: V1Config, funding: pd.D
             if not tradable[i] or beyond:
                 cancelled += 1
                 pending = None
+            else:
+                # re-check the post-fill state at the execution bar: a short top-up decided at the previous
+                # close can breach the cap when the price gaps up (existing short loses equity while the
+                # price limit of a sell is still satisfied); clip to the room left or cancel
+                ok, _, o2 = check_order(acct, Order(pending.side, pending.qty), opens[i], cfg)
+                if not ok:
+                    mq = max_increase_qty(acct, pending.side, opens[i], cfg)
+                    o2 = Order(pending.side, mq, False, "BTC", pending.limit_px) if mq > 0 else None
+                    clipped += 1
+                    if o2 is None:
+                        cancelled += 1
+                pending = o2
         if pending is not None and tradable[i]:
             px = opens[i] * (1 + slippage_bps / 1e4 * (1 if pending.side == "B" else -1))
             ts = pd.Timestamp(t_ns[i], tz="UTC")
@@ -149,6 +163,7 @@ def simulate(bars: pd.DataFrame, target: pd.Series, cfg: V1Config, funding: pd.D
                "max_gross_lev_logged": float(np.nanmax(log.gross_leverage.values)) if len(log) else 0.0,
                "funding_no_price_events": int((fu.status == "no_price").sum()) if len(fu) else 0,
                "path_uncertain_minutes": int(log.path_uncertain.sum()), "orders_cancelled": cancelled,
+               "orders_clipped_at_execution": clipped,
                "liquidation": liquidation_estimate(acct, last_mark, cfg)}
     summary["accounting_residual"] = summary["equity_end"] - (equity0 + cum_real + summary["unrealised_pnl"]
                                                               - cum_fee + cum_fund)

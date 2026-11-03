@@ -169,6 +169,13 @@ def build_day(day: pd.Timestamp, first_source_minute: int | None,
         agg = aggregate(trades)
         src_min = pd.Index(sorted(act | set(agg.index))).intersection(minutes)
         new = src_min[~covered.loc[src_min].values]
+        # every read input is recorded (also files that assign no minute) so validate() sees the same inputs
+        meta["sources"][source] = {
+            "input_files": [sc["key"] for sc in scs],
+            "input_sha256": {sc["output"]: sc["output_sha256"] for sc in scs},
+            "trades": int(len(trades)), "duplicates_dropped": ndup, "minutes_assigned": int(len(new)),
+            "_sidecars": scs,
+        }
         if len(new) == 0:
             continue
         covered.loc[new] = True
@@ -181,12 +188,6 @@ def build_day(day: pd.Timestamp, first_source_minute: int | None,
             agg["source"] = source
             agg["order_basis"] = ORDER_BASIS[source]
             bars.append(agg)
-        meta["sources"][source] = {
-            "input_files": [sc["key"] for sc in scs],
-            "input_sha256": {sc["output"]: sc["output_sha256"] for sc in scs},
-            "trades": int(len(trades)), "duplicates_dropped": ndup, "minutes_assigned": int(len(new)),
-            "_sidecars": scs,
-        }
     grid = pd.DataFrame(index=pd.Index(minutes, name="minute"))
     if bars:
         grid = grid.join(pd.concat(bars))

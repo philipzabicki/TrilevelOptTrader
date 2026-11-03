@@ -56,3 +56,19 @@ def test_smoke_flow_sizing_costs_pnl():
         assert abs(f.px / o - 1) <= 2.0 / 1e4 + 1e-12
     # fees per leg from actual notional (v3 base taker 0.045%)
     assert np.allclose(res.fills.fee, (res.fills.qty.abs() * res.fills.px * 0.00045))
+
+
+def test_short_top_up_into_gap_up_open_is_clipped_at_execution():
+    # short at the cap after a fall; the price then gaps up between decision close and next open
+    # (a sell's price limit is satisfied, but the existing short loses equity): the fill must not breach 1x
+    px = [100_000.0] * 9 + [95_000.0] + [96_500.0] * 5
+    ms = pd.date_range("2025-08-01", periods=len(px), freq="min", tz="UTC")
+    b = pd.DataFrame({"minute_start": ms, "close": px, "open": px})
+    b.loc[10, "open"] = 96_500.0                       # gap: close 95,000 -> open 96,500
+    b["high"], b["low"], b["status"], b["quality"] = b[["open", "close"]].max(axis=1),         b[["open", "close"]].min(axis=1), "trades", "valid"
+    tgt = pd.Series(-1.0, index=b.index)
+    empty_f = pd.DataFrame({"time": pd.Series([], dtype="int64"), "funding_rate_f64": pd.Series([], dtype=float)})
+    res = sim.simulate(b, tgt, V1Config(), empty_f, pd.DataFrame({"time": ms, "oracle_px": px}),
+                       slippage_bps=2.0, rebalance_band=0.01)
+    assert res.summary["max_gross_lev_at_fill"] <= 1.0 + 1e-9
+    assert res.summary["orders_clipped_at_execution"] + res.summary["orders_cancelled"] >= 1

@@ -98,3 +98,11 @@ def test_validate_detects_stale_day_after_input_change(data_root):
                {minute_of("2025-08-01T05:00Z"): 5})
     res = bars.validate(bars.build_dir(bars.dataset_version()))
     assert not res["ok"] and any("stale" in p for p in res["problems"])
+
+
+def test_empty_input_file_of_lower_precedence_source_does_not_make_day_stale(data_root):
+    _two_days(data_root)
+    write_hour("node_trades", "2025-08-01T09:00Z", [], {})  # empty source object (0 rows, no minutes)
+    bars.run(None, None, build=True)
+    res = bars.validate(bars.build_dir(bars.dataset_version()))
+    assert res["ok"], res["problems"]
