@@ -27,12 +27,27 @@ def manifests_dir() -> Path:
     return DATA_ROOT / "manifests"
 
 
-def trades_dir(source: str) -> Path:
-    return btc_dir() / "trades" / source
+# Normalized trade layout. v1 ("trades", parser 1.x, no event classes) is kept read-only as the
+# audit version; everything new (extract, -Update, bars) uses v2.
+TRADES_LAYOUT = "trades_v2"
+TRADES_LAYOUT_V1 = "trades"
 
 
-def ohlcv_dir() -> Path:
+def trades_dir(source: str, layout: str | None = None) -> Path:
+    return btc_dir() / (layout or TRADES_LAYOUT) / source
+
+
+def ohlcv_v1_dir() -> Path:
+    """Audit version 1 (all trades incl. backstop/ADL; built by parser 1.x)."""
     return btc_dir() / "ohlcv_1m"
+
+
+def ohlcv_market_root() -> Path:
+    return btc_dir() / "ohlcv_1m_market"
+
+
+def datasets_pointer() -> Path:
+    return btc_dir() / "datasets.json"
 
 
 def logs_dir() -> Path:

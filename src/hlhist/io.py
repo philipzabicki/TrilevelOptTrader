@@ -47,6 +47,19 @@ def atomic_write_text(text: str, path: Path) -> None:
     _atomic(path, w)
 
 
+def lz4_decompress_all(body: bytes) -> tuple[bytes, int]:
+    """Decompress every concatenated LZ4 frame (lz4.frame.decompress returns only the first one).
+    Returns (data, n_frames). All sampled S3 objects were single-frame (checked 2026-11-03)."""
+    import lz4.frame
+    out, frames, rest = [], 0, body
+    while rest:
+        d = lz4.frame.LZ4FrameDecompressor()
+        out.append(d.decompress(rest))
+        frames += 1
+        rest = d.unused_data
+    return b"".join(out), frames
+
+
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:

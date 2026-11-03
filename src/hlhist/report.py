@@ -77,7 +77,7 @@ def bars_section(L: list[str]) -> dict:
         longest = max(ok, key=lambda r: r[2])
         L.append(f"- Longest gap-free stretch: {longest[0]} .. {longest[1]} ({longest[2]:,} minutes)")
     dup = 0
-    for p in config.ohlcv_dir().glob("date=*/_meta.json"):
+    for p in bars.current_root().glob("date=*/_meta.json"):
         m = json.loads(p.read_text())
         dup += sum(v.get("duplicates_dropped", 0) for v in m.get("sources", {}).values())
     L.append(f"- Duplicate trades dropped while building bars (cross-file): {dup:,}")
@@ -161,21 +161,16 @@ def run() -> int:
              "`degraded_source`.\n")
 
     L.append("### Comparison with candleSnapshot\n")
-    if cc:
-        L.append("```json\n" + json.dumps({k: v for k, v in cc.items() if "sample" not in k}, indent=1, default=str)
-                 + "\n```")
-        if cc.get("ohlc_mismatch_sample"):
-            L.append("Mismatch sample:\n```json\n" + json.dumps(cc["ohlc_mismatch_sample"][:8], indent=1) + "\n```")
+    if cc.get("variants"):
+        L.append("| variant | minutes | open | high | low | close | volume | trade_count |\n|---|---|---|---|---|---|---|---|")
+        for k, v in cc["variants"].items():
+            L.append(f"| {k} | {v.get('common_minutes')} | {v.get('open_mismatch')} | {v.get('high_mismatch')} | "
+                     f"{v.get('low_mismatch')} | {v.get('close_mismatch')} | {v.get('volume_mismatch_gt_1e-8')} | "
+                     f"{v.get('trade_count_mismatch')} |")
+        L.append(f"\nAPI range {cc.get('api_range')}; bars {cc.get('own_root')}. Event classes, the measured API "
+                 "definition and the main bar definition: `reports/hyperliquid_v1_1x_readiness.md`.")
     else:
         L.append("_Not run yet._")
-    L.append("\n**All OHLC mismatches involve liquidation fills** (inspected in the raw by_block files): e.g. "
-             "2026-11-01 04:32 low 77,505 vs API 77,769 is a single 0.00702 BTC *backstop* liquidation "
-             "(`liquidation.method=backstop`, off-book transfer to the liquidator at a price far from the book); the "
-             "one volume mismatch equals exactly that size, so `candleSnapshot` excludes backstop liquidations from "
-             "OHLCV, volume and trade count. Other mismatches (1-5 USD in high/low/close) coincide with "
-             "`method=market` liquidation fills. The extracted trades do not yet carry the `liquidation` field, so "
-             "own bars include these fills (more extreme highs/lows in ~0.3% of minutes). Flagging/excluding them "
-             "requires re-extracting the fills archives (another ~360 GB requester-pays read); not done.")
 
     L.append("\n## 4. Funding\n")
     L.append(f"- Events: {fund.get('n_events')}, {fund.get('first')} .. {fund.get('last')}; duplicates "

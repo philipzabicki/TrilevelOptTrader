@@ -13,12 +13,11 @@ from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from datetime import datetime, timezone
 from pathlib import Path
 
-import lz4.frame
 import pandas as pd
 import pyarrow as pa
 
 from . import config, inventory, parsers, s3util
-from .io import atomic_write_json, atomic_write_parquet, free_gb, sha256_file
+from .io import atomic_write_json, atomic_write_parquet, free_gb, lz4_decompress_all, sha256_file
 
 log = logging.getLogger(__name__)
 
@@ -27,6 +26,11 @@ TRADE_SCHEMA = pa.schema([
     ("px_e8", pa.int64()), ("sz_e8", pa.int64()), ("side", pa.string()), ("tid", pa.int64()),
     ("oid0", pa.int64()), ("oid1", pa.int64()), ("hash", pa.string()), ("block_number", pa.int64()),
     ("seq", pa.int64()), ("n_fill_rows", pa.int64()),
+    ("block_time_ns", pa.int64()), ("event_class", pa.string()), ("class_basis", pa.string()),
+    ("liq_method", pa.string()), ("liq_mark_px", pa.string()), ("liquidated_side", pa.string()),
+    ("dir_taker", pa.string()), ("dir_maker", pa.string()), ("trade_dir_override", pa.string()),
+    ("involves_system_addr", pa.bool_()), ("fee_taker", pa.string()), ("fee_maker", pa.string()),
+    ("builder_fee_taker", pa.string()), ("builder_fee_maker", pa.string()), ("fee_token", pa.string()),
 ])
 
 
@@ -40,7 +44,7 @@ def process_one(source: str, bucket: str, key: str, period_start: str) -> dict:
     t0 = time.time()
     body, meta = s3util.get_bytes(bucket, key)
     t_dl = time.time() - t0
-    data = lz4.frame.decompress(body) if body else b""
+    data, n_frames = lz4_decompress_all(body) if body else (b"", 0)
     rows, stats = parsers.PARSERS[source](data)
     table = pa.Table.from_pylist(rows, schema=TRADE_SCHEMA)
     ps = pd.Timestamp(period_start)
@@ -49,11 +53,12 @@ def process_one(source: str, bucket: str, key: str, period_start: str) -> dict:
     side = {"source": source, "bucket": bucket, "key": key, "period_start": period_start,
             "src_size": meta["size"], "src_etag": meta["etag"], "src_version_id": meta["version_id"],
             "src_last_modified": meta["last_modified"], "bytes_read": len(body),
-            "bytes_decompressed": len(data), "rows": table.num_rows, "stats": stats,
+            "bytes_decompressed": len(data), "lz4_frames": n_frames, "rows": table.num_rows, "stats": stats,
             "time_min_ns": min((r["time_ns"] for r in rows), default=None),
             "time_max_ns": max((r["time_ns"] for r in rows), default=None),
             "output": str(pq_path.relative_to(config.DATA_ROOT)), "output_sha256": sha256_file(pq_path),
             "download_s": round(t_dl, 2), "total_s": round(time.time() - t0, 2),
+            "parser_version": parsers.PARSER_VERSION, "layout": config.TRADES_LAYOUT,
             "processed_at": datetime.now(timezone.utc).isoformat()}
     atomic_write_json(side, js_path)  # sidecar last: its presence marks the file committed
     return side
@@ -67,7 +72,8 @@ def is_done(source: str, row) -> bool:
         side = json.loads(js.read_text())
     except Exception:
         return False
-    return side.get("key") == row.key and side.get("src_size") == row.size and side.get("src_etag") == row.etag
+    return (side.get("key") == row.key and side.get("src_size") == row.size and side.get("src_etag") == row.etag
+            and side.get("parser_version") == parsers.PARSER_VERSION)
 
 
 def has_sidecar(source: str, row) -> bool:

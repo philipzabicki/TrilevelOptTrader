@@ -61,3 +61,70 @@ def test_by_block_counts_empty_blocks_separately_from_fill_activity():
 def test_more_than_8_decimals_rejected():
     with pytest.raises(ValueError):
         parsers.to_e8("0.000000001")
+
+
+def _fill(user, px, sz, side, tid, crossed, d, liq=None, fee="0.1", bfee=None):
+    f = {"coin": "BTC", "px": px, "sz": sz, "side": side, "time": 1_000, "tid": tid, "crossed": crossed,
+         "oid": tid * 10 + crossed, "fee": fee, "hash": "0x0", "dir": d, "feeToken": "USDC"}
+    if liq:
+        f["liquidation"] = {"liquidatedUser": liq[0], "markPx": "100.0", "method": liq[1]}
+    if bfee:
+        f["builderFee"] = bfee
+    return [user, f]
+
+
+def _block(events, n=1):
+    return orjson.dumps({"block_time": "2025-08-01T00:00:01.5", "block_number": n, "events": events})
+
+
+def test_event_classes_from_fills():
+    ev = [_fill("0xa", "100.0", "1.0", "B", 1, True, "Open Long"), _fill("0xb", "100.0", "1.0", "A", 1, False, "Open Short"),
+          # on-book market liquidation: both fills carry liquidation.method=market
+          _fill("0xc", "99.0", "1.0", "A", 2, True, "Close Long", ("0xc", "market")),
+          _fill("0xd", "99.0", "1.0", "B", 2, False, "Open Long", ("0xc", "market")),
+          # backstop: position transferred to the liquidator vault
+          _fill("0xb0a55f13d22f66e6d495ac98113841b2326e9540",
+                "90.0", "0.5", "B", 3, True, "Liquidated Cross Long", ("0xe", "backstop")),
+          _fill("0xe", "90.0", "0.5", "A", 3, False, "Liquidated Cross Long", ("0xe", "backstop")),
+          _fill("0xf", "95.0", "0.2", "B", 4, True, "Auto-Deleveraging", ("0xv", "backstop")),
+          _fill("0xv", "95.0", "0.2", "A", 4, False, "Liquidated Cross Long", ("0xv", "backstop")),
+          _fill("0xg", "98.0", "3.0", "B", 5, False, "Net Child Vaults"), _fill("0xh", "98.0", "3.0", "A", 5, True, "Net Child Vaults"),
+          _fill("0xi", "97.0", "1.0", "B", 6, True, "Some New Dir"), _fill("0xj", "97.0", "1.0", "A", 6, False, "Open Short")]
+    rows, st = parsers.parse_node_fills_by_block(_block(ev))
+    cls = {r["tid"]: r["event_class"] for r in rows}
+    assert cls == {1: "ordinary_trade", 2: "liquidation_on_book", 3: "backstop_transfer", 4: "adl",
+                   5: "vault_netting", 6: "unknown"}
+    r2 = next(r for r in rows if r["tid"] == 2)
+    assert r2["liquidated_side"] == "taker" and r2["liq_mark_px"] == "100.0"
+    r3 = next(r for r in rows if r["tid"] == 3)
+    assert r3["involves_system_addr"] and st["backstop_counterparties"] == {"0xb0a55f13d22f66e6d495ac98113841b2326e9540": 1}
+    assert all("0x" not in str(v) or k == "hash" for r in rows for k, v in r.items())  # no user addresses stored
+    assert rows[0]["block_time_ns"] % 1_000_000_000 == 500_000_000
+
+
+def test_unknown_liquidation_method_is_not_ordinary():
+    ev = [_fill("0xa", "1.0", "1.0", "B", 1, True, "Close Short", ("0xa", "something_new")),
+          _fill("0xb", "1.0", "1.0", "A", 1, False, "Close Long", ("0xa", "something_new"))]
+    rows, _ = parsers.parse_node_fills_by_block(_block(ev))
+    assert rows[0]["event_class"] == "unknown"
+
+
+def test_node_trades_override_classes_and_system_address():
+    def line(tdo, users=("0x1", "0x2")):
+        return orjson.dumps({"coin": "BTC", "side": "B", "time": "2025-04-07T14:00:00.1", "px": "1.0", "sz": "1.0",
+                             "hash": "0x1", "trade_dir_override": tdo,
+                             "side_info": [{"user": users[0], "oid": 1}, {"user": users[1], "oid": 2}]})
+    data = b"\n".join([line("Na"), line("LiquidatedMarket"), line("LiquidatedBackstop"),
+                       line("Na", ("0xb0a55f13d22f66e6d495ac98113841b2326e9540", "0x2"))])
+    rows, st = parsers.parse_node_trades(data)
+    assert [r["event_class"] for r in rows] == ["ordinary_trade", "liquidation_on_book", "unknown", "unknown"]
+    assert st["raw_marker_counts"]["trade_dir_override=LiquidatedBackstop"] == 1
+
+
+def test_fee_and_builder_fee_kept_separately():
+    ev = [_fill("0xa", "100.0", "1.0", "B", 1, True, "Open Long", fee="0.05", bfee="0.01"),
+          _fill("0xb", "100.0", "1.0", "A", 1, False, "Open Short", fee="-0.001")]
+    rows, st = parsers.parse_node_fills_by_block(_block(ev))
+    r = rows[0]
+    assert (r["fee_taker"], r["builder_fee_taker"], r["fee_maker"]) == ("0.05", "0.01", "-0.001")
+    assert st["trades_with_builder_fee"] == 1

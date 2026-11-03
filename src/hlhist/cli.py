@@ -46,8 +46,21 @@ def main(argv=None) -> int:
     p.add_argument("--start")
     p.add_argument("--end")
     p.add_argument("--force", action="store_true")
+    p.add_argument("--workers", type=int, default=1)
+    p.add_argument("--build", action="store_true",
+                   help="full rebuild into the staging dir of the code's bar version (see bars-promote)")
+
+    p = sub.add_parser("bars-validate", help="validate staged (default) or current bar version")
+    p.add_argument("--current", action="store_true")
+    p = sub.add_parser("bars-promote", help="validate and atomically promote the staged bar version")
+    p = sub.add_parser("bars-rollback", help="point the current bar version back to the previous one")
+
+    p = sub.add_parser("audit-events", help="event-class impact + API comparison of bar variants")
 
     p = sub.add_parser("candles-check", help="compare own bars against candleSnapshot")
+    p.add_argument("--no-fetch", action="store_true", help="use stored API snapshots only")
+    p = sub.add_parser("readiness", help="funding units, oracle coverage, fee windows, feature warm-up checks")
+    p = sub.add_parser("tardis-compare", help="compare free Tardis first-of-month samples with S3 bars")
 
     p = sub.add_parser("overlap", help="compare trade sources on overlapping hours")
     p.add_argument("--hours", type=int, default=24)
@@ -79,10 +92,37 @@ def main(argv=None) -> int:
         return extract.run(a.source, a.start, a.end, a.workers, a.reprocess_changed, a.refresh_inventory)
     if a.cmd == "bars":
         from . import bars
-        return bars.run(a.start, a.end, a.force)
+        try:
+            return bars.run(a.start, a.end, a.force, build=a.build, workers=a.workers)
+        except bars.VersionError as e:
+            log.error("%s", e)
+            return 1
+    if a.cmd == "bars-validate":
+        from . import bars
+        root = bars.current_root() if a.current else bars.build_dir(bars.dataset_version())
+        res = bars.validate(root)
+        print(json.dumps(res, indent=1, default=str))
+        return 0 if res["ok"] else 1
+    if a.cmd == "bars-promote":
+        from . import bars
+        print(json.dumps(bars.promote(), indent=1, default=str))
+        return 0
+    if a.cmd == "bars-rollback":
+        from . import bars
+        print(json.dumps(bars.rollback(), indent=1, default=str))
+        return 0
+    if a.cmd == "audit-events":
+        from . import audit_events
+        return audit_events.run()
     if a.cmd == "candles-check":
         from . import candles_check
-        return candles_check.run()
+        return candles_check.run(fetch=not a.no_fetch)
+    if a.cmd == "readiness":
+        from . import readiness
+        return readiness.run()
+    if a.cmd == "tardis-compare":
+        from . import tardis
+        return tardis.run()
     if a.cmd == "overlap":
         from . import overlap
         return overlap.run(a.hours)

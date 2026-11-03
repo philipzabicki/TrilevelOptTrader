@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import config
+from . import bars, config
 from .io import free_gb
 
 
@@ -32,9 +32,17 @@ def collect() -> dict:
                                                           "last_committed", "mb_per_s", "eta_h", "errors",
                                                           "started_at", "finished_at", "elapsed_s"]}
     st["funding"] = {k: v for k, v in (_j(md / "funding_summary.json") or {}).items() if k != "irregular_intervals"}
-    st["candles_check"] = {k: v for k, v in (_j(md / "candles_check.json") or {}).items() if "sample" not in k}
-    st["disk_gb"] = {"trades": round(dir_size_gb(config.btc_dir() / "trades"), 2),
-                     "ohlcv_1m": round(dir_size_gb(config.ohlcv_dir()), 2),
+    cc = _j(md / "candles_check.json") or {}
+    st["candles_check"] = {k: {kk: vv for kk, vv in v.items() if kk != "mismatch_minutes"}
+                           for k, v in (cc.get("variants") or {}).items()}
+    st["bars_version"] = (bars.read_pointer().get("ohlcv_1m") or {}).get("current")
+    st["bars_code_version"] = bars.dataset_version()
+    rb = config.logs_dir() / "rebuild_v2.status"
+    st["rebuild_v2"] = rb.read_text(encoding="utf-8-sig").strip() if rb.exists() else None
+    st["disk_gb"] = {"trades_v1_audit": round(dir_size_gb(config.btc_dir() / config.TRADES_LAYOUT_V1), 2),
+                     "trades_v2": round(dir_size_gb(config.btc_dir() / config.TRADES_LAYOUT), 2),
+                     "ohlcv_1m_v1_audit": round(dir_size_gb(config.ohlcv_v1_dir()), 2),
+                     "ohlcv_1m_market": round(dir_size_gb(config.ohlcv_market_root()), 2),
                      "oracle": round(dir_size_gb(config.btc_dir() / "oracle"), 2),
                      "funding": round(dir_size_gb(config.btc_dir() / "funding_events"), 3)}
     return st

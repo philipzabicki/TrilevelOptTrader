@@ -10,11 +10,10 @@ import logging
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import datetime, timezone
 
-import lz4.frame
 import pandas as pd
 
 from . import config, inventory, s3util
-from .io import atomic_write_json, atomic_write_parquet, sha256_file
+from .io import atomic_write_json, atomic_write_parquet, lz4_decompress_all, sha256_file
 
 log = logging.getLogger(__name__)
 
@@ -42,7 +41,7 @@ def _paths(day: pd.Timestamp):
 
 def process_one(bucket: str, key: str, period_start: str) -> dict:
     body, meta = s3util.get_bytes(bucket, key)
-    df = parse_asset_ctxs(lz4.frame.decompress(body))
+    df = parse_asset_ctxs(lz4_decompress_all(body)[0])
     pq_path, js_path = _paths(pd.Timestamp(period_start))
     atomic_write_parquet(df, pq_path)
     side = {"key": key, "src_size": meta["size"], "src_etag": meta["etag"], "src_version_id": meta["version_id"],
