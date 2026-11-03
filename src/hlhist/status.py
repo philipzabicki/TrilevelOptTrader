@@ -27,6 +27,7 @@ def collect() -> dict:
     for s in list(config.TRADE_SOURCES) + ["asset_ctxs"]:
         e = _j(md / f"extract_status_{s}.json")
         if e:
+            e.setdefault("bytes_read", e.get("bytes_read_this_run"))
             st[f"extract_{s}"] = {k: e.get(k) for k in ["state", "files_in_range", "files_todo", "done", "bytes_read",
                                                           "last_committed", "mb_per_s", "eta_h", "errors",
                                                           "started_at", "finished_at", "elapsed_s"]}

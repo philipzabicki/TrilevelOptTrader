@@ -43,7 +43,7 @@ def bars_section(L: list[str]) -> dict:
     except Exception as e:  # no bars yet
         L.append(f"_No bars built yet ({e!r})._\n")
         return {"state": "NOT_RUN"}
-    b = b[b.status != "before_first_source"].reset_index(drop=True)
+    b = b[~b.status.isin(["before_first_source", "after_last_source"])].reset_index(drop=True)
     st = b.status.value_counts().to_dict()
     tr = b[b.status == "trades"]
     L.append(f"- Minutes in covered range: **{len(b):,}** "
@@ -168,6 +168,14 @@ def run() -> int:
             L.append("Mismatch sample:\n```json\n" + json.dumps(cc["ohlc_mismatch_sample"][:8], indent=1) + "\n```")
     else:
         L.append("_Not run yet._")
+    L.append("\n**All OHLC mismatches involve liquidation fills** (inspected in the raw by_block files): e.g. "
+             "2026-11-01 04:32 low 77,505 vs API 77,769 is a single 0.00702 BTC *backstop* liquidation "
+             "(`liquidation.method=backstop`, off-book transfer to the liquidator at a price far from the book); the "
+             "one volume mismatch equals exactly that size, so `candleSnapshot` excludes backstop liquidations from "
+             "OHLCV, volume and trade count. Other mismatches (1-5 USD in high/low/close) coincide with "
+             "`method=market` liquidation fills. The extracted trades do not yet carry the `liquidation` field, so "
+             "own bars include these fills (more extreme highs/lows in ~0.3% of minutes). Flagging/excluding them "
+             "requires re-extracting the fills archives (another ~360 GB requester-pays read); not done.")
 
     L.append("\n## 4. Funding\n")
     L.append(f"- Events: {fund.get('n_events')}, {fund.get('first')} .. {fund.get('last')}; duplicates "

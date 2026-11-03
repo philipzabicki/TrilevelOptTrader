@@ -87,3 +87,12 @@ def test_before_first_source_and_grid_view_never_fills_before_first_trade(data_r
     assert v.loc["2025-08-01T00:12Z", "close"] == 5.0 and v.loc["2025-08-01T00:12Z", "filled"]
     assert pd.isna(v.loc["2025-08-01T00:30Z", "close"])       # gap not filled by default
     assert bars.grid_view(g, fill_gaps=True).set_index("minute_start").loc["2025-08-01T00:30Z", "filled_gap"]
+
+
+def test_minutes_after_newest_source_data_are_not_gaps(data_root):
+    mc = {minute_of("2025-08-01T00:00Z") + i: 10 for i in range(3)}
+    write_hour("node_fills_by_block", "2025-08-01T00:00Z", [trade(t("2025-08-01T00:00:01"), "1.0", "1.0", tid=1, block=1)], mc)
+    g, _ = bars.build_day(DAY, None, minute_of("2025-08-01T00:02Z"))
+    s = g.set_index("minute_start")
+    assert s.loc["2025-08-01T00:03Z", "status"] == "after_last_source"
+    assert (g.status == "source_gap").sum() == 0

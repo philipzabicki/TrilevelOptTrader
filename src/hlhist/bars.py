@@ -5,6 +5,7 @@ Every minute of a covered day gets one row with a `status`:
   no_trades_confirmed  the source shows activity (any coin / any block) in that minute but no BTC trade
   source_gap           no source has any data for that minute
   before_first_source  earlier than the first available source data (NOT the same as pre-listing)
+  after_last_source    later than the newest source data at build time (rebuilt on tail update)
 OHLC is null unless status == trades. Nothing is forward-filled here; see `grid_view` for an
 explicit fill policy."""
 from __future__ import annotations
@@ -89,7 +90,8 @@ AGG_COLUMNS = ["open_e8", "high_e8", "low_e8", "close_e8", "volume_btc_e8", "vol
                "taker_buy_volume_btc_e8", "first_trade_ns", "last_trade_ns", "open_tie_prices", "close_tie_prices"]
 
 
-def build_day(day: pd.Timestamp, first_source_minute: int | None) -> tuple[pd.DataFrame, dict]:
+def build_day(day: pd.Timestamp, first_source_minute: int | None,
+              last_source_minute: int | None = None) -> tuple[pd.DataFrame, dict]:
     t0, t1 = day, day + pd.Timedelta(days=1)
     minutes = np.arange(t0.value // 60_000_000_000, t1.value // 60_000_000_000)
     per_min_source = pd.Series(index=minutes, dtype=object)
@@ -138,6 +140,8 @@ def build_day(day: pd.Timestamp, first_source_minute: int | None) -> tuple[pd.Da
     status = np.where(has_trades, "trades", np.where(covered.values, "no_trades_confirmed", "source_gap"))
     if first_source_minute is not None:
         status = np.where(grid.index.values < first_source_minute, "before_first_source", status)
+    if last_source_minute is not None:
+        status = np.where(grid.index.values > last_source_minute, "after_last_source", status)
     # thin minute: the source recorded far fewer all-coin events than usual -> likely partial.
     # Without BTC trades such a minute is not evidence of "no trades" and is treated as a gap;
     # with BTC trades the bar is kept but flagged (it may be missing trades).
@@ -196,6 +200,21 @@ def first_source_minute() -> int | None:
     return min(firsts) if firsts else None
 
 
+def last_source_minute() -> int | None:
+    """Newest minute with any all-coin activity in the newest extracted hour files."""
+    lasts = []
+    for s in config.TRADE_SOURCES:
+        d = config.trades_dir(s)
+        if not d.exists():
+            continue
+        sidecars = sorted(d.glob("date=*/*.json"))[-3:]
+        for js in sidecars:
+            mc = [int(k) for k, n in json.loads(js.read_text())["stats"].get("minute_counts", {}).items() if n > 0]
+            if mc:
+                lasts.append(max(mc))
+    return max(lasts) if lasts else None
+
+
 def days_available() -> list[pd.Timestamp]:
     days = set()
     for s in config.TRADE_SOURCES:
@@ -221,6 +240,7 @@ def _needs_build(day: pd.Timestamp, out_meta) -> bool:
 
 def run(start: str | None, end: str | None, force: bool = False) -> int:
     fsm = first_source_minute()
+    lsm = last_source_minute()
     days = days_available()
     if start:
         days = [d for d in days if d >= pd.Timestamp(start, tz="UTC")]
@@ -230,10 +250,11 @@ def run(start: str | None, end: str | None, force: bool = False) -> int:
     for day in days:
         out_dir = config.ohlcv_dir() / f"date={day:%Y-%m-%d}"
         out_pq, out_meta = out_dir / "part-0.parquet", out_dir / "_meta.json"
-        if not force and not _needs_build(day, out_meta):
+        is_tail = lsm is not None and day + pd.Timedelta(days=1) > pd.Timestamp(lsm * 60, unit="s", tz="UTC")
+        if not force and not is_tail and not _needs_build(day, out_meta):
             skipped += 1
             continue
-        grid, meta = build_day(day, fsm)
+        grid, meta = build_day(day, fsm, lsm)
         if (grid["status"] == "before_first_source").all():
             continue
         atomic_write_parquet(grid[COLUMNS], out_pq)
