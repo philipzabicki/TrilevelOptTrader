@@ -38,7 +38,7 @@ MAIN_CLASSES = parsers.BOOK_CLASSES + (parsers.UNKNOWN,)
 
 
 def dataset_version() -> str:
-    return f"{BAR_DEFINITION}_parser{parsers.PARSER_VERSION}"
+    return f"{BAR_DEFINITION}_parser{parsers.PARSER_VERSION}_cls{parsers.CLASSIFIER_VERSION}"
 
 ORDER_BASIS = {"node_trades": "file_line", "node_fills": "file_line",
                "node_fills_by_block": "block_number+event_index"}

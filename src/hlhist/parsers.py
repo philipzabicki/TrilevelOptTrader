@@ -21,6 +21,9 @@ import orjson
 SCALE = 10 ** 8
 COIN_TAG = b'"coin":"BTC"'
 PARSER_VERSION = "2.0"
+# Classification rules applied when trades are loaded (reclassify): raw markers are stored, so rule
+# changes need no S3 re-read. 2.1: node_trades NetChildVaultPositions -> vault_netting.
+CLASSIFIER_VERSION = "2.1"
 
 # Event classes (see docs/sources.md "Event classification"). Only the first two are trades
 # executed on the order book; the others move positions off-book and do not form a market price.
@@ -74,6 +77,8 @@ def classify_fills(dirs: set, liq_methods: set) -> tuple[str, str]:
 def classify_node_trade(tdo, involves_system: bool) -> tuple[str, str]:
     if tdo == "LiquidatedMarket":
         return LIQ_BOOK, "trade_dir_override"
+    if tdo == "NetChildVaultPositions":  # node_trades counterpart of dir "Net Child Vaults" (HLP internal)
+        return VAULT_NETTING, "trade_dir_override"
     if tdo == "Na":
         if involves_system:
             # no off-book marker, but the liquidator vault is a party: cannot be confirmed as a book trade
@@ -110,6 +115,20 @@ def _class_stats(rows: list[dict], stats: dict, markers: Counter) -> None:
     stats["event_class_counts"] = dict(Counter(r["event_class"] for r in rows))
     stats["class_basis_counts"] = dict(Counter(f'{r["event_class"]}:{r["class_basis"]}' for r in rows))
     stats["raw_marker_counts"] = dict(markers)
+
+
+def reclassify(df):
+    """Re-apply the current classifier to stored rows (pandas DataFrame, in place safe copy)."""
+    if df.empty or "trade_dir_override" not in df:
+        return df
+    m = df["trade_dir_override"].notna()
+    if m.any():
+        pairs = [classify_node_trade(t, bool(s)) for t, s in zip(df.loc[m, "trade_dir_override"],
+                                                                 df.loc[m, "involves_system_addr"])]
+        df = df.copy()
+        df.loc[m, "event_class"] = [p[0] for p in pairs]
+        df.loc[m, "class_basis"] = [p[1] for p in pairs]
+    return df
 
 
 def parse_node_trades(data: bytes, coin: str = "BTC") -> tuple[list[dict], dict]:

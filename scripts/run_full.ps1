@@ -38,6 +38,7 @@ if ($Update) {
 & $py -m hlhist readiness
 & $py -m hlhist tardis-compare
 & $py -m hlhist report
+& $py -m hlhist readiness-report
 $state = if ($rc -eq 0) { "FINISHED_OK" } else { "FINISHED_WITH_ERRORS" }
 "$state pid=$PID ended=$(Get-Date -Format o) rc=$rc" | Out-File -Encoding utf8 $status
 exit $rc

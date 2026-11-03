@@ -121,12 +121,33 @@ def feature_checks() -> dict:
     return rep
 
 
+def real_data_smoke(start: str = "2025-10-06", end: str = "2025-10-13") -> dict:
+    """Integration run of the V1 harness on real promoted bars, funding and oracle for one week with a
+    fixed, meaningless target (+1x / -1x alternating every 6h). Checks plumbing only: not a result."""
+    from trilevel_v1 import sim
+    from trilevel_v1.config import V1Config
+    from . import bars
+    b = bars.load_bars(start, end)
+    tgt = pd.Series(np.where((np.arange(len(b)) // 360) % 2 == 0, 1.0, -1.0), index=b.index)
+    f = pd.read_parquet(config.btc_dir() / "funding_events" / "funding_events.parquet")
+    f = f[(f.time_utc >= pd.Timestamp(start, tz="UTC")) & (f.time_utc < pd.Timestamp(end, tz="UTC"))]
+    o = _oracle_frame(pd.Timestamp(start, tz="UTC"))
+    r = sim.simulate(b, tgt, V1Config(), f, o, equity0=10_000.0, slippage_bps=2.0)
+    s = {k: (float(v) if isinstance(v, (np.floating, float, int)) else v) for k, v in r.summary.items()}
+    s.update(range=[start, end], minutes=int(len(b)), fee_status_counts=r.fills.fee_status.value_counts().to_dict()
+             if len(r.fills) else {}, funding_status_counts=r.funding.status.value_counts().to_dict() if len(r.funding) else {},
+             bars_quality_counts=b.quality.value_counts().to_dict(),
+             note="fixed alternating target, integration check only; not an investment result")
+    return s
+
+
 def run() -> int:
     res = {"funding_units": funding_units(), "oracle": oracle_checks(), "fees": fee_checks()}
-    try:
-        res["features"] = feature_checks()
-    except Exception as e:
-        res["features"] = {"error": repr(e)[:300]}
+    for name, fn in (("features", feature_checks), ("real_data_smoke", real_data_smoke)):
+        try:
+            res[name] = fn()
+        except Exception as e:
+            res[name] = {"error": repr(e)[:300]}
     atomic_write_json(res, config.manifests_dir() / "readiness_checks.json")
     log.info("readiness checks: %s", json.dumps({k: list(v)[:5] for k, v in res.items()}))
     return 0

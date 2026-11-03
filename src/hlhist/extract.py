@@ -189,4 +189,4 @@ def load_trades(source: str, t0: pd.Timestamp, t1: pd.Timestamp, pad_hours: int 
         return pd.DataFrame(columns=[f.name for f in TRADE_SCHEMA] + ["file_hour"])
     df = pd.concat(frames, ignore_index=True)
     lo, hi = t0.value, t1.value
-    return df[(df.time_ns >= lo) & (df.time_ns < hi)].reset_index(drop=True)
+    return parsers.reclassify(df[(df.time_ns >= lo) & (df.time_ns < hi)].reset_index(drop=True))

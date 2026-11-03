@@ -128,3 +128,12 @@ def test_fee_and_builder_fee_kept_separately():
     r = rows[0]
     assert (r["fee_taker"], r["builder_fee_taker"], r["fee_maker"]) == ("0.05", "0.01", "-0.001")
     assert st["trades_with_builder_fee"] == 1
+
+
+def test_reclassify_applies_current_rules_without_reparsing():
+    import pandas as pd
+    df = pd.DataFrame({"trade_dir_override": ["Na", "NetChildVaultPositions", None], "involves_system_addr": [False] * 3,
+                       "event_class": ["ordinary_trade", "unknown", "liquidation_on_book"],
+                       "class_basis": ["trade_dir_override", "trade_dir_override=NetChildVaultPositions", "liquidation.method"]})
+    out = parsers.reclassify(df)
+    assert list(out.event_class) == ["ordinary_trade", "vault_netting", "liquidation_on_book"]

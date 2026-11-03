@@ -36,6 +36,7 @@ returns only the first frame of a concatenated file; all sampled objects were si
 
 ## Event classification (parser 2.0, `trades_v2/`)
 
+Classification is re-applied when trades are loaded (`parsers.reclassify`, `CLASSIFIER_VERSION`), so rule changes need no S3 re-read.
 Each normalized trade carries `event_class`, `class_basis` and the raw markers needed to re-classify without
 re-reading S3 (`liq_method`, `liq_mark_px`, `liquidated_side`, `dir_taker`, `dir_maker`, `trade_dir_override`,
 `involves_system_addr`, `fee_*`, `builder_fee_*`, `block_time_ns`). User addresses are not stored.
@@ -46,7 +47,7 @@ re-reading S3 (`liq_method`, `liq_mark_px`, `liquidated_side`, `dir_taker`, `dir
 | `liquidation_on_book` | `liquidation.method=market` (liquidation market order matched on the book) | `trade_dir_override=LiquidatedMarket` | yes |
 | `backstop_transfer` | `liquidation.method=backstop`, `dir=Liquidated Cross/Isolated Long/Short`; counterparty = liquidator vault `0xb0a5…9540` | not observed | no (counted) |
 | `adl` | `dir=Auto-Deleveraging` | not observed | no (counted) |
-| `vault_netting` | `dir=Net Child Vaults` (HLP internal, fee 0) | — | no (counted) |
+| `vault_netting` | `dir=Net Child Vaults` (HLP internal, fee 0) | `trade_dir_override=NetChildVaultPositions` (classifier 2.1) | no (counted) |
 | `unknown` | any other `dir` or `liquidation.method` | any other override, or `Na` with the liquidator vault as party | yes, flagged; minute → `classification_uncertain` if it changes OHLC |
 
 Measured on the API window (pilot 2026-11-01..03, 696 minutes, `audit/` evidence): `candleSnapshot` OHLC is built

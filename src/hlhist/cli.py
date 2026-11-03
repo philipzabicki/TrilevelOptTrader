@@ -61,6 +61,8 @@ def main(argv=None) -> int:
     p.add_argument("--no-fetch", action="store_true", help="use stored API snapshots only")
     p = sub.add_parser("readiness", help="funding units, oracle coverage, fee windows, feature warm-up checks")
     p = sub.add_parser("tardis-compare", help="compare free Tardis first-of-month samples with S3 bars")
+    p = sub.add_parser("readiness-report", help="write reports/hyperliquid_v1_1x_readiness.md")
+    p.add_argument("--tests", help="pytest summary line to include")
 
     p = sub.add_parser("overlap", help="compare trade sources on overlapping hours")
     p.add_argument("--hours", type=int, default=24)
@@ -120,6 +122,9 @@ def main(argv=None) -> int:
     if a.cmd == "readiness":
         from . import readiness
         return readiness.run()
+    if a.cmd == "readiness-report":
+        from . import readiness_report
+        return readiness_report.run(a.tests)
     if a.cmd == "tardis-compare":
         from . import tardis
         return tardis.run()

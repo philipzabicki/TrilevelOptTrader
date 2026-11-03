@@ -39,7 +39,13 @@ def sidecar_class_stats() -> dict:
             basis.update(st.get("class_basis_counts", {}))
             markers.update(st.get("raw_marker_counts", {}))
             cp.update(st.get("backstop_counterparties", {}))
+        # extraction-time classes (classifier 2.0); apply later rule changes visible in the raw markers
+        moved = markers.get("trade_dir_override=NetChildVaultPositions", 0) if s == "node_trades" else 0
+        if moved:
+            cls["unknown"] -= moved
+            cls["vault_netting"] += moved
         out[s] = {"files": files, "parser_versions": dict(vset), "event_class_counts": dict(cls),
+                  "reclassified_at_load": {"NetChildVaultPositions->vault_netting": moved},
                   "class_basis_counts": dict(basis), "raw_marker_counts": dict(markers),
                   "backstop_counterparties": dict(cp.most_common(10))}
     return out
