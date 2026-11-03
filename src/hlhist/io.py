@@ -1,0 +1,62 @@
+"""Atomic file writes (write temp in same dir, fsync, rename) and checksums."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import tempfile
+from pathlib import Path
+
+import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+
+def _atomic(path: Path, writer) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp_" + path.name)
+    os.close(fd)
+    try:
+        writer(tmp)
+        with open(tmp, "rb+") as f:
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def atomic_write_parquet(df: pd.DataFrame | pa.Table, path: Path) -> None:
+    table = df if isinstance(df, pa.Table) else pa.Table.from_pandas(df, preserve_index=False)
+    _atomic(path, lambda t: pq.write_table(table, t, compression="zstd"))
+
+
+def atomic_write_json(obj, path: Path) -> None:
+    def w(t):
+        with open(t, "w", encoding="utf-8") as f:
+            json.dump(obj, f, indent=1, default=str)
+    _atomic(path, w)
+
+
+def atomic_write_text(text: str, path: Path) -> None:
+    def w(t):
+        with open(t, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+    _atomic(path, w)
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def free_gb(path: Path) -> float:
+    path = Path(path)
+    while not path.exists():
+        path = path.parent
+    return shutil.disk_usage(path).free / 1e9

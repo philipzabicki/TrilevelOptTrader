@@ -1,0 +1,105 @@
+{
+  "market": "Hyperliquid native validator-operated perps (BTC). Not spot, not HIP-3.",
+  "compiled_at": "2026-11-03",
+  "units": "rates are fractions of notional (0.00045 = 0.045% = 4.5 bps); negative = rebate",
+  "sources": {
+    "docs_live_20261103": "https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees (fetched 2026-11-03)",
+    "wayback_fees": "https://web.archive.org/web/*/hyperliquid.gitbook.io/hyperliquid-docs/trading/fees (snapshots 2023-10-18 .. 2026-10-22)",
+    "wayback_fee_tiers_png": "Fee Tiers.png embedded in fees page snapshots 2024-03-24 .. 2025-03-07 (same upload id 1qwcozf9uYkdeflPNhzF)",
+    "tg_132": "https://t.me/hyperliquid_announcements/132 (2024-02-17T03:41Z)",
+    "tg_329": "https://t.me/hyperliquid_announcements/329 (2025-03-19T10:15Z)",
+    "tg_351": "https://t.me/hyperliquid_announcements/351 (2025-04-29T06:28Z)",
+    "tg_355": "https://t.me/hyperliquid_announcements/355 (2025-05-04T10:03Z)",
+    "tg_360": "https://t.me/hyperliquid_announcements/360 (2025-05-12T13:57Z)"
+  },
+  "versions": [
+    {
+      "id": "v0_closed_alpha_zero_fees",
+      "effective_from": null,
+      "effective_to": "2023-06-01T00:00:00Z",
+      "effective_to_uncertainty": ["2023-06-01T00:00:00Z", "2023-07-01T00:00:00Z"],
+      "date_confirmation": "documented month only ('Trading fees were introduced in June 2023'); exact day/time unknown",
+      "kind": "flat",
+      "taker": 0.0,
+      "maker": 0.0,
+      "notes": "Docs (wayback 2023-10-18 onward): 'During the first three months of mainnet closed alpha, trading required zero gas and zero fees.'",
+      "source_refs": ["wayback_fees"]
+    },
+    {
+      "id": "v1_flat_2023",
+      "effective_from": "2023-06-01T00:00:00Z",
+      "effective_from_uncertainty": ["2023-06-01T00:00:00Z", "2023-07-01T00:00:00Z"],
+      "effective_to": "2024-03-11T00:00:00Z",
+      "effective_to_uncertainty": ["2024-03-10T00:00:00Z", "2024-03-12T00:00:00Z"],
+      "date_confirmation": "start: month only; end: announcement says 'begin March 10', docs say 'Starting on March 11' (volume counted from Feb 26)",
+      "kind": "flat",
+      "taker": 0.00025,
+      "maker": -0.00002,
+      "referral": "referrer receives 10% of referee taker fees (no documented referee discount in this period)",
+      "notes": "Account-specific promotions existed (e.g. 50% off for CEX depositors, Dec 2023 - Jan 2024, tg posts 91/93/98) and are NOT part of the base schedule.",
+      "source_refs": ["wayback_fees", "tg_132"]
+    },
+    {
+      "id": "v2_vip_tiers_2024",
+      "effective_from": "2024-03-11T00:00:00Z",
+      "effective_from_uncertainty": ["2024-03-10T00:00:00Z", "2024-03-12T00:00:00Z"],
+      "effective_to": "2025-05-05T03:00:00Z",
+      "effective_to_uncertainty": ["2025-05-05T02:00:00Z", "2025-05-05T06:00:00Z"],
+      "date_confirmation": "end: announced 'Monday, May 5 at approximately 03:00 UTC' (tg 351, 355); post-hoc 'went live on May 5' (tg 360). Exact block/time not verified from fills (node_fills archive starts 2025-05-25).",
+      "kind": "tiered",
+      "volume_basis": "rolling 14 day volume of the master account incl. sub-accounts; vaults separate. Spot weighting for this period not documented (irrelevant for a BTC-perp-only strategy).",
+      "tier_update_rule": "rolling 14d; exact assessment time not documented for this period (assumed end of UTC day as documented later)",
+      "tiers": [
+        {"tier": 0, "min_volume_14d_exclusive": null, "taker": 0.00035, "maker": 0.00010},
+        {"tier": 1, "min_volume_14d_exclusive": 5000000, "taker": 0.00030, "maker": 0.00005},
+        {"tier": 2, "min_volume_14d_exclusive": 25000000, "taker": 0.00025, "maker": 0.0},
+        {"tier": 3, "min_volume_14d_exclusive": 100000000, "taker": 0.00023, "maker": 0.0},
+        {"tier": 4, "min_volume_14d_exclusive": 500000000, "taker": 0.00021, "maker": 0.0},
+        {"tier": 5, "min_volume_14d_exclusive": 2000000000, "taker": 0.00019, "maker": 0.0}
+      ],
+      "maker_rebate_tiers": [
+        {"min_maker_volume_share_exclusive": 0.005, "maker": -0.00001},
+        {"min_maker_volume_share_exclusive": 0.015, "maker": -0.00002},
+        {"min_maker_volume_share_exclusive": 0.030, "maker": -0.00003}
+      ],
+      "referral": "referral discounts and rewards apply to the first $25M of volume; discount size not stated in docs",
+      "source_refs": ["wayback_fee_tiers_png", "wayback_fees", "tg_132"]
+    },
+    {
+      "id": "v3_staking_tiers_2025",
+      "effective_from": "2025-05-05T03:00:00Z",
+      "effective_from_uncertainty": ["2025-05-05T02:00:00Z", "2025-05-05T06:00:00Z"],
+      "effective_to": null,
+      "verified_current_on": "2026-11-03",
+      "date_confirmation": "announced approx. 03:00 UTC 2025-05-05 and confirmed live on May 5; perps table identical in every sampled snapshot 2025-04-20, 2025-06-05, 2025-07-28, 2025-10-27, 2026-01-22, 2026-06-01, 2026-10-22 and live docs 2026-11-03 (changes between snapshots cannot be excluded)",
+      "kind": "tiered",
+      "volume_basis": "14d weighted volume = 14d perps volume + 2 * 14d spot volume (incl. HIP-3); master account incl. sub-accounts; vaults separate",
+      "tier_update_rule": "rolling 14 day volume assessed at the end of each UTC day",
+      "tiers": [
+        {"tier": 0, "min_volume_14d_exclusive": null, "taker": 0.00045, "maker": 0.00015},
+        {"tier": 1, "min_volume_14d_exclusive": 5000000, "taker": 0.00040, "maker": 0.00012},
+        {"tier": 2, "min_volume_14d_exclusive": 25000000, "taker": 0.00035, "maker": 0.00008},
+        {"tier": 3, "min_volume_14d_exclusive": 100000000, "taker": 0.00030, "maker": 0.00004},
+        {"tier": 4, "min_volume_14d_exclusive": 500000000, "taker": 0.00028, "maker": 0.0},
+        {"tier": 5, "min_volume_14d_exclusive": 2000000000, "taker": 0.00026, "maker": 0.0},
+        {"tier": 6, "min_volume_14d_exclusive": 7000000000, "taker": 0.00024, "maker": 0.0}
+      ],
+      "staking_discounts": [
+        {"name": "wood", "min_hype_staked_exclusive": 10, "discount": 0.05},
+        {"name": "bronze", "min_hype_staked_exclusive": 100, "discount": 0.10},
+        {"name": "silver", "min_hype_staked_exclusive": 1000, "discount": 0.15},
+        {"name": "gold", "min_hype_staked_exclusive": 10000, "discount": 0.20},
+        {"name": "platinum", "min_hype_staked_exclusive": 100000, "discount": 0.30},
+        {"name": "diamond", "min_hype_staked_exclusive": 500000, "discount": 0.40}
+      ],
+      "staking_discount_applies_to": "positive fees (docs tables list discounted taker and maker; rebates unaffected)",
+      "maker_rebate_tiers": [
+        {"min_maker_volume_share_exclusive": 0.005, "maker": -0.00001},
+        {"min_maker_volume_share_exclusive": 0.015, "maker": -0.00002},
+        {"min_maker_volume_share_exclusive": 0.030, "maker": -0.00003}
+      ],
+      "referral": "referral discount applies to the first $25M of volume; size returned by userFees, not in docs",
+      "source_refs": ["docs_live_20261103", "wayback_fees", "tg_329", "tg_351", "tg_355", "tg_360"]
+    }
+  ]
+}

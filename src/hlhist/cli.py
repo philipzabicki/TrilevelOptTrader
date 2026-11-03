@@ -1,0 +1,101 @@
+"""Command line entry point: python -m hlhist <command> ..."""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+
+from . import config
+
+
+def setup_logging(name: str) -> None:
+    config.logs_dir().mkdir(parents=True, exist_ok=True)
+    fmt = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+    logging.basicConfig(level=logging.INFO, format=fmt, handlers=[
+        logging.StreamHandler(sys.stdout),
+        logging.FileHandler(config.logs_dir() / f"{name}.log", encoding="utf-8")])
+    logging.getLogger("botocore").setLevel(logging.WARNING)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="hlhist")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("diagnose", help="check AWS identity, S3 list/get on each source, public API")
+
+    p = sub.add_parser("inventory", help="full paginated listing of S3 sources")
+    p.add_argument("--sources", nargs="*")
+
+    p = sub.add_parser("funding", help="download full BTC fundingHistory")
+
+    p = sub.add_parser("oracle", help="extract BTC rows from hyperliquid-archive asset_ctxs")
+    p.add_argument("--workers", type=int, default=4)
+
+    p = sub.add_parser("trades", help="extract BTC trades from hourly S3 files (resumable)")
+    p.add_argument("--source", required=True, choices=config.TRADE_SOURCES)
+    p.add_argument("--start", help="YYYY-MM-DD (inclusive)")
+    p.add_argument("--end", help="YYYY-MM-DD (exclusive)")
+    p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--reprocess-changed", action="store_true",
+                   help="re-extract files whose ETag/size changed since last run")
+    p.add_argument("--refresh-inventory", action="store_true",
+                   help="re-list the source first (tail update)")
+
+    p = sub.add_parser("bars", help="build 1m OHLCV per day from extracted trades")
+    p.add_argument("--start")
+    p.add_argument("--end")
+    p.add_argument("--force", action="store_true")
+
+    p = sub.add_parser("candles-check", help="compare own bars against candleSnapshot")
+
+    p = sub.add_parser("overlap", help="compare trade sources on overlapping hours")
+    p.add_argument("--hours", type=int, default=24)
+
+    p = sub.add_parser("report", help="write reports/hyperliquid_btc_history_coverage.md")
+    p = sub.add_parser("status", help="print pipeline status JSON")
+
+    a = ap.parse_args(argv)
+    setup_logging(a.cmd)
+    log = logging.getLogger("hlhist")
+
+    if a.cmd == "diagnose":
+        from . import diagnose
+        return diagnose.run()
+    if a.cmd == "inventory":
+        from . import inventory
+        s = inventory.run(a.sources)
+        print(json.dumps({k: {kk: vv for kk, vv in v.items() if kk != "missing_periods"}
+                          if isinstance(v, dict) else v for k, v in s.items()}, indent=1, default=str))
+        return 0
+    if a.cmd == "funding":
+        from . import funding
+        return funding.run()
+    if a.cmd == "oracle":
+        from . import oracle
+        return oracle.run(workers=a.workers)
+    if a.cmd == "trades":
+        from . import extract
+        return extract.run(a.source, a.start, a.end, a.workers, a.reprocess_changed, a.refresh_inventory)
+    if a.cmd == "bars":
+        from . import bars
+        return bars.run(a.start, a.end, a.force)
+    if a.cmd == "candles-check":
+        from . import candles_check
+        return candles_check.run()
+    if a.cmd == "overlap":
+        from . import overlap
+        return overlap.run(a.hours)
+    if a.cmd == "report":
+        from . import report
+        return report.run()
+    if a.cmd == "status":
+        from . import status
+        print(json.dumps(status.collect(), indent=1, default=str))
+        return 0
+    log.error("unknown command")
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

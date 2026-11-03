@@ -1,0 +1,9 @@
+[project]
+name = "hlhist"
+version = "0.1.0"
+description = "Hyperliquid BTC perp history: 1m OHLCV from trades, funding events, fee schedules"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

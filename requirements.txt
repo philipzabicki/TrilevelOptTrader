@@ -1,0 +1,7 @@
+boto3>=1.35
+lz4>=4.3
+pyarrow>=17
+pandas>=2.2
+requests>=2.32
+pytest>=8
+orjson>=3.10

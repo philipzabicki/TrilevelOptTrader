@@ -1,0 +1,17 @@
+# local environment and secrets
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.env.*
+!.env.example
+*.pem
+credentials*
+
+# data, caches, logs (reproducible; never commit)
+data/
+!data/.gitkeep
+logs/
+*.log
+tmp/
