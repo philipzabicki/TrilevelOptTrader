@@ -67,6 +67,11 @@ def main(argv=None) -> int:
     p = sub.add_parser("ohlcv-profile", help="time profile of the promoted 1m OHLCV + daily API history (stage 3)")
     p.add_argument("--no-fetch", action="store_true", help="use the stored candleSnapshot 1d response")
 
+    p = sub.add_parser("control-backtest", help="stage-4 control benchmark FLAT / HOLD_LONG / HOLD_SHORT (local data)")
+    p.add_argument("--equity", type=float, default=10_000.0, help="initial capital per scenario (USDC)")
+    p.add_argument("--slippage-bps", type=float, default=0.0, help="optional fixed slippage via worse fills")
+    p.add_argument("--tests", help="pytest summary line to include in the report")
+
     p = sub.add_parser("overlap", help="compare trade sources on overlapping hours")
     p.add_argument("--hours", type=int, default=24)
 
@@ -134,6 +139,9 @@ def main(argv=None) -> int:
     if a.cmd == "ohlcv-profile":
         from . import ohlcv_profile
         return ohlcv_profile.run(no_fetch=a.no_fetch)
+    if a.cmd == "control-backtest":
+        from . import control_backtest
+        return control_backtest.run(equity0=a.equity, slippage_bps=a.slippage_bps, tests=a.tests)
     if a.cmd == "overlap":
         from . import overlap
         return overlap.run(a.hours)

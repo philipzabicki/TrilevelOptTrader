@@ -14,6 +14,9 @@ Reproducible acquisition of Hyperliquid **native BTC perpetual** history for bac
 OHLCV time profile (activity, candle shape, tick stagnation, daily API history since 2023, charts):
 [`reports/hyperliquid_ohlcv_time_profile.md`](reports/hyperliquid_ohlcv_time_profile.md).
 
+Control backtest FLAT / HOLD_LONG / HOLD_SHORT (perp accounting, fees, funding, independent analytic check):
+[`reports/hyperliquid_control_backtest.md`](reports/hyperliquid_control_backtest.md).
+
 V1 readiness (event classes, API comparison, 1x definition, cost status, verdict):
 [`reports/hyperliquid_v1_1x_readiness.md`](reports/hyperliquid_v1_1x_readiness.md).
 Coverage, gaps, limitations and the latest run results: [`reports/hyperliquid_btc_history_coverage.md`](reports/hyperliquid_btc_history_coverage.md).
@@ -44,6 +47,7 @@ stored in the repo. S3 reads are **requester pays**: the account pays egress (~3
 | checks | `candles-check`, `audit-events`, `readiness`, `tardis-compare`, `overlap` | `manifests/*.json`, `audit/*.parquet` |
 | report | `python -m hlhist report` | `reports/hyperliquid_btc_history_coverage.md` |
 | OHLCV profile | `python -m hlhist ohlcv-profile [--no-fetch]` | `reports/hyperliquid_ohlcv_time_profile.md`, `reports/figures/…`, `reports/tables/…` |
+| control backtest | `python -m hlhist control-backtest [--equity 10000] [--slippage-bps 0]` | `reports/hyperliquid_control_backtest.md`; ledger/paths in `data/results/control_backtest/` |
 
 `BTC/trades/` and `BTC/ohlcv_1m/` are the v1 audit version (kept read-only, all trades incl. backstops).
 

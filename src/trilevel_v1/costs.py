@@ -65,6 +65,10 @@ def oracle_at(oracle: pd.DataFrame, ts_ns: np.ndarray, max_age: pd.Timedelta) ->
     """Newest snapshot at or before each ts (no look-ahead). oracle: columns time (UTC), oracle_px."""
     o = oracle[["time", "oracle_px"]].dropna().sort_values("time")
     ot = o["time"].astype("datetime64[ns, UTC]").astype("int64").values
+    if len(ot) == 0:                       # no snapshots at all: every event is unpriced, never zero
+        n = len(ts_ns)
+        return pd.DataFrame({"oracle_px": np.full(n, np.nan), "oracle_age_s": np.full(n, np.nan),
+                             "price_status": np.full(n, "no_price", dtype=object)})
     idx = np.searchsorted(ot, ts_ns, side="right") - 1
     ok = idx >= 0
     snap_t = np.where(ok, ot[np.clip(idx, 0, None)], np.iinfo(np.int64).min)
