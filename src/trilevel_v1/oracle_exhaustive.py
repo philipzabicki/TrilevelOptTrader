@@ -76,6 +76,26 @@ def book(seq_targets, points, t_ns, opens, closes, settle, L, fee_rate, equity0,
     return {"final": cash, "trades": trades}
 
 
+def enumerate_paths(t_ns, opens, closes, valid, settle, fee_rate, fee_unc, equity0=10_000.0, min_hold=1,
+                    max_trades=None, sz_decimals=5):
+    """Every feasible target sequence under (max_trades, min_hold): list of (sequence, final, trades), plus the
+    executable points and L. A trade = one opening (a reversal opens one new trade). min_hold is checked on
+    exit index - entry index (minutes on the contiguous grid), the terminal close counting as L + 1."""
+    exe, L = grid(t_ns, valid, [s[0] for s in settle], fee_unc)
+    points = [i for i in range(len(t_ns)) if exe[i]]
+    out = []
+    for seq in itertools.product((0, 1, -1), repeat=len(points)):
+        r = book(seq, points, t_ns, opens, closes, settle, L, fee_rate, equity0, sz_decimals)
+        if r is None:
+            continue
+        if max_trades is not None and len(r["trades"]) > max_trades:
+            continue
+        if any(e - j < min_hold for (j, e, s, unit, q) in r["trades"]):
+            continue
+        out.append((seq, r["final"], r["trades"]))
+    return out, points, L
+
+
 def search(t_ns, opens, closes, valid, settle, fee_rate, fee_unc, equity0=10_000.0, min_hold=1, min_edge=None,
            virtual_fee=0.0, sz_decimals=5, slippage_bps=0.0):
     """Best (final, n_trades, sequence) over all target sequences satisfying the Oracle constraints, plus the

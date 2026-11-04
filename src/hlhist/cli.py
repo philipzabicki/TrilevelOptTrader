@@ -79,6 +79,10 @@ def main(argv=None) -> int:
     p.add_argument("--workers", type=int, default=None)
     p.add_argument("--folds", nargs="*", help="subset of validation folds (pilot)")
 
+    p = sub.add_parser("oracle-family", help="Oracle family (f, h_min, epsilon): calibration, full diagnostic, Q audit")
+    p.add_argument("--stage", choices=["calibrate", "full", "audit", "report", "all"], default="all")
+    p.add_argument("--threads", type=int, default=None, help="threads of the budget DP (default: config)")
+
     p = sub.add_parser("overlap", help="compare trade sources on overlapping hours")
     p.add_argument("--hours", type=int, default=24)
 
@@ -152,6 +156,9 @@ def main(argv=None) -> int:
     if a.cmd == "oracle-reference":
         from trilevel_v1 import oracle_reference
         return oracle_reference.run()
+    if a.cmd == "oracle-family":
+        from trilevel_v1 import oracle_family
+        return oracle_family.run(stage=a.stage, threads=a.threads)
     if a.cmd == "oracle-population":
         from trilevel_v1 import population
         return population.run(stage=a.stage, oracles=a.oracles, workers=a.workers, folds=a.folds)

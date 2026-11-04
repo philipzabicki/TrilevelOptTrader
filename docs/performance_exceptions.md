@@ -28,3 +28,4 @@ lokalizacji, powodu i warunku usunięcia; przy migracji modułu usuń go z obu m
 | `audit_events.py` | 1 | wiersze dowodowe dla kilku minut |
 | `ohlcv_profile.py` | 6 | figury i małe tabele (dziesiątki wierszy), `resample().apply` w `_agg` |
 | `ohlcv_profile_report.py`, `readiness_report.py` | 6 + 1 | wiersze tabel markdown |
+| `trilevel_v1/oracle_family_report.py` | 4 | wiersze tabel markdown audytu Q/ε (≤ kilkaset wierszy: powody nielegalności, liczności stanów, przykłady jednego stanu); raport jednorazowy, nie pętla produkcyjna |

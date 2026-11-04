@@ -112,3 +112,13 @@ Kontrakt: [docs/oracle_v1_contract.md](docs/oracle_v1_contract.md) (`configs/ora
 - q stałe wewnątrz transakcji; 1× tylko przy wejściu (po opłacie i zaokrągleniu); bez dokładania, częściowego zamykania i redukcji po dryfie; ponowne wejście tą samą stroną na tym samym open zabronione.
 - Uczciwe statusy solvera: `EXACT` tylko z uzasadnieniem i testem pełnego przeglądu; przybliżenia (beam, kwantyzacja q, przycinanie) jawnie jako `APPROXIMATE` z parametrami i luką.
 - Nie przywracaj naprawy 88 płaskich świec bez nowej decyzji użytkownika; używaj oryginalnych świec.
+
+## Rodzina Oracle (f, h_min, epsilon) — obecny zakres (2026-11-04)
+
+Kontrakt: [docs/oracle_family_contract.md](docs/oracle_family_contract.md) (`configs/oracle_family.json`). Zastępuje zakres wykonawczy instrukcji Oracle V1 Pareto; wyniki V1 (populacja, Pareto, test) są historyczne.
+
+- Oracle zna całą przyszłość do końca analizowanego okresu (bez sztucznego H i kroczących okien); chunk/segment obliczeń jest techniczny.
+- Rodzina: f = maks. budżet otwarć `K = floor(f·D)` (odwrócenie = jedno otwarcie; `unlimited` osobnym trybem), h_min = minimalny czas utrzymania w rzeczywistym czasie (także na końcu okresu), epsilon = dopuszczalna strata końcowego kapitału względem optimum E* **tej samej pary** (K, h_min); jednostka epsilon to konwencja pilota, nie decyzja użytkownika.
+- K i h_min działają w optymalizacji (warstwowy dokładny DP), nie przez przycinanie ścieżki unlimited; punkty poza budżetem obliczeń mają status `BOUNDS_ONLY`, nigdy „optimum”.
+- Epsilon globalnie: `E_min = (1−ε)·E*` stałe dla ścieżki, akcja dopuszczalna ⇔ `Q_T(s,a) ≥ E_min`; nie odnawiać ε przy każdej decyzji. Świadków i ścieżki z audytu Q zawsze przez replay.
+- Studenci, ML, cechy, BASE, ESN, RL, progi wykonania i wybór docelowych (f, h_min, ε) czekają na osobne uzgodnienie z użytkownikiem — nie wdrażać ich samodzielnie.

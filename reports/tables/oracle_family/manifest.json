@@ -1,0 +1,975 @@
+{
+ "registry": {
+  "frozen_at_utc": "2026-11-04T14:17:23Z",
+  "period": {
+   "period": "calibration",
+   "role": "calibration",
+   "period_start": "2025-03-22T10:48:00Z",
+   "period_end": "2026-08-01T00:00:00Z",
+   "label_end_time": "2026-08-01T00:00:00Z",
+   "days_D": 496.55,
+   "minutes": 715032,
+   "terminal_minute_index": 715031,
+   "executable_minutes": 702454,
+   "data_version": "market-2_parser2.0_cls2.1",
+   "data_hash": "92ba48aab3a8c1d7",
+   "code_hash": "83014e76cf223ba4",
+   "not_oos": "hindsight diagnostic / calibration; not an out-of-sample evaluation of any model",
+   "code_hash_at_write": "657605332d6dcbf8",
+   "code_hash_note": "results directory key = code hash at the start of the calibration run; during the run the hashed file list changed (orchestration oracle_family*.py excluded) and action_values got a threads argument, so the hash written at the end differs. Solver logic unchanged: 7 points re-solved with the final code (6a7e67a71486a96b) are bit-identical (final_code_reverification.json)."
+  },
+  "stop_reason": "pair budget reached",
+  "points": [
+   {
+    "point_id": "f0.25_h0",
+    "f": 0.25,
+    "h_min": 0,
+    "aliases": [
+     "f0.25_h0"
+    ]
+   },
+   {
+    "point_id": "f1_h0",
+    "f": 1.0,
+    "h_min": 0,
+    "aliases": [
+     "f1_h0"
+    ]
+   },
+   {
+    "point_id": "f4_h0",
+    "f": 4.0,
+    "h_min": 0,
+    "aliases": [
+     "f4_h0"
+    ]
+   },
+   {
+    "point_id": "f16_h0",
+    "f": 16.0,
+    "h_min": 0,
+    "aliases": [
+     "f16_h0"
+    ]
+   },
+   {
+    "point_id": "f64_h0",
+    "f": 64.0,
+    "h_min": 0,
+    "aliases": [
+     "f64_h0"
+    ]
+   },
+   {
+    "point_id": "funl_h0",
+    "f": null,
+    "h_min": 0,
+    "aliases": [
+     "funl_h0"
+    ]
+   },
+   {
+    "point_id": "funl_h5",
+    "f": null,
+    "h_min": 5,
+    "aliases": [
+     "funl_h5"
+    ]
+   },
+   {
+    "point_id": "funl_h30",
+    "f": null,
+    "h_min": 30,
+    "aliases": [
+     "funl_h30"
+    ]
+   },
+   {
+    "point_id": "funl_h120",
+    "f": null,
+    "h_min": 120,
+    "aliases": [
+     "funl_h120"
+    ]
+   },
+   {
+    "point_id": "funl_h480",
+    "f": null,
+    "h_min": 480,
+    "aliases": [
+     "funl_h480"
+    ]
+   },
+   {
+    "point_id": "f1_h30",
+    "f": 1.0,
+    "h_min": 30,
+    "aliases": [
+     "f1_h30"
+    ]
+   },
+   {
+    "point_id": "f4_h120",
+    "f": 4.0,
+    "h_min": 120,
+    "aliases": [
+     "f4_h120"
+    ]
+   },
+   {
+    "point_id": "f5.64_h30",
+    "f": 5.64,
+    "h_min": 30,
+    "aliases": [
+     "f5.64_h30"
+    ]
+   },
+   {
+    "point_id": "f0.5_h0",
+    "f": 0.5,
+    "h_min": 0,
+    "aliases": [
+     "f0.5_h0"
+    ]
+   },
+   {
+    "point_id": "f2_h0",
+    "f": 2.0,
+    "h_min": 0,
+    "aliases": [
+     "f2_h0"
+    ]
+   },
+   {
+    "point_id": "funl_h12",
+    "f": null,
+    "h_min": 12,
+    "aliases": [
+     "funl_h12"
+    ]
+   },
+   {
+    "point_id": "f8_h0",
+    "f": 8.0,
+    "h_min": 0,
+    "aliases": [
+     "f8_h0"
+    ]
+   },
+   {
+    "point_id": "f32_h0",
+    "f": 32.0,
+    "h_min": 0,
+    "aliases": [
+     "f32_h0"
+    ]
+   },
+   {
+    "point_id": "funl_h240",
+    "f": null,
+    "h_min": 240,
+    "aliases": [
+     "funl_h240"
+    ]
+   },
+   {
+    "point_id": "funl_h60",
+    "f": null,
+    "h_min": 60,
+    "aliases": [
+     "funl_h60"
+    ]
+   },
+   {
+    "point_id": "f97.4_h0",
+    "f": 97.4,
+    "h_min": 0,
+    "aliases": [
+     "f97.4_h0"
+    ]
+   },
+   {
+    "point_id": "f6.01_h120",
+    "f": 6.01,
+    "h_min": 120,
+    "aliases": [
+     "f6.01_h120"
+    ]
+   },
+   {
+    "point_id": "f2.37_h30",
+    "f": 2.37,
+    "h_min": 30,
+    "aliases": [
+     "f2.37_h30"
+    ]
+   },
+   {
+    "point_id": "f13.4_h30",
+    "f": 13.4,
+    "h_min": 30,
+    "aliases": [
+     "f13.4_h30"
+    ]
+   }
+  ],
+  "control": {
+   "point_id": "f0_h0",
+   "objective": 10000.0
+  },
+  "history": [
+   {
+    "point": "f0.25_h0",
+    "origin": "skeleton",
+    "result": "EXACT",
+    "pair_key": "K124_h1"
+   },
+   {
+    "point": "f1_h0",
+    "origin": "skeleton",
+    "result": "EXACT",
+    "pair_key": "K496_h1"
+   },
+   {
+    "point": "f4_h0",
+    "origin": "skeleton",
+    "result": "EXACT",
+    "pair_key": "K1986_h1"
+   },
+   {
+    "point": "f16_h0",
+    "origin": "skeleton",
+    "result": "EXACT",
+    "pair_key": "K7944_h1"
+   },
+   {
+    "point": "f64_h0",
+    "origin": "skeleton",
+    "result": "BOUNDS_ONLY",
+    "pair_key": "K31779_h1"
+   },
+   {
+    "point": "funl_h0",
+    "origin": "skeleton",
+    "result": "EXACT",
+    "pair_key": "Kunl_h1"
+   },
+   {
+    "point": "funl_h0",
+    "origin": "skeleton",
+    "result": "alias of funl_h0"
+   },
+   {
+    "point": "funl_h5",
+    "origin": "skeleton",
+    "result": "EXACT",
+    "pair_key": "Kunl_h5"
+   },
+   {
+    "point": "funl_h30",
+    "origin": "skeleton",
+    "result": "EXACT",
+    "pair_key": "Kunl_h30"
+   },
+   {
+    "point": "funl_h120",
+    "origin": "skeleton",
+    "result": "EXACT",
+    "pair_key": "Kunl_h120"
+   },
+   {
+    "point": "funl_h480",
+    "origin": "skeleton",
+    "result": "EXACT",
+    "pair_key": "Kunl_h480"
+   },
+   {
+    "point": "f1_h30",
+    "origin": "skeleton",
+    "result": "EXACT",
+    "pair_key": "K496_h30"
+   },
+   {
+    "point": "f4_h120",
+    "origin": "skeleton",
+    "result": "EXACT",
+    "pair_key": "K1986_h120"
+   },
+   {
+    "point": "f5.64_h30",
+    "origin": "adaptive round 1 (f: f1_h30 | funl_h30, score 4.99)",
+    "result": "EXACT",
+    "pair_key": "K2800_h30"
+   },
+   {
+    "point": "f0.5_h0",
+    "origin": "adaptive round 1 (f: f0.25_h0 | f1_h0, score 2.19)",
+    "result": "EXACT",
+    "pair_key": "K248_h1"
+   },
+   {
+    "point": "f2_h0",
+    "origin": "adaptive round 1 (f: f1_h0 | f4_h0, score 2.14)",
+    "result": "EXACT",
+    "pair_key": "K993_h1"
+   },
+   {
+    "point": "funl_h12",
+    "origin": "adaptive round 1 (h: funl_h5 | funl_h30, score 2.08)",
+    "result": "EXACT",
+    "pair_key": "Kunl_h12"
+   },
+   {
+    "point": "f8_h0",
+    "origin": "adaptive round 1 (f: f4_h0 | f16_h0, score 2.00)",
+    "result": "EXACT",
+    "pair_key": "K3972_h1"
+   },
+   {
+    "point": "f32_h0",
+    "origin": "adaptive round 1 (f: f16_h0 | f64_h0, score 2.00)",
+    "result": "EXACT",
+    "pair_key": "K15889_h1"
+   },
+   {
+    "point": "funl_h240",
+    "origin": "adaptive round 1 (h: funl_h120 | funl_h480, score 1.99)",
+    "result": "EXACT",
+    "pair_key": "Kunl_h240"
+   },
+   {
+    "point": "funl_h60",
+    "origin": "adaptive round 1 (h: funl_h30 | funl_h120, score 1.86)",
+    "result": "EXACT",
+    "pair_key": "Kunl_h60"
+   },
+   {
+    "point": "f97.4_h0",
+    "origin": "adaptive round 1 (f: f64_h0 | funl_h0, score 1.50)",
+    "result": "BOUNDS_ONLY",
+    "pair_key": "K48363_h1"
+   },
+   {
+    "point": "f6.01_h120",
+    "origin": "adaptive round 1 (f: f4_h120 | funl_h120, score 1.18)",
+    "result": "EXACT",
+    "pair_key": "K2984_h120"
+   },
+   {
+    "point": "f2.37_h30",
+    "origin": "adaptive round 2 (f: f1_h30 | f5.64_h30, score 2.54)",
+    "result": "EXACT",
+    "pair_key": "K1176_h30"
+   },
+   {
+    "point": "f13.4_h30",
+    "origin": "adaptive round 2 (f: f5.64_h30 | funl_h30, score 2.50)",
+    "result": "EXACT",
+    "pair_key": "K6653_h30"
+   },
+   {
+    "point": "funl_h339",
+    "origin": "adaptive round 2 (h: funl_h240 | funl_h480, score 1.48)",
+    "result": "not computed: pair budget reached"
+   },
+   {
+    "point": "funl_h170",
+    "origin": "adaptive round 2 (h: funl_h120 | funl_h240, score 1.45)",
+    "result": "not computed: pair budget reached"
+   },
+   {
+    "point": "funl_h85",
+    "origin": "adaptive round 2 (h: funl_h60 | funl_h120, score 1.38)",
+    "result": "not computed: pair budget reached"
+   },
+   {
+    "point": "funl_h42",
+    "origin": "adaptive round 2 (h: funl_h30 | funl_h60, score 1.27)",
+    "result": "not computed: pair budget reached"
+   },
+   {
+    "point": "f0.354_h0",
+    "origin": "adaptive round 2 (f: f0.25_h0 | f0.5_h0, score 1.19)",
+    "result": "not computed: pair budget reached"
+   },
+   {
+    "point": "funl_h19",
+    "origin": "adaptive round 2 (h: funl_h12 | funl_h30, score 1.19)",
+    "result": "not computed: pair budget reached"
+   },
+   {
+    "point": "f45.3_h0",
+    "origin": "adaptive round 2 (f: f32_h0 | f64_h0, score 1.18)",
+    "result": "not computed: pair budget reached"
+   },
+   {
+    "point": "f0.707_h0",
+    "origin": "adaptive round 2 (f: f0.5_h0 | f1_h0, score 1.16)",
+    "result": "not computed: pair budget reached"
+   },
+   {
+    "point": "f1.41_h0",
+    "origin": "adaptive round 2 (f: f1_h0 | f2_h0, score 1.13)",
+    "result": "not computed: pair budget reached"
+   },
+   {
+    "point": "f2.83_h0",
+    "origin": "adaptive round 2 (f: f2_h0 | f4_h0, score 1.11)",
+    "result": "not computed: pair budget reached"
+   },
+   {
+    "point": "f5.66_h0",
+    "origin": "adaptive round 2 (f: f4_h0 | f8_h0, score 1.06)",
+    "result": "not computed: pair budget reached"
+   },
+   {
+    "point": "f11.3_h0",
+    "origin": "adaptive round 2 (f: f8_h0 | f16_h0, score 1.02)",
+    "result": "not computed: pair budget reached"
+   },
+   {
+    "point": "f22.6_h0",
+    "origin": "adaptive round 2 (f: f16_h0 | f32_h0, score 1.00)",
+    "result": "not computed: pair budget reached"
+   }
+  ],
+  "rounds": [
+   {
+    "round": 1,
+    "proposals": [
+     {
+      "axis": "f",
+      "a": "f0.25_h0",
+      "b": "f1_h0",
+      "score": 2.1923398601691897,
+      "position_disagreement": 0.2187384620548451,
+      "proposal": "f0.5_h0",
+      "f": 0.5,
+      "h_min": 0,
+      "K": 248,
+      "pair_key": "K248_h1",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f1_h0",
+      "b": "f4_h0",
+      "score": 2.1426620467461666,
+      "position_disagreement": 0.23164977231788228,
+      "proposal": "f2_h0",
+      "f": 2.0,
+      "h_min": 0,
+      "K": 993,
+      "pair_key": "K993_h1",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f4_h0",
+      "b": "f16_h0",
+      "score": 2.0,
+      "position_disagreement": 0.24696936640597902,
+      "proposal": "f8_h0",
+      "f": 8.0,
+      "h_min": 0,
+      "K": 3972,
+      "pair_key": "K3972_h1",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f16_h0",
+      "b": "f64_h0",
+      "score": 1.9986827398236109,
+      "position_disagreement": 0.31606137907114645,
+      "proposal": "f32_h0",
+      "f": 32.0,
+      "h_min": 0,
+      "K": 15889,
+      "pair_key": "K15889_h1",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f64_h0",
+      "b": "funl_h0",
+      "score": 1.5025003405291832,
+      "position_disagreement": 0.15858451090300854,
+      "proposal": "f97.4_h0",
+      "f": 97.4,
+      "h_min": 0,
+      "K": 48363,
+      "pair_key": "K48363_h1",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f1_h30",
+      "b": "funl_h30",
+      "score": 4.9949008453423325,
+      "position_disagreement": 0.46824058223967596,
+      "proposal": "f5.64_h30",
+      "f": 5.64,
+      "h_min": 30,
+      "K": 2800,
+      "pair_key": "K2800_h30",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f4_h120",
+      "b": "funl_h120",
+      "score": 1.177171099251199,
+      "position_disagreement": 0.23001907606932276,
+      "proposal": "f6.01_h120",
+      "f": 6.01,
+      "h_min": 120,
+      "K": 2984,
+      "pair_key": "K2984_h120",
+      "reason": "transition"
+     },
+     {
+      "axis": "h",
+      "a": "f1_h0",
+      "b": "f1_h30",
+      "score": 0.008850917582265737,
+      "position_disagreement": 0.0009538034661385784,
+      "proposal": null,
+      "reason": "no new behaviour (score < 1)"
+     },
+     {
+      "axis": "h",
+      "a": "f4_h0",
+      "b": "f4_h120",
+      "score": 0.5969732823146376,
+      "position_disagreement": 0.11939465646292753,
+      "proposal": null,
+      "reason": "no new behaviour (score < 1)"
+     },
+     {
+      "axis": "h",
+      "a": "funl_h0",
+      "b": "funl_h5",
+      "score": 0.5849625007211563,
+      "position_disagreement": 0.06492576556014276,
+      "proposal": null,
+      "reason": "no new behaviour (score < 1)"
+     },
+     {
+      "axis": "h",
+      "a": "funl_h5",
+      "b": "funl_h30",
+      "score": 2.078002512001273,
+      "position_disagreement": 0.2656090916210743,
+      "proposal": "funl_h12",
+      "f": null,
+      "h_min": 12,
+      "K": null,
+      "pair_key": "Kunl_h12",
+      "reason": "transition"
+     },
+     {
+      "axis": "h",
+      "a": "funl_h30",
+      "b": "funl_h120",
+      "score": 1.8605969433345835,
+      "position_disagreement": 0.33888413385694627,
+      "proposal": "funl_h60",
+      "f": null,
+      "h_min": 60,
+      "K": null,
+      "pair_key": "Kunl_h60",
+      "reason": "transition"
+     },
+     {
+      "axis": "h",
+      "a": "funl_h120",
+      "b": "funl_h480",
+      "score": 1.9895076261823574,
+      "position_disagreement": 0.3677835397576612,
+      "proposal": "funl_h240",
+      "f": null,
+      "h_min": 240,
+      "K": null,
+      "pair_key": "Kunl_h240",
+      "reason": "transition"
+     }
+    ],
+    "accepted": [
+     "f5.64_h30",
+     "f0.5_h0",
+     "f2_h0",
+     "funl_h12",
+     "f8_h0",
+     "f32_h0",
+     "funl_h240",
+     "funl_h60",
+     "f97.4_h0",
+     "f6.01_h120"
+    ]
+   },
+   {
+    "round": 2,
+    "proposals": [
+     {
+      "axis": "f",
+      "a": "f0.25_h0",
+      "b": "f0.5_h0",
+      "score": 1.1896997589201201,
+      "position_disagreement": 0.14258802403249085,
+      "proposal": "f0.354_h0",
+      "f": 0.354,
+      "h_min": 0,
+      "K": 175,
+      "pair_key": "K175_h1",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f0.5_h0",
+      "b": "f1_h0",
+      "score": 1.160721647612306,
+      "position_disagreement": 0.10339117689837658,
+      "proposal": "f0.707_h0",
+      "f": 0.707,
+      "h_min": 0,
+      "K": 351,
+      "pair_key": "K351_h1",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f1_h0",
+      "b": "f2_h0",
+      "score": 1.1307871156118523,
+      "position_disagreement": 0.12455806173709708,
+      "proposal": "f1.41_h0",
+      "f": 1.41,
+      "h_min": 0,
+      "K": 700,
+      "pair_key": "K700_h1",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f2_h0",
+      "b": "f4_h0",
+      "score": 1.1060836000913958,
+      "position_disagreement": 0.13364157128632007,
+      "proposal": "f2.83_h0",
+      "f": 2.83,
+      "h_min": 0,
+      "K": 1405,
+      "pair_key": "K1405_h1",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f4_h0",
+      "b": "f8_h0",
+      "score": 1.0624760254667318,
+      "position_disagreement": 0.13557295337831035,
+      "proposal": "f5.66_h0",
+      "f": 5.66,
+      "h_min": 0,
+      "K": 2810,
+      "pair_key": "K2810_h1",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f8_h0",
+      "b": "f16_h0",
+      "score": 1.0152667566533107,
+      "position_disagreement": 0.1363785117309435,
+      "proposal": "f11.3_h0",
+      "f": 11.3,
+      "h_min": 0,
+      "K": 5611,
+      "pair_key": "K5611_h1",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f16_h0",
+      "b": "f32_h0",
+      "score": 1.0000908012110248,
+      "position_disagreement": 0.13843576231553273,
+      "proposal": "f22.6_h0",
+      "f": 22.6,
+      "h_min": 0,
+      "K": 11222,
+      "pair_key": "K11222_h1",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f32_h0",
+      "b": "f64_h0",
+      "score": 1.1777934414124123,
+      "position_disagreement": 0.23555868828248247,
+      "proposal": "f45.3_h0",
+      "f": 45.3,
+      "h_min": 0,
+      "K": 22493,
+      "pair_key": "K22493_h1",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f64_h0",
+      "b": "f97.4_h0",
+      "score": 0.7020734736347464,
+      "position_disagreement": 0.14041469472694929,
+      "proposal": null,
+      "reason": "no new behaviour (score < 1)"
+     },
+     {
+      "axis": "f",
+      "a": "f97.4_h0",
+      "b": "funl_h0",
+      "score": 0.874469117916141,
+      "position_disagreement": 0.08211101041631703,
+      "proposal": null,
+      "reason": "no new behaviour (score < 1)"
+     },
+     {
+      "axis": "f",
+      "a": "f1_h30",
+      "b": "f5.64_h30",
+      "score": 2.5355235679866515,
+      "position_disagreement": 0.292767316707504,
+      "proposal": "f2.37_h30",
+      "f": 2.37,
+      "h_min": 30,
+      "K": 1176,
+      "pair_key": "K1176_h30",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f5.64_h30",
+      "b": "funl_h30",
+      "score": 2.4978860438968793,
+      "position_disagreement": 0.35566380245919066,
+      "proposal": "f13.4_h30",
+      "f": 13.4,
+      "h_min": 30,
+      "K": 6653,
+      "pair_key": "K6653_h30",
+      "reason": "transition"
+     },
+     {
+      "axis": "f",
+      "a": "f4_h120",
+      "b": "f6.01_h120",
+      "score": 0.6560965103659696,
+      "position_disagreement": 0.13121930207319393,
+      "proposal": null,
+      "reason": "no new behaviour (score < 1)"
+     },
+     {
+      "axis": "f",
+      "a": "f6.01_h120",
+      "b": "funl_h120",
+      "score": 0.702625896463375,
+      "position_disagreement": 0.14052517929267502,
+      "proposal": null,
+      "reason": "no new behaviour (score < 1)"
+     },
+     {
+      "axis": "h",
+      "a": "f1_h0",
+      "b": "f1_h30",
+      "score": 0.008850917582265737,
+      "position_disagreement": 0.0009538034661385784,
+      "proposal": null,
+      "reason": "no new behaviour (score < 1)"
+     },
+     {
+      "axis": "h",
+      "a": "f4_h0",
+      "b": "f4_h120",
+      "score": 0.5969732823146376,
+      "position_disagreement": 0.11939465646292753,
+      "proposal": null,
+      "reason": "no new behaviour (score < 1)"
+     },
+     {
+      "axis": "h",
+      "a": "funl_h0",
+      "b": "funl_h5",
+      "score": 0.5849625007211563,
+      "position_disagreement": 0.06492576556014276,
+      "proposal": null,
+      "reason": "no new behaviour (score < 1)"
+     },
+     {
+      "axis": "h",
+      "a": "funl_h5",
+      "b": "funl_h12",
+      "score": 0.9175378398080271,
+      "position_disagreement": 0.14994433815549513,
+      "proposal": null,
+      "reason": "no new behaviour (score < 1)"
+     },
+     {
+      "axis": "h",
+      "a": "funl_h12",
+      "b": "funl_h30",
+      "score": 1.1874713299544635,
+      "position_disagreement": 0.2374942659908927,
+      "proposal": "funl_h19",
+      "f": null,
+      "h_min": 19,
+      "K": null,
+      "pair_key": "Kunl_h19",
+      "reason": "transition"
+     },
+     {
+      "axis": "h",
+      "a": "funl_h30",
+      "b": "funl_h60",
+      "score": 1.2701249734277624,
+      "position_disagreement": 0.2540249946855525,
+      "proposal": "funl_h42",
+      "f": null,
+      "h_min": 42,
+      "K": null,
+      "pair_key": "Kunl_h42",
+      "reason": "transition"
+     },
+     {
+      "axis": "h",
+      "a": "funl_h60",
+      "b": "funl_h120",
+      "score": 1.3774977903086854,
+      "position_disagreement": 0.2754995580617371,
+      "proposal": "funl_h85",
+      "f": null,
+      "h_min": 85,
+      "K": null,
+      "pair_key": "Kunl_h85",
+      "reason": "transition"
+     },
+     {
+      "axis": "h",
+      "a": "funl_h120",
+      "b": "funl_h240",
+      "score": 1.4534943890623078,
+      "position_disagreement": 0.29069887781246156,
+      "proposal": "funl_h170",
+      "f": null,
+      "h_min": 170,
+      "K": null,
+      "pair_key": "Kunl_h170",
+      "reason": "transition"
+     },
+     {
+      "axis": "h",
+      "a": "funl_h240",
+      "b": "funl_h480",
+      "score": 1.4785981606417613,
+      "position_disagreement": 0.2957196321283523,
+      "proposal": "funl_h339",
+      "f": null,
+      "h_min": 339,
+      "K": null,
+      "pair_key": "Kunl_h339",
+      "reason": "transition"
+     }
+    ],
+    "accepted": [
+     "f2.37_h30",
+     "f13.4_h30",
+     "funl_h339",
+     "funl_h170",
+     "funl_h85",
+     "funl_h42",
+     "f0.354_h0",
+     "funl_h19",
+     "f45.3_h0",
+     "f0.707_h0",
+     "f1.41_h0",
+     "f2.83_h0",
+     "f5.66_h0",
+     "f11.3_h0",
+     "f22.6_h0"
+    ]
+   }
+  ],
+  "seconds": 6081.599789200001
+ },
+ "full_manifest": {
+  "period": {
+   "period": "full",
+   "role": "full_diagnostic",
+   "period_start": "2025-03-22T10:48:00Z",
+   "period_end": "2026-11-03T00:00:00Z",
+   "label_end_time": "2026-11-03T00:00:00Z",
+   "days_D": 590.55,
+   "minutes": 850392,
+   "terminal_minute_index": 850391,
+   "executable_minutes": 835514,
+   "data_version": "market-2_parser2.0_cls2.1",
+   "data_hash": "615f4b7bd27e989d",
+   "code_hash": "6a7e67a71486a96b",
+   "not_oos": "hindsight diagnostic / calibration; not an out-of-sample evaluation of any model"
+  },
+  "registry_frozen_at": "2026-11-04T14:17:23Z",
+  "points": [
+   "f0_h0",
+   "f0.25_h0",
+   "f0.5_h0",
+   "f1_h0",
+   "f1_h30",
+   "f2_h0",
+   "f2.37_h30",
+   "f4_h0",
+   "f4_h120",
+   "f5.64_h30",
+   "f6.01_h120",
+   "f8_h0",
+   "f13.4_h30",
+   "f16_h0",
+   "f32_h0",
+   "f64_h0",
+   "f97.4_h0",
+   "funl_h0",
+   "funl_h5",
+   "funl_h12",
+   "funl_h30",
+   "funl_h60",
+   "funl_h120",
+   "funl_h240",
+   "funl_h480"
+  ]
+ },
+ "equivalent_paths": {
+  "calibration": [
+   [
+    "f64_h0 (\u015bcie\u017cka dolnej granicy BOUNDS_ONLY)",
+    "funl_h12"
+   ]
+  ],
+  "full": [
+   [
+    "f64_h0 (\u015bcie\u017cka dolnej granicy BOUNDS_ONLY)",
+    "funl_h12"
+   ]
+  ]
+ },
+ "git_commit": "d5fc83d+uncommitted-src",
+ "deps": {
+  "python": "3.14.4",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "numpy": "2.5.4",
+  "polars": "2.1.0",
+  "numba": "0.68.1",
+  "lightgbm": "4.7.0",
+  "pandas": "3.1.0",
+  "pyarrow": "26.0.1",
+  "scipy": "1.18.1",
+  "matplotlib": "3.11.2"
+ }
+}

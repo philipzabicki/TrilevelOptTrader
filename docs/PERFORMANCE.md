@@ -174,3 +174,63 @@ Uwaga o pomiarach: podczas przebiegów populacji na maszynie działało kilkana�
 użytkownika (~7–8 rdzeni łącznie, zmierzone); czasy zadań populacji są więc zawyżone względem bezczynnej maszyny.
 
 Odtworzenie: `scripts/run_oracle_v1.ps1` (testy kontrolne → `oracle-reference` → `oracle-population`).
+
+## 11. Rodzina Oracle (f, h_min, epsilon) (2026-11-04)
+
+Nowa ścieżka: `oracle_budget.py` (warstwowy dokładny DP po liczbie otwarć K, h_min w czasie rzeczywistym, zapytania
+Q), orkiestracja `oracle_family.py`, raport `oracle_family_report.py`. Pandas nie wchodzi do żadnego z modułów.
+Sprzęt jak w §1 (i7-13650HX, 20 wątków logicznych, 64 GB RAM); Python 3.14.4, Numba 0.68.1, NumPy 2.5.4, Polars 2.1.0.
+
+| Element | Backend i powód | Pomiar |
+| --- | --- | --- |
+| Tryb `unlimited` (bez K) | istniejący solver V1 (`oracle_solver._forward`, Numba, Li Chao) ze stanem początkowym | 0,3–0,9 s na punkt (pełny zakres, 850 392 min) |
+| Warstwy K | Numba nopython, `parallel=True`: wavefront — warstwa i liczy blok czasu b (8192 min) w kroku i+b (`prange` po warstwach aktywnych w kroku); bloki tej samej warstwy sekwencyjnie (Li Chao zależy od poprzednich minut) | pełny zakres, 8 wątków: forward ≈ 0,038–0,045 s/warstwę, cały punkt (forward + rekonstrukcja) ≈ 0,08–0,10 s/warstwę; f32 (K = 18 897): 1554 s |
+| Rekonstrukcja ścieżki | checkpointy co ~√K warstw (RAM do `checkpoint_ram_mb`, nadmiar zrzucany do `.npy`), ponowne liczenie jednego segmentu na raz | f32: 137 checkpointów, 0 zrzuconych, bufor segmentu 3,9 GB; szczyt RAM procesu 8,3 GB |
+| Zapytania Q | stan po akcji → kontynuacja przez ten sam solver (warstwy K − użyte) | patrz tabela niżej |
+| Kontrola | pełny przegląd (`oracle_exhaustive.enumerate_paths`), czysty Python, fixture'y ≤ 10 punktów | 15 testów `tests/test_oracle_family.py`, ~100 s |
+
+Wynik nie zależy od liczby wątków, rozmiaru segmentu ani zrzutu checkpointów (test
+`test_threads_segments_spill_identical`; kontrola na pełnym zakresie niżej — bitowo identyczne trades i objective).
+
+Skalowanie wątków (pełny zakres, K = 96, h_min = 0, po JIT, mediana z 3 powtórzeń, maszyna ~bezczynna po przebiegach;
+skrypt jak `scratchpad/bench3.py`: `solve_family(g, 96, 1, threads=P)`):
+
+| P | cały punkt [s] (min–max) | forward [s] | przyspieszenie całości |
+| --- | --- | --- | --- |
+| 1 | 26,00 (25,92–26,09) | 12,80 | 1,0× |
+| 4 | 10,37 (10,26–11,35) | 4,52 | 2,5× |
+| 8 | 9,12 (8,85–9,16) | 3,75 | 2,9× |
+| 12 | 7,79 (7,52–7,91) | 3,25 | 3,3× |
+| 14 | 7,76 (7,76–7,79) | 3,12 | 3,4× |
+
+Przy małym K wavefront ma mało warstw jednocześnie aktywnych (rozbieg/wybieg), dlatego skalowanie się spłaszcza;
+przy dużym K (tysiące warstw) aktywnych zadań jest do ~104 (liczba bloków). Kalibracja i pełny zakres liczyły się
+na 8 wątkach, audyt f1_h30 na 14 (pozostałe audyty na 8); domyślnie zalecane `--threads 14` (RAM: szczyt 8,3 GB
+dla f32).
+
+Mikrobenchmark Q (pełny zakres, 8 wątków, przed audytem; czas jednej legalnej akcji):
+
+| konfiguracja | K | rozwiązanie referencyjne | Q przy 10% okresu | Q przy 90% okresu |
+| --- | --- | --- | --- | --- |
+| funl_h0 / h120 / h480 | — | 0,3–0,9 s | 0,3 s | 0,04–0,06 s |
+| f0.25_h0 | 147 | 16,6 s | 14,3 s | 0,5 s |
+| f1_h30 | 590 | 63,4 s | 50 s | 1,5 s |
+
+Na tej podstawie audyt Q/ε obejmuje tylko konfiguracje unlimited i o małym K (budżet w `configs/oracle_family.json`
+`audit.budget_note`); dla K ≥ 2000 jedno zapytanie kosztuje minuty.
+
+Ocenione i odrzucone / niezastosowane:
+
+- Naiwne DP stanów (t, k, pozycja, wejście): O(N²·K) — wykluczone konstrukcyjnie; warstwy + Li Chao dają O(K·N log N).
+- Pełne tablice wszystkich warstw w RAM (K × N × kilka float64): dla f32 > 500 GB — zastąpione checkpointami.
+- GPU: każdy blok warstwy jest sekwencyjną strukturą Li Chao (zależność od poprzednich minut), a równoległość
+  wavefront ma ≤ liczba bloków (~104) zadań na krok — za mało jednorodnej pracy na GPU; nie mierzone (uzasadnienie
+  z budowy algorytmu).
+- Punkty z K > `max_layers_per_point` (20 000) i K < N_unl nie są liczone dokładnie (status `BOUNDS_ONLY`, granice
+  z wykonalnych ścieżek, po replayu). Koszt f64 na pełnym zakresie oszacowany na ~1 h na punkt.
+
+Uwagi o pomiarach: kalibracja (13:35–15:17) liczyła się przy CPU ~100% zajętym przez inne procesy użytkownika
+(nie zatrzymywane) — jej czasy są zawyżone (f16: 2741 s vs 774 s dla większego K na pełnym zakresie później).
+Pełny zakres i audyt liczyły się przy częściowym obciążeniu (pomiar LoadPercentage 16–65% łącznie z tym przebiegiem).
+
+Odtworzenie: `scripts/run_oracle_family.ps1` (testy → `oracle-family --stage calibrate|full|audit|report`).

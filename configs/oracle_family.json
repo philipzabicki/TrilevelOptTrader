@@ -1,0 +1,141 @@
+{
+ "name": "oracle_family_f_hmin_epsilon",
+ "version": "1.0",
+ "frozen_at": "2026-11-04",
+ "frozen_before_calibration_results": true,
+ "instruction": "TRILEVELOPTTRADER_INSTRUKCJA_RODZINA_ORACLE_F_HMIN_EPSILON_20261104.md (replaces the execution scope of the Oracle V1 Pareto instruction; no Students, features, BASE, Pareto or final model test)",
+ "doc": "docs/oracle_family_contract.md",
+ "contract": "configs/oracle_v1.json (execution, costs, funding, terminal close; unchanged)",
+ "meaning": "Oracle = offline Mastermind knowing the whole future of the analysed period; not the Hyperliquid price oracle",
+ "equity0_usdc": 10000.0,
+ "periods": {
+  "calibration": {
+   "start": "2025-03-22T10:48:00Z",
+   "end": "2026-08-01T00:00:00Z",
+   "role": "calibration",
+   "note": "development part before the historical final-test start 2026-08-01 of configs/oracle_population.json; used for the adaptive grid only"
+  },
+  "full": {
+   "start": "2025-03-22T10:48:00Z",
+   "end": "2026-11-03T00:00:00Z",
+   "role": "full_diagnostic",
+   "note": "hindsight diagnostic of the frozen registry after the calibration; never used to change the grid; the historical test period 2026-08-01.. was already used earlier (Oracle V1 population test) and was shown descriptively in stages 3-4"
+  }
+ },
+ "axes": {
+  "f": {
+   "unit": "maximum average number of openings per calendar day of the period",
+   "K": "floor(f * D), D = (period_end - period_start) / 86400 s, gaps do not shorten D",
+   "opening_counting": "a new opening uses one slot; a reversal = close + one new opening (one slot, two fees); a close uses none",
+   "unlimited": "separate mode 'unlimited' (no budget), never a large number",
+   "f0": "f = 0 is the FLAT control (computed, not counted in the pair budget)"
+  },
+  "h_min": {
+   "unit": "minutes of real time: exit fill time - entry fill time >= h_min (contiguous minute grid, terminal close at the end of minute L)",
+   "note": "under the execution contract the earliest exit is the next open, so h_min = 0 and h_min = 1 are the same constraint (alias, computed once)"
+  },
+  "epsilon": {
+   "unit": "PILOT CONVENTION (not a user decision): relative loss of final equity vs E_star of the same (K, h_min) pair",
+   "rule": "E_terminal >= (1 - epsilon) * E_star  <=>  L_terminal >= L_star + log1p(-epsilon), L = log(E / E0)",
+   "range": "0 <= epsilon < 1",
+   "global": "E_min fixed for the whole path; never renewed per decision",
+   "arithmetic_tolerance": "replay vs solver: relative 1e-9 (separate from epsilon; epsilon = 0 admits exact ties only)"
+  }
+ },
+ "pilot_grid": {
+  "status": "provisional pilot plan of the instruction, not values chosen by the user",
+  "f": [
+   0.25,
+   1,
+   4,
+   16,
+   64,
+   "unlimited"
+  ],
+  "h_min": [
+   0,
+   5,
+   30,
+   120,
+   480
+  ],
+  "epsilon": [
+   0,
+   0.001,
+   0.01,
+   0.05
+  ],
+  "skeleton": {
+   "f_axis_at_h_min": 0,
+   "h_axis_at_f": "unlimited",
+   "interaction_pairs": [
+    [
+     1,
+     30
+    ],
+    [
+     4,
+     120
+    ]
+   ]
+  },
+  "order": "skeleton first; shared points computed once (dedup by (K, h_eff))"
+ },
+ "budget": {
+  "max_unique_pairs_calibration": 24,
+  "max_layers_per_point": 20000,
+  "max_layers_note": "exact budget DP costs O(K * N log N): measured 0.11 s forward + ~0.16 s reconstruction per layer on the full range with 8 threads (machine shared with ~8 cores of other user processes); a point needing more layers (K > max and K < unlimited trades) is reported as BOUNDS_ONLY: a replayed feasible lower bound and the unlimited optimum as upper bound, never as exact",
+  "threads": 8,
+  "segment_mb": 4500,
+  "checkpoint_ram_mb": 3000,
+  "max_adaptive_rounds": 4
+ },
+ "adaptation": {
+  "characteristics": [
+   "log_optimum",
+   "n_trades",
+   "trades_per_day",
+   "util_N_over_K",
+   "hold_median_min",
+   "near_hmin_share",
+   "exposure_frac",
+   "unused_budget"
+  ],
+  "near_hmin": "hold - h_eff <= max(1, round(0.1 * h_eff)) minutes",
+  "lines": "neighbours along f at fixed h_min, and along h_min at fixed f (only lines with >= 2 computed points)",
+  "difference_score": "max(|log2(N_a/N_b)|, |log2(hold_median_a/hold_median_b)|, |exposure_a - exposure_b| / 0.10, position_disagreement / 0.20, |log_opt_a - log_opt_b| / max(1, 0.25 * max(|log_opt_a|, |log_opt_b|)))",
+  "new_behaviour_if_score_at_least": 1.0,
+  "midpoint_f": "geometric mean of the two f; an 'unlimited' end is replaced by its actual frequency N_unl / D; no midpoint when K already reaches N_unl (certified saturation)",
+  "midpoint_h": "geometric mean of the effective holds (h_min 0 -> 1), rounded to whole minutes; skipped when equal to an end",
+  "dedup": "a proposal whose (K, h_eff) equals a computed pair is recorded as a parametric duplicate and not recomputed",
+  "priority": "score descending, then the lower f, then the lower h_min (coverage of slow / less profitable Oracles is kept: every line interval is scored, not only the most profitable)",
+  "stop": "pair budget reached, or no interval with score >= 1, or max_adaptive_rounds; the reason and every proposal are saved"
+ },
+ "audit": {
+  "status": "solver control only (not a training sample design)",
+  "configs_full": [
+   "funl_h0",
+   "funl_h120",
+   "funl_h480",
+   "f0.25_h0",
+   "f1_h30"
+  ],
+  "state_fractions": [
+   0.1,
+   0.3,
+   0.5,
+   0.7,
+   0.9,
+   0.97
+  ],
+  "off_reference_shift_minutes": 600,
+  "witness_epsilons": [
+   0,
+   0.001,
+   0.01,
+   0.05
+  ],
+  "witness_rule": "W1: among audited reference states, the admissible single deviation (action != the optimal path's action, Q >= E_min) with the smallest Q; ties: earliest decision, then action order. W2: on the W1 path, at audited later decisions, the admissible second deviation with the smallest Q against the SAME E_min. Deterministic; not a new family axis",
+  "budget_note": "Q microbenchmark (full range, 8 threads, idle machine): unlimited configs 0.04-1.7 s per state; K-budget configs cost about one reference solve per legal action (f0.25_h0 K=147: 14 s/action at 10% of the period, 0.5 s at 90%; f1_h30 K=590: 50 s/action at 10%, 1.5 s at 90%). Audit budget: the 5 configs x 6 reference + 6 off-reference states + W1/W2 searches, estimated about 1 h; no larger-K configs are audited (their Q queries cost minutes per state)."
+ }
+}
