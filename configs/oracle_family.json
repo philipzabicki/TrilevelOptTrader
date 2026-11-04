@@ -35,6 +35,8 @@
    "note": "under the execution contract the earliest exit is the next open, so h_min = 0 and h_min = 1 are the same constraint (alias, computed once)"
   },
   "epsilon": {
+   "epsilon_semantics": "terminal_equity_fraction_v1",
+   "status": "HISTORICAL (v1, results of commit 473d0e6); the current epsilon is relative_log_growth_v2 in configs/oracle_epsilon_v2.json",
    "unit": "PILOT CONVENTION (not a user decision): relative loss of final equity vs E_star of the same (K, h_min) pair",
    "rule": "E_terminal >= (1 - epsilon) * E_star  <=>  L_terminal >= L_star + log1p(-epsilon), L = log(E / E0)",
    "range": "0 <= epsilon < 1",
@@ -129,6 +131,7 @@
    0.97
   ],
   "off_reference_shift_minutes": 600,
+  "epsilon_semantics": "terminal_equity_fraction_v1",
   "witness_epsilons": [
    0,
    0.001,

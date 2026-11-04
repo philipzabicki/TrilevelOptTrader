@@ -234,3 +234,12 @@ Uwagi o pomiarach: kalibracja (13:35–15:17) liczyła się przy CPU ~100% zaję
 Pełny zakres i audyt liczyły się przy częściowym obciążeniu (pomiar LoadPercentage 16–65% łącznie z tym przebiegiem).
 
 Odtworzenie: `scripts/run_oracle_family.ps1` (testy → `oracle-family --stage calibrate|full|audit|report`).
+
+### 11.x Korekta epsilon v2 (2026-11-04)
+
+`python -m hlhist oracle-epsilon --stage run --threads 14` (configs/oracle_epsilon_v2.json): bez ponownego
+rozwiązywania rodziny — 153 wiersze Q i 24 punkty odczytane z pełnego runu (klucz `615f4b7bd27e989d_6a7e67a71486a96b`),
+nowe zapytania Q tylko dla świadków W1/W2 (stan W1 i późniejsze stany audytu na ścieżce W1, memo między ε).
+Pomiar: 289 s ściany łącznie z wczytaniem danych (funl_h0 33 s, funl_h120 8 s, funl_h480 3 s, f0.25_h0 79 s,
+f1_h30 163 s), szczyt RAM 3,2 GB, wyniki 0,08 MB. Backend: ten sam Numba wavefront co audyt rodziny; zmiana nie
+dotyczy ścieżki obliczeniowej solvera (moduł poza hashem kodu), więc bez benchmarku przed/po.

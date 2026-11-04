@@ -4,7 +4,10 @@ Config: [`configs/oracle_family.json`](../configs/oracle_family.json). Kod: `src
 (solver z budżetem, wartości akcji), `oracle_family.py` (kalibracja, pełna diagnostyka, audyt),
 `oracle_family_report.py`; testy `tests/test_oracle_family.py`. Raport:
 [`reports/oracle_family_characterization.md`](../reports/oracle_family_characterization.md). Skrypt:
-`scripts/run_oracle_family.ps1`.
+`scripts/run_oracle_family.ps1`. Korekta epsilon (bieżąca jednostka, 2026-11-04):
+[`configs/oracle_epsilon_v2.json`](../configs/oracle_epsilon_v2.json), `src/trilevel_v1/oracle_epsilon.py`,
+`tests/test_oracle_epsilon.py`, `scripts/run_oracle_epsilon_v2.ps1`, raport
+[`reports/oracle_epsilon_log_growth_correction.md`](../reports/oracle_epsilon_log_growth_correction.md).
 
 Zakres: wyłącznie solver i charakterystyka rodziny Oracle'ów. **Bez** Studentów, modeli ML, probe'ów, cech,
 feature-fit, BASE, ESN, RL, strojenia progów wykonania i testów końcowych modeli. Ta instrukcja zastępuje zakres
@@ -44,7 +47,7 @@ użytkownika — tu nie zmieniana); **[P]** konwencja pilota tej instrukcji (do 
 | --- | --- |
 | f | maksymalny budżet otwarć: `K = floor(f · D)`, `D = (period_end − period_start) / 86400 s` (czas kalendarzowy, luki nie skracają D); liczy się nowe otwarcie: odwrócenie = jedno nowe otwarcie (dwie prowizje), samo zamknięcie nie zużywa slotu; budżet maksymalny (bez wymuszania, codziennej aktywności, resetu o północy); `f = 0` = kontrola FLAT; brak limitu = osobny tryb `unlimited` |
 | h_min | `exit_execution_time − entry_execution_time ≥ h_min` minut rzeczywistego czasu (siatka minut jest ciągła, luki to wiersze), także dla odwrócenia i zamknięcia terminalnego (czas L+1); otwarcie, którego nie da się legalnie zamknąć do końca okresu, jest niedopuszczalne (`j + h_min ≤ L + 1`), hold na końcu nie jest skracany |
-| epsilon | dopuszczalne pogorszenie końcowego wyniku względem optimum E* tej samej pary (K, h_min) — jednostka w §5 **[P]** |
+| epsilon | dopuszczalna utrata części optymalnego **logarytmicznego wzrostu** G* tej samej pary (K, h_min): `G_min = (1−ε)·G*` — §5 (`relative_log_growth_v2`); stara jednostka v1 (część końcowego kapitału) — §5h, historyczna |
 
 - Przy kontrakcie wykonania najwcześniejsze wyjście to następny open, więc `h_min = 0` i `h_min = 1` są tym
   samym ograniczeniem (alias, liczone raz; raport podaje `h_eff = max(1, h_min)`) **[N, wynika z §2]**.
@@ -95,7 +98,34 @@ pozostają jako proste w drzewie Li Chao warstwy (zapytanie = dokładne maksimum
 - Nie jest to „unlimited minus najmniej zyskowne transakcje” ani przesuwanie wyjść po fakcie: K i h_min działają
   w optymalizacji (test: optimum K=1 nie jest transakcją ścieżki unlimited).
 
-## 5. Epsilon — konwencja pilota **[P]**
+## 5. Epsilon — względna utrata logarytmicznego wzrostu (`relative_log_growth_v2`, bieżąca) **[U]**
+
+Instrukcja `TRILEVELOPTTRADER_KOREKTA_EPSILON_LOG_GROWTH_PO_ZAKONCZENIU_20261104.md`; config
+`configs/oracle_epsilon_v2.json`; kod `oracle_epsilon.py` (poza hashem kodu rodziny — nie zmienia wyników punktów).
+
+- `G = log(E_terminal) − log(E_initial)`, E_initial = kapitał na początku całego okresu (także dla zapytań ze
+  środka okresu); `G* = max G` po legalnych ścieżkach tej samej pary (f, h_min), okresu, danych, kosztów i E_initial.
+- `0 ≤ ε ≤ 1`, `G_min = (1 − ε)·G*`, ścieżka dopuszczalna ⇔ legalna i `G_terminal ≥ G_min`. ε = 0: tylko optima
+  (z remisami); ε = 1: punkt kontrolny `G ≥ 0` (nie dowolnie stratna ścieżka). Pilot: 0, 0.01, 0.05, 0.10, 0.25
+  (+1 kontrolnie), konfigurowalne; nie jest to wybór docelowych parametrów pod Studenta.
+- ε to nie procent USDC, stopa zwrotu, punkt procentowy ani tolerancja pojedynczej transakcji. Odpowiadająca
+  utrata kapitału względem E* to `1 − exp(−ε·G*)` — zależna od pary i okresu (brak jednej konwersji z v1);
+  raport nie przedstawia jej jako straty względem E_initial.
+- Przypadki brzegowe: G* = 0 (w tolerancji) → próg 0 dla każdego ε, oznaczona degeneracja, bez dzielenia;
+  G* < 0 mimo dopuszczalnego FLAT → błąd referencji (nie abs, nie odwracanie nierówności); niedodatni kapitał
+  nie ma skończonego G i nie jest świadkiem. `growth_regret_fraction = (G* − G)/G*` tylko dla G* > 0.
+- Porównania w logarytmach (bez `exp(G*)`); tolerancja arytmetyczna 1e-9 w jednostkach log, oddzielna od ε
+  (maski z dokładnych wartości solvera, tolerancja dla replayu).
+- `BOUNDS_ONLY` (L* ≤ G* ≤ U*): próg jest przedziałem `[c·L*, c·U*]`, c = 1−ε. Kompletna legalna ścieżka:
+  ACCEPTED ⇔ G ≥ c·U*, REJECTED ⇔ G < c·L*, inaczej UNRESOLVED. Akcja z Q ∈ [L_Q, U_Q]: ACCEPTED ⇔ L_Q ≥ c·U*
+  i istnieje świadek za L_Q; REJECTED ⇔ U_Q < c·L*. Legalność przechowywana osobno; UNRESOLVED nigdy nie jest
+  false/zero/brakiem alternatywy. Ani L*, ani środek przedziału, ani wynik unlimited innej pary nie zastępuje G*.
+  ε względem najlepszej znalezionej ścieżki tylko jako `reference_kind=feasible_lower_bound`.
+- Wersjonowanie: pole `epsilon_semantics` (`terminal_equity_fraction_v1` | `relative_log_growth_v2`) w configach,
+  manifestach, eksportach i nazwach kolumn; historyczne ε = 0.05 nie jest nowym ε = 0.05; brak jednostki →
+  rozstrzygnąć z kontraktu runu albo oznaczyć niejednoznaczność. Stare artefakty bez zmian w miejscu.
+
+## 5h. Epsilon v1 — konwencja pilota (HISTORYCZNA, `terminal_equity_fraction_v1`, commit `473d0e6`)
 
 - Dla pary (K, h_min) optimum E* > 0. Epsilon to względna utrata **końcowego kapitału** wobec E*:
   `0 ≤ ε < 1`, `E_terminal ≥ (1 − ε)·E*` ⇔ `L_terminal ≥ L* + log1p(−ε)`, `L = log(E/E0)`.
@@ -127,9 +157,11 @@ q, koszty i cały kontrakt (`oracle_budget.action_values`).
 
 ## 7. Tolerancja globalna a lokalna
 
-- Dla ścieżki obowiązuje stałe `E_min = (1−ε)·E*`. Przy ustalonym prefiksie i jego stanie s akcja jest globalnie
-  dopuszczalna ⇔ istnieje legalna kontynuacja z wynikiem ≥ E_min ⇔ (dokładne Q) `Q_T(s,a) ≥ E_min`
-  (`oracle_budget.global_admissible`). ε nie jest odnawiany przy każdej decyzji.
+- Dla ścieżki obowiązuje stały próg `G_min = (1−ε)·G*` (v2; w historycznym v1 `E_min = (1−ε)·E*`). Przy
+  ustalonym prefiksie i jego stanie s akcja jest globalnie dopuszczalna ⇔ istnieje legalna kontynuacja z wynikiem
+  ≥ progu ⇔ (dokładne Q) `Q_log_T(s,a) = log(Q_T) − log(E_initial) ≥ G_min` (`oracle_epsilon.admissible`; v1:
+  `oracle_budget.global_admissible`). ε nie jest odnawiany przy każdej decyzji ani po odstępstwie; po przejściu
+  do nowego stanu Q liczone z jego cash, q, czasem wejścia i budżetem, wobec tego samego G_min.
 - Po zmianie prefiksu ocena jest liczona od nowa z jego stanu; masek różnych prefiksów się nie łączy.
 - Każdy świadek near-optimal przechodzi pełny replay; sprawdzane: warunek ε, N ≤ K, h_min.
 - Solver jest dokładny (Q = rzeczywiście znaleziona kontynuacja), więc zbiór dopuszczalnych akcji w audycie jest
@@ -164,5 +196,7 @@ To charakterystyka Oracle'ów, nie optymalizacja (f, h_min, ε) pod użytecznoś
   porównanie z replayem), `trades_*.parquet`, `ledger_*.parquet`, `registry.json`, `full_manifest.json`,
   `audit_*.json`, `audit_action_values.parquet`, `audit_summary.json` — poza gitem.
 - Wznowienie: ta sama komenda czyta gotowe punkty/audyty; klucz = dane + kod (+ okres, K, h_eff w nazwie;
-  jednostka ε w configu). Checkpointy warstw są stanem technicznym jednego obliczenia (usuwane po nim).
+  jednostka ε w configu). Korekta v2 zapisuje wyłącznie do podkatalogu
+  `epsilon_relative_log_growth_v2/` tego samego klucza (`audit_action_values_v2.parquet`, `thresholds_v2.parquet`,
+  `candidate_paths_v2.parquet`, `epsilon_v2_summary.json`); pliki v1 nie są nadpisywane. Checkpointy warstw są stanem technicznym jednego obliczenia (usuwane po nim).
 - `reports/oracle_family_characterization.md`, `reports/tables/oracle_family/`, `reports/figures/oracle_family/`.

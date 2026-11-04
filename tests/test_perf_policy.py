@@ -34,6 +34,7 @@ ROW_ITER_ALLOWED = {
     "hlhist/ohlcv_profile_report.py": 6,  # markdown rows of small tables
     "hlhist/readiness_report.py": 1,      # markdown rows of a small table
     "trilevel_v1/oracle_family_report.py": 4,  # markdown rows of small audit tables (2026-11-04)
+    "trilevel_v1/oracle_epsilon_report.py": 5,  # markdown rows of the small epsilon v2 tables (2026-11-04)
 }
 
 

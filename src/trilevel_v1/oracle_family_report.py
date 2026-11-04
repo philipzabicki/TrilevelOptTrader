@@ -76,6 +76,12 @@ def main_table(rows, title_period) -> str:
     return hdr + "\n".join(out) + "\n"
 
 
+EPS_V1_NOTE = ("> **Historyczna jednostka epsilon** (`terminal_equity_fraction_v1`: E ≥ (1−ε)·E*). Bieżąca definicja "
+               "`relative_log_growth_v2` (G_min = (1−ε)·G*) i przeliczone maski/świadkowie: "
+               "[oracle_epsilon_log_growth_correction.md](oracle_epsilon_log_growth_correction.md). Wartości ε w tej "
+               "sekcji nie są wartościami ε v2.\n")
+
+
 def write_report(cfg: dict, m=None) -> Path:
     import matplotlib
     matplotlib.use("Agg")
@@ -332,6 +338,7 @@ def _text(cfg, reg, cal, full, fman, eq, dis, base_rows, base_name, audit, asum,
       ". Aliasy parametryczne (ta sama para K, h_eff) są wymienione w nawiasach w tabelach. Identyczna referencja "
       "nie dowodzi identycznych Q ani zbiorów near-optimal.\n")
     a("## 5. Wartości akcji i epsilon (audyt próbkowany)\n")
+    a(EPS_V1_NOTE)
     if audit is not None:
         a(_audit_text(audit, asum))
     else:

@@ -83,6 +83,10 @@ def main(argv=None) -> int:
     p.add_argument("--stage", choices=["calibrate", "full", "audit", "report", "all"], default="all")
     p.add_argument("--threads", type=int, default=None, help="threads of the budget DP (default: config)")
 
+    p = sub.add_parser("oracle-epsilon", help="Oracle family epsilon correction (relative log growth v2)")
+    p.add_argument("--stage", choices=["run", "report", "all"], default="all")
+    p.add_argument("--threads", type=int, default=None, help="threads of the Q queries (default 14)")
+
     p = sub.add_parser("overlap", help="compare trade sources on overlapping hours")
     p.add_argument("--hours", type=int, default=24)
 
@@ -159,6 +163,9 @@ def main(argv=None) -> int:
     if a.cmd == "oracle-family":
         from trilevel_v1 import oracle_family
         return oracle_family.run(stage=a.stage, threads=a.threads)
+    if a.cmd == "oracle-epsilon":
+        from trilevel_v1 import oracle_epsilon
+        return oracle_epsilon.run(stage=a.stage, threads=a.threads)
     if a.cmd == "oracle-population":
         from trilevel_v1 import population
         return population.run(stage=a.stage, oracles=a.oracles, workers=a.workers, folds=a.folds)

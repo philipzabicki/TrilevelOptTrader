@@ -210,6 +210,8 @@ Runda 2: przyjęte ['f2.37_h30', 'f13.4_h30', 'funl_h339', 'funl_h170', 'funl_h8
 
 ## 5. Wartości akcji i epsilon (audyt próbkowany)
 
+> **Historyczna jednostka epsilon** (`terminal_equity_fraction_v1`: E ≥ (1−ε)·E*). Bieżąca definicja `relative_log_growth_v2` (G_min = (1−ε)·G*) i przeliczone maski/świadkowie: [oracle_epsilon_log_growth_correction.md](oracle_epsilon_log_growth_correction.md). Wartości ε w tej sekcji nie są wartościami ε v2.
+
 Audytowane wiersze (stan × akcja): 153, legalne 141; stany na referencji i poza nią (FLAT/LONG/SHORT, różne wejścia i pozostałe budżety). Każda legalna akcja została przeprowadzona pełnym replayem (prefiks + akcja + optymalna kontynuacja): maks. |replay/Q − 1| = 1.06e-13.
 
 Nielegalne akcje (maska + powód): min_hold ×12.

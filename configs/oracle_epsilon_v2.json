@@ -1,0 +1,35 @@
+{
+ "name": "oracle_family_epsilon_correction",
+ "version": "2.0",
+ "epsilon_semantics": "relative_log_growth_v2",
+ "frozen_at": "2026-11-04",
+ "frozen_before_results": true,
+ "instruction": "TRILEVELOPTTRADER_KOREKTA_EPSILON_LOG_GROWTH_PO_ZAKONCZENIU_20261104.md (changes only the meaning of epsilon and its masks / witnesses; f, h_min, costs, execution and the optimum unchanged)",
+ "doc": "docs/oracle_family_contract.md §5 (current), §5h (historical v1)",
+ "family_config": "configs/oracle_family.json (periods, equity0, audit states and the W1/W2 rule)",
+ "epsilon": {
+  "unit": "fraction of the optimal log growth G_star of the same (f, h_min) pair, same period / data / costs / E_initial, that may be lost",
+  "rule": "G = log(E_terminal) - log(E_initial); G_min = (1 - epsilon) * G_star; admissible <=> legal and G_terminal >= G_min; for an action: Q_log_T(s, a) >= G_min, Q_log = log(Q_terminal) - log(E_initial of the whole period)",
+  "range": "0 <= epsilon <= 1",
+  "pilot": [0, 0.01, 0.05, 0.1, 0.25],
+  "control": [1],
+  "grid": [0, 0.01, 0.05, 0.1, 0.25, 1],
+  "grid_status": "pilot values of the instruction, configurable; not a choice of target parameters for a Student",
+  "global": "G_star and G_min fixed once per path; never renewed per decision or after a deviation",
+  "edge_cases": "G_star = 0 (within the arithmetic tolerance): G_min = 0 for every epsilon, flagged as degenerate, no division; G_star < 0 is an error of the reference (FLAT is legal), never abs(); a non-positive terminal equity has no finite G and is never a witness",
+  "bounds_only": "L* <= G_star <= U*: G_min in [c L*, c U*], c = 1 - epsilon; a complete legal path is ACCEPTED iff G >= c U*, REJECTED iff G < c L*, otherwise UNRESOLVED; an action with Q in [L_Q, U_Q] is ACCEPTED iff L_Q >= c U* with a witness behind L_Q, REJECTED iff U_Q < c L*"
+ },
+ "arithmetic_tolerance_log": 1e-9,
+ "arithmetic_tolerance_note": "absolute in log units (= relative 1e-9 of equity, the replay-vs-solver tolerance of the family run); separate from epsilon; exact comparisons use the solver values, the tolerance is used for replayed values and reported",
+ "old_grid_terminal_equity_fraction_v1": [0, 0.001, 0.01, 0.05],
+ "source": {
+  "period": "full",
+  "results_key": "615f4b7bd27e989d_6a7e67a71486a96b",
+  "audit_configs": ["funl_h0", "funl_h120", "funl_h480", "f0.25_h0", "f1_h30"],
+  "source_semantics_evidence": "configs/oracle_family.json v1.0 (commit 473d0e6): axes.epsilon.rule 'E_terminal >= (1 - epsilon) * E_star'; audit.witness_epsilons [0, 0.001, 0.01, 0.05]; the audit files carry E_min = (1 - eps) * E_star",
+  "provenance_note": "full-range points and the re-run Q audit (off-reference states where position or entry differ) were written with family code hash 6a7e67a71486a96b = the current hash; the calibration directory key 83014e76cf223ba4 is the hash at the start of the calibration run (definition of the hashed file list changed during the run, solver logic unchanged; 7 points re-solved bit-identical, final_code_reverification.json). This correction reads only the full-range artefacts; no calibration cache is reused."
+ },
+ "witness_configs": ["funl_h0", "funl_h120", "funl_h480", "f0.25_h0", "f1_h30"],
+ "witness_rule": "as configs/oracle_family.json audit.witness_rule with G_min of this file: W1 = among the audited reference states, the admissible single deviation with the smallest Q (ties: earliest decision, action order); W2 = on the replayed W1 path, at the audited later decisions, the admissible second deviation with the smallest Q against the SAME G_min. Deterministic; not a new Oracle and not a family axis",
+ "local_rule": "renewed (wrong) rule used only for detection: Q_log(s, a) >= (1 - epsilon) * max_a' Q_log(s, a') at the state after the W1 deviation"
+}

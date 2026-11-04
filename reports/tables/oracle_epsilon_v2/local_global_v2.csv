@@ -1,0 +1,5 @@
+config,epsilon_semantics,epsilon,first_deviation,t,action,Q_log,G_min,local_best_Q_log,verdict
+f0.25_h0,relative_log_growth_v2,0.01,reverse@85038,425194,reverse,11.53394660471664,11.556433101514619,11.60314020146464,"locally within epsilon, globally inadmissible (detected)"
+f0.25_h0,relative_log_growth_v2,0.01,reverse@85038,595272,reverse,11.552923684347476,11.556433101514619,11.60314020146464,"locally within epsilon, globally inadmissible (detected)"
+f0.25_h0,relative_log_growth_v2,0.01,reverse@85038,765350,reverse,11.533206307241201,11.556433101514619,11.60314020146464,"locally within epsilon, globally inadmissible (detected)"
+f0.25_h0,relative_log_growth_v2,0.01,reverse@85038,824878,reverse,11.547129655418946,11.556433101514619,11.60314020146464,"locally within epsilon, globally inadmissible (detected)"
