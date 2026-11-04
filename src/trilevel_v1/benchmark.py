@@ -189,23 +189,9 @@ def run_scenario(name: str, bars: pd.DataFrame, funding: pd.DataFrame, ref: pd.D
         r = ref[m].reset_index(drop=True)
         pay = -q * r["ref_px"].values * f_rate[m]
         priced = ~np.isnan(pay)
-        for i in range(int(m.sum())):
-            flags = []
-            if r.price_source[i] == "trade_close_proxy":
-                flags.append("proxy_price")
-                if r.proxy_after_gap[i]:
-                    flags.append("proxy_after_gap")
-            if not priced[i]:
-                flags.append("unpriced")
-            else:
-                acct.collateral += pay[i]
-            row(f_ns[m][i], "funding", q, q, funding_rate=f_rate[m][i], funding_reference_price=r.ref_px[i],
-                funding_cashflow=pay[i] if priced[i] else np.nan, price_source=r.price_source[i],
-                valuation_price=r.proxy_px[i], valuation_age_s=r.proxy_age_s[i],   # last close before it
-                quality_flags=";".join(flags + ([f"ref_age_s={r.oracle_age_s[i]:.1f}"]
-                                                if r.price_source[i] == "oracle_snapshot"
-                                                else [f"ref_age_s={r.proxy_age_s[i]:.1f}"]
-                                                if priced[i] else [])))
+        rows.append(_funding_block(name, f_ns[m], f_rate[m], r, pay, priced, q, acct))
+        if len(pay):
+            acct.collateral = float(rows[-1]["cash_after"].iloc[-1])
         fund = pd.DataFrame({"settlement_ns": f_ns[m], "rate": f_rate[m], "cashflow": np.where(priced, pay, np.nan),
                              "price_source": r.price_source.values})
         # exit at the close of the exit bar
@@ -218,7 +204,14 @@ def run_scenario(name: str, bars: pd.DataFrame, funding: pd.DataFrame, ref: pd.D
             fee_rate=fr.rate, fee_amount=fees[1], realized_pnl_delta=realized, valuation_price=exit_px,
             valuation_age_s=0.0, quality_flags=f"fee:{fr.status}:{fr.version}")
     row(t[-1] + NS_MIN, "end", 0.0, 0.0, valuation_price=val[-1], price_source="last_trade_close")
-    ledger = pd.DataFrame(rows)[LEDGER_COLS]
+    frames, buf = [], []
+    for p in rows:                     # single-event dict rows + the columnar funding block
+        if isinstance(p, dict):
+            buf.append(p)
+        else:
+            frames += [pd.DataFrame(buf), p]
+            buf = []
+    ledger = pd.concat([f for f in frames + [pd.DataFrame(buf)] if len(f)], ignore_index=True)[LEDGER_COLS]
 
     # ---- minute path (valuation at each minute close)
     qty = np.zeros(len(t))
@@ -277,6 +270,44 @@ def run_scenario(name: str, bars: pd.DataFrame, funding: pd.DataFrame, ref: pd.D
                               "COMPLETE_UNDER_DECLARED_APPROXIMATION" if n_unpriced == 0 and not missing_rates
                               else "PARTIAL")
     return ledger, path, summ
+
+
+def _funding_block(name: str, ts_ns: np.ndarray, rate: np.ndarray, r: pd.DataFrame, pay: np.ndarray,
+                   priced: np.ndarray, q: float, acct: Account) -> pd.DataFrame:
+    """Ledger rows of all settlements in the position, built column-wise. Cash is the sequential running
+    sum (np.cumsum adds in order, like the former per-event loop; an unpriced event adds exactly 0.0)."""
+    n = len(ts_ns)
+    cash = np.cumsum(np.r_[acct.collateral, np.where(priced, pay, 0.0)])[1:]
+    entry = acct.pos().entry_px
+    unreal = q * (r["proxy_px"].values - entry) if q else np.zeros(n)
+    src = r["price_source"].values.astype(str)
+    is_proxy = src == "trade_close_proxy"
+    is_oracle = src == "oracle_snapshot"
+    after_gap = r["proxy_after_gap"].values.astype(bool)
+    age = np.where(is_oracle, r["oracle_age_s"].values, r["proxy_age_s"].values)
+    age_txt = np.char.add("ref_age_s=", np.char.mod("%.1f", age))
+    parts = [np.where(is_proxy, "proxy_price", ""), np.where(is_proxy & after_gap, "proxy_after_gap", ""),
+             np.where(~priced, "unpriced", ""), np.where(is_oracle | priced, age_txt, "")]
+    flags = parts[0]
+    for p in parts[1:]:
+        flags = np.where((flags != "") & (p != ""), np.char.add(np.char.add(flags, ";"), p), np.char.add(flags, p))
+    out = pd.DataFrame({c: np.full(n, np.nan) for c in LEDGER_COLS})
+    out["scenario"] = name
+    out["event_time"] = pd.to_datetime(ts_ns, utc=True)
+    out["event_type"] = "funding"
+    out["qty_before"] = q
+    out["qty_after"] = q
+    out["price_source"] = src
+    out["funding_rate"] = rate
+    out["funding_reference_price"] = r["ref_px"].values
+    out["funding_cashflow"] = np.where(priced, pay, np.nan)
+    out["cash_after"] = cash
+    out["unrealized_pnl"] = unreal
+    out["equity"] = cash + unreal
+    out["valuation_price"] = r["proxy_px"].values        # last close before the settlement
+    out["valuation_age_s"] = r["proxy_age_s"].values
+    out["quality_flags"] = flags.astype(object)
+    return out
 
 
 def _liq(q: float, px: float, cash: float, cfg: BenchmarkConfig) -> dict:

@@ -118,17 +118,27 @@ def _class_stats(rows: list[dict], stats: dict, markers: Counter) -> None:
 
 
 def reclassify(df):
-    """Re-apply the current classifier to stored rows (pandas DataFrame, in place safe copy)."""
-    if df.empty or "trade_dir_override" not in df:
+    """Re-apply the current classifier to stored rows (Polars DataFrame): rows with a
+    `trade_dir_override` (node_trades) get event_class/class_basis from the vectorised form of
+    `classify_node_trade` (equivalence over every override value: tests/test_parsers.py)."""
+    import polars as pl
+    if df.is_empty() or "trade_dir_override" not in df.columns:
         return df
-    m = df["trade_dir_override"].notna()
-    if m.any():
-        pairs = [classify_node_trade(t, bool(s)) for t, s in zip(df.loc[m, "trade_dir_override"],
-                                                                 df.loc[m, "involves_system_addr"])]
-        df = df.copy()
-        df.loc[m, "event_class"] = [p[0] for p in pairs]
-        df.loc[m, "class_basis"] = [p[1] for p in pairs]
-    return df
+    tdo = pl.col("trade_dir_override")
+    sys_ = pl.col("involves_system_addr").fill_null(False) if "involves_system_addr" in df.columns else pl.lit(False)
+    cls = (pl.when(tdo == "LiquidatedMarket").then(pl.lit(LIQ_BOOK))
+           .when(tdo == "NetChildVaultPositions").then(pl.lit(VAULT_NETTING))
+           .when((tdo == "Na") & sys_).then(pl.lit(UNKNOWN))
+           .when(tdo == "Na").then(pl.lit(ORDINARY))
+           .otherwise(pl.lit(UNKNOWN)))
+    basis = (pl.when(tdo.is_in(["LiquidatedMarket", "NetChildVaultPositions"])).then(pl.lit("trade_dir_override"))
+             .when((tdo == "Na") & sys_).then(pl.lit("system_address_without_override"))
+             .when(tdo == "Na").then(pl.lit("trade_dir_override"))
+             .otherwise(pl.lit("trade_dir_override=") + tdo))
+    out = [pl.when(tdo.is_not_null()).then(cls).otherwise(pl.col("event_class")).alias("event_class")]
+    if "class_basis" in df.columns:
+        out.append(pl.when(tdo.is_not_null()).then(basis).otherwise(pl.col("class_basis")).alias("class_basis"))
+    return df.with_columns(out)
 
 
 def parse_node_trades(data: bytes, coin: str = "BTC") -> tuple[list[dict], dict]:

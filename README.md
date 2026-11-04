@@ -61,8 +61,9 @@ source objects whose ETag/size changed).
 from hlhist.bars import load_bars, grid_view
 from hlhist.fees import FeeResolver, AccountState
 
-b = load_bars("2025-08-01", "2025-09-01")       # promoted market bars; OHLC only where status == "trades"
+b = load_bars("2025-08-01", "2025-09-01")       # Polars DataFrame of the promoted market bars; OHLC only where status == "trades"
 g = grid_view(b)                                  # explicit fill policy, flagged `filled`
+# modules still on pandas (trilevel_v1, reports): hlhist.pandas_compat.load_bars_pandas(...) gives the legacy dtypes
 fee = FeeResolver().rate("2025-08-01T12:00Z", "taker", AccountState(volume_14d_usd=0)).rate
 ```
 
@@ -70,6 +71,11 @@ Bar `status`: `trades`, `no_trades_confirmed`, `source_gap` (`gap_kind`: `no_sou
 `blocks_without_fills`, `degraded_source`), `before_first_source`, `after_last_source`. Mask `quality`:
 `valid`, `classification_uncertain`, `no_trades_confirmed`, `source_gap`, ... Never treat `source_gap` as a
 quiet market; use `trilevel_v1.features.window_valid` for rolling features.
+
+## Performance
+
+Tabular work uses Polars (pandas only in the legacy modules listed in `docs/performance_exceptions.md`). Architecture,
+before/after measurements, backend choices and reproduction commands: `docs/PERFORMANCE.md`; rules: `AGENTS.md`.
 
 ## Tests
 

@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 from . import bars, config, hlapi
+from .pandas_compat import load_bars_pandas  # legacy pandas module (docs/performance_exceptions.md)
 from .io import atomic_write_json, atomic_write_parquet
 
 log = logging.getLogger(__name__)
@@ -93,7 +94,7 @@ def run(fetch: bool = True, root=None) -> int:
         atomic_write_parquet(api_new, config.btc_dir() / "api_candles_1m" / f"snapshot_{ts}.parquet")
     api = load_api_snapshots()
     lo = str(api.minute_start.min())
-    own = bars.load_bars(start=lo, root=root)
+    own = load_bars_pandas(start=lo, root=root)
     res = {"api_candles": len(api), "api_range": [lo, str(api.minute_start.max())],
            "own_root": str(root or bars.current_root()),
            "own_last_minute": str(own.minute_start.max()) if len(own) else None,
@@ -106,7 +107,7 @@ def run(fetch: bool = True, root=None) -> int:
             label="OHLC from ordinary trades only, volume/count from main bars (= measured API definition)")
     v1 = config.ohlcv_v1_dir()
     if v1.exists():
-        res["variants"]["v1_audit_all_trades"] = compare(bars.load_bars(start=lo, root=v1), api,
+        res["variants"]["v1_audit_all_trades"] = compare(load_bars_pandas(start=lo, root=v1), api,
                                                          label="v1 audit bars (all trades incl. off-book)")
     atomic_write_json(res, config.manifests_dir() / "candles_check.json")
     log.info("candles check: %s", {k: {kk: vv for kk, vv in v.items() if kk != "mismatch_minutes"}

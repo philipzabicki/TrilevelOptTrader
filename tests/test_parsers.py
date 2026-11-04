@@ -131,9 +131,21 @@ def test_fee_and_builder_fee_kept_separately():
 
 
 def test_reclassify_applies_current_rules_without_reparsing():
-    import pandas as pd
-    df = pd.DataFrame({"trade_dir_override": ["Na", "NetChildVaultPositions", None], "involves_system_addr": [False] * 3,
+    import polars as pl
+    df = pl.DataFrame({"trade_dir_override": ["Na", "NetChildVaultPositions", None], "involves_system_addr": [False] * 3,
                        "event_class": ["ordinary_trade", "unknown", "liquidation_on_book"],
                        "class_basis": ["trade_dir_override", "trade_dir_override=NetChildVaultPositions", "liquidation.method"]})
     out = parsers.reclassify(df)
-    assert list(out.event_class) == ["ordinary_trade", "vault_netting", "liquidation_on_book"]
+    assert out["event_class"].to_list() == ["ordinary_trade", "vault_netting", "liquidation_on_book"]
+
+
+def test_vectorised_reclassify_equals_scalar_classifier():
+    import polars as pl
+    vals = ["Na", "LiquidatedMarket", "NetChildVaultPositions", "LiquidatedBackstop", "SomethingNew", ""]
+    rows = [(v, s) for v in vals for s in (False, True, None)]
+    df = pl.DataFrame({"trade_dir_override": [r[0] for r in rows], "involves_system_addr": [r[1] for r in rows],
+                       "event_class": ["x"] * len(rows), "class_basis": ["y"] * len(rows)})
+    out = parsers.reclassify(df)
+    want = [parsers.classify_node_trade(v, bool(s)) for v, s in rows]
+    assert list(zip(out["event_class"], out["class_basis"])) == want
+    assert parsers.reclassify(df.clear()).is_empty()

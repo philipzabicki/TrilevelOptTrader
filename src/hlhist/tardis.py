@@ -16,7 +16,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import bars, config, extract, parsers
+from . import bars, config, parsers
+from .pandas_compat import load_bars_pandas  # legacy pandas module (docs/performance_exceptions.md)
 from .io import atomic_write_json
 
 log = logging.getLogger(__name__)
@@ -55,10 +56,10 @@ def compare_day(day: pd.Timestamp, path: Path) -> dict:
     res = {"day": str(day.date()), "tardis_trades": int(len(tz)), "tardis_dup_tid": int(tz.tid.duplicated().sum())}
     s3 = []
     for src in config.TRADE_SOURCES:
-        tr = extract.load_trades(src, t0, t1)
-        if len(tr):
+        tr = bars.load_trades(src, t0, t1)
+        if tr.height:
             tr, _ = bars.dedup(tr, src)
-            s3.append(tr.assign(source=src))
+            s3.append(tr.to_pandas().assign(source=src))   # legacy pandas module (docs/performance_exceptions.md)
     if not s3:
         res["s3"] = "no S3 trades for this day"
         return res
@@ -87,7 +88,7 @@ def compare_day(day: pd.Timestamp, path: Path) -> dict:
         res["matched_time_diff_ms_max"] = float((mm.time_ns_tz - mm.time_ns).abs().max() / 1e6)
     # bars: tardis vs S3 market bars of the current/staged version
     root = bars.build_dir(bars.dataset_version())
-    own = bars.load_bars(str(t0), str(t1), root=root if root.exists() else None)
+    own = load_bars_pandas(str(t0), str(t1), root=root if root.exists() else None)
     tb = bars_from(tz)
     j2 = own.set_index("minute_start").join(tb, rsuffix="_tz", how="outer")
     comp = j2[(j2.status == "trades") & j2.trade_count_tz.notna()]

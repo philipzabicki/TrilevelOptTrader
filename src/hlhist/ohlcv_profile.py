@@ -22,6 +22,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import polars as pl
 
 from . import bars, config, hlapi
 from .io import atomic_write_json
@@ -47,11 +48,9 @@ def out_dirs() -> tuple[Path, Path, Path]:
 
 # ---------------------------------------------------------------- loading and per-minute derivation
 def load(root: Path | None = None) -> tuple[pd.DataFrame, dict]:
-    import pyarrow.dataset as ds
-    d = ds.dataset(root or bars.current_root(), format="parquet", partitioning="hive")
-    b = d.to_table(columns=COLS).to_pandas().sort_values("minute_start").reset_index(drop=True)
-    for c in ("open_e8", "high_e8", "low_e8", "close_e8", "trade_count"):
-        b[c] = b[c].astype("float64")  # nullable Int64 -> float (NaN where no trades); values < 2^53, exact
+    # Polars scan of the needed columns; to_pandas gives float64 + NaN for the nullable integer columns
+    # (open_e8.. close_e8, trade_count: values < 2^53, exact) and pandas str for text
+    b = bars.load_bars(root=root, columns=COLS).select(COLS).to_pandas()
     meta = {"dataset_version": bars.read_pointer().get("ohlcv_1m", {}).get("current"),
             "root": str(root or bars.current_root()), "rows": int(len(b))}
     return b, meta
@@ -184,23 +183,46 @@ def metrics(x: pd.DataFrame, expected_minutes: int) -> dict:
     return m
 
 
+_DAILY_FLOAT = ("volume_btc_obs", "volume_quote_obs", "trade_count_obs", "range_bps", "ret_bps", "close", "high",
+                "low", "range_ticks")
+_DAILY_BOOL = ("observed", "is_trade", "is_gap", "flat", "pair_ok")
+_DAILY_INT = ("n_liq_book", "n_adl", "n_vault_netting", "n_backstop_transfer")
+
+
 def daily(x: pd.DataFrame) -> pd.DataFrame:
-    g = x.groupby("day")
-    d = pd.DataFrame({
-        "expected_minutes": g.size(), "observed_minutes": g["observed"].sum(), "trade_minutes": g.is_trade.sum(),
-        "gap_minutes": g.is_gap.sum(), "volume_btc": g.volume_btc_obs.sum(), "volume_quote": g.volume_quote_obs.sum(),
-        "trades": g.trade_count_obs.sum(), "flat_n": g.flat.sum(),
-        "range_p50": g.range_bps.median(), "range_p99": g.range_bps.quantile(0.99),
-        "absret_p99": g.ret_bps.apply(lambda s: s.abs().quantile(0.99)),
-        "rv_bps": np.sqrt(g.ret_bps.apply(lambda s: (s ** 2).sum())), "return_pairs": g.pair_ok.sum(),
-        "close": g.close.last(), "high": g.high.max(), "low": g.low.min(),
-        "liq_book_trades": g.n_liq_book.sum(), "adl": g.n_adl.sum(), "vault_netting": g.n_vault_netting.sum(),
-        "backstop": g.n_backstop_transfer.sum()})
-    d["coverage"] = d.observed_minutes / d.expected_minutes
-    d["flat_share"] = g.apply(lambda s: s.flat[s.is_trade].mean())
-    d["range_le1tick_share"] = g.apply(lambda s: (s.range_ticks[s.is_trade] <= 1).mean())
-    d["close_unchanged_share"] = g.close_unchanged.apply(lambda s: s.dropna().astype(float).mean())
-    return d
+    """Per-day profile, computed in Polars (one group_by, no per-group Python callbacks); returned as a
+    pandas frame indexed by `day` for the rest of this (legacy pandas) module. NaN = missing, as in pandas;
+    quantiles use linear interpolation like pandas."""
+    cols = {"day": x["day"].to_numpy()}
+    cols |= {c: pl.Series(c, x[c].to_numpy(dtype=float, na_value=np.nan)).fill_nan(None) for c in _DAILY_FLOAT}
+    cols |= {c: x[c].to_numpy(dtype=bool) for c in _DAILY_BOOL}
+    cols |= {c: x[c].to_numpy(dtype=np.int64) for c in _DAILY_INT}
+    cols["close_unchanged"] = pl.Series(pd.to_numeric(x["close_unchanged"], errors="coerce")
+                                        .to_numpy(dtype=float, na_value=np.nan)).fill_nan(None)
+    tr = pl.col("is_trade")
+    ret = pl.col("ret_bps")
+    d = pl.DataFrame(cols).group_by("day").agg(
+        expected_minutes=pl.len().cast(pl.Int64), observed_minutes=pl.col("observed").sum().cast(pl.Int64),
+        trade_minutes=tr.sum().cast(pl.Int64), gap_minutes=pl.col("is_gap").sum().cast(pl.Int64),
+        volume_btc=pl.col("volume_btc_obs").sum(), volume_quote=pl.col("volume_quote_obs").sum(),
+        trades=pl.col("trade_count_obs").sum(), flat_n=pl.col("flat").sum().cast(pl.Int64),
+        range_p50=pl.col("range_bps").median(), range_p99=pl.col("range_bps").quantile(0.99, "linear"),
+        absret_p99=ret.abs().quantile(0.99, "linear"), rv_bps=(ret ** 2).sum().sqrt(),
+        return_pairs=pl.col("pair_ok").sum().cast(pl.Int64),
+        close=pl.col("close").drop_nulls().last(), high=pl.col("high").max(), low=pl.col("low").min(),
+        liq_book_trades=pl.col("n_liq_book").sum(), adl=pl.col("n_adl").sum(),
+        vault_netting=pl.col("n_vault_netting").sum(), backstop=pl.col("n_backstop_transfer").sum(),
+        flat_share=pl.col("flat").filter(tr).mean(),
+        range_le1tick_share=(pl.col("range_ticks").filter(tr) <= 1).mean(),
+        close_unchanged_share=pl.col("close_unchanged").drop_nulls().mean(),
+    ).sort("day").with_columns(coverage=pl.col("observed_minutes") / pl.col("expected_minutes"))
+    order = ["expected_minutes", "observed_minutes", "trade_minutes", "gap_minutes", "volume_btc", "volume_quote",
+             "trades", "flat_n", "range_p50", "range_p99", "absret_p99", "rv_bps", "return_pairs", "close", "high",
+             "low", "liq_book_trades", "adl", "vault_netting", "backstop", "coverage", "flat_share",
+             "range_le1tick_share", "close_unchanged_share"]
+    out = d.select(order).to_pandas()
+    out.index = pd.Index(d["day"].to_numpy().astype(x["day"].dtype), name="day")
+    return out
 
 
 # ---------------------------------------------------------------- daily API history

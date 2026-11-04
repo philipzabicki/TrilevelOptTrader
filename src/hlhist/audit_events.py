@@ -12,7 +12,8 @@ from collections import Counter
 import numpy as np
 import pandas as pd
 
-from . import bars, config, extract, parsers
+from . import bars, config, parsers
+from .pandas_compat import load_bars_pandas  # legacy pandas module (docs/performance_exceptions.md)
 from .io import atomic_write_json, atomic_write_parquet
 
 log = logging.getLogger(__name__)
@@ -95,11 +96,11 @@ def evidence_for_minutes(minutes: list[pd.Timestamp], api: pd.DataFrame) -> pd.D
     a = api.set_index("minute_start")
     for m in minutes:
         for source in config.TRADE_SOURCES:
-            tr = extract.load_trades(source, m, m + pd.Timedelta(minutes=1))
-            if tr.empty:
+            tr = bars.load_trades(source, m, m + pd.Timedelta(minutes=1))
+            if tr.is_empty():
                 continue
             tr, _ = bars.dedup(tr, source)
-            tr = bars.order_trades(tr, source)
+            tr = bars.order_trades(tr, source).to_pandas()   # legacy pandas module (docs/performance_exceptions.md)
             main = tr[tr.event_class.isin(bars.MAIN_CLASSES)]
             if main.empty:
                 continue
@@ -123,8 +124,8 @@ def evidence_for_minutes(minutes: list[pd.Timestamp], api: pd.DataFrame) -> pd.D
 def run() -> int:
     from . import candles_check
     root = _root()
-    v2 = bars.load_bars(root=root)
-    v1 = bars.load_bars(root=config.ohlcv_v1_dir())
+    v2 = load_bars_pandas(root=root)
+    v1 = load_bars_pandas(root=config.ohlcv_v1_dir())
     res = {"v2_root": str(root), "dataset_version": bars.dataset_version(), "sidecars": sidecar_class_stats()}
     res["v2_event_counts"] = {c: int(v2[c].sum()) for c in bars.COUNT_COLUMNS}
     res["v2_minutes_with_offbook"] = int((v2.n_offbook > 0).sum())

@@ -9,6 +9,7 @@ import pandas as pd
 
 from . import bars, config, status
 from .fees import FeeResolver
+from .pandas_compat import load_bars_pandas  # legacy pandas module (docs/performance_exceptions.md)
 from .io import atomic_write_text
 
 log = logging.getLogger(__name__)
@@ -39,7 +40,7 @@ def runs(mask: pd.Series, ts: pd.Series) -> list[tuple]:
 
 def bars_section(L: list[str]) -> dict:
     try:
-        b = bars.load_bars()
+        b = load_bars_pandas()
     except Exception as e:  # no bars yet
         L.append(f"_No bars built yet ({e!r})._\n")
         return {"state": "NOT_RUN"}
@@ -67,7 +68,7 @@ def bars_section(L: list[str]) -> dict:
             k = b[(b.minute_start >= s) & (b.minute_start <= e)].gap_kind.value_counts().to_dict()
             L.append(f"| {s:%Y-%m-%d %H:%M} | {e:%Y-%m-%d %H:%M} | {n} | {k} |")
     # per-day completeness
-    day = b.assign(d=b.minute_start.dt.date).groupby("d").status.apply(lambda s: (s == "source_gap").sum())
+    day = b.status.eq("source_gap").groupby(b.minute_start.dt.date).sum()   # gap minutes per day (vectorised)
     L.append(f"\n- Days with zero gap minutes: {int((day == 0).sum())} of {len(day)}; "
              f"days with >60 gap minutes: {int((day > 60).sum())}")
     # continuous verified coverage: longest stretch without gaps

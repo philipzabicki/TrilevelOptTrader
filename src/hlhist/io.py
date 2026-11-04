@@ -8,7 +8,6 @@ import shutil
 import tempfile
 from pathlib import Path
 
-import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
@@ -28,8 +27,16 @@ def _atomic(path: Path, writer) -> None:
             os.remove(tmp)
 
 
-def atomic_write_parquet(df: pd.DataFrame | pa.Table, path: Path) -> None:
-    table = df if isinstance(df, pa.Table) else pa.Table.from_pandas(df, preserve_index=False)
+def atomic_write_parquet(df, path: Path) -> None:
+    """df: pyarrow Table, Polars DataFrame (written with the oldest Arrow compat level: large_string,
+    readable by any pyarrow/pandas) or a pandas DataFrame from a legacy module."""
+    if isinstance(df, pa.Table):
+        table = df
+    elif hasattr(df, "to_arrow"):
+        import polars as pl
+        table = df.to_arrow(compat_level=pl.CompatLevel.oldest())
+    else:
+        table = pa.Table.from_pandas(df, preserve_index=False)
     _atomic(path, lambda t: pq.write_table(table, t, compression="zstd"))
 
 

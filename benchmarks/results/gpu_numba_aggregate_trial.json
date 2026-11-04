@@ -1,0 +1,168 @@
+{
+ "day": "2025-10-10",
+ "rows": 940669,
+ "minutes": 1440,
+ "cpu_ms": {
+  "median": 17.170700011774898,
+  "min": 16.28119999077171,
+  "max": 18.767699948512018,
+  "polars_threads": 20
+ },
+ "numba_ms": {
+  "median": 4.994299961254001,
+  "min": 4.624900058843195,
+  "max": 5.66859997343272,
+  "first_call_incl_compile_or_cache_ms": 799.6785999275744,
+  "nopython_signatures": [
+   "(Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True))"
+  ]
+ },
+ "numba_agreement": {
+  "integers_exact": true,
+  "quote_max_rel": 2.0023587444729187e-14,
+  "ok": true
+ },
+ "gpu_ms": {
+  "total_median": 7.448500022292137,
+  "total_min": 7.360300049185753,
+  "total_max": 9.66750003863126,
+  "h2d_ms": 3.5070719718933105,
+  "kernels_ms": 3.693887948989868,
+  "d2h_ms": 0.18723200261592865,
+  "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "cuda_runtime": 13020,
+  "cupy": "14.2.0",
+  "peak_pool_mb": 66.38623046875
+ },
+ "agreement": {
+  "integers_exact": true,
+  "quote_max_rel": 1.107673662431323e-14,
+  "ok": true
+ }
+}
+{
+ "day": "2025-10-10",
+ "rows": 940669,
+ "minutes": 1440,
+ "cpu_ms": {
+  "median": 16.732299933210015,
+  "min": 15.80150006338954,
+  "max": 17.049400019459426,
+  "polars_threads": 20
+ },
+ "numba_ms": {
+  "median": 5.139600019901991,
+  "min": 4.861399997025728,
+  "max": 6.219599978066981,
+  "first_call_incl_compile_or_cache_ms": 334.1078999219462,
+  "nopython_signatures": [
+   "(Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True))"
+  ]
+ },
+ "numba_agreement": {
+  "integers_exact": true,
+  "quote_max_rel": 2.0023587444729187e-14,
+  "ok": true
+ },
+ "gpu_ms": {
+  "total_median": 7.4943999061360955,
+  "total_min": 7.386300014331937,
+  "total_max": 8.23619996663183,
+  "h2d_ms": 3.5185599327087402,
+  "kernels_ms": 3.7108800411224365,
+  "d2h_ms": 0.20268799364566803,
+  "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "cuda_runtime": 13020,
+  "cupy": "14.2.0",
+  "peak_pool_mb": 66.38623046875
+ },
+ "agreement": {
+  "integers_exact": true,
+  "quote_max_rel": 1.1450536027291228e-14,
+  "ok": true
+ }
+}
+{
+ "day": "2026-06-01",
+ "rows": 538872,
+ "minutes": 1440,
+ "cpu_ms": {
+  "median": 10.532899992540479,
+  "min": 9.727500029839575,
+  "max": 10.895899962633848,
+  "polars_threads": 20
+ },
+ "numba_ms": {
+  "median": 3.0721999937668443,
+  "min": 2.9854000313207507,
+  "max": 3.599400050006807,
+  "first_call_incl_compile_or_cache_ms": 325.86590002756566,
+  "nopython_signatures": [
+   "(Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True))"
+  ]
+ },
+ "numba_agreement": {
+  "integers_exact": true,
+  "quote_max_rel": 5.332350902916291e-15,
+  "ok": true
+ },
+ "gpu_ms": {
+  "total_median": 4.0849000215530396,
+  "total_min": 3.9854999631643295,
+  "total_max": 5.2411999786272645,
+  "h2d_ms": 2.0372159481048584,
+  "kernels_ms": 1.8086400032043457,
+  "d2h_ms": 0.1645440012216568,
+  "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "cuda_runtime": 13020,
+  "cupy": "14.2.0",
+  "peak_pool_mb": 38.03076171875
+ },
+ "agreement": {
+  "integers_exact": true,
+  "quote_max_rel": 5.266890234116924e-15,
+  "ok": true
+ }
+}
+{
+ "day": "2026-06-01",
+ "rows": 538872,
+ "minutes": 1440,
+ "cpu_ms": {
+  "median": 11.27179991453886,
+  "min": 10.174600058235228,
+  "max": 12.677400023676455,
+  "polars_threads": 20
+ },
+ "numba_ms": {
+  "median": 2.9773999704048038,
+  "min": 2.914499957114458,
+  "max": 3.5547000588849187,
+  "first_call_incl_compile_or_cache_ms": 325.05380001384765,
+  "nopython_signatures": [
+   "(Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True), Array(int64, 1, 'C', False, aligned=True))"
+  ]
+ },
+ "numba_agreement": {
+  "integers_exact": true,
+  "quote_max_rel": 5.332350902916291e-15,
+  "ok": true
+ },
+ "gpu_ms": {
+  "total_median": 4.063099971972406,
+  "total_min": 3.9550999645143747,
+  "total_max": 5.255299969576299,
+  "h2d_ms": 2.041856050491333,
+  "kernels_ms": 1.785823941230774,
+  "d2h_ms": 0.19644799828529358,
+  "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "cuda_runtime": 13020,
+  "cupy": "14.2.0",
+  "peak_pool_mb": 38.03076171875
+ },
+ "agreement": {
+  "integers_exact": true,
+  "quote_max_rel": 3.719112471355752e-15,
+  "ok": true
+ }
+}

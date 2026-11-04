@@ -17,27 +17,10 @@ import pandas as pd
 import pyarrow as pa
 
 from . import config, inventory, parsers, s3util
+from .layout import TRADE_SCHEMA, out_paths  # noqa: F401  (re-exported for callers)
 from .io import atomic_write_json, atomic_write_parquet, free_gb, lz4_decompress_all, sha256_file
 
 log = logging.getLogger(__name__)
-
-TRADE_SCHEMA = pa.schema([
-    ("time_ns", pa.int64()), ("px", pa.string()), ("sz", pa.string()),
-    ("px_e8", pa.int64()), ("sz_e8", pa.int64()), ("side", pa.string()), ("tid", pa.int64()),
-    ("oid0", pa.int64()), ("oid1", pa.int64()), ("hash", pa.string()), ("block_number", pa.int64()),
-    ("seq", pa.int64()), ("n_fill_rows", pa.int64()),
-    ("block_time_ns", pa.int64()), ("event_class", pa.string()), ("class_basis", pa.string()),
-    ("liq_method", pa.string()), ("liq_mark_px", pa.string()), ("liquidated_side", pa.string()),
-    ("dir_taker", pa.string()), ("dir_maker", pa.string()), ("trade_dir_override", pa.string()),
-    ("involves_system_addr", pa.bool_()), ("fee_taker", pa.string()), ("fee_maker", pa.string()),
-    ("builder_fee_taker", pa.string()), ("builder_fee_maker", pa.string()), ("fee_token", pa.string()),
-])
-
-
-def out_paths(source: str, period_start: pd.Timestamp) -> tuple[Path, Path]:
-    d = config.trades_dir(source) / f"date={period_start:%Y-%m-%d}"
-    stem = f"{period_start:%H}"
-    return d / f"{stem}.parquet", d / f"{stem}.json"
 
 
 def process_one(source: str, bucket: str, key: str, period_start: str) -> dict:
@@ -171,22 +154,3 @@ def run(source: str, start: str | None, end: str | None, workers: int = 4,
     log.info("%s finished: state=%s done=%d/%d bytes_read=%.2f GB", source, status["state"],
              status["done"], len(todo), status["bytes_read"] / 1e9)
     return 0 if ok else 1
-
-
-def load_trades(source: str, t0: pd.Timestamp, t1: pd.Timestamp, pad_hours: int = 1) -> pd.DataFrame:
-    """All extracted trades from `source` with time in [t0, t1), reading neighbour hour files too
-    because a trade may land in the file of the adjacent hour. Rows tagged with file order."""
-    frames = []
-    h = (t0 - pd.Timedelta(hours=pad_hours)).floor("h")
-    while h < t1 + pd.Timedelta(hours=pad_hours):
-        p, _ = out_paths(source, h)
-        if p.exists():
-            df = pd.read_parquet(p)
-            df["file_hour"] = h
-            frames.append(df)
-        h += pd.Timedelta(hours=1)
-    if not frames:
-        return pd.DataFrame(columns=[f.name for f in TRADE_SCHEMA] + ["file_hour"])
-    df = pd.concat(frames, ignore_index=True)
-    lo, hi = t0.value, t1.value
-    return parsers.reclassify(df[(df.time_ns >= lo) & (df.time_ns < hi)].reset_index(drop=True))

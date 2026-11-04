@@ -1,0 +1,5 @@
+# benchmark harness (docs/PERFORMANCE.md); not needed to run the pipeline
+psutil>=7
+# optional trials only (benchmarks/gpu_aggregate_trial.py); no production path uses them
+# numba>=0.68
+# cupy-cuda13x[ctk]>=14  (separate venv, NVIDIA GPU)

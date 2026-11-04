@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import polars as pl
 
 from trilevel_v1 import benchmark as bm
 
@@ -23,6 +24,7 @@ from . import bars as barsmod
 from . import config
 from .fees import SCHEDULE_PATH
 from .io import atomic_write_json, atomic_write_parquet, sha256_file
+from .pandas_compat import load_bars_pandas  # legacy pandas module (docs/performance_exceptions.md)
 from .ohlcv_profile import C_EARLY, C_GAP, C_LATE, _datefmt, _mpl, git_commit
 
 log = logging.getLogger(__name__)
@@ -65,7 +67,7 @@ def load_inputs() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict]:
     version = ds["current"]
     if not version.startswith("market-2_"):
         raise RuntimeError(f"control benchmark expects the original market-2 bar definition, got {version}")
-    raw = barsmod.load_bars()
+    raw = load_bars_pandas()
     if set(raw.get("dataset_version", pd.Series([version])).unique()) != {version}:
         raise RuntimeError("mixed bar versions in the promoted root")
     b, meta = freeze_range(raw)
@@ -74,7 +76,8 @@ def load_inputs() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict]:
     f = f[(f.time_utc >= b.minute_start.iloc[0]) & (f.time_utc < end)][["time", "time_utc", "funding_rate_f64"]]
     days = pd.date_range(b.minute_start.iloc[0].floor("D") - pd.Timedelta(days=1), end, freq="D")
     files = [config.btc_dir() / "oracle" / f"asset_ctxs_{d:%Y%m%d}.parquet" for d in days]
-    o = pd.concat([pd.read_parquet(p, columns=["time", "oracle_px"]) for p in files if p.exists()], ignore_index=True)
+    o = (pl.scan_parquet([str(p) for p in files if p.exists()]).select("time", "oracle_px").collect()
+         .to_pandas())   # one parallel scan instead of one pandas read per day file
     meta.update({"bar_version": version, "bar_root": str(barsmod.current_root()), "promoted_at": ds["promoted_at"],
                  "flat_candle_repair": "cancelled by the user (2026-11-04); original candles used, 88 flat candles kept",
                  "funding_file": str(config.btc_dir() / "funding_events" / "funding_events.parquet"),

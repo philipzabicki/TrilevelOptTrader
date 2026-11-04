@@ -1,0 +1,56 @@
+{
+ "day": "2025-10-10",
+ "rows": 940669,
+ "minutes": 1440,
+ "cpu_ms": {
+  "median": 17.527699936181307,
+  "min": 16.222500009462237,
+  "max": 18.94059998448938,
+  "polars_threads": 20
+ },
+ "gpu_ms": {
+  "total_median": 7.466200040653348,
+  "total_min": 7.391999941319227,
+  "total_max": 8.356499951332808,
+  "h2d_ms": 3.511712074279785,
+  "kernels_ms": 3.7063679695129395,
+  "d2h_ms": 0.1855040043592453,
+  "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "cuda_runtime": 13020,
+  "cupy": "14.2.0",
+  "peak_pool_mb": 66.38623046875
+ },
+ "agreement": {
+  "integers_exact": true,
+  "quote_max_rel": 1.0011793722364593e-14,
+  "ok": true
+ }
+}
+{
+ "day": "2026-06-01",
+ "rows": 538872,
+ "minutes": 1440,
+ "cpu_ms": {
+  "median": 10.395099991001189,
+  "min": 9.578699944540858,
+  "max": 10.924200061708689,
+  "polars_threads": 20
+ },
+ "gpu_ms": {
+  "total_median": 3.9834000635892153,
+  "total_min": 3.9274999871850014,
+  "total_max": 5.355400033295155,
+  "h2d_ms": 2.0148160457611084,
+  "kernels_ms": 1.7655999660491943,
+  "d2h_ms": 0.1857600063085556,
+  "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "cuda_runtime": 13020,
+  "cupy": "14.2.0",
+  "peak_pool_mb": 38.03076171875
+ },
+ "agreement": {
+  "integers_exact": true,
+  "quote_max_rel": 4.350075736589605e-15,
+  "ok": true
+ }
+}

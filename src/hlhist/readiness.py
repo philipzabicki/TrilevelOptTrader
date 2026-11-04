@@ -109,8 +109,8 @@ def fee_checks() -> dict:
 
 def feature_checks() -> dict:
     from trilevel_v1 import features
-    from . import bars
-    b = bars.load_bars(start=str(V1_START))
+    from .pandas_compat import load_bars_pandas  # legacy pandas module (docs/performance_exceptions.md)
+    b = load_bars_pandas(start=str(V1_START))
     if "quality" not in b:
         return {"error": "promoted bars have no quality column (v2 not promoted)"}
     rep = features.warmup_report(b, {"ret_1m": 2, "ret_15m": 16, "ret_60m": 61, "vol_240m": 241, "ret_1d": 1441})
@@ -126,8 +126,8 @@ def real_data_smoke(start: str = "2025-10-06", end: str = "2025-10-13") -> dict:
     fixed, meaningless target (+1x / -1x alternating every 6h). Checks plumbing only: not a result."""
     from trilevel_v1 import sim
     from trilevel_v1.config import V1Config
-    from . import bars
-    b = bars.load_bars(start, end)
+    from .pandas_compat import load_bars_pandas  # legacy pandas module (docs/performance_exceptions.md)
+    b = load_bars_pandas(start, end)
     tgt = pd.Series(np.where((np.arange(len(b)) // 360) % 2 == 0, 1.0, -1.0), index=b.index)
     f = pd.read_parquet(config.btc_dir() / "funding_events" / "funding_events.parquet")
     f = f[(f.time_utc >= pd.Timestamp(start, tz="UTC")) & (f.time_utc < pd.Timestamp(end, tz="UTC"))]

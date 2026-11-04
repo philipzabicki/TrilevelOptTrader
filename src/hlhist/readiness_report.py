@@ -346,7 +346,7 @@ def run(test_summary: str | None = None) -> int:
       "Get-Content data\\hyperliquid\\BTC\\datasets.json\n& $py -m hlhist bars-rollback   # powrót do poprzedniej wersji\n"
       "# kontrole i raporty\n& $py -m pytest -q\n& $py -m hlhist candles-check\n& $py -m hlhist audit-events\n"
       "& $py -m hlhist readiness\n& $py -m hlhist tardis-compare\n& $py -m hlhist readiness-report\n```")
-    A("\n```python\nfrom hlhist.bars import load_bars            # promowana wersja (datasets.json)\n"
+    A("\n```python\nfrom hlhist.pandas_compat import load_bars_pandas as load_bars  # promowana wersja; trilevel_v1 na pandas\n"
       "from trilevel_v1 import features, sizing, costs, sim\nb = load_bars('2025-08-01', '2025-09-01')\n"
       "ok = features.window_valid(b, 61)            # cecha 60m ważna tylko na ciągłych, używalnych minutach\n```")
     # ---- verdict

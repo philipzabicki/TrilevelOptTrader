@@ -7,7 +7,7 @@ import logging
 
 import pandas as pd
 
-from . import config, extract
+from . import bars, config
 from .io import atomic_write_json
 
 log = logging.getLogger(__name__)
@@ -22,8 +22,8 @@ def _key(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def compare(a_src: str, b_src: str, t0: pd.Timestamp, t1: pd.Timestamp) -> dict:
-    a = extract.load_trades(a_src, t0, t1)
-    b = extract.load_trades(b_src, t0, t1)
+    a = bars.load_trades(a_src, t0, t1).to_pandas()   # legacy pandas module (docs/performance_exceptions.md)
+    b = bars.load_trades(b_src, t0, t1).to_pandas()
     res = {"a": a_src, "b": b_src, "window": [str(t0), str(t1)], "a_rows": len(a), "b_rows": len(b)}
     if a.empty or b.empty:
         res["note"] = "one side empty in window"

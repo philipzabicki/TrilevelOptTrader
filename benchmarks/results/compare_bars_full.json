@@ -1,0 +1,20 @@
+{
+ "days_a": 592,
+ "days_b": 592,
+ "days_only_a": [],
+ "days_only_b": [],
+ "rows": 852480,
+ "mismatches": [],
+ "max_rel_err": {
+  "volume_quote": 9.841835970242464e-16
+ },
+ "max_abs_err": {
+  "volume_quote": 5.960464477539063e-08
+ },
+ "dtype_differences": {
+  "gap_kind": "Null vs String"
+ },
+ "baseline_float64_rounded_values": 187620,
+ "equal": true,
+ "n_mismatches": 0
+}

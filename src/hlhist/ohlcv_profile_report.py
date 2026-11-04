@@ -93,14 +93,14 @@ def write(res: dict, path: Path):
         ("korpus bps: p50 · p99", lambda k: f"{_f(w[k]['body_bps_p50'])} · {_f(w[k]['body_bps_p99'], 1)}"),
         ("górny knot bps: p50 · p95 · p99", lambda k: f"{_f(w[k]['uwick_bps_p50'])} · {_f(w[k]['uwick_bps_p95'])} · {_f(w[k]['uwick_bps_p99'])}"),
         ("dolny knot bps: p50 · p95 · p99", lambda k: f"{_f(w[k]['lwick_bps_p50'])} · {_f(w[k]['lwick_bps_p95'])} · {_f(w[k]['lwick_bps_p99'])}"),
-        ("\|zwrot 1m\| bps: p50 · p95 · p99 · max", lambda k: f"{_f(w[k]['absret_bps_p50'])} · {_f(w[k]['absret_bps_p95'], 1)} · "
+        ("\\|zwrot 1m\\| bps: p50 · p95 · p99 · max", lambda k: f"{_f(w[k]['absret_bps_p50'])} · {_f(w[k]['absret_bps_p95'], 1)} · "
                                                        f"{_f(w[k]['absret_bps_p99'], 1)} · {_f(w[k]['absret_bps_max'], 0)}"),
-        ("\|open − poprz. close\| bps: p99 · max", lambda k: f"{_f(w[k]['abs_open_gap_bps_p99'])} · {_f(w[k]['abs_open_gap_bps_max'], 1)}"),
+        ("\\|open − poprz. close\\| bps: p99 · max", lambda k: f"{_f(w[k]['abs_open_gap_bps_p99'])} · {_f(w[k]['abs_open_gap_bps_max'], 1)}"),
         ("par zwrotów 60 s (udział minut)", lambda k: f"{_f(w[k]['return_pairs'])} ({_pct(w[k]['return_pair_share_of_trade_minutes'], 3)})"),
         ("dzienna zmienność √Σr² bps (mediana dni)", lambda k: _f(w[k]["daily_rv_bps_p50"], 0)),
         ("płaskie świece O=H=L=C", lambda k: _pct(w[k]["flat_share"], 3)),
         ("niezmieniony close (pary 60 s)", lambda k: _pct(w[k]["close_unchanged_share"])),
-        ("\|Δclose\| = 1 tick", lambda k: _pct(w[k]["dclose_1tick_share"])),
+        ("\\|Δclose\\| = 1 tick", lambda k: _pct(w[k]["dclose_1tick_share"])),
         ("najdłuższa seria niezm. close (pary) · serii ≥3", lambda k: f"{w[k]['unchanged_close_run_max_pairs']} · {w[k]['unchanged_close_runs_ge3']}"),
         ("najdłuższa seria płaskich świec", lambda k: str(w[k]["flat_run_max"])),
         ("minut z likwidacją na książce", lambda k: _pct(w[k]["liq_minute_share"])),

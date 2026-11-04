@@ -1,6 +1,8 @@
 import json
+from types import SimpleNamespace
 
 import pandas as pd
+import polars as pl
 import pytest
 
 from hlhist import bars, config
@@ -19,7 +21,7 @@ def _minute(cls_rows):
     rows = [trade(m + (i + 1) * NS, px, sz, tid=i + 1, seq=i, block=i + 1, cls=c) for i, (px, sz, c) in enumerate(cls_rows)]
     write_hour("node_fills_by_block", "2025-08-01T00:00Z", rows, {minute_of("2025-08-01T00:00Z"): 50})
     g, meta = bars.build_day(DAY, None)
-    return g.iloc[0], meta
+    return SimpleNamespace(**g.row(0, named=True)), meta
 
 
 def test_book_liquidation_stays_backstop_excluded_but_counted(data_root):
@@ -50,7 +52,19 @@ def test_unknown_not_changing_ohlc_is_still_valid(data_root):
 
 def test_minute_with_only_offbook_events_is_not_a_trade_minute(data_root):
     r, _ = _minute([("80.0", "0.5", "backstop_transfer")])
-    assert r.status == "no_trades_confirmed" and pd.isna(r.close) and r.n_offbook == 1
+    assert r.status == "no_trades_confirmed" and r.close is None and r.n_offbook == 1
+
+
+def test_offbook_only_minute_counts_dropped_when_the_day_has_market_trades(data_root):
+    """Inherited pandas behaviour, kept by the Polars port (docs/PERFORMANCE.md): event counts of a minute
+    without market trades survive only if the whole source-day has no market trade."""
+    m = t("2025-08-01T00:00:00")
+    rows = [trade(m + NS, "100.0", "1.0", tid=1, seq=0, block=1),
+            trade(m + 61 * NS, "80.0", "0.5", tid=2, seq=0, block=2, cls="backstop_transfer")]
+    write_hour("node_fills_by_block", "2025-08-01T00:00Z", rows,
+               {minute_of("2025-08-01T00:00Z"): 50, minute_of("2025-08-01T00:01Z"): 50})
+    g, meta = bars.build_day(DAY, None)
+    assert g["n_offbook"].sum() == 0 and meta["event_counts"]["n_offbook"] == 0
 
 
 def _two_days(data_root):
@@ -72,13 +86,13 @@ def test_build_validate_promote_update_rollback(data_root):
     ptr = bars.promote()
     assert ptr["current"] == bars.dataset_version() and ptr["previous"] == "v1_audit:ohlcv_1m"
     df = bars.load_bars()
-    assert len(df) == 2 * 1440 and df.minute_start.is_unique
+    assert len(df) == 2 * 1440 and df["minute_start"].is_unique().all()
     # tail update writes into the promoted version with the same definition, no duplicates
     write_hour("node_fills_by_block", "2025-08-02T01:00Z", [trade(t("2025-08-02T01:00:01"), "2.0", "1.0", tid=9, block=2)],
                {minute_of("2025-08-02T01:00Z"): 5})
     bars.run(None, None)
     df = bars.load_bars()
-    assert len(df) == 2 * 1440 and df.trade_count.sum() == 3
+    assert len(df) == 2 * 1440 and df["trade_count"].sum() == 3
     assert bars.validate(bars.current_root())["ok"]
     # a changed bar definition must not be appended to the old version
     cur = bars.read_pointer()
