@@ -142,3 +142,35 @@ po pomiarze `git checkout reports`.
   i silnika `trilevel_v1` nie była w tym przebiegu największym kosztem.
 - Wykresy matplotlib (~4 s w control-backtest, ~7 s w ohlcv-profile) są teraz największym kosztem tych poleceń.
 - Pomiary z jednej maszyny (laptop: możliwy wpływ termiki — patrz rozrzut bazy ohlcv-profile).
+
+## 10. Oracle V1 (etap Oracle, 2026-11-04)
+
+Nowe ścieżki obliczeniowe: solver DP (`oracle_solver.py`), replay (`replay.py`), cechy (`features_v1.py`),
+wykonanie decyzji Studenta (`student.signals_to_trades`), populacja (`population.py`). Pandas nie wchodzi do
+żadnego z nowych modułów (granica: `benchmark.market_arrays`, patrz performance_exceptions.md).
+
+| Element | Backend i powód | Pomiar (pełny zakres 850 392 min, ta sama maszyna) |
+| --- | --- | --- |
+| Solver | Numba nopython, `cache=True`, float64; Li Chao O(N log N); jeden przebieg sekwencyjny (stan zależy od poprzednich minut — bez równoległości wewnątrz) | `O00_ref` 1,03 s (mediana 3 powtórzeń po JIT), `O08_edge100bp` (segmenty, O(N log² N)) 9,1 s; stan 212 MB, szczyt alokacji 260 MB; czas ~liniowy w N (tabela: `reports/tables/oracle_v1/solver_scaling.csv`) |
+| Pełny przegląd | czysty Python, tylko fixture'y ≤ 10 punktów wykonania (3^m sekwencji) | kontrola, nie ścieżka produkcyjna |
+| Replay | NumPy + zweryfikowane funkcje etapu 4; funding kolumnowo (`np.cumsum` = sumowanie sekwencyjne), pętla Pythona tylko po transakcjach (zależność od salda), `fill_fee` memoizowany per znacznik czasu | 84 381 transakcji `O00_ref`: 7,8 s; Student na oknie 30 dni: < 0,5 s |
+| Cechy | kernele Numba (deque dla rolling max/min, sumy kroczące z resetem na luce), liczone raz na cały zakres i zapisywane jako `.npy`; workery czytają `np.load(mmap_mode="r")` (brak kopii zbioru na proces) | 35 transformacji: kilka sekund jednorazowo (cache kluczowany hashem danych i kodu cech) |
+| Wykonanie decyzji Studenta | Numba (pętla po minutach, stan pozycji) | pomijalne |
+| Populacja | procesy `spawn` (1 zadanie = Oracle × fold), 6 procesów × ≤3 wątki LightGBM; `POLARS_MAX_THREADS=2`, `NUMBA_NUM_THREADS=1`, `OMP_NUM_THREADS=1` ustawione przed startem puli | pilot `O03_hold60`/V1 (1 proces, bez obciążenia puli): 59 s, szczyt RSS 1,7 GB; pełne liczby w `reports/oracle_population_oos.md` §6 |
+
+Ocenione i odrzucone / niezastosowane:
+
+- GPU dla solvera: DP jest sekwencyjny w czasie, cały przebieg < 2 s na CPU — brak pracy, która zwróciłaby
+  transfer i synchronizację (nie mierzone; uzasadnienie z budowy algorytmu, zgodnie z instrukcją etapu).
+- GPU dla LightGBM: niezweryfikowane (brak pomiaru); modele trenują się w sekundach na ~10⁵ wierszy.
+- Macierz par wejście/wyjście O(N²): wykluczona konstrukcyjnie (Li Chao).
+- `sim.simulate` (pętla pandas po minutach) nie jest używany przez Oracle.
+
+Znalezisko: `math.floor` w Numba zwraca int64 i przepełnia się dla > ~9,2·10¹⁸ lotów — przy hindsight equity
+> 1e19 USDC solver przestawał otwierać pozycje (wykryte na pełnym przebiegu, poprawione na `np.floor`, test
+`test_huge_equity_keeps_trading`).
+
+Uwaga o pomiarach: podczas przebiegów populacji na maszynie działało kilkanaście innych procesów Pythona
+użytkownika (~7–8 rdzeni łącznie, zmierzone); czasy zadań populacji są więc zawyżone względem bezczynnej maszyny.
+
+Odtworzenie: `scripts/run_oracle_v1.ps1` (testy kontrolne → `oracle-reference` → `oracle-population`).

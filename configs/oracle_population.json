@@ -1,0 +1,81 @@
+{
+ "name": "oracle_population_v1",
+ "frozen_at": "2026-11-04",
+ "frozen_before_validation_results": true,
+ "seed": 37,
+ "seed_note": "no seed convention in the repo before this stage -> 37; every task seed = 37 + stable hash of (oracle_id, fold_id, task) (never execution order)",
+ "contract": "configs/oracle_v1.json",
+ "oracles": [
+  {"oracle_id": "O00_ref",       "family": "reference", "min_hold": 1,   "min_edge": 0.0,    "edge_on": false, "virtual_fee": 0.0},
+  {"oracle_id": "O01_hold5",     "family": "min_hold",  "min_hold": 5,   "min_edge": 0.0,    "edge_on": false, "virtual_fee": 0.0},
+  {"oracle_id": "O02_hold15",    "family": "min_hold",  "min_hold": 15,  "min_edge": 0.0,    "edge_on": false, "virtual_fee": 0.0},
+  {"oracle_id": "O03_hold60",    "family": "min_hold",  "min_hold": 60,  "min_edge": 0.0,    "edge_on": false, "virtual_fee": 0.0},
+  {"oracle_id": "O04_hold240",   "family": "min_hold",  "min_hold": 240, "min_edge": 0.0,    "edge_on": false, "virtual_fee": 0.0},
+  {"oracle_id": "O05_vfee5bp",   "family": "turnover_penalty", "min_hold": 1, "min_edge": 0.0, "edge_on": false, "virtual_fee": 0.0005},
+  {"oracle_id": "O06_vfee20bp",  "family": "turnover_penalty", "min_hold": 1, "min_edge": 0.0, "edge_on": false, "virtual_fee": 0.002},
+  {"oracle_id": "O07_edge25bp",  "family": "min_edge",  "min_hold": 1,   "min_edge": 0.0025, "edge_on": true,  "virtual_fee": 0.0},
+  {"oracle_id": "O08_edge100bp", "family": "min_edge",  "min_hold": 1,   "min_edge": 0.01,   "edge_on": true,  "virtual_fee": 0.0}
+ ],
+ "not_in_this_run": "step 5 of the instruction (entry/exit tolerances, near-optimal paths) and combinations of constraints: postponed until steps 1-4 are evaluated",
+ "calendar": {
+  "data_start": "2025-03-22T10:48:00Z",
+  "data_end": "2026-11-03T00:00:00Z",
+  "protected_periods_in_repo_before": "none (stages 3-4 were descriptive over the whole range; no model selection)",
+  "folds": [
+   {"fold_id": "V1", "role": "validation", "start": "2026-04-01T00:00:00Z", "end": "2026-05-01T00:00:00Z"},
+   {"fold_id": "V2", "role": "validation", "start": "2026-05-01T00:00:00Z", "end": "2026-06-01T00:00:00Z"},
+   {"fold_id": "V3", "role": "validation", "start": "2026-06-01T00:00:00Z", "end": "2026-07-01T00:00:00Z"},
+   {"fold_id": "V4", "role": "validation", "start": "2026-07-01T00:00:00Z", "end": "2026-08-01T00:00:00Z"},
+   {"fold_id": "T",  "role": "final_test", "start": "2026-08-01T00:00:00Z", "end": "2026-11-03T00:00:00Z"}
+  ],
+  "train": "expanding: [data_start, fold.start)",
+  "inner_validation_days": 30,
+  "inner": "inner-train = [data_start, fold.start - 30 d), inner-val = [fold.start - 30 d, fold.start)",
+  "oracle_horizons_per_fold": {
+   "inner_train_labels": "Oracle solved on [data_start, inner_val_start) with its own terminal close",
+   "train_labels_and_inner_val_labels": "Oracle solved on [data_start, fold.start) with its own terminal close",
+   "hindsight_X": "Oracle solved on [fold.start, fold.end) (account reset to 10 000 USDC FLAT, terminal at fold.end)"
+  },
+  "purge": "labels of a horizon depend on every minute of that horizon (label_dependency_end = horizon end); training labels always come from horizons that end at or before the evaluated window starts, so no cut of a global path is used and no extra purge rows are needed; causal features may read history before a window but never after",
+  "accounts": "every evaluation window is a separate 10 000 USDC account (FLAT start, terminal close at the window end); fold results are averaged in log space, never summed as one account",
+  "final_test_status": "never used for selection; the price path of the period was shown descriptively in stages 3-4 (OHLCV profile, hold benchmarks), so it is not 'never viewed'"
+ },
+ "student": {
+  "target": "target_position (FLAT/LONG/SHORT) of the decision after the close of minute t; trainable rows = valid bar t and executable open t+1",
+  "train_window_days": 180,
+  "train_row_step": 2,
+  "features_base": ["ret_1", "ret_5", "ret_15", "ret_60", "rv_15", "rv_60", "range_1", "volz_60", "tod_sin", "tod_cos"],
+  "feature_candidates": {
+   "ret":  {"w": [2, 3, 10, 30, 120, 240, 720, 1440]},
+   "rvr":  {"pair": [[5, 60], [15, 240], [60, 1440]]},
+   "rng":  {"w": [15, 60, 240, 1440]},
+   "ema":  {"span": [10, 30, 120, 480]},
+   "flow": {"w": [1, 5, 15, 60]},
+   "fund": {"kind": ["last", "ma24"]}
+  },
+  "feature_fit": {
+   "procedure": "incremental forward selection on top of BASE + already accepted features of the same Oracle; probe fitted on inner-train, scored on inner-val",
+   "rounds": 4,
+   "accept_if_logloss_gain_at_least": 0.0005,
+   "probe": {"model": "lightgbm", "num_iterations": 60, "learning_rate": 0.1, "num_leaves": 15, "min_data_in_leaf": 200,
+             "train_window_days": 120, "train_row_step": 3, "num_threads": 2},
+   "same_budget_for_every_oracle": true
+  },
+  "model": {"model": "lightgbm", "objective": "multiclass", "num_iterations_max": 400, "learning_rate": 0.05,
+            "num_leaves": 63, "min_data_in_leaf": 300, "feature_fraction": 0.9, "bagging_fraction": 0.8, "bagging_freq": 1,
+            "lambda_l2": 1.0, "early_stopping_rounds": 30, "num_threads": 3},
+  "execution_rule": "desired = LONG if p_long >= tau and p_long >= p_short; SHORT if p_short >= tau and p_short > p_long; else FLAT; decisions only after a valid bar; same engine/contract as the Oracle (close t -> open t+1, expiry, terminal close)",
+  "tau_grid": [0.34, 0.4, 0.5, 0.6, 0.7, 0.8],
+  "tau_selection": "max log return of the Student replay on inner-val (model fitted on inner-train); ties -> higher tau",
+  "final_fit": "same features and num_iterations (best iteration of the inner early stopping), refit on the last train_window_days of [data_start, fold.start)"
+ },
+ "pareto": {
+  "X": "mean over validation folds of log(equity_final/equity0) of the hindsight Oracle replay on the fold window",
+  "Y": "mean over validation folds of log(equity_final/equity0) of the causal Student replay on the fold window",
+  "front": "points not dominated in (X, Y), both maximised; a candidate without a complete pipeline is not a point (never a zero)",
+  "knee_rule": "front with >= 3 points: min-max normalise X and Y over the front points, knee = point with the largest perpendicular distance to the segment joining the max-X and max-Y endpoints; distance < 0.05 -> no clear knee; ties -> lower oracle_id",
+  "selection": "knee if it exists, else the front point with the largest Y",
+  "sensitivity": ["per-fold fronts and knees", "z-score instead of min-max normalisation", "simple returns instead of log returns", "leave-one-fold-out"]
+ },
+ "resources": {"max_parallel_tasks": 6, "threads_per_task": 3, "note": "6 x 3 threads <= 20 logical CPUs; LightGBM is the only threaded layer inside a task (numba solver is serial)"}
+}

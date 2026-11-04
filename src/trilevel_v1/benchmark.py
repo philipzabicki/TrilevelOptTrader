@@ -334,6 +334,26 @@ def run_all(bars: pd.DataFrame, funding: pd.DataFrame, oracle: pd.DataFrame, cfg
     return out
 
 
+def market_arrays(bars: pd.DataFrame, funding: pd.DataFrame, oracle: pd.DataFrame,
+                  max_age_s: float = 300.0) -> dict:
+    """pandas -> NumPy boundary for the Oracle V1 stack (trilevel_v1.market): the frozen bars as plain arrays
+    and the funding reference price of every settlement from the verified `funding_reference` (oracle
+    snapshot <= settlement with age <= max, else the last completed trade-bar close). Nothing is filled:
+    OHLC of non-valid minutes stay NaN."""
+    funding = funding.sort_values("time").reset_index(drop=True)
+    f_ns = funding["time"].values.astype("int64") * 1_000_000
+    ref = funding_reference(f_ns, oracle, bars, max_age_s)
+    src = ref["price_source"].values.astype(str)
+    out = {"t_ns": _ns(bars["minute_start"]), "valid": valid_bars(bars).astype(bool),
+           "settle_ns": f_ns, "rate": funding["funding_rate_f64"].values.astype(np.float64),
+           "ref_px": ref["ref_px"].values.astype(np.float64),
+           "ref_src": np.select([src == "oracle_snapshot", src == "trade_close_proxy"], [0, 1], 2).astype(np.int8),
+           "ref_after_gap": ref["proxy_after_gap"].values.astype(bool)}
+    for c in ("open", "high", "low", "close", "volume_btc", "taker_buy_volume_btc", "trade_count"):
+        out[c] = bars[c].astype("float64").to_numpy(na_value=np.nan)
+    return out
+
+
 def ledger_digest(ledger: pd.DataFrame) -> str:
     """Stable hash of the ledger values (reproducibility check)."""
     h = hashlib.sha256()

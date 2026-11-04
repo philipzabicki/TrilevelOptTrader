@@ -99,3 +99,16 @@ Przed zakończeniem:
 
 Drobne zmiany poza ścieżką obliczeniową nie wymagają pełnego benchmarku. Dla zmian obliczeń brak pomiaru lub odpowiedniego sprzętu trzeba jawnie zgłosić. Nie obiecuj przyspieszenia bez danych.
 
+
+## Oracle V1 i Studenci (trwałe zasady)
+
+Kontrakt: [docs/oracle_v1_contract.md](docs/oracle_v1_contract.md) (`configs/oracle_v1.json`, `configs/oracle_population.json`).
+
+- „Oracle” = offline generator targetów z przyszłości; nie cenowy oracle Hyperliquid (ten jest tylko źródłem ceny fundingu). Rozróżniaj w nazwach i raportach.
+- Każdy Oracle ma własny feature-fit i własnego Studenta. Nie kopiuj wyfitowanych cech jednego Oracle'a do innego; wspólne są tylko RAW, mały BASE, kontrakt, kalendarz i reguły oceny.
+- Wybór Oracle'a: front Pareto (hindsight X, causalny Student Y) i zamrożona reguła kolana; nie greedy i nie na jednym wspólnym zestawie cech. Brak ukończonego pipeline'u to status, nie zero.
+- Brak przyszłości w cechach i w foldach treningowych: Oracle regenerowany na dozwolonych prefiksach, etykiety z horyzontów kończących się przed ocenianym oknem; nie tnij ścieżki globalnej na etykiety treningowe. Test końcowy tylko z zamrożonego wyboru, raz.
+- Jedna wspólna księgowość: replay (`trilevel_v1/replay.py`) na sprawdzonych elementach etapu 4; bez konkurencyjnego ledgeru dla Oracle'a czy Studenta.
+- q stałe wewnątrz transakcji; 1× tylko przy wejściu (po opłacie i zaokrągleniu); bez dokładania, częściowego zamykania i redukcji po dryfie; ponowne wejście tą samą stroną na tym samym open zabronione.
+- Uczciwe statusy solvera: `EXACT` tylko z uzasadnieniem i testem pełnego przeglądu; przybliżenia (beam, kwantyzacja q, przycinanie) jawnie jako `APPROXIMATE` z parametrami i luką.
+- Nie przywracaj naprawy 88 płaskich świec bez nowej decyzji użytkownika; używaj oryginalnych świec.

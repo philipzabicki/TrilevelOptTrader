@@ -17,6 +17,12 @@ OHLCV time profile (activity, candle shape, tick stagnation, daily API history s
 Control backtest FLAT / HOLD_LONG / HOLD_SHORT (perp accounting, fees, funding, independent analytic check):
 [`reports/hyperliquid_control_backtest.md`](reports/hyperliquid_control_backtest.md).
 
+Oracle V1 (offline hindsight target generator, not the Hyperliquid price oracle): contract
+[`docs/oracle_v1_contract.md`](docs/oracle_v1_contract.md), exact O(N log N) DP solver + exhaustive control + replay in
+the stage-4 accounting: [`reports/oracle_v1_solver_audit.md`](reports/oracle_v1_solver_audit.md); family experiment
+(own feature-fit and Student per Oracle, Pareto/knee selection, final test):
+[`reports/oracle_population_oos.md`](reports/oracle_population_oos.md). Reproduce: `scripts/run_oracle_v1.ps1`.
+
 V1 readiness (event classes, API comparison, 1x definition, cost status, verdict):
 [`reports/hyperliquid_v1_1x_readiness.md`](reports/hyperliquid_v1_1x_readiness.md).
 Coverage, gaps, limitations and the latest run results: [`reports/hyperliquid_btc_history_coverage.md`](reports/hyperliquid_btc_history_coverage.md).
@@ -48,6 +54,8 @@ stored in the repo. S3 reads are **requester pays**: the account pays egress (~3
 | report | `python -m hlhist report` | `reports/hyperliquid_btc_history_coverage.md` |
 | OHLCV profile | `python -m hlhist ohlcv-profile [--no-fetch]` | `reports/hyperliquid_ohlcv_time_profile.md`, `reports/figures/…`, `reports/tables/…` |
 | control backtest | `python -m hlhist control-backtest [--equity 10000] [--slippage-bps 0]` | `reports/hyperliquid_control_backtest.md`; ledger/paths in `data/results/control_backtest/` |
+| Oracle V1 reference | `python -m hlhist oracle-reference` | `reports/oracle_v1_solver_audit.md`; targets/trades/ledger/equity in `data/results/oracle_v1/reference/` |
+| Oracle population | `python -m hlhist oracle-population --stage validate\|test\|report [--workers 6]` | `reports/oracle_population_oos.md`; task results/checkpoints in `data/results/oracle_v1/population/` |
 
 `BTC/trades/` and `BTC/ohlcv_1m/` are the v1 audit version (kept read-only, all trades incl. backstops).
 

@@ -1,0 +1,61 @@
+{
+ "name": "oracle_v1",
+ "version": "1.0",
+ "frozen_at": "2026-11-04",
+ "doc": "docs/oracle_v1_contract.md",
+ "meaning": "offline target generator using the future (hindsight); not the Hyperliquid price oracle and not a live model",
+ "data": {
+  "bar_version": "market-2_parser2.0_cls2.1",
+  "range_utc": ["2025-03-22T10:48:00Z", "2026-11-03T00:00:00Z"],
+  "minutes": 850392,
+  "flat_candles": "88 original O=H=L=C candles kept unchanged (repair cancelled by the user 2026-11-04)",
+  "valid_minute": "status == trades and quality == valid",
+  "funding_reference": "asset_ctxs oracle snapshot <= settlement with age <= 300 s, else close of the last completed valid bar (stage 4); flags kept"
+ },
+ "execution": {
+  "directions": ["FLAT", "LONG", "SHORT"],
+  "instrument": "BTC perp, one position at a time",
+  "decision": "after the close of minute t (valid bar)",
+  "fill": "open of minute t+1 if executable; otherwise the decision expires (no carry over a gap)",
+  "executable_minute": "valid(i) and valid(i-1) and no funding settlement in minute i and fill time outside a fee-schedule uncertainty window",
+  "fill_price": "open * (1 +/- slippage_bps); never high/low",
+  "slippage_bps": 0.0,
+  "market_impact_bps": 0.0,
+  "liquidity_limits": "ignored (accepted research model)",
+  "sizing": "q = floor_lot(equity / (fill_px * (1 + entry_fee_rate))), lot 1e-5 BTC (sizing.max_increase_qty): 1x after fee and rounding at entry only",
+  "hold": "q constant until the exit; a repeated same-direction target is a hold; no adding, pyramiding, partial or drift reduction",
+  "same_side_reentry_same_open": "forbidden (would be a resize)",
+  "reversal": "close + open at the same open: two fills, two fees; the new q is sized from the cash after the close is settled",
+  "start": "FLAT with equity0; first execution at the earliest at the open after the first completed valid bar",
+  "terminal": "an open position is closed at the close of the terminal minute L (last valid minute of the horizon without a settlement and with a fee-certain close time), fill time = end of minute L, fee looked up 1 ms earlier; flagged is_terminal",
+  "nonpositive_equity": "no entry with equity <= 0 or q == 0 (entry_refused); no account reset; liquidation not modelled: positive equity is not proof of exchange feasibility",
+  "equity0_usdc": 10000.0
+ },
+ "costs": {
+  "fees": "taker, tier 0 of the dated schedule (fee_schedule_history.json), per fill at its fill time; no staking/referral/builder; tier never upgraded by own volume (conservative, state independent)",
+  "fee_uncertain_windows": "no fill inside (2025-05-05 02:00-06:00 UTC in range); orders expire there",
+  "funding": "one cashflow per settlement strictly inside (entry fill time, exit fill time): -q * ref_px * rate; positive rate: long pays",
+  "fill_vs_settlement": "fills never happen in a minute holding a settlement, so the order inside a minute never matters",
+  "unpriced_settlement": "horizon refused (never counted as zero)"
+ },
+ "objective": {
+  "reference": "maximise final net equity (economic) of the horizon",
+  "economic_pnl": "realized_price_pnl - fees + funding_cashflows (always from the replay)",
+  "optimization_score": "declared utility minus regularisation; for virtual-fee variants the final wealth with fee + kappa per fill (penalty reported separately, never subtracted from economic PnL)",
+  "pareto_measure": "net return of the replay on the common window, axis value log(equity_final / equity0)"
+ },
+ "solver": {
+  "algorithm": "exact forward DP; flat states collapsed by monotone value (max cash per flag), open positions as lines in a Li Chao tree per side",
+  "status": "EXACT in the declared model (float64 arithmetic)",
+  "complexity": "O(N log N) time, O(N) memory; min_edge segments O(N log^2 N)",
+  "tie_break": "higher value, then fewer trades, then earlier entry; flat: carry before close-long before close-short",
+  "chunking": "technical only (state carried); results identical for any chunk size"
+ },
+ "replay_tolerance": {
+  "money_fixtures": "|a-b| <= 1e-9 + 1e-12*|b| USDC",
+  "money_full_run": "relative 1e-9",
+  "actions_times_prices": "exact",
+  "q_fixtures": "exact",
+  "q_full_run_note": "see reports/oracle_v1_solver_audit.md: exact while the order-of-summation cash difference cannot cross a lot boundary; beyond ~5e11 USDC equity single-lot/ulp differences appear and are reported, not hidden"
+ }
+}

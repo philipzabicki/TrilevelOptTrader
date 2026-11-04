@@ -72,6 +72,13 @@ def main(argv=None) -> int:
     p.add_argument("--slippage-bps", type=float, default=0.0, help="optional fixed slippage via worse fills")
     p.add_argument("--tests", help="pytest summary line to include in the report")
 
+    p = sub.add_parser("oracle-reference", help="Oracle V1: solver audit + full reference run (local data)")
+    p = sub.add_parser("oracle-population", help="Oracle V1 family: folds, feature-fit, Students, Pareto, test")
+    p.add_argument("--stage", choices=["validate", "test", "report", "all"], default="all")
+    p.add_argument("--oracles", nargs="*", help="subset of oracle ids (default: the whole registry)")
+    p.add_argument("--workers", type=int, default=None)
+    p.add_argument("--folds", nargs="*", help="subset of validation folds (pilot)")
+
     p = sub.add_parser("overlap", help="compare trade sources on overlapping hours")
     p.add_argument("--hours", type=int, default=24)
 
@@ -142,6 +149,12 @@ def main(argv=None) -> int:
     if a.cmd == "control-backtest":
         from . import control_backtest
         return control_backtest.run(equity0=a.equity, slippage_bps=a.slippage_bps, tests=a.tests)
+    if a.cmd == "oracle-reference":
+        from trilevel_v1 import oracle_reference
+        return oracle_reference.run()
+    if a.cmd == "oracle-population":
+        from trilevel_v1 import population
+        return population.run(stage=a.stage, oracles=a.oracles, workers=a.workers, folds=a.folds)
     if a.cmd == "overlap":
         from . import overlap
         return overlap.run(a.hours)
