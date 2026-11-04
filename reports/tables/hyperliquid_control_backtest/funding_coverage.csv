@@ -1,0 +1,3 @@
+scenario,settlements_in_position,with_rate,missing_rate_hours,priced_oracle,priced_proxy,proxy_after_gap,unpriced,oracle_age_s_max,proxy_age_s_p50,proxy_age_s_max,funding_from_oracle,funding_from_proxy,funding_net,funding_net_proxy_only_variant,proxy_only_minus_main,proxy_only_minus_main_on_oracle_events,status
+HOLD_LONG,14173,14173,0,13370,803,0,0,240.044,0.038,0.139,-1375.6212537361607,-80.45254666797675,-1456.0738004041375,-1456.3317236800954,-0.25792327595786446,-0.2579232759576371,COMPLETE_UNDER_DECLARED_APPROXIMATION
+HOLD_SHORT,14173,14173,0,13370,803,0,0,240.044,0.038,0.139,1375.6212537361607,80.45254666797675,1456.0738004041375,1456.3317236800954,0.25792327595786446,0.2579232759576371,COMPLETE_UNDER_DECLARED_APPROXIMATION

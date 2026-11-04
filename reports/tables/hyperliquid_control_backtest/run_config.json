@@ -1,0 +1,29 @@
+{
+ "config": {
+  "equity0": 10000.0,
+  "slippage_bps": 0.0,
+  "market_impact_bps": 0.0,
+  "fee_role": "taker",
+  "fee_policy": "raise",
+  "oracle_max_age_s": 300.0,
+  "sz_decimals": 5,
+  "maintenance_margin_rate": 0.0125
+ },
+ "inputs": {
+  "bar_version": "market-2_parser2.0_cls2.1",
+  "first_source_minute": "2025-03-22 10:48:00+00:00",
+  "range_end_exclusive": "2026-11-03 00:00:00+00:00"
+ },
+ "window": {
+  "entry_idx": 2,
+  "exit_idx": 850391,
+  "entry_time_ns": 1742640600000000000,
+  "exit_time_ns": 1793664000000000000,
+  "entry_bar": "2025-03-22 10:50:00+00:00",
+  "exit_bar": "2026-11-02 23:59:00+00:00",
+  "moved_for_settlement_ambiguity": {
+   "entry": 0,
+   "exit": 0
+  }
+ }
+}

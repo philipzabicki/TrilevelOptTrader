@@ -1,0 +1,17 @@
+scenario,quantity,engine_minus_analytic
+HOLD_LONG,qty_btc,0.0
+HOLD_LONG,entry_fill_px,0.0
+HOLD_LONG,exit_fill_px,0.0
+HOLD_LONG,price_pnl,0.0
+HOLD_LONG,fees,0.0
+HOLD_LONG,funding_net,0.0
+HOLD_LONG,equity_final,4.547473508864641e-12
+HOLD_LONG,settlements_engine_minus_analytic,0.0
+HOLD_SHORT,qty_btc,0.0
+HOLD_SHORT,entry_fill_px,0.0
+HOLD_SHORT,exit_fill_px,0.0
+HOLD_SHORT,price_pnl,0.0
+HOLD_SHORT,fees,0.0
+HOLD_SHORT,funding_net,0.0
+HOLD_SHORT,equity_final,-5.4569682106375694e-12
+HOLD_SHORT,settlements_engine_minus_analytic,0.0
