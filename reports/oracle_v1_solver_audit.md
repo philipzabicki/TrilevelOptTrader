@@ -1,6 +1,6 @@
 # Oracle V1 — audyt solvera i pełny przebieg referencyjny
 
-Wygenerowano: 2026-11-04T04:09:02+00:00 · kod: `ce83232+uncommitted-src` (hash kodu `94c046cdc9bd11ad`) · dane: `615f4b7bd27e989d` · polecenie: `hlhist oracle-reference`. Kontrakt: [docs/oracle_v1_contract.md](../docs/oracle_v1_contract.md), config `configs/oracle_v1.json`.
+Wygenerowano: 2026-11-04T04:31:16+00:00 · kod: `8dc58df` (hash kodu `2045955360cca84e`) · dane: `615f4b7bd27e989d` · polecenie: `hlhist oracle-reference`. Kontrakt: [docs/oracle_v1_contract.md](../docs/oracle_v1_contract.md), config `configs/oracle_v1.json`.
 
 Oracle = offline generator docelowych pozycji korzystający z przyszłości (hindsight). Nie jest to cenowy oracle Hyperliquid (ten występuje tu wyłącznie jako źródło ceny odniesienia fundingu, `oracle_snapshot`). Wynik pełnego przebiegu to **diagnostyka solvera i potencjału hindsight, nie wynik OOS** i nie dowód rentowności jakiegokolwiek Studenta.
 
@@ -72,15 +72,15 @@ Targety (`targets_O00_ref.parquet`, pola: oracle_id, timestamp, decision_time, e
 
 | oracle | status | solver [s] | log(E/E0) | transakcje | mediana hold [min] | ekspozycja | prowizje / PnL cenowy | max DD | replay zgodny |
 |---|---|---|---|---|---|---|---|---|---|
-| O00_ref | EXACT | 0.863 | 145.355 | 84 381 | 6.000 | 1.000 | 0.368 | -0.005 | tak |
-| O01_hold5 | EXACT | 0.626 | 131.162 | 59 619 | 10.000 | 0.978 | 0.323 | -0.018 | tak |
-| O02_hold15 | EXACT | 0.642 | 104.674 | 31 810 | 21.000 | 0.954 | 0.253 | -0.017 | tak |
-| O03_hold60 | EXACT | 0.613 | 66.468 | 10 161 | 72.000 | 0.945 | 0.144 | -0.020 | tak |
-| O04_hold240 | EXACT | 0.624 | 37.388 | 2 725 | 274.000 | 0.950 | 0.073 | -0.035 | tak |
-| O05_vfee5bp | EXACT | 0.625 | 125.849 | 33 400 | 14.000 | 0.999 | 0.208 | -0.005 | tak |
-| O06_vfee20bp | EXACT | 0.591 | 75.252 | 7 678 | 58.000 | 0.999 | 0.090 | -0.006 | tak |
-| O07_edge25bp | EXACT | 2.242 | 106.809 | 23 438 | 19.000 | 0.873 | 0.172 | -0.006 | tak |
-| O08_edge100bp | EXACT | 2.317 | 49.648 | 3 558 | 110.000 | 0.860 | 0.062 | -0.010 | tak |
+| O00_ref | EXACT | 0.855 | 145.355 | 84 381 | 6.000 | 1.000 | 0.368 | -0.005 | tak |
+| O01_hold5 | EXACT | 0.628 | 131.162 | 59 619 | 10.000 | 0.978 | 0.323 | -0.018 | tak |
+| O02_hold15 | EXACT | 0.654 | 104.674 | 31 810 | 21.000 | 0.954 | 0.253 | -0.017 | tak |
+| O03_hold60 | EXACT | 0.608 | 66.468 | 10 161 | 72.000 | 0.945 | 0.144 | -0.020 | tak |
+| O04_hold240 | EXACT | 0.575 | 37.388 | 2 725 | 274.000 | 0.950 | 0.073 | -0.035 | tak |
+| O05_vfee5bp | EXACT | 0.636 | 125.849 | 33 400 | 14.000 | 0.999 | 0.208 | -0.005 | tak |
+| O06_vfee20bp | EXACT | 0.622 | 75.252 | 7 678 | 58.000 | 0.999 | 0.090 | -0.006 | tak |
+| O07_edge25bp | EXACT | 2.352 | 106.809 | 23 438 | 19.000 | 0.873 | 0.172 | -0.006 | tak |
+| O08_edge100bp | EXACT | 2.378 | 49.648 | 3 558 | 110.000 | 0.860 | 0.062 | -0.010 | tak |
 
 Kara wirtualna (`O05`, `O06`) nie jest prowizją: optymalizacja widzi stawkę f+κ, wynik ekonomiczny pochodzi z replayu z prawdziwymi opłatami. Ten przebieg nie służy do wyboru Oracle'a — wybór odbywa się wyłącznie na foldach walidacyjnych (`reports/oracle_population_oos.md`).
 
@@ -88,18 +88,18 @@ Kara wirtualna (`O05`, `O06`) nie jest prowizją: optymalizacja widzi stawkę f+
 
 | N minut | oracle | czas mediana [s] | min | max | proste | zapytania | wstawienia segm. | stan [MB] | szczyt alokacji [MB] |
 |---|---|---|---|---|---|---|---|---|---|
-| 10 000 | O00_ref | 0.014 | 0.013 | 0.014 | 19 646 | 19 648 | 0 | 2.497 | 3.022 |
-| 10 000 | O08_edge100bp | 0.090 | 0.088 | 0.100 | 19 646 | 19 648 | 15 976 | 2.497 | 2.951 |
-| 50 000 | O00_ref | 0.068 | 0.056 | 0.084 | 98 276 | 98 278 | 0 | 12.572 | 15.777 |
-| 50 000 | O08_edge100bp | 0.584 | 0.572 | 0.627 | 98 276 | 98 278 | 97 353 | 12.572 | 14.594 |
-| 100 000 | O00_ref | 0.106 | 0.099 | 0.147 | 196 068 | 196 070 | 0 | 25.048 | 31.085 |
-| 100 000 | O08_edge100bp | 0.980 | 0.947 | 1.001 | 196 068 | 196 070 | 194 491 | 25.048 | 28.988 |
-| 200 000 | O00_ref | 0.266 | 0.231 | 0.281 | 392 338 | 392 340 | 0 | 49.929 | 61.170 |
-| 200 000 | O08_edge100bp | 1.979 | 1.937 | 2.027 | 392 338 | 392 340 | 391 908 | 49.929 | 57.682 |
-| 400 000 | O00_ref | 0.457 | 0.409 | 0.467 | 785 524 | 785 526 | 0 | 100.211 | 122.955 |
-| 400 000 | O08_edge100bp | 4.226 | 4.037 | 4.365 | 785 524 | 785 526 | 785 093 | 100.211 | 115.767 |
-| 850 392 | O00_ref | 1.025 | 0.954 | 1.076 | 1 671 028 | 1 671 030 | 0 | 212.076 | 260.099 |
-| 850 392 | O08_edge100bp | 9.105 | 8.986 | 9.154 | 1 671 028 | 1 671 030 | 1 670 337 | 212.076 | 245.045 |
+| 10 000 | O00_ref | 0.009 | 0.009 | 0.013 | 19 646 | 19 648 | 0 | 2.497 | 3.022 |
+| 10 000 | O08_edge100bp | 0.092 | 0.092 | 0.103 | 19 646 | 19 648 | 15 976 | 2.497 | 2.951 |
+| 50 000 | O00_ref | 0.059 | 0.054 | 0.061 | 98 276 | 98 278 | 0 | 12.572 | 15.777 |
+| 50 000 | O08_edge100bp | 0.596 | 0.486 | 0.609 | 98 276 | 98 278 | 97 353 | 12.572 | 14.594 |
+| 100 000 | O00_ref | 0.148 | 0.139 | 0.159 | 196 068 | 196 070 | 0 | 25.048 | 31.085 |
+| 100 000 | O08_edge100bp | 1.014 | 0.978 | 1.136 | 196 068 | 196 070 | 194 491 | 25.048 | 28.988 |
+| 200 000 | O00_ref | 0.232 | 0.185 | 0.252 | 392 338 | 392 340 | 0 | 49.929 | 61.170 |
+| 200 000 | O08_edge100bp | 2.184 | 2.053 | 2.202 | 392 338 | 392 340 | 391 908 | 49.929 | 57.682 |
+| 400 000 | O00_ref | 0.468 | 0.445 | 0.539 | 785 524 | 785 526 | 0 | 100.211 | 122.955 |
+| 400 000 | O08_edge100bp | 4.328 | 4.328 | 4.394 | 785 524 | 785 526 | 785 093 | 100.211 | 115.767 |
+| 850 392 | O00_ref | 1.054 | 0.987 | 1.236 | 1 671 028 | 1 671 030 | 0 | 212.076 | 260.099 |
+| 850 392 | O08_edge100bp | 9.531 | 9.494 | 9.586 | 1 671 028 | 1 671 030 | 1 670 337 | 212.076 | 245.045 |
 
 Pomiar po rozgrzaniu JIT (kompilacja Numba jest cache'owana na dysku; pierwsza kompilacja ~kilka s), 3 powtórzenia, mediana. Czas rośnie ~liniowo (log N z drzewa). GPU nie jest używane: DP jest sekwencyjny w czasie, a cały przebieg trwa < 2 s na CPU — transfer i synchronizacja nie mają tu z czego się zwrócić (niemierzone, uzasadnienie z budowy algorytmu).
 
@@ -109,4 +109,4 @@ Pomiar po rozgrzaniu JIT (kompilacja Numba jest cache'owana na dysku; pierwsza k
 - Remisy i decyzje rozstrzygane są w arytmetyce float64; przy kwotach > ~1e12 USDC różnice ~1e-14 mogą zmienić wybór między niemal równymi ścieżkami — bez znaczenia ekonomicznego.
 - Krok 5 rodziny (tolerancje wejścia/wyjścia, ścieżki near-optimal) nie został uruchomiony.
 
-Manifest: `D:\Cloud\filips19\github\TrilevelOptTrader\data\results\oracle_v1\reference\615f4b7bd27e989d_0817f9c27a2bbbc2\manifest.json` (hashe danych, configu, kodu i zależności). Czas całego etapu: 111 s.
+Manifest: `D:\Cloud\filips19\github\TrilevelOptTrader\data\results\oracle_v1\reference\615f4b7bd27e989d_2045955360cca84e\manifest.json` (hashe danych, configu, kodu i zależności). Czas całego etapu: 114 s.

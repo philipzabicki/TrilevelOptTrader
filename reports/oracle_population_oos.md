@@ -1,6 +1,6 @@
 # Populacja Oracle V1 — osobne cechy i Studenci, Pareto i kolano (walidacja + test końcowy)
 
-Run key `1237614e8145f18e_41f7afa2_2045955360cca84e_615f4b7bd27e989d` · kod `ce83232+uncommitted-src` · polecenie: `hlhist oracle-population`. Konfiguracja zamrożona przed wynikami walidacji: `configs/oracle_population.json`; kontrakt: [docs/oracle_v1_contract.md](../docs/oracle_v1_contract.md); audyt solvera: [oracle_v1_solver_audit.md](oracle_v1_solver_audit.md).
+Run key `1237614e8145f18e_41f7afa2_2045955360cca84e_615f4b7bd27e989d` · kod `8dc58df` · polecenie: `hlhist oracle-population`. Konfiguracja zamrożona przed wynikami walidacji: `configs/oracle_population.json`; kontrakt: [docs/oracle_v1_contract.md](../docs/oracle_v1_contract.md); audyt solvera: [oracle_v1_solver_audit.md](oracle_v1_solver_audit.md).
 
 Przepływ każdego kandydata: `Oracle(φ) → własny feature-fit ψ(φ) → własny Student θ(φ) → replay ekonomiczny OOS`. Wspólne: RAW, mały BASE, kontrakt wykonania, kalendarz, budżet i reguły oceny. Wynik na foldach walidacyjnych służy do **wyboru modelu (model selection)**, nie jest niezależnym testem.
 
