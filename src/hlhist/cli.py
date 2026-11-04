@@ -64,6 +64,9 @@ def main(argv=None) -> int:
     p = sub.add_parser("readiness-report", help="write reports/hyperliquid_v1_1x_readiness.md")
     p.add_argument("--tests", help="pytest summary line to include")
 
+    p = sub.add_parser("ohlcv-profile", help="time profile of the promoted 1m OHLCV + daily API history (stage 3)")
+    p.add_argument("--no-fetch", action="store_true", help="use the stored candleSnapshot 1d response")
+
     p = sub.add_parser("overlap", help="compare trade sources on overlapping hours")
     p.add_argument("--hours", type=int, default=24)
 
@@ -128,6 +131,9 @@ def main(argv=None) -> int:
     if a.cmd == "tardis-compare":
         from . import tardis
         return tardis.run()
+    if a.cmd == "ohlcv-profile":
+        from . import ohlcv_profile
+        return ohlcv_profile.run(no_fetch=a.no_fetch)
     if a.cmd == "overlap":
         from . import overlap
         return overlap.run(a.hours)

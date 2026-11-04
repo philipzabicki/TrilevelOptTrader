@@ -5,10 +5,10 @@ Checks happen at two moments:
     *after* the order and all pending risk-increasing orders would fill, at a conservative price
     (reference + slippage reserve), with equity reduced by the fee reserve, after lot rounding
     (always rounded down). Rounding, fees and slippage therefore cannot breach the cap at entry.
-  * drift (`drift_order`): at every decision point (1m bar close in backtests) on mark-to-market
-    equity. Price moves, funding and costs can push the realised leverage above the cap between
-    decisions; above the cap a reduce-only order is created for the next executable bar. There is
-    no intrabar guarantee: 1m bars cannot prove the cap held inside the minute.
+  * drift (`drift_order`, optional, off in the V1 default `drift_reduction=False`): price moves,
+    funding and costs can push the realised leverage above the cap after the entry; V1 holds the
+    entry quantity and does not reduce. When enabled, a reduce-only order is created at a decision
+    point above the cap. There is no intrabar guarantee either way.
 Reduce-only orders are always allowed (they never flip the position). Risk-increasing orders carry
 a protection price = reference * (1 +/- slippage reserve): a fill beyond it is refused (IOC-limit
 semantics), so a price jump between decision and execution cannot breach the cap either."""

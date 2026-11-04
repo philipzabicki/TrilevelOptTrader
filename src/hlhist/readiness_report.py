@@ -211,21 +211,23 @@ def run(test_summary: str | None = None) -> int:
       "marca 2025; cel pozyskania starszej historii pozostaje otwarty.")
     # ---- 4 1x definition
     A("\n## 4. Limit 1× – definicja i integracja\n")
-    A("- [Z] `gross_leverage = Σ|qty_i · mark_i| / equity_strategii ≤ max_gross_leverage = 1.0` (`trilevel_v1.config.V1Config`; "
-      "konfiguracja odrzuca >1 i ustawienie venue ≠ 1×). Bez nettingu nóg. Equity ≤ 0 → żadnego nowego ryzyka, "
-      "tylko reduce-only. Kierunek long/short z konfiguracji (`allow_long`, `allow_short`, domyślnie oba).")
-    A("- **Kontrola przed transakcją** (`sizing.max_increase_qty`, `check_order`): stan po wykonaniu zlecenia i "
-      "wszystkich oczekujących zleceń zwiększających ryzyko, cena referencyjna + rezerwa slippage (5 bps), equity "
-      "pomniejszone o rezerwę prowizji (0,045%), ilość zaokrąglana w dół do 0,00001 BTC; zlecenie dostaje cenę "
-      "ochronną (IOC-limit). Sama cena ochronna nie wystarcza: dokupienie shorta przy skoku ceny w górę spełnia "
-      "limit sprzedaży, a dźwignia rośnie przez stratę na istniejącym shorcie (wykryte w smoke teście 2025-10-10: "
-      "1,024× przy wypełnieniu). Dlatego w chwili wykonania stan po wypełnieniu jest sprawdzany ponownie po cenie "
-      "wykonania (z rezerwą kosztów), a zlecenie zwiększające ryzyko jest przycinane albo anulowane "
-      "(`orders_clipped_at_execution`; test `test_short_top_up_into_gap_up_open_is_clipped_at_execution`). "
-      "Reduce-only zawsze dozwolone i nigdy nie odwraca pozycji. Limit nie jest nakazem pełnego 1×.")
-    A("- **Kontrola dryfu** (`sizing.drift_order`): przy każdej decyzji (zamknięcie świecy 1m) na equity "
-      "mark-to-market; powyżej capu zlecenie reduce-only do 98% capu na najbliższym wykonywalnym barze. "
-      "Brak gwarancji intrabar: świece 1m nie dowodzą, że cap był dotrzymany wewnątrz minuty.")
+    A("- [Z] Kontrakt pozycji V1 (decyzja użytkownika 2026-11-04, nadrzędna wobec etapu 2): **pojedyncze wejście → "
+      "utrzymanie → wyjście, bez dokładania**. Ilość BTC ustalona przy wejściu jest stała do wyjścia; ponowny sygnał "
+      "ani wzrost equity jej nie zwiększają; sygnał 0 = wyjście; sygnał przeciwny = flip, czyli zamknięcie i nowe "
+      "wejście na tym samym otwarciu (dwie prowizje). Kierunek z konfiguracji (`allow_long`, `allow_short`, domyślnie "
+      "oba – bez zmian); w repo nie ma jeszcze specyfikacji Oracle, a wcześniejszy Oracle w osobnym repo generował "
+      "pary long 1→−1 (spot). Wyłączona strona tylko zamyka pozycję.")
+    A("- [Z] Limit 1× dotyczy **sizingu nowego wejścia**: `|qty · cena| / equity_strategii ≤ 1.0` po rezerwie prowizji "
+      "(0,045%) i slippage (5 bps), z zaokrągleniem w dół do 0,00001 BTC (`sizing.max_increase_qty`); bez nettingu nóg; "
+      "equity ≤ 0 → brak wejścia; konfiguracja odrzuca >1 i ustawienie venue ≠ 1×. Wejście ma cenę ochronną i jest "
+      "ponownie wymiarowane po cenie otwarcia wykonania (przycięcie lub anulowanie; `entries_clipped_at_execution`).")
+    A("- [Z] **Brak ciągłego utrzymywania ≤1×**: dryf ceny po wejściu może podnieść faktyczną dźwignię (szczególnie "
+      "shorta) i nie wymusza redukcji. Wcześniejsza automatyczna redukcja reduce-only (`sizing.drift_order`) jest "
+      "wyłączona w domyślnej konfiguracji (`V1Config.drift_reduction=False`) i dostępna tylko jawnie. Usterka z etapu 2 "
+      "(dokupienie shorta przy skoku ceny → 1,024×) dotyczyła dokładania, którego V1 już nie ma.")
+    A("- [Z] V1 ignoruje ograniczenia płynności wykonania i własny wpływ na cenę (brak market impact, limitu udziału w "
+      "wolumenie, przycinania do obrotu). Prowizje i funding zostają. `slippage_bps` (domyślnie 2 bps) to osobny stały "
+      "parametr kosztu, nie model płynności. Brak ceny w luce źródłowej nadal blokuje decyzję (nie wymyślamy ceny).")
     A("- PnL liczony z ilości (bez mnożenia przez dźwignię); prowizja od rzeczywistego notional każdej nogi; funding "
       "od pozycji w chwili rozliczenia.")
     A("- [F] Short przy 1× nadal może zostać zlikwidowany (dźwignia rośnie z ceną): `liquidation_estimate` liczy cenę "
@@ -301,18 +303,19 @@ def run(test_summary: str | None = None) -> int:
       "jawny (`test_market_bars`, `test_parsers`); dedup maker/taker i overlap, granice minut, build→validate→promote, "
       "przerwany build nie jest promowany, `-Update` dopisuje do tej samej definicji bez duplikatów, zmiana definicji "
       "blokuje dopisywanie, wykrycie nieaktualnego dnia (`test_market_bars`, `test_bars`); sizing 1× po kosztach i "
-      "zaokrągleniu, equity ≤ 0, pending, reduce-only, wzrost dźwigni shorta (`test_v1_sizing`); funding raz na "
+      "zaokrągleniu, equity ≤ 0, pending, reduce-only, wzrost dźwigni shorta (`test_v1_sizing`); stała ilość w "
+      "otwartej pozycji, brak dokładania i wymuszonej redukcji, flip = zamknięcie + wejście (`test_v1_smoke`); funding raz na "
       "rozliczenie, znak long/short, brak oracle ≠ 0, brak look-ahead, granica taryfy z maja 2025 (`test_v1_costs`); "
       "syntetyczny przepływ dane→cechy→sizing→koszty→PnL z luką (`test_v1_smoke`).")
     sm = rc.get("real_data_smoke", {})
     if sm and "error" not in sm:
         A(f"- Integracja na prawdziwych danych ({sm.get('range')}, {_fmt(sm.get('minutes'))} minut, stały naprzemienny cel "
-          f"±1× co 6 h – **test integracji, nie wynik inwestycyjny**): wypełnień {_fmt(sm.get('n_fills'))}, max dźwignia "
-          f"przy wypełnieniu {sm.get('max_gross_lev_at_fill'):.4f}, max dźwignia w logu {sm.get('max_gross_lev_logged'):.4f} "
-          f"(dryf mark-to-market między decyzjami, korygowany reduce-only; zgodne z polityką dryfu), "
+          f"±1 co 6 h – **test integracji, nie wynik inwestycyjny**): wypełnień {_fmt(sm.get('n_fills'))}, max dźwignia "
+          f"przy wejściu {sm.get('max_gross_lev_at_entry_fill'):.4f}, max dźwignia w logu {sm.get('max_gross_lev_logged'):.4f} "
+          f"(dryf ceny przy stałej ilości, bez wymuszonej redukcji), wejść {sm.get('n_entries')}, flipów {sm.get('n_flips')}, "
           f"prowizje {_fmt(sm.get('fees'), 2)} USD ({sm.get('fee_status_counts')}), funding {_fmt(sm.get('funding'), 2)} USD "
           f"({sm.get('funding_status_counts')}), anulowane zlecenia {sm.get('orders_cancelled')}, przycięte przy wykonaniu "
-          f"{sm.get('orders_clipped_at_execution')}, minut `path_uncertain` "
+          f"{sm.get('entries_clipped_at_execution')}, minut `path_uncertain` "
           f"{sm.get('path_uncertain_minutes')}, reszta księgowa {sm.get('accounting_residual'):.2e}.")
     # ---- 8 transfer
     A("\n## 8. Transfer, miejsce, czas\n")

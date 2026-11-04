@@ -7,8 +7,12 @@ Reproducible acquisition of Hyperliquid **native BTC perpetual** history for bac
 - BTC `asset_ctxs` snapshots incl. oracle price (`hyperliquid-archive`)
 - dated fee-schedule history and a resolver for backtest costs
 
-- V1 research layer (`src/trilevel_v1`): 1x gross-exposure limit, sizing, fees/funding, gap-aware features,
-  synthetic integration harness. No strategy, no live trading.
+- V1 research layer (`src/trilevel_v1`): single entry -> hold -> exit (no adding, constant BTC quantity),
+  1x sizing of each new entry (no forced drift reduction), fees/funding, gap-aware features, integration
+  harness. Execution liquidity / market impact deliberately ignored. No strategy, no live trading.
+
+OHLCV time profile (activity, candle shape, tick stagnation, daily API history since 2023, charts):
+[`reports/hyperliquid_ohlcv_time_profile.md`](reports/hyperliquid_ohlcv_time_profile.md).
 
 V1 readiness (event classes, API comparison, 1x definition, cost status, verdict):
 [`reports/hyperliquid_v1_1x_readiness.md`](reports/hyperliquid_v1_1x_readiness.md).
@@ -39,6 +43,7 @@ stored in the repo. S3 reads are **requester pays**: the account pays egress (~3
 | bars (tail) | `python -m hlhist bars` | rebuilds tail days of the promoted version |
 | checks | `candles-check`, `audit-events`, `readiness`, `tardis-compare`, `overlap` | `manifests/*.json`, `audit/*.parquet` |
 | report | `python -m hlhist report` | `reports/hyperliquid_btc_history_coverage.md` |
+| OHLCV profile | `python -m hlhist ohlcv-profile [--no-fetch]` | `reports/hyperliquid_ohlcv_time_profile.md`, `reports/figures/…`, `reports/tables/…` |
 
 `BTC/trades/` and `BTC/ohlcv_1m/` are the v1 audit version (kept read-only, all trades incl. backstops).
 
