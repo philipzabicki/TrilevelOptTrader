@@ -122,3 +122,14 @@ Kontrakt: [docs/oracle_family_contract.md](docs/oracle_family_contract.md) (`con
 - K i h_min działają w optymalizacji (warstwowy dokładny DP), nie przez przycinanie ścieżki unlimited; punkty poza budżetem obliczeń mają status `BOUNDS_ONLY`, nigdy „optimum”.
 - Epsilon (bieżąca jednostka `relative_log_growth_v2`, `configs/oracle_epsilon_v2.json`): `G = log(E_terminal) − log(E_initial)` (E_initial początku okresu, także w stanach ze środka), `G_min = (1−ε)·G*` tej samej pary, `0 ≤ ε ≤ 1`, akcja dopuszczalna ⇔ legalna i `Q_log_T(s,a) ≥ G_min`; G_min stałe dla ścieżki, nie odnawiać ε przy decyzji ani po odstępstwie. Progi w logarytmach (bez `exp(G*)`). G* = 0 → próg 0 (degeneracja, bez dzielenia); G* < 0 to błąd referencji. `BOUNDS_ONLY`: próg = przedział `[(1−ε)L*, (1−ε)U*]`, statusy ACCEPTED/REJECTED/UNRESOLVED, nigdy L* jako optimum. Stara jednostka `terminal_equity_fraction_v1` (`E ≥ (1−ε)E*`, commit `473d0e6`) jest historyczna: zawsze zapisuj `epsilon_semantics`, nie utożsamiaj starego ε z nowym i nie zmieniaj starych artefaktów w miejscu. Świadków i ścieżki z audytu Q zawsze przez replay.
 - Studenci, ML, cechy, BASE, ESN, RL, progi wykonania i wybór docelowych (f, h_min, ε) czekają na osobne uzgodnienie z użytkownikiem — nie wdrażać ich samodzielnie.
+
+## Targety Oracle'ów — oceny akcji (2026-11-04)
+
+Kontrakt: [docs/oracle_action_targets_contract.md](docs/oracle_action_targets_contract.md) (`configs/oracle_action_targets.json`, raport `reports/oracle_action_targets.md`).
+
+- Target to **względna ocena akcji**, nie lista transakcji: dla każdej minuty, Oracle'a i okresu `target_delta_log(t,a) = Q_log(t,a) − Q_log(t,KEEP)` (KEEP = 0), przy stanie konta z referencji tego Oracle'a (`state_source = oracle_reference`) i optymalnej dalszej grze do końca okresu (ten sam budżet K całego okresu, h_min, kontrakt). Akcje KEEP / CLOSE / TO_LONG / TO_SHORT; nielegalne, granice i braki obliczeń mają powód/status i null — nigdy 0.
+- Pełne pokrycie (cały szereg × rejestr × oba okresy, `--stage check` na wszystkich wierszach) ma osobny status od audytu próbki (153 wiersze rodziny); próbka nie zastępuje danych.
+- ε v2 (`relative_log_growth_v2`) nie zmienia Q ani targetu: maska ε = `Q_log ≥ (1−ε)·G*`, bez kopii danych per ε.
+- Dokładne Q liczy `oracle_bnb` (przycinane przeszukiwanie w arytmetyce solvera z granicami z relaksacji `oracle_relaxed`); nie wywoływać `oracle_budget.action_values` per minutę.
+- Stan 2026-11-05: **PARTIAL** — f64_h0 / f97.4_h0 BLOCKED (brak dokładnej referencji), f32_h0 bez targetów w ~98% wierszy pierwszych 90 dni (`ERROR`), f16_h0 pojedyncze `ERROR`. Wiersze z lukami nie są zerami ani przybliżeniami; nie podstawiać relaksacji ani ścieżki zastępczej bez decyzji użytkownika. Limity przeszukiwania per przebieg: `data/results/oracle_targets/v1/run_notes.json`.
+- Zakaz samodzielnego przechodzenia do ML, Studentów, BASE, feature-fit i łączenia targetów z cechami pozostaje.

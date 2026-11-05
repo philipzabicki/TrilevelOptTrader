@@ -35,6 +35,8 @@ ROW_ITER_ALLOWED = {
     "hlhist/readiness_report.py": 1,      # markdown rows of a small table
     "trilevel_v1/oracle_family_report.py": 4,  # markdown rows of small audit tables (2026-11-04)
     "trilevel_v1/oracle_epsilon_report.py": 5,  # markdown rows of the small epsilon v2 tables (2026-11-04)
+    "trilevel_v1/oracle_action_targets.py": 1,  # <= 36 audit rows of the family stage per config (2026-11-04)
+    "trilevel_v1/oracle_targets_report.py": 1,  # one example row per case of the report (2026-11-04)
 }
 
 

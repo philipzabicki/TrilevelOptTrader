@@ -243,3 +243,50 @@ nowe zapytania Q tylko dla świadków W1/W2 (stan W1 i późniejsze stany audytu
 Pomiar: 289 s ściany łącznie z wczytaniem danych (funl_h0 33 s, funl_h120 8 s, funl_h480 3 s, f0.25_h0 79 s,
 f1_h30 163 s), szczyt RAM 3,2 GB, wyniki 0,08 MB. Backend: ten sam Numba wavefront co audyt rodziny; zmiana nie
 dotyczy ścieżki obliczeniowej solvera (moduł poza hashem kodu), więc bez benchmarku przed/po.
+
+### 11.y Targety ocen akcji dla każdej minuty (2026-11-04)
+
+`python -m hlhist oracle-targets --stage run --threads 14` (configs/oracle_action_targets.json, kontrakt
+docs/oracle_action_targets_contract.md). Zadanie: ~1,7 mln zapytań Q na (okres, Oracle) — 24 pary + f = 0, dwa
+okresy. Bezpośrednie API (`oracle_budget.action_values`, DP w przód z każdego stanu) kosztuje 0,3 s – minuty na
+zapytanie (tabela wyżej) → miesiące CPU; nieprzyjęte.
+
+Architektura (pomiary na pełnym zakresie, 14 wątków, i7-13650HX, numba 0.6x, CPU współdzielony z innymi procesami
+użytkownika — nie zatrzymywanymi):
+
+1. Relaksacja wsteczna bez podłogi lota (`oracle_relaxed`): Numba, Li Chao po Z, wavefront po warstwach budżetu
+   (jak solver w przód). Unlimited: 0,4–0,5 s; f1_h0 (590 warstw) 34 s; f16_h0 (9448 warstw) 370 s.
+   Przechowywane pasmo warstw `r_ref ± (8, 128)`: ~8 GB dla dużego K (64 B na komórkę: F, O, Oe, nxt, G (float32 w
+   górę), O2; W liczone z F i O). Pełne tablice wszystkich warstw nie mieszczą się (f97.4: 57 520 × 850 392).
+2. Dokładne Q (`oracle_bnb`): przycinane przeszukiwanie w przód w arytmetyce solvera, `prange` po zapytaniach
+   (stała permutacja zapytań wyrównuje obciążenie statycznych porcji). Kroki: minuty z żywymi stanami; bloki 64
+   minut pomijane po maksimach blokowych (f0.25: liczba przetwarzanych minut ↓ ~80×). Inline funkcji dostępu do
+   pasma: 1,4× na kroku. Mierzone na równomiernych próbkach 6000 zapytań: funl_h0 0,69 ms/zapytanie (ściana,
+   14 wątków), funl_h480 1,33 ms, f1_h0 0,28 ms, f0.25_h0 0,18 ms → 5–20 min na (okres, Oracle).
+3. Certyfikowany ogon (tolerancja 1e-10 względnie): funl_h0 16 ms → 0,74 ms na zapytanie (22×); bez niego pełny
+   przebieg trwałby dni. Szerokość przedziału ≤ 2e-10 w log (zadeklarowana tolerancja `EXACT`: 1e-9).
+
+Pełny przebieg (2026-11-04 21:29 – 2026-11-05 17:48, kod targetów `a66f781559cda44d`; szczegóły i limity per
+wywołanie w `data/results/oracle_targets/v1/run_notes.json`, raport §8, §8a): 46 partycji (23 Oracle'e × 2 okresy),
+50,1 mln zapytań, suma czasów partycji 15,8 h (relaksacja 1,8 h, wyszukiwanie 13,3 h), szczyt RAM procesu 10,9 GB,
+tabele 2,19 GB. Przykłady (pełny okres, 14 wątków): f0.25_h0 317 s, f1_h0 498 s, f4_h0 889 s, f8_h0 1286 s
+(relaksacja 187 s), f13.4_h30 1362 s, funl_h0 1177 s; kalibracja na 10 wątkach przy równoległych przebiegach:
+1,2–2× dłużej na partycję. Przebiegi równoległe (10 + 6 + 4 wątki na 20 wątkach logicznych) zamiast jednego —
+łączna przepustowość ta sama lub wyższa (część pracy partycji jest jednowątkowa: tabele, replay, audyt).
+
+Limit wykonalności: przy małej gotówce (pierwsze ~3 miesiące) i dużym K przycinanie nie zawęża zbioru pozycji
+(luka relaksacji ~5e-5 w log przekracza różnice wartości wielu kontynuacji). f16_h0: 426 / 375 zapytań przepełnia
+się (limit 4096). f32_h0: ~78% zapytań z porcji początkowych przepełnia się przy każdym limicie (4096: ~8 s pracy
+wątku na zapytanie → ~2 doby na partycję; 256: nadal wolno), ukończone mają 1 żywą pozycję → limit 32: 6809 s
+(pełny, 4 wątki) / 9591 s (kalibracja, 6 wątków), 276 700 / 275 913 zapytań `ERROR` (98% wierszy dni 0–90, ~9%
+dni 90–180). Ponowna próba przy tym samym limicie jest pracą jałową (~35 min) — przy kolejnym przebiegu limit
+ponownej próby powinien być większy albo pominięty. f64_h0 / f97.4_h0: dokładne przeszukiwanie referencji od
+startu przepełnia się przy 8192 → BLOCKED (relaksacja pasma zastępczego 55 min na 4 wątkach). Ponowna próba z
+limitem 32 768 dla 426 zapytań f16 działała 7 h bez wyniku (bez checkpointu i postępu) — przerwana. Dalsze
+przyspieszenie / dokładność dla dużego K przy małej gotówce wymaga ciaśniejszych granic dla zaokrąglenia lota
+(nie wdrożone).
+
+Ocenione i odrzucone: sama relaksacja jako wartość (błąd do ~5e-5 w log przez zaokrąglenie lota — nie dokładne);
+pasmo ±3/12 (dla f16 stany dryfują ~100 warstw nad referencję przy bliskich remisach na małej gotówce → luźne
+granice Lagrange'a i eksplozja stanów); memo W/F per minutę bez inline (wolniejsze); GPU (sekwencyjne pętle po
+minutach jednego zapytania i nieregularna liczba żywych stanów — praca nie jest jednorodnymi partiami; nie mierzone).

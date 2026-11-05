@@ -1,0 +1,53 @@
+{
+ "name": "oracle_action_targets",
+ "version": "1.0",
+ "frozen_at": "2026-11-04",
+ "instruction": "TRILEVELOPTTRADER_INSTRUKCJA_TARGETY_OCEN_AKCJI_CALY_SZEREG_20261104.md (targets for every minute and Oracle; no Students, BASE, features, ML)",
+ "doc": "docs/oracle_action_targets_contract.md",
+ "schema_version": "oracle_action_targets_v1",
+ "epsilon_semantics": "relative_log_growth_v2",
+ "epsilon_config": "configs/oracle_epsilon_v2.json",
+ "family_config": "configs/oracle_family.json",
+ "periods": ["full", "calibration"],
+ "registry": "data/results/oracle_v1/family/registry.json (24 frozen pairs, 'points') + the f = 0 control ('control'); unchanged",
+ "reference_dirs": {
+  "full": "family/full/<data_hash>_<family code hash>",
+  "calibration": "family/calibration/<data_hash>_<registry period code_hash> (results key = code hash at the start of the calibration run, see registry.json code_hash_note)"
+ },
+ "state_source": "oracle_reference",
+ "actions": {
+  "KEEP": "flat: wait; long/short: hold (no change at the open of t + 1; later decisions free)",
+  "CLOSE": "long/short: close at the open of t + 1; not applicable when flat",
+  "TO_LONG": "flat: open long; short: reverse (close short + open long, two fees, one opening); not applicable when long",
+  "TO_SHORT": "flat: open short; long: reverse (close long + open short); not applicable when short"
+ },
+ "value": "Q_log(t, a) = max over legal continuations after forcing a at the open of t + 1 of log(E_T / E_initial), E_initial = 10000 USDC at the period start, T = end of the period (same K budget, h_min, contract); target_delta_log = Q_log(t, a) - Q_log(t, KEEP)",
+ "tolerance": {
+  "q_log_exact": 1e-09,
+  "q_log_exact_note": "a computed Q is EXACT when its certified interval is at most this wide in log units (search: exact float64 arithmetic of the solver; certified tail: relative slack <= tail_slack_rel); fixed before the run",
+  "search_margin_rel": 1e-10,
+  "tail_slack_rel": 1e-10,
+  "replay_rel": 1e-09
+ },
+ "search": {
+  "band_down": 8,
+  "band_up": 128,
+  "band_margin_minutes": 64,
+  "block_minutes": 64,
+  "max_live_positions": 4096,
+  "retry_max_live_positions": 32768,
+  "lagrange_lambdas": "1e-5 * 2^k, k = 0..16",
+  "reference_proxy_band": 96
+ },
+ "run": {
+  "threads": 14,
+  "chunk_queries": 200000,
+  "order": "f = 0 control, unlimited points, budget points by K (the two former BOUNDS_ONLY points last)",
+  "out_root": "data/results/oracle_targets/v1"
+ },
+ "checks": {
+  "replay_sample_per_oracle": 24,
+  "replay_sample_rule": "deterministic: first rows of each kind (entry, exit, flip, hold, wait) plus the most negative and the smallest non-zero |target|, per oracle and period",
+  "forward_api_compare": "the 153 audit rows of the family stage (data/results/oracle_v1/family/full/.../audit_action_values.parquet)"
+ }
+}
