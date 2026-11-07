@@ -52,6 +52,51 @@ def _parts(d) -> list[dict]:
     return [json.loads(f.read_text(encoding="utf-8")) for f in sorted(d.glob("partition_*.json"))]
 
 
+class _Src:
+    """Files of one period: the final set of the fill stage (final_manifest.json) when it exists, else the
+    generator's output directory of the current code."""
+
+    def __init__(self, cfg: dict, p: str, d, man: dict | None, fchecks: dict | None):
+        from pathlib import Path
+        self.p = p
+        self.files = {}
+        if man and p in man["periods"]:
+            pm = man["periods"][p]
+            self.base, self.fill = Path(pm["base_dir"]), Path(pm["fill_dir"])
+            for oid, e in pm["partitions"].items():
+                if e["source"] != "missing":
+                    self.files[oid] = {k: Path(e[f"{k}_file"]) for k in ("targets", "partition", "queries")
+                                       if f"{k}_file" in e}
+                    self.files[oid]["source"] = e["source"]
+            self.replays = sorted(self.base.glob("replays_*.parquet")) + sorted(self.fill.glob("replays_*.parquet"))
+            self.checks = fchecks.get(p) if fchecks else None
+            self.dir = self.base
+        else:
+            self.base, self.fill, self.dir = d, None, d
+            for f in sorted(d.glob("partition_*.json")):
+                oid = f.stem.replace("partition_", "")
+                self.files[oid] = {"targets": d / f"targets_{oid}.parquet", "partition": f,
+                                   "queries": d / f"queries_{oid}.parquet", "source": "base"}
+            self.replays = sorted(d.glob("replays_*.parquet"))
+            fc = d / "checks.json"
+            self.checks = json.loads(fc.read_text(encoding="utf-8")) if fc.exists() else None
+
+    def parts(self) -> list[dict]:
+        return [json.loads(v["partition"].read_text(encoding="utf-8")) for v in self.files.values()]
+
+    def path(self, oid: str, kind: str):
+        return self.files.get(oid, {}).get(kind)
+
+
+def _sources(cfg: dict) -> dict:
+    root = oc.config.REPO_ROOT / cfg["run"]["out_root"]
+    fm, fk = root / "final_manifest.json", root / "final_checks.json"
+    man = json.loads(fm.read_text(encoding="utf-8")) if fm.exists() else None
+    fchecks = json.loads(fk.read_text(encoding="utf-8")) if fk.exists() else None
+    dirs = _dirs(cfg)
+    return {p: _Src(cfg, p, dirs.get(p), man, fchecks) for p in cfg["periods"] if man or p in dirs}
+
+
 def _order(p):
     return (0 if p["f"] == 0 else (1 if p["K"] is None else 2), p["h_eff"] if p["K"] is None else (p["K"] or 0))
 
@@ -59,7 +104,7 @@ def _order(p):
 def write(cfg: dict) -> None:
     rep, fig, tab = oc.report_dirs(NAME)
     reg = json.loads((oc.results_root() / "family" / "registry.json").read_text(encoding="utf-8"))
-    dirs = _dirs(cfg)
+    srcs = _sources(cfg)
     expected = [o["oracle_id"] for o in oat.oracle_list(reg)]
     L = []
     a = L.append
@@ -72,11 +117,9 @@ def write(cfg: dict) -> None:
     status_rows = []
     allparts = {}
     checks = {}
-    for p, d in dirs.items():
-        parts = sorted(_parts(d), key=_order)
-        allparts[p] = parts
-        fc = d / "checks.json"
-        checks[p] = json.loads(fc.read_text(encoding="utf-8")) if fc.exists() else None
+    for p, sr in srcs.items():
+        allparts[p] = sorted(sr.parts(), key=_order)
+        checks[p] = sr.checks
     done = {p: {x["oracle_id"] for x in v} for p, v in allparts.items()}
     complete = all(set(expected) <= done.get(p, set()) for p in cfg["periods"])
     gaps_total = 0
@@ -137,7 +180,9 @@ def write(cfg: dict) -> None:
             gp = sum(c[nm]["qstat"][k] for nm in oat.ACTIONS for k in ("ERROR", "PENDING", "INTERVAL",
                                                                        "BASELINE_INFEASIBLE"))
             ref = x["reference"]
-            rs = ref.get("status") + (" (nowa, wyszukiwanie)" if ref.get("source") == "exact_search_oracle_bnb" else "")
+            rs = ref.get("status") + (" (nowa, solver rodziny)" if ref.get("source") == "exact_family_solver_resumable"
+                                      else "") + {"fill_merged": ", uzupełniona", "fill_new": ", nowa partycja"}.get(
+                srcs[p].files[x["oracle_id"]]["source"], "")
             a(f"| {x['oracle_id']} | {x['K'] if x['K'] is not None else '∞'} | {x['h_eff']} | "
               f"{_fmt(c['rows_expected'])} | {_fmt(c['rows_written'])} | {_fmt(c['rows_decision'])} | "
               f"{_fmt(c['rows_no_executable_fill'])} | {_fmt(c['rows_boundary_no_decision'])} | "
@@ -193,12 +238,12 @@ def write(cfg: dict) -> None:
     a("Kwantyle po wszystkich poprawnych targetach danej akcji (bez KEEP, który jest 0 z definicji; akcja "
       "referencyjna ma target ≥ 0, alternatywy zwykle < 0). Zero oznacza dokładny remis z KEEP.\n")
     dist = []
-    for p, d in dirs.items():
+    for p, sr in srcs.items():
         a(f"### {p}\n")
         a("| Oracle | akcja | n | min | p1 | p5 | p25 | p50 | p75 | p95 | p99 | max | udział > 0 | udział = 0 |")
         a("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
         for x in allparts[p]:
-            fp = d / f"targets_{x['oracle_id']}.parquet"
+            fp = sr.path(x["oracle_id"], "targets")
             cols = [f"{nm}_target" for nm in ACT[1:]]
             tt = pl.read_parquet(fp, columns=cols)
             for nm in ACT[1:]:
@@ -221,11 +266,10 @@ def write(cfg: dict) -> None:
       "odwrócenie, ograniczenia). `%` = 100·expm1(target): o ile procent końcowy kapitał po akcji różni się od "
       "końcowego kapitału po KEEP (obie dalej optymalnie).\n")
     ex_rows = []
-    if "full" in dirs:
-        d = dirs["full"]
+    if "full" in srcs:
         for oid in EX_ORACLES:
-            fp = d / f"targets_{oid}.parquet"
-            if not fp.exists():
+            fp = srcs["full"].path(oid, "targets")
+            if fp is None or not fp.exists():
                 continue
             df = pl.read_parquet(fp)
             picks = _examples(df)
@@ -275,10 +319,13 @@ def write(cfg: dict) -> None:
           f"te same stany (gotówka, q, wejście, budżet); maks. |Q_batch/Q_API − 1| = {mx:.1e} (wyszukiwanie bez "
           "certyfikowanego ogona).")
     reps = []
-    for p, d in dirs.items():
-        for f in sorted(d.glob("replays_*.parquet")):
-            reps.append(pl.read_parquet(f).with_columns(pl.lit(p).alias("period"),
-                                                        pl.lit(f.stem.replace("replays_", "")).alias("oracle_id")))
+    for p, sr in srcs.items():
+        for f in sr.replays:
+            stem = f.stem.replace("replays_", "")
+            fill = sr.fill is not None and f.parent == sr.fill
+            oid = stem.rsplit("_a", 1)[0] if fill else stem
+            reps.append(pl.read_parquet(f).with_columns(pl.lit(p).alias("period"), pl.lit(oid).alias("oracle_id"),
+                                                        pl.lit("fill" if fill else "base").alias("stage")))
     if reps:
         R = pl.concat(reps, how="diagonal_relaxed")
         # a sampled action whose search overflowed (status 1: ERROR in the table, f32) cannot be replayed: its
@@ -335,7 +382,7 @@ def write(cfg: dict) -> None:
       "wątków i porcji (testy).")
     a("- Postęp i wznowienie: zapytania w porcjach z atomowymi checkpointami (`_ckpt/<oracle>/chunk_*.npy`, hash "
       "zbioru zapytań); gotowe partycje są czytane z dysku; log `data/results/oracle_targets/v1/logs/`.\n")
-    _gaps_section(a, cfg, dirs, allparts, expected)
+    _gaps_section(a, cfg, srcs, allparts, expected)
     a("## 9. Ograniczenia\n")
     a("- Stan pochodzi z hipotetycznych transakcji nauczyciela (`state_source = oracle_reference`), nie jest cechą "
       "rynkową; sposób użycia stanu przez model — osobne uzgodnienie.")
@@ -359,7 +406,7 @@ def _incomplete(ch: dict) -> list[str]:
     return [o for o, r in ch["partitions"].items() if not r.get("missing") and not r.get("complete")]
 
 
-def _gaps_section(a, cfg: dict, dirs: dict, allparts: dict, expected: list) -> None:
+def _gaps_section(a, cfg: dict, srcs: dict, allparts: dict, expected: list) -> None:
     """Computation gaps: blocked partitions, ERROR queries by time, search caps per run, carried-over partitions."""
     root = oc.config.REPO_ROOT / cfg["run"]["out_root"]
     fn = root / "run_notes.json"
@@ -367,7 +414,7 @@ def _gaps_section(a, cfg: dict, dirs: dict, allparts: dict, expected: list) -> N
     a("## 8a. Luki obliczeń i przebieg\n")
     blocked = set(notes.get("blocked_ids", []))
     for p in cfg["periods"]:
-        d = dirs.get(p)
+        d = srcs[p].dir if p in srcs else None
         done = {x["oracle_id"] for x in allparts.get(p, [])}
         for oid in [o for o in expected if o not in done]:
             ff = d / f"failed_{oid}.json" if d else None
@@ -387,10 +434,10 @@ def _gaps_section(a, cfg: dict, dirs: dict, allparts: dict, expected: list) -> N
     a("|---|---|---|---|---|---|")
     for p, parts in allparts.items():
         for x in parts:
-            fq = dirs[p] / f"queries_{x['oracle_id']}.parquet"
-            if not fq.exists():
+            fq = srcs[p].path(x["oracle_id"], "queries")
+            if fq is None or not fq.exists():
                 continue
-            q = pl.read_parquet(fq, columns=["decision_idx", "status"]).filter(pl.col("status") == 1)
+            q = pl.read_parquet(fq, columns=["decision_idx", "status"]).filter(~pl.col("status").is_in([0, 2]))
             if q.height == 0:
                 continue
             r = q["decision_idx"].unique()
@@ -407,8 +454,8 @@ def _gaps_section(a, cfg: dict, dirs: dict, allparts: dict, expected: list) -> N
     for r in notes.get("runs", []):
         a(f"- `{r.get('log')}` (kod `{r.get('code_hash')}`, limity {r.get('caps')}): {r.get('partitions')}"
           + (f"; {r['why']}" if r.get("why") else "") + (f"; {r['end']}" if r.get("end") else ""))
-    for p, d in dirs.items():
-        fm = d / "migration.json"
+    for p, sr in srcs.items():
+        fm = sr.base / "migration.json"
         if fm.exists():
             m = json.loads(fm.read_text(encoding="utf-8"))
             a(f"- {p}: {len(m['carried_over'])} partycji przeniesionych z kodu `{m['from_targets_code_hash']}` "

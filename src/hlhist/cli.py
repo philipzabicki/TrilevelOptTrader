@@ -93,6 +93,13 @@ def main(argv=None) -> int:
     p.add_argument("--periods", nargs="*", help="subset of periods (full, calibration)")
     p.add_argument("--only", nargs="*", help="subset of oracle ids (default: the whole registry)")
 
+    p = sub.add_parser("oracle-targets-fill", help="complete the Oracle targets: only the missing values")
+    p.add_argument("--stage", choices=["refs", "queue", "fill", "merge", "check", "report", "all"], default="all")
+    p.add_argument("--threads", type=int, default=None, help="threads (default: config)")
+    p.add_argument("--periods", nargs="*", help="subset of periods (full, calibration)")
+    p.add_argument("--only", nargs="*", help="subset of oracle ids (f16_h0 f32_h0 f64_h0 f97.4_h0)")
+    p.add_argument("--band-up", type=int, default=None, help="relaxed band above the reference (new attempt)")
+
     p = sub.add_parser("overlap", help="compare trade sources on overlapping hours")
     p.add_argument("--hours", type=int, default=24)
 
@@ -175,6 +182,10 @@ def main(argv=None) -> int:
     if a.cmd == "oracle-targets":
         from trilevel_v1 import oracle_action_targets
         return oracle_action_targets.run(stage=a.stage, threads=a.threads, periods=a.periods, only=a.only)
+    if a.cmd == "oracle-targets-fill":
+        from trilevel_v1 import oracle_targets_fill
+        return oracle_targets_fill.run(stage=a.stage, threads=a.threads, periods=a.periods, only=a.only,
+                                       band_up=a.band_up)
     if a.cmd == "oracle-population":
         from trilevel_v1 import population
         return population.run(stage=a.stage, oracles=a.oracles, workers=a.workers, folds=a.folds)

@@ -32,13 +32,22 @@ from numba import njit, prange
 
 NEG = -np.inf
 
-# statuses
+# statuses (every status other than OK / GREEDY_FALLBACK is a computation gap, never a value)
 OK = 0
-OVERFLOW = 1          # more live positions / events than the buffers: computation gap, never a value
+OVERFLOW = 1          # live-position list full (max_live_positions)
+OVERFLOW_LIVE = OVERFLOW
 GREEDY_FALLBACK = 2   # informational: theta started from the simple fallback path
-NOUT = 16             # value_lo, value_hi, status, minutes, max_live, out_of_band, greedy, skipped blocks,
+OVERFLOW_FLAT = 3     # flat-layer list full (MAXF layers alive at once)
+OVERFLOW_EVENTS = 4   # event buffer of the path reconstruction full (track mode)
+NONFINITE = 5         # non-finite value (arithmetic overflow / NaN)
+STATUS_NAMES = {OK: "OK", OVERFLOW_LIVE: "live_positions_capacity", GREEDY_FALLBACK: "OK_greedy_fallback",
+                OVERFLOW_FLAT: "flat_layers_capacity", OVERFLOW_EVENTS: "event_buffer_capacity",
+                NONFINITE: "nonfinite_arithmetic"}
+NOUT = 24             # value_lo, value_hi, status, minutes, max_live, out_of_band, greedy, skipped blocks,
 #                       max layers above / below the reference, path length, tracked value, t of max above, item,
-#                       position-minutes, flat-minutes
+#                       position-minutes, flat-minutes, positions opened, openings cut by the bound, openings
+#                       dominated, live positions cut by the bound, flat states cut by the bound, certified tails,
+#                       max flat layers, (spare)
 
 
 @njit(cache=True, inline="always")
@@ -309,9 +318,10 @@ def _fallback(kind, s0, j0, q0, cb0, t0, L, h, exe, X, Y, A, lotf):
 # ---------------------------------------------------------------- live positions
 @njit(cache=True)
 def _spawn(sd, j, c, rr, unl, L, h, Y, A, Xmax, lotf, lo, hi, base, bF, bO, bOe, bO2, rref, B, lam, LF, LO, up,
-           theta, forced, ls, lj, lq, lic, lr, lH, lrem, le1, lH2, nl, maxl, cnt):
+           theta, forced, ls, lj, lq, lic, lr, lH, lrem, le1, lH2, nl, maxl, cnt, out):
     """Open side sd at fill j from cash c with rr openings left before the opening (legality checked by the
-    caller). Returns the new number of live positions (unchanged if pruned / dominated), -1 on overflow."""
+    caller). Returns the new number of live positions (unchanged if pruned / dominated), -1 on overflow.
+    Counts in out[16] (opened), out[17] (cut by the bound), out[18] (dominated)."""
     a = A[sd, j]
     q = _floor_q(c, a, lotf)
     if q <= 0.0:
@@ -331,6 +341,7 @@ def _spawn(sd, j, c, rr, unl, L, h, Y, A, Xmax, lotf, lo, hi, base, bF, bO, bOe,
     f2, _ = _Fv(unl, lo, hi, base, bF, rref, B, lam, LF, rn, j + h, cnt)
     ub = q * a * ov + max(rem, 0.0) * f2
     if not forced and ub * up < theta:
+        out[17] += 1
         return nl
     if not forced and f2 > 0.0:
         x0 = (theta / (up * f2) - icpt) / q
@@ -338,9 +349,11 @@ def _spawn(sd, j, c, rr, unl, L, h, Y, A, Xmax, lotf, lo, hi, base, bF, bO, bOe,
         for k in range(nl):
             if ls[k] == sd and lr[k] >= rn and lj[k] <= j:
                 if lic[k] + lq[k] * x0 >= icpt + q * x0 and lic[k] + lq[k] * x1 >= icpt + q * x1:
+                    out[18] += 1
                     return nl
     if nl >= maxl:
         return -1
+    out[16] += 1
     ls[nl] = sd
     lj[nl] = j
     lq[nl] = q
@@ -491,7 +504,8 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
                         theta = cp
                     if track and cp >= best_val:
                         if nev >= maxev:
-                            out[2] = OVERFLOW
+                            out[2] = OVERFLOW_EVENTS
+                            out[3] = minutes
                             return
                         eva[nev] = t
                         evs[nev] = ls[k]
@@ -508,7 +522,8 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
                         xev = -1
                         if track:
                             if nev >= maxev:
-                                out[2] = OVERFLOW
+                                out[2] = OVERFLOW_EVENTS
+                                out[3] = minutes
                                 return
                             eva[nev] = t
                             evs[nev] = ls[k]
@@ -518,6 +533,7 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
                         iw = _ix(unl, lo, hi, base, rr, t)
                         if inb and iw >= 0 and lotAmax * bGw[iw, ls[k]] <= tol_tail * cp:
                             gs = lotAmax * bGw[iw, ls[k]] / cp
+                            out[21] += 1
                             lb = cp * wv * (1.0 - gs)
                             if lb > theta:
                                 theta = lb
@@ -537,9 +553,10 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
                                         break
                                 if f < 0:
                                     if nf >= MAXF:
-                                        out[2] = OVERFLOW
+                                        out[2] = OVERFLOW_FLAT
                                         out[3] = minutes
-                                        out[4] = -nf
+                                        out[4] = nl
+                                        out[22] = nf
                                         return
                                     f = nf
                                     fr[f] = rr
@@ -554,7 +571,7 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
                             if (unl or rr >= 1) and t <= L and t + h <= L + 1:
                                 nl2 = _spawn(1 - ls[k], t, cp, rr, unl, L, h, Y, A, Xmax, lotf, lo, hi, base, bF,
                                              bO, bOe, bO2, rref, B, lam, LF, LO, up, theta, False, ls, lj, lq, lic,
-                                             lr, lH, lrem, le1, lH2, nl, maxl, cnt)
+                                             lr, lH, lrem, le1, lH2, nl, maxl, cnt, out)
                                 if nl2 < 0:
                                     out[2] = OVERFLOW
                                     out[3] = minutes
@@ -562,7 +579,8 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
                                     return
                                 if track and nl2 > nl:
                                     if nev >= maxev:
-                                        out[2] = OVERFLOW
+                                        out[2] = OVERFLOW_EVENTS
+                                        out[3] = minutes
                                         return
                                     eva[nev] = t
                                     evs[nev] = 1 - ls[k]
@@ -577,6 +595,7 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
                 ub2 = max(lic[k] + lq[k] * Xmax[ls[k], t + 1], 0.0) * fv
                 if min(ub1, ub2) * up < theta:
                     dead = True
+                    out[19] += 1
             if dead:
                 nl -= 1
                 ls[k] = ls[nl]
@@ -595,11 +614,17 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
         if t <= L and exe[t] and t + h <= L + 1:
             if forced_c > NEG:
                 nl2 = _spawn(s0, t, forced_c, r0, unl, L, h, Y, A, Xmax, lotf, lo, hi, base, bF, bO, bOe, bO2, rref,
-                             B, lam, LF, LO, up, theta, True, ls, lj, lq, lic, lr, lH, lrem, le1, lH2, nl, maxl, cnt)
+                             B, lam, LF, LO, up, theta, True, ls, lj, lq, lic, lr, lH, lrem, le1, lH2, nl, maxl, cnt, out)
                 if nl2 < 0:
-                    out[2] = OVERFLOW
+                    out[2] = OVERFLOW_LIVE
+                    out[3] = minutes
+                    out[4] = nl
                     return
                 if track and nl2 > nl:
+                    if nev >= maxev:
+                        out[2] = OVERFLOW_EVENTS
+                        out[3] = minutes
+                        return
                     eva[nev] = t
                     evs[nev] = s0
                     evp[nev] = -1
@@ -616,7 +641,7 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
                 for sd in range(2):
                     nl2 = _spawn(sd, t, c, rr, unl, L, h, Y, A, Xmax, lotf, lo, hi, base, bF, bO, bOe, bO2, rref,
                                  B, lam, LF, LO, up, theta, False, ls, lj, lq, lic, lr, lH, lrem, le1, lH2, nl, maxl,
-                                 cnt)
+                                 cnt, out)
                     if nl2 < 0:
                         out[2] = OVERFLOW
                         out[3] = minutes
@@ -624,7 +649,8 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
                         return
                     if track and nl2 > nl:
                         if nev >= maxev:
-                            out[2] = OVERFLOW
+                            out[2] = OVERFLOW_EVENTS
+                            out[3] = minutes
                             return
                         eva[nev] = t
                         evs[nev] = sd
@@ -658,8 +684,10 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
                     ix = _ix(unl, lo, hi, base, fr[k], t + 1)
                     if c * fv * up < theta:
                         c = NEG
+                        out[20] += 1
                     elif inb and lotAmax * bGf[ix] <= tol_tail * c:
                         gs = lotAmax * bGf[ix] / c
+                        out[21] += 1
                         lb = c * fv * (1.0 - gs)
                         if lb > theta:
                             theta = lb
@@ -705,6 +733,8 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
                     k += 1
         if nl > maxlive:
             maxlive = nl
+        if nf > out[22]:
+            out[22] = nf
         out[14] += nl
         out[15] += nf
         if not unl:
@@ -729,6 +759,8 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
     out[0] = theta
     out[1] = max(theta, ubmax)
     out[2] = status
+    if not (np.isfinite(theta) and np.isfinite(out[1])):
+        out[2] = NONFINITE
     out[3] = minutes
     out[4] = maxlive
     out[5] = cnt[0]

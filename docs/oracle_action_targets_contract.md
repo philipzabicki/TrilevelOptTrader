@@ -89,27 +89,53 @@ G* ≤ 1e-12: f = 0, degeneracja). ε nie zmienia Q ani targetu; brak kopii dany
 
 ## 6. Punkty dawniej BOUNDS_ONLY (f64_h0, f97.4_h0)
 
-Dokładne optimum policzone tym samym wyszukiwaniem od startu okresu (bez ogona, ze śledzeniem ścieżki): pasmo
-relaksacji wokół ścieżki zastępczej (relaksacja z karą λ dobraną do ≈ K otwarć, pasmo ±96), wynik przez replay,
-zapis `reference_<oracle>.parquet/json` w katalogu targetów; stary punkt BOUNDS_ONLY zostaje bez zmian jako
-historyczny. Targety liczone wzdłuż nowej referencji z pasmem wokół niej.
+Etap rodziny oznaczył te punkty BOUNDS_ONLY wyłącznie z powodu budżetu obliczeń
+(`configs/oracle_family.json` budget.max_layers_per_point = 20 000 < K). Dokładne optimum liczy ten sam warstwowy
+DP rodziny (`oracle_budget`: `_layer0`, `_run_stack`, `_walk` — ta sama arytmetyka i te same reguły remisów co
+wszystkie zapisane referencje rodziny), uruchomiony przez `oracle_targets_ref.solve_resumable`: checkpointy warstw
+na dysku co C = ⌊√K⌋ + 1 warstw, stan rekonstrukcji po każdym segmencie, komunikat postępu z RAM. Warstwa k + 1
+zależy tylko od warstwy k, więc wynik po wznowieniu jest identyczny (test). Wynik: replay we wspólnej księgowości
+(|replay/G* − 1| ≤ 1e-9), N ≤ K, h_min, G* w przedziale starych granic; zapis
+`<okres>/<data_hash>_fill/reference_<oracle>.parquet/json`. Stary punkt BOUNDS_ONLY zostaje bez zmian jako historyczny.
 
-**Wynik (2026-11-05): BLOCKED.** Dokładne przeszukiwanie od startu okresu (gotówka 10 000 USDC, K = 37 795 dla
-f64_h0) przepełnia się (limit 8192 żywych pozycji; ponowna próba przy 4096). Ponowna próba przy 32 768 została
-pominięta decyzją użytkownika wobec dowodów z f32 (wczesne zapytania przepełniają się przy każdym limicie). Bez
-dokładnej referencji nie ma stanów, więc nie ma targetów — partycje f64_h0 i f97.4_h0 obu okresów nie istnieją;
-ścieżka przybliżona nie jest podstawiana.
+Historia: pierwsza próba (2026-11-05, commit `fbfe3b8`) liczyła referencję przycinanym przeszukiwaniem od startu
+okresu i przepełniła się (BLOCKED); przyczyna jak w §6a. Ścieżka przybliżona nigdy nie była podstawiana.
 
-## 6a. Przepełnienia przeszukiwania (status ERROR)
+## 6a. Przepełnienia przeszukiwania — przyczyna i naprawa
 
-Przy małej gotówce (pierwsze miesiące okresu) i dużym K zaokrąglenie lota rozszczepia wartości wielu niemal
-równoważnych kontynuacji poniżej luki relaksacji — przycinanie nie zawęża zbioru pozycji i zapytanie przekracza
-limit `search.max_live_positions`. Takie zapytanie ma status `ERROR` (Q i target = null, nigdy 0), wiersz nie jest
-kompletny. Limit decyduje wyłącznie o tym, czy zapytanie kończy się `EXACT`, czy `ERROR` — wartość `EXACT` od niego
-nie zależy (przeszukiwanie jest deterministyczne, limit tylko przerywa). Limity użyte w każdym wywołaniu przebiegu i
-liczby przepełnień: `data/results/oracle_targets/v1/run_notes.json` i raport §8a (f16_h0 pełny: 426 zapytań; f32_h0:
-limit 32, ~17–20% zapytań, wyłącznie wczesne miesiące — w próbie diagnostycznej każde ukończone zapytanie f32 miało
-1 żywą pozycję). Przedziały [dolna, górna granica] dla takich zapytań (status `INTERVAL`) nie są eksportowane.
+Statusy niepowodzenia `oracle_bnb` są rozróżnione: `live_positions_capacity` (1, lista żywych pozycji pełna),
+`flat_layers_capacity` (3, lista płaskich warstw), `event_buffer_capacity` (4, bufor zdarzeń rekonstrukcji ścieżki),
+`nonfinite_arithmetic` (5); każdy jest luką obliczeń (`ERROR`, Q i target = null, nigdy 0). Limit kroków skanu
+zachłannej ścieżki nie jest błędem (start theta z prostej ścieżki, `GREEDY_FALLBACK`). Liczniki per zapytanie:
+otwarte pozycje, odcięte granicą przy otwarciu, zdominowane, żywe odcięte granicą, płaskie odcięte, certyfikowane
+ogony, maks. płaskich warstw (`NOUT = 24`).
+
+Przyczyna wszystkich błędów bazy (wyłącznie `live_positions_capacity`; reproduktory f32/f16): stany przeszukiwania
+mające do ~140–270 otwarć **więcej** niż referencja w tej samej minucie leżały powyżej zapisanego pasma relaksacji
+(`band_up` = 128 warstw nad budżetem referencji). Poza pasmem granica górna pochodzi tylko z luźnej granicy
+Lagrange'a, więc takich stanów nie dało się odciąć; theta była już równa G*, a 95–97% żywych pozycji w chwili przepełnienia było zdominowanych
+przez nowsze pozycje. Naprawa: szersze pasmo nad referencją (`fill.band_up`: 256 dla f16/f32, 448 dla f64/f97.4) —
+ten sam dokładny DP relaksacji, zapisany dla większej liczby warstw (poprawne granice dla każdego stanu, także po
+wymuszonych niekorzystnych akcjach; wartości `EXACT` niezależne od szerokości pasma — test i próbki kontrolne
+bit w bit). Samo usuwanie zdominowanych pozycji przy starym paśmie nie wystarczyło (pierwsze zapytanie > 20 min).
+Zapytanie, które nadal się przepełnia, dostaje nową zapisaną próbę z szerszym pasmem — nigdy powtórzenie z tymi
+samymi parametrami.
+
+## 6b. Uzupełnienie (2026-11-05, `oracle-targets-fill`)
+
+Gotowe wartości nie są liczone ponownie. `inventory_before_fill.json` zapisuje sha256 wszystkich plików bazy
+(`<okres>/<data_hash>_a66f781559cda44d/`). Kolejka braków `queue_<oracle>.parquet/json` (`<okres>/<data_hash>_fill/`):
+klucz (okres, Oracle, decision_idx, akcja, qid), odtwarzalny stan zapytania (kind, s0, j0, q0, cb0, r0, t0), plik
+i sha256 referencji, hash zbioru zapytań, przyczyna i limit poprzedniej próby, historia prób bazy. Próby:
+`attempts_<oracle>.json` (parametry, limity, hash kodu, commit, wątki, czasy, wynik per status, liczniki, RAM,
+próbka kontrolna, replaye), porcje z checkpointami `_ckpt_fill/<oracle>/<próba>/`, wyniki `fillres_<oracle>.parquet`
+(ostatni wynik per zapytanie). Przed pierwszą próbą partycji częściowej: 2000 losowych zapisanych zapytań OK tym
+samym kodem i pasmem — wartości muszą się zgadzać (inaczej przerwanie). Scalanie: nowa wersja tabeli z zapisanych
+wyników bazy i uzupełnień (`build_table`), porównanie komórka po komórce z tabelą bazy: wiersze bez uzupełnień
+identyczne, w pozostałych zmieniają się tylko pola wartości (`qstat`, `q_log`, `target`, `eps_req`) i
+`row_complete`, a żadna zapisana skończona wartość nie zmienia się. `final_manifest.json` wskazuje pliki gotowego
+zbioru 50 partycji (baza / scalona / nowa) z sha256 i sprawdza niezmienność plików bazy; `final_checks.json` —
+kontrole wszystkich wierszy (§9) plus K, h_min, `epsilon_semantics`, status referencji i liczba wierszy okresu.
 
 ## 7. Zapis
 
