@@ -1,6 +1,6 @@
 # Generatory cech — pilot selekcji pseudo boost gain
 
-Stan: 2026-11-09 00:10. Commit kodu: `unknown` (+ zmiany tego etapu, patrz git log). Config `configs/feature_generators.json` (hash `52ded72b1d55b0c1`). Kontrakt: [docs/feature_generators_contract.md](../docs/feature_generators_contract.md). Uruchomienie: `scripts/run_feature_selection.ps1` (bez argumentów).
+Stan: 2026-11-09 00:11. Commit kodu: `4052ee8` (+ zmiany tego etapu, patrz git log). Config `configs/feature_generators.json` (hash `52ded72b1d55b0c1`). Kontrakt: [docs/feature_generators_contract.md](../docs/feature_generators_contract.md). Uruchomienie: `scripts/run_feature_selection.ps1` (bez argumentów).
 
 Sprzęt: Intel64 Family 6 Model 183 Stepping 1, GenuineIntel, Python 3.14.5, LightGBM CPU (16 wątków), Numba nopython; GPU nieużywane (§6).
 
@@ -117,11 +117,11 @@ Baseline rundy 1 (bez kandydata) przeuczony z innymi seedami LightGBM i porówna
 
 | Runda | Rodzina | klucz | kolumny | rozgrzewka [min] | OOF poprawa | µs / świeca (live, ten sam kod) | stan [B] | parametry |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | VP | `0d279dbbacb8ef81` | 9 | 4285 | 0.133 | 2.5 | 34056 | `{"step":47,"half_life":215,"local_window":8,"neighbor_bins":3,"sigma_divisor":2.4729,"min_sigma":7.6749}` |
-| 2 | RP | `31b07b616455aac0` | 7 | 618 | 0.0192 | 3.3 | 133368 | `{"bin_size":48,"half_life":31,"local_window":115,"neighbor_bins":2.7731}` |
+| 1 | VP | `0d279dbbacb8ef81` | 9 | 4285 | 0.133 | 2.4 | 34056 | `{"step":47,"half_life":215,"local_window":8,"neighbor_bins":3,"sigma_divisor":2.4729,"min_sigma":7.6749}` |
+| 2 | RP | `31b07b616455aac0` | 7 | 618 | 0.0192 | 3.6 | 133368 | `{"bin_size":48,"half_life":31,"local_window":115,"neighbor_bins":2.7731}` |
 | 3 | VP | `fc59edd809201bfb` | 7 | 7056 | 0.0128 | 2.3 | 9208 | `{"step":174,"half_life":354,"local_window":7,"neighbor_bins":2,"sigma_divisor":7.5934,"min_sigma":1.0952}` |
 
-Łącznie live: 8.1 µs na świecę (narzut Pythona dominuje; kernel ≪ 1 µs), stan 172.5 KiB — bez przechowywania historii świec.
+Łącznie live: 8.3 µs na świecę (narzut Pythona dominuje; kernel ≪ 1 µs), stan 172.5 KiB — bez przechowywania historii świec.
 
 ### Walidacja (raz): uczenie na dev, ocena na pełnym okresie 2026-08-01 … 2026-09-15
 
@@ -245,11 +245,11 @@ Baseline rundy 1 (bez kandydata) przeuczony z innymi seedami LightGBM i porówna
 
 | Runda | Rodzina | klucz | kolumny | rozgrzewka [min] | OOF poprawa | µs / świeca (live, ten sam kod) | stan [B] | parametry |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | STOCH | `e72a729254016ce8` | 1 | 1607 | 0.0479 | 15.3 | 9840 | `{"fastK_period":300,"slowK_period":7,"slowD_period":41,"slowK_ma_type":"VIDYA","slowD_ma_type":"EMA"}` |
+| 1 | STOCH | `e72a729254016ce8` | 1 | 1607 | 0.0479 | 15.6 | 9840 | `{"fastK_period":300,"slowK_period":7,"slowD_period":41,"slowK_ma_type":"VIDYA","slowD_ma_type":"EMA"}` |
 | 2 | MACD | `f309e532cf2270f4` | 2 | 3535 | 0.0863 | 14.2 | 3016 | `{"fast_source":"open","slow_source":"hlc3","fast_period":587,"slow_period":212,"signal_period":19,"fast_ma_type":"EMA","slow_ma_type":"HMA","signal_ma_type":"T3"}` |
-| 3 | ADX | `be1d330945b90d13` | 5 | 979 | 0.0222 | 35.6 | 16016 | `{"atr_period":169,"posDM_period":6,"negDM_period":15,"adx_period":808,"ma_type_atr":"NW_BIW","ma_type_posDM":"RMA","ma_type_negDM":"SMA","ma_type_adx":"NW_COS"}` |
+| 3 | ADX | `be1d330945b90d13` | 5 | 979 | 0.0222 | 36.5 | 16016 | `{"atr_period":169,"posDM_period":6,"negDM_period":15,"adx_period":808,"ma_type_atr":"NW_BIW","ma_type_posDM":"RMA","ma_type_negDM":"SMA","ma_type_adx":"NW_COS"}` |
 
-Łącznie live: 65.0 µs na świecę (narzut Pythona dominuje; kernel ≪ 1 µs), stan 28.2 KiB — bez przechowywania historii świec.
+Łącznie live: 66.3 µs na świecę (narzut Pythona dominuje; kernel ≪ 1 µs), stan 28.2 KiB — bez przechowywania historii świec.
 
 ### Walidacja (raz): uczenie na dev, ocena na pełnym okresie 2026-08-01 … 2026-09-15
 

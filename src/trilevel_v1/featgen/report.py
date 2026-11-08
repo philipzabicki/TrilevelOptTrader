@@ -50,9 +50,26 @@ CLASS = {
 
 
 def _git_head():
+    """Short HEAD commit; read from .git directly when `git` is not on PATH (Windows PowerShell)."""
     try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=data.ROOT, capture_output=True,
-                              text=True).stdout.strip()
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=data.ROOT, capture_output=True,
+                             text=True).stdout.strip()
+        if out:
+            return out
+    except Exception:
+        pass
+    try:
+        g = data.ROOT / ".git"
+        head = (g / "HEAD").read_text().strip()
+        if head.startswith("ref: "):
+            ref = head[5:]
+            f = g / ref
+            if f.exists():
+                return f.read_text().strip()[:7]
+            for line in (g / "packed-refs").read_text().splitlines():
+                if line.endswith(" " + ref):
+                    return line.split()[0][:7]
+        return head[:7]
     except Exception:
         return "unknown"
 
