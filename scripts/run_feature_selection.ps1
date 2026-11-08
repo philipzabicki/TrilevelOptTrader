@@ -12,8 +12,14 @@ $py = ".venv\Scripts\python.exe"
 
 function Step([string]$name, [string[]]$a) {
     "[$(Get-Date -Format s)] $name" | Out-File -Append -Encoding utf8 logs\featgen_chain.log
+    # Windows PowerShell 5.1 turns every stderr line of a native command (e.g. a numpy RuntimeWarning) into an
+    # error record; with "Stop" that kills the step mid-run. Only the exit code decides success.
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     & $py -u @a *>&1 | Out-File -Append -Encoding utf8 "logs\featgen_$name.log"
-    if ($LASTEXITCODE -ne 0) { throw "step $name failed (exit $LASTEXITCODE), see logs\featgen_$name.log" }
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    if ($code -ne 0) { throw "step $name failed (exit $code), see logs\featgen_$name.log" }
 }
 
 Step "tests" @("-m", "pytest", "-q", "-p", "no:cacheprovider", "tests\test_featgen_ma.py", "tests\test_featgen_indicators.py",

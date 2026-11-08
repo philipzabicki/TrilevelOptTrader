@@ -338,3 +338,27 @@ dni (I/O zwalnia GIL). Pula wątków ponad 4 nie skraca czasu (ograniczają sekw
 GPU nie użyte i nie mierzone: obliczenia to ~0,1 s kernela + ~3 s budowy ramek/rozszerzeń na ~5 s całości, reszta to
 I/O; transfer i inicjalizacja CUDA nie skróciłyby zadania. Polars GPU nadal niedostępny (§1). Pandas nie występuje
 w nowych modułach (`base_*.py`).
+
+## 14. Generatory cech i selekcja pseudo boost gain (2026-11-08, `featgen`)
+
+Kod `src/trilevel_v1/featgen/` (commit `537b0b6`), kontrakt [feature_generators_contract.md](feature_generators_contract.md),
+raporty [audyt MA](../reports/feature_generators_ma_audit.md) i [pilot](../reports/feature_generators_pilot.md),
+benchmark `benchmarks/featgen_bench.py` → `benchmarks/results/featgen_bench.json`. Sprzęt jak §1 (i7-13650HX,
+63,7 GB, CPython 3.14.5, numba 0.68.1, polars 2.1.0, lightgbm 4.7.0, TA-Lib 0.8.3 tylko w testach).
+
+| Etap | Backend / równoległość | Pomiar (pełny szereg 850 392 min) |
+| --- | --- | --- |
+| kernele MA (`ma_run`) | Numba nopython, `cache=True`, jedna sekwencyjna pętla ze stanem float64; ta sama funkcja batch / porcje / live | rekurencje 4–5 ns/świeca (EMA, DEMA, TEMA, RMA), okna 17–54 ns (WMA, LINREG, SMA, TRIMA, HMA), FIR ~1,4·p ns (p = 2000: ~3 µs) — audyt MA §3 |
+| wskaźniki złożone | etapy MA (Numba) + NumPy między etapami; deque min/max w Numba (O(1)) | MACD 0,046 s, BB 0,081, KC 0,037, ADX 0,10, STOCH (n = 500) 0,15, CHAIKIN 0,065 (mediana z 5) |
+| VP / RP | Numba (port 1:1 źródła), stan = profil binów | VP 0,11 s, RP 0,63 s |
+| probe (biny + histogram + 3 oceny chronologiczne) | Numba, jedna kolumna ~0,03–0,05 s | ADX (5 kolumn) 0,20 s, VP / RP (7) 0,23–0,30 s |
+| baseline OOF / kontrola finalisty | LightGBM CPU, 16 wątków, 5 foldów × 3 akcje, co 2. wiersz | ~6–12 s na zestaw (tabela kosztów w raporcie pilota) |
+| zimny JIT | – | ~4,0 s pierwsza kompilacja dyspozytora MA + ≤0,6 s / rodzina (pusty `NUMBA_CACHE_DIR`); z cache 0,27 s |
+| live zaakceptowanych cech | `Indicator.run` z 1 świecą (narzut Pythona) | 2–35 µs / generator / minuta, stan 3–130 KiB (raport pilota) |
+
+Wybory: rekurencje po czasie zostają sekwencyjne na CPU; równoległość jest po kandydatach (pilot: 1 proces — screening
+~2,3 kandydata/s nie był wąskim gardłem przy 261 kandydatach / rundę; pula procesów `spawn` z ograniczeniem wątków
+LightGBM / Numba to następny krok przy większym budżecie, niezmierzony). Okna FIR O(p) zostawione (dokładne, bez
+dryfu; alternatywa FFT nie daje stanu dla live). GPU nie użyte i nie mierzone: koszt dominuje generacja O(n) z
+zależnością czasową i LightGBM CPU; CuPy jest tylko w osobnym venv (§1). Pandas nie występuje w `featgen`
+(test `tests/test_perf_policy.py`). Cechy przechowywane w float64 (float32 wyjścia: błąd ≤ 6e-8 wzgl., niewdrożone).

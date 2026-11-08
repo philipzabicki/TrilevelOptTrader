@@ -1,6 +1,6 @@
 # Audyt średnich (MA) — wyniki, poprawki, domeny, koszty stanu
 
-Stan: 2026-11-08. Kod `src/trilevel_v1/featgen/ma.py` (`ma-2.0`), audyt `featgen/audit_ma.py` → `data/results/featgen/ma_audit.json`, testy `tests/test_featgen_ma.py`. Kontrakt: [docs/feature_generators_contract.md](../docs/feature_generators_contract.md) §3.
+Stan: 2026-11-09. Kod `src/trilevel_v1/featgen/ma.py` (`ma-2.0`), audyt `featgen/audit_ma.py` → `data/results/featgen/ma_audit.json`, testy `tests/test_featgen_ma.py`. Kontrakt: [docs/feature_generators_contract.md](../docs/feature_generators_contract.md) §3.
 
 ## 1. Źródło i ustalenia na nim (wykonane, nie tylko przegląd)
 
