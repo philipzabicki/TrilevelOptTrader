@@ -1,0 +1,3 @@
+# test-only references (not imported by src/): TA-Lib parity tests of featgen.ma / featgen.indicators
+# (tests skip without it). Wheel available for CPython 3.14 / win_amd64.
+TA-Lib==0.8.3

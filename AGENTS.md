@@ -142,3 +142,23 @@ Kontrakt: [docs/base_features_contract.md](docs/base_features_contract.md) (`con
 - `base-1.0`: rozszerzenia włączone `log_trade_count_1m`, `taker_imbalance_1m`, `last_known_funding_rate`, `time_to_next_funding_seconds`; `perp_oracle_log_basis` niewłączony (audyt/probe). Zmiana wzoru, wejścia, jednostki, czasu dostępności lub listy rozszerzeń = nowa `schema_version`; nie nadpisuj starych artefaktów w miejscu.
 - Jedna implementacja wzorów: kernel `_candle_kernel` (Numba) dla batch i `BaseState.update_closed_candle`; kalendarz z czasu decyzji (`calendar`). Nie twórz drugiej definicji cech dla live lub historii.
 - Świeca live = agregacja publicznego `trades` (ten sam zbiór transakcji co świece historyczne); kanał `candle` tylko do porównań (OHLC API pomija likwidacje). Zatwierdzonej minuty nie nadpisuje się; późne dane = zalogowana korekta.
+
+## Generatory cech i selekcja pseudo boost gain (2026-11-08)
+
+Kontrakt i **trwałe zasady**: [docs/feature_generators_contract.md](docs/feature_generators_contract.md)
+(`configs/feature_generators.json`, kod `src/trilevel_v1/featgen/`, start `scripts/run_feature_selection.ps1` bez
+argumentów, raporty `reports/feature_generators_ma_audit.md`, `reports/feature_generators_pilot.md`).
+
+- Każdy generator: przyczynowy (test prefiksu z przyszłym skokiem / zerem / ujemną), jawny stan, batch = porcje =
+  pojedyncze świece tym samym kodem (bitowo); luka = NaN bez zmiany stanu; rozgrzewka liczona po całym grafie
+  (zmierzone W z audytu MA), generator z rozgrzewką > burn-in jest niedopuszczalny (status, nie zero).
+- Rekurencyjna pamięć (EMA/RMA/KAMA/MGD/VIDYA/FBA) nie jest powodem odrzucenia — mierz zapominanie; błędy
+  przyczynowości, przesunięcia, niezainicjalizowanej pamięci i zależności od partii naprawiaj z nową wersją semantyki.
+- Wydajność: Numba/NumPy/Polars, bez pandas; kandydaci porcjami i zwalniani; zapis tylko zaakceptowanych cech
+  (magazyn niezależny od targetu); live trzyma tylko zaakceptowane generatory i ich stan.
+- Selekcja przyrostowa per Oracle: OOF baseline (BASE + stan referencji + zaakceptowane), g/h raz na rundę, probe
+  histogramowy z oceną zamrożonej korekty na późniejszym bloku, finaliści pełnym modelem, odświeżenie baseline'u po
+  akceptacji; brak rankingów korelacji; gainy jednej rundy nieaddytywne.
+- Target zna przyszłość do końca okresu: foldy wewnątrz okresu są deweloperskie; jedyny czysty podział to kalibracja
+  → pełny okres po 2026-08-01 (raz na przebieg). Proxy/OOF to nie zysk strategii; pilot to nie pełne wyszukiwanie.
+- Studenci, wybór docelowych (f, h_min, ε), progi wykonania i handel nadal wymagają osobnej decyzji użytkownika.
