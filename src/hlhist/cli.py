@@ -101,6 +101,19 @@ def main(argv=None) -> int:
     p.add_argument("--band-up", type=int, default=None, help="relaxed band above the reference (new attempt)")
     p.add_argument("--reason", default=None, help="recorded reason of a new fill attempt")
 
+    p = sub.add_parser("base-features", help="BASE features: inputs, history build, checks, source audit")
+    p.add_argument("--stage", choices=["inputs", "build", "check", "resume", "audit", "all"], default="all")
+    p.add_argument("--start", help="ISO UTC (default: contract start)")
+    p.add_argument("--end", help="ISO UTC exclusive (default: contract end)")
+    p.add_argument("--force", action="store_true", help="recompute every day (default: resume)")
+    p.add_argument("--no-fetch", action="store_true", help="audit without the public API re-read")
+    p = sub.add_parser("base-live", help="BASE live: bounded public feed recording (no orders), replay, compare")
+    p.add_argument("--stage", choices=["record", "replay", "compare", "all"], default="all")
+    p.add_argument("--seconds", type=int, default=None, help="connection budget (default config, max 300)")
+    p.add_argument("--session", help="recording session id (default: newest)")
+    p = sub.add_parser("base-report", help="write reports/base_features_history_live.md")
+    p.add_argument("--tests", help="pytest summary line to include")
+
     p = sub.add_parser("overlap", help="compare trade sources on overlapping hours")
     p.add_argument("--hours", type=int, default=24)
 
@@ -190,6 +203,15 @@ def main(argv=None) -> int:
     if a.cmd == "oracle-population":
         from trilevel_v1 import population
         return population.run(stage=a.stage, oracles=a.oracles, workers=a.workers, folds=a.folds)
+    if a.cmd == "base-features":
+        from trilevel_v1 import base_pipeline
+        return base_pipeline.run(stage=a.stage, start=a.start, end=a.end, force=a.force, no_fetch=a.no_fetch)
+    if a.cmd == "base-live":
+        from trilevel_v1 import base_live
+        return base_live.run(stage=a.stage, seconds=a.seconds, session=a.session)
+    if a.cmd == "base-report":
+        from trilevel_v1 import base_report
+        return base_report.run(tests=a.tests)
     if a.cmd == "overlap":
         from . import overlap
         return overlap.run(a.hours)

@@ -9,3 +9,4 @@ orjson>=3.10
 matplotlib>=3.8
 numba>=0.60
 lightgbm>=4.5
+websockets>=13

@@ -314,3 +314,27 @@ wznawialny warstwowy DP rodziny (checkpointy warstw co ⌊√K⌋ + 1, ~2 GB RAM
 rekonstrukcja 40–90 min; checkpointy do 4,6 GB na referencję (usuwane po zapisie). Łączny czas ścienny tej sesji
 ~3,5 h (21:55 – 01:26), dodatkowe miejsce na dysku: katalogi `_fill` ~1,0 GB (+ stary nieużywany cache pasma
 `_cache/full_f32_h0_8afef13fab2a` 7,7 GB z 2026-11-05, nieusunięty). Szczegóły per próba: raport targetów §8b.
+
+## 13. BASE — cechy historii i live (2026-11-08, `base-1.0`)
+
+Sprzęt i wersje jak §1 (Python 3.14.5, polars 2.1.0, numba 0.68.1, numpy 2.5.4). Dane: 850 392 minuty zamrożonego
+zakresu, 591 partycji dziennych. Pomiar: `benchmarks/harness.py` (czas ścienny, szczyt RSS drzewa procesów), rekordy
+`benchmarks/results/base_build_full.jsonl`; `commit: unknown` w rekordach = brak `git` w PATH PowerShella (kod:
+gałąź `perf/polars-numba` nad `9165161`, `code_id` w manifeście). Kontrakt: [base_features_contract.md](base_features_contract.md).
+
+| Etap | Backend / równoległość | Pomiar |
+| --- | --- | --- |
+| cechy świecowe (7) + streak | kernel Numba nopython `_candle_kernel` (`cache=True`), jedna sekwencyjna pętla ze stanem; ta sama funkcja dla batch i `update_closed_candle` | cały zakres jednym wywołaniem z ramką rdzenia: 0,094–0,099 s (3 powt.) vs ta sama definicja w wyrażeniach Polars (bez kalendarza): 0,243–0,255 s → kernel |
+| kalendarz | NumPy z czasu decyzji | w pomiarze powyżej |
+| rozszerzenia | NumPy (e8 int, `searchsorted` dla fundingu) | część `compute_s` |
+| pełny build (`--force`) | odczyt/obliczenia sekwencyjnie (zależny stan), zapis dni w puli wątków I/O (`BASE_WRITE_THREADS`, domyślnie 4) | 1 wątek: 15,9 s [15,8–15,9]; 4: 5,31 s [5,27–5,31]; 8: 5,30; 16: 5,23 (×2 każdy); RSS ≤ 245 MB |
+| pierwszy build (przed pulą, zapis + checkpoint co dzień) | – | 29,5 s, 233 MB (zapis 21 s z 24,6 s: 3 × fsync na dzień na dysku synchronizowanym) |
+| resume bez zmian | pominięcie dnia po meta (code_id, sha256 wejść, stan początkowy) | 1,83 s [1,83–1,83] ×3 (start procesu + manifest) |
+| JIT | – | kompilacja po zmianie kodu ~0,59 s; ładowanie z cache ~0,23 s/proces |
+| incremental (live) | `BaseState.update_closed_candle` (kernel z 1 wierszem) | ~14 µs/minuta po rozgrzaniu (850 392 wywołań, 12,1 s z restartami) |
+
+Wybór: sekwencyjny stan streaka i zmian jednominutowych nie jest równoleglony; równoległy jest tylko zapis gotowych
+dni (I/O zwalnia GIL). Pula wątków ponad 4 nie skraca czasu (ograniczają sekwencyjny odczyt i obliczenia ~3 s).
+GPU nie użyte i nie mierzone: obliczenia to ~0,1 s kernela + ~3 s budowy ramek/rozszerzeń na ~5 s całości, reszta to
+I/O; transfer i inicjalizacja CUDA nie skróciłyby zadania. Polars GPU nadal niedostępny (§1). Pandas nie występuje
+w nowych modułach (`base_*.py`).

@@ -121,7 +121,7 @@ Kontrakt: [docs/oracle_family_contract.md](docs/oracle_family_contract.md) (`con
 - Rodzina: f = maks. budżet otwarć `K = floor(f·D)` (odwrócenie = jedno otwarcie; `unlimited` osobnym trybem), h_min = minimalny czas utrzymania w rzeczywistym czasie (także na końcu okresu), epsilon = dopuszczalna strata końcowego kapitału względem optimum E* **tej samej pary** (K, h_min); jednostka epsilon to konwencja pilota, nie decyzja użytkownika.
 - K i h_min działają w optymalizacji (warstwowy dokładny DP), nie przez przycinanie ścieżki unlimited; punkty poza budżetem obliczeń mają status `BOUNDS_ONLY`, nigdy „optimum”.
 - Epsilon (bieżąca jednostka `relative_log_growth_v2`, `configs/oracle_epsilon_v2.json`): `G = log(E_terminal) − log(E_initial)` (E_initial początku okresu, także w stanach ze środka), `G_min = (1−ε)·G*` tej samej pary, `0 ≤ ε ≤ 1`, akcja dopuszczalna ⇔ legalna i `Q_log_T(s,a) ≥ G_min`; G_min stałe dla ścieżki, nie odnawiać ε przy decyzji ani po odstępstwie. Progi w logarytmach (bez `exp(G*)`). G* = 0 → próg 0 (degeneracja, bez dzielenia); G* < 0 to błąd referencji. `BOUNDS_ONLY`: próg = przedział `[(1−ε)L*, (1−ε)U*]`, statusy ACCEPTED/REJECTED/UNRESOLVED, nigdy L* jako optimum. Stara jednostka `terminal_equity_fraction_v1` (`E ≥ (1−ε)E*`, commit `473d0e6`) jest historyczna: zawsze zapisuj `epsilon_semantics`, nie utożsamiaj starego ε z nowym i nie zmieniaj starych artefaktów w miejscu. Świadków i ścieżki z audytu Q zawsze przez replay.
-- Studenci, ML, cechy, BASE, ESN, RL, progi wykonania i wybór docelowych (f, h_min, ε) czekają na osobne uzgodnienie z użytkownikiem — nie wdrażać ich samodzielnie.
+- Studenci, ML, cechy (poza BASE — patrz sekcja BASE), ESN, RL, progi wykonania i wybór docelowych (f, h_min, ε) czekają na osobne uzgodnienie z użytkownikiem — nie wdrażać ich samodzielnie.
 
 ## Targety Oracle'ów — oceny akcji (2026-11-04)
 
@@ -132,4 +132,13 @@ Kontrakt: [docs/oracle_action_targets_contract.md](docs/oracle_action_targets_co
 - ε v2 (`relative_log_growth_v2`) nie zmienia Q ani targetu: maska ε = `Q_log ≥ (1−ε)·G*`, bez kopii danych per ε.
 - Dokładne Q liczy `oracle_bnb` (przycinane przeszukiwanie w arytmetyce solvera z granicami z relaksacji `oracle_relaxed`); nie wywoływać `oracle_budget.action_values` per minutę.
 - Stan 2026-11-08: **COMPLETE** — 50/50 partycji (42 bazowe niezmienione, f16/f32 uzupełnione, f64/f97.4 nowe z dokładnymi referencjami), zero ERROR/PENDING, `final_manifest.json` / `final_checks.json` w `data/results/oracle_targets/v1/`. Etap Oracle'ów zamknięty; nie uruchamiać ponownie generatora ani uzupełnienia bez decyzji użytkownika. Wznowienie braków (gdyby powstały): `scripts/run_oracle_targets_fill_missing.ps1`.
-- Zakaz samodzielnego przechodzenia do ML, Studentów, BASE, feature-fit i łączenia targetów z cechami pozostaje.
+- Zakaz samodzielnego przechodzenia do ML, Studentów, feature-fit i łączenia targetów z cechami pozostaje (BASE wdrożony osobną instrukcją, sekcja poniżej).
+
+## BASE — wspólne cechy historii i live (2026-11-08)
+
+Kontrakt: [docs/base_features_contract.md](docs/base_features_contract.md) (`configs/base_features.json`, raport `reports/base_features_history_live.md`, skrypt `scripts/run_base_features.ps1`).
+
+- BASE ma 11 zamrożonych cech rdzenia i jawnie wersjonowane rozszerzenia po audycie historii/live. Jest wspólny i niezależny od Oracle’a. Wzory oraz stan są zgodne w batch i incremental; dane historyczne liczymy raz na wersję, nowe minuty przyrostowo. Pięć odrzuconych pól jakości danych nie jest wejściem modelu. Obowiązuje wyłącznie informacja dostępna w chwili decyzji. Obecny etap kończy się na BASE; generatory parametryczne, feature-fit i Studenci wymagają osobnego uzgodnienia. Kontrakt: `docs/base_features_contract.md`.
+- `base-1.0`: rozszerzenia włączone `log_trade_count_1m`, `taker_imbalance_1m`, `last_known_funding_rate`, `time_to_next_funding_seconds`; `perp_oracle_log_basis` niewłączony (audyt/probe). Zmiana wzoru, wejścia, jednostki, czasu dostępności lub listy rozszerzeń = nowa `schema_version`; nie nadpisuj starych artefaktów w miejscu.
+- Jedna implementacja wzorów: kernel `_candle_kernel` (Numba) dla batch i `BaseState.update_closed_candle`; kalendarz z czasu decyzji (`calendar`). Nie twórz drugiej definicji cech dla live lub historii.
+- Świeca live = agregacja publicznego `trades` (ten sam zbiór transakcji co świece historyczne); kanał `candle` tylko do porównań (OHLC API pomija likwidacje). Zatwierdzonej minuty nie nadpisuje się; późne dane = zalogowana korekta.

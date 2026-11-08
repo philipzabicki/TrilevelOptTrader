@@ -23,6 +23,10 @@ the stage-4 accounting: [`reports/oracle_v1_solver_audit.md`](reports/oracle_v1_
 (own feature-fit and Student per Oracle, Pareto/knee selection, final test):
 [`reports/oracle_population_oos.md`](reports/oracle_population_oos.md). Reproduce: `scripts/run_oracle_v1.ps1`.
 
+BASE features (11 frozen core features + audited extensions, one formula/state contract for history and live,
+bounded public live test without orders): contract [`docs/base_features_contract.md`](docs/base_features_contract.md),
+report [`reports/base_features_history_live.md`](reports/base_features_history_live.md). Reproduce: `scripts/run_base_features.ps1 [-Live]`.
+
 V1 readiness (event classes, API comparison, 1x definition, cost status, verdict):
 [`reports/hyperliquid_v1_1x_readiness.md`](reports/hyperliquid_v1_1x_readiness.md).
 Coverage, gaps, limitations and the latest run results: [`reports/hyperliquid_btc_history_coverage.md`](reports/hyperliquid_btc_history_coverage.md).
@@ -56,6 +60,7 @@ stored in the repo. S3 reads are **requester pays**: the account pays egress (~3
 | control backtest | `python -m hlhist control-backtest [--equity 10000] [--slippage-bps 0]` | `reports/hyperliquid_control_backtest.md`; ledger/paths in `data/results/control_backtest/` |
 | Oracle V1 reference | `python -m hlhist oracle-reference` | `reports/oracle_v1_solver_audit.md`; targets/trades/ledger/equity in `data/results/oracle_v1/reference/` |
 | Oracle population | `python -m hlhist oracle-population --stage validate\|test\|report [--workers 6]` | `reports/oracle_population_oos.md`; task results/checkpoints in `data/results/oracle_v1/population/` |
+| BASE features | `python -m hlhist base-features --stage inputs\|build\|check\|resume\|audit`, `base-live --stage record\|compare`, `base-report` | `reports/base_features_history_live.md`; Parquet/manifest/checkpoint in `data/results/base/base-1.0/`, live recordings in `data/results/base/live/` |
 
 `BTC/trades/` and `BTC/ohlcv_1m/` are the v1 audit version (kept read-only, all trades incl. backstops).
 
