@@ -137,6 +137,33 @@ identyczne, w pozostałych zmieniają się tylko pola wartości (`qstat`, `q_log
 zbioru 50 partycji (baza / scalona / nowa) z sha256 i sprawdza niezmienność plików bazy; `final_checks.json` —
 kontrole wszystkich wierszy (§9) plus K, h_min, `epsilon_semantics`, status referencji i liczba wierszy okresu.
 
+## 6c. Dokończenie (2026-11-07): reproduktory, próby, wznowienie
+
+- **Reproduktory** `data/results/oracle_targets/v1/reproducers.parquet/json` (`--stage repro`, zapis raz,
+  deterministycznie): nieudane zapytania f16_h0 obu okresów (per (kind, akcja) pierwsze / środkowe / ostatnie),
+  zapytania f32_h0 nieukończone przy `band_up` 256 (próba a1) i najwcześniejsze zapytanie f32_h0 per (kind, akcja);
+  w json starty referencji f64_h0 / f97.4_h0. Każda próba uzupełnienia partycji z reproduktorami liczy je jako
+  pierwsze (po próbce kontrolnej, tym samym pasmem, pojedynczo: status, czas, RSS, liczniki otwartych / odciętych /
+  zdominowanych / maks. żywych) → `repro_<oracle>_<próba>.parquet`; kolejka rusza tylko, gdy wszystkie się kończą
+  (inaczej status próby `aborted_reproducers_failed`).
+- **Próby**: próba `running`, której proces się zakończył, a nie jest wznawiana z tymi samymi parametrami, dostaje
+  status `stopped` (z liczbą zachowanych porcji); nowa próba zapisuje powód (`reason`). Porcja nowej próby:
+  min(`chunk_queries`, max(4·wątki, ⌈n/40⌉)) — komunikat postępu i checkpoint także dla małych kolejek. Wznowienie
+  tej samej próby używa jej porcji.
+- **f16_h0**: `band_up` 448 (zamiast 256) przed pierwszą ukończoną próbą — przy 256 nadal przepełniało się 41 (full)
+  i 26 (calibration) zapytań f32_h0, przy 448 te z full kończyły się z max_live ≤ 7. Pamięć pasma (~25,5 GB) nie
+  zależy od K.
+- **Wznowienie tylko braków**: `scripts/run_oracle_targets_fill_missing.ps1` (refs → queue → fill → merge per
+  partycja, jedno zadanie z pasmem naraz); weryfikacja końcowa: `--stage check` i `--stage report`.
+- Kontrola końcowa (`final_checks.json`) obejmuje dodatkowo: niezmienione pliki bazy (inwentarz sha256) dla partycji
+  bazowych, wynik kontroli zachowania scalenia dla partycji uzupełnionych i zero niezgodnych replayów.
+- `fill_code_hash` prób różni się, bo obejmuje cały plik `oracle_targets_fill.py` (zmiany ewidencji i raportu w
+  trakcie); kernele liczące wartości (`oracle_bnb`, `oracle_relaxed`, `oracle_budget`, `oracle_action_targets`,
+  `replay`) są identyczne od `a0d4c89`, a każda próba partycji częściowej przeliczyła 2000 zapisanych zapytań bit
+  w bit (próbka kontrolna).
+- **Wynik (2026-11-08): COMPLETE** — 50/50 partycji, zero ERROR/PENDING/INTERVAL, kontrole wszystkich wierszy
+  (`final_checks.json`) bez naruszeń; dokładne referencje f64_h0 / f97.4_h0 obu okresów.
+
 ## 7. Zapis
 
 `data/results/oracle_targets/v1/<okres>/<data_hash>_<hash kodu targetów>/` (poza gitem): `targets_<oracle>.parquet`

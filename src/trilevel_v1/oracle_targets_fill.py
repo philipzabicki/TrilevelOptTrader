@@ -78,6 +78,25 @@ def oracle_K(ctx: Ctx, o: dict):
 
 
 # ======================================================================== refs
+def _lock(d: Path) -> Path:
+    """<d>/owner.lock with this PID; a lock of a live other process stops the call (two processes on one
+    checkpoint directory would race), a stale lock (process gone) is taken over."""
+    import os
+
+    import psutil
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / "owner.lock"
+    if f.exists():
+        try:
+            pid = int(f.read_text().strip())
+        except ValueError:
+            pid = -1
+        if pid != os.getpid() and pid > 0 and psutil.pid_exists(pid):
+            raise RuntimeError(f"{d} is in use by process {pid}")
+    f.write_text(str(os.getpid()))
+    return f
+
+
 def compute_reference(ctx: Ctx, o: dict, cfg: dict, threads: int) -> dict:
     """Exact reference of a former BOUNDS_ONLY Oracle (resumable family solver), replayed in the shared
     accounting; written to <fill>/reference_<oid>.parquet / .json."""
@@ -99,7 +118,11 @@ def compute_reference(ctx: Ctx, o: dict, cfg: dict, threads: int) -> dict:
     _log(f"  reference {ctx.name}/{oid}: K={K} h_eff={o['h_eff']} (family status {pj['status']})")
     t0 = time.perf_counter()
     ck = ctx.fill / "_ckpt_ref" / oid
-    sol = otr.solve_resumable(g, K, o["h_min"], ck, threads=threads, log=_log)
+    lock = _lock(ck)                       # one process per checkpoint directory
+    try:
+        sol = otr.solve_resumable(g, K, o["h_min"], ck, threads=threads, log=_log)
+    finally:
+        lock.unlink(missing_ok=True)
     if sol.status != "EXACT":
         raise RuntimeError(f"reference {oid}: status {sol.status}")
     tr = sol.trades
@@ -117,7 +140,8 @@ def compute_reference(ctx: Ctx, o: dict, cfg: dict, threads: int) -> dict:
             "log_opt": math.log(val / g.equity0), "replay_equity_final": float(rep.summary["equity_final"]),
             "replay_rel_diff": rel, "hold_ok": bool(hold_ok), "within_family_bounds": bool(lo_ok and hi_ok),
             "former_bounds": b, "former_lower_log": pj.get("log_opt"), "solver": sol.stats,
-            "seconds_this_run": time.perf_counter() - t0, "code": "oracle_targets_ref.solve_resumable "
+            "seconds_this_run": time.perf_counter() - t0, "git_commit": oat._git(),
+            "fill_code_hash": fill_code_hash(), "threads": threads, "code": "oracle_targets_ref.solve_resumable "
             "(oracle_budget kernels, identical arithmetic and ties to the stored family references)",
             "note": "replaces the BOUNDS_ONLY lower-bound path for the targets; the family point file stays "
                     "unchanged (historical)"}
@@ -247,8 +271,126 @@ def build_queue(ctx: Ctx, o: dict, cfg: dict) -> dict:
     return info
 
 
+# ======================================================================== reproducers
+REPRO_COLS = ("kind", "s0", "j0", "q0", "cb0", "r0", "t0")
+
+
+def _pick(df, per_group: int = 3):
+    """Deterministic spread: per (kind, action) group sorted by (decision_idx, qid), the first, median and
+    last query (fewer when the group is smaller)."""
+    import polars as pl
+    out = []
+    for key, gdf in sorted(df.group_by(["kind", "action"]), key=lambda x: x[0]):
+        gdf = gdf.sort(["decision_idx", "qid"])
+        n = gdf.height
+        idx = sorted({0, n // 2, n - 1})[:per_group]
+        out.append(gdf[idx])
+    return pl.concat(out) if out else df.head(0)
+
+
+def build_reproducers(ctxs: dict, cfg: dict, orcs: dict) -> dict:
+    """data/results/oracle_targets/v1/reproducers.parquet + .json: a small deterministic set of hard cases
+    (written once, never changed):
+      f16_failed          failed queries of f16_h0 (both periods): per (kind, action) first / median / last;
+      f32_failed_band256  f32_h0 queries that still failed with the band of attempt a1 (band_up 256);
+      f32_early           the earliest queued f32_h0 query per (kind, action) (base ERROR, start of the period);
+    plus, in the json, the reference starts of f64_h0 / f97.4_h0 (the exact family DP from the period start,
+    whose base form - the pruned search from the period start - overflowed)."""
+    import polars as pl
+
+    from hlhist import config as hcfg
+    from hlhist.io import atomic_write_json, atomic_write_parquet
+    root = hcfg.REPO_ROOT / cfg["run"]["out_root"]
+    fp, fj = root / "reproducers.parquet", root / "reproducers.json"
+    if fp.exists() and fj.exists():
+        return json.loads(fj.read_text(encoding="utf-8"))
+    parts = []
+    for pname in ("full", "calibration"):
+        ctx = ctxs[pname]
+        for oid in PARTIAL:
+            q = pl.read_parquet(ctx.fill / f"queue_{oid}.parquet")
+            sets = []
+            if oid == "f16_h0":
+                sets.append(("f16_failed", _pick(q)))
+            else:
+                res = _results(ctx, oid)
+                a1 = _attempts(ctx, oid)[0]
+                if res is None or a1["params"]["band_up"] != 256:
+                    raise RuntimeError(f"{pname}/{oid}: attempt a1 (band_up 256) results needed")
+                # qids that did not end OK in a1: still failed (a1 rows) or replaced by a later attempt
+                bad = res.filter(~((pl.col("attempt") == "a1") & (pl.col("status") == 0)))["qid"]
+                sets.append(("f32_failed_band256", _pick(q.filter(pl.col("qid").is_in(bad.implode())))))
+                early = q.sort(["decision_idx", "qid"]).group_by(["kind", "action"], maintain_order=True).first()
+                sets.append(("f32_early", early.select(q.columns)))
+            for role, d in sets:
+                parts.append(d.with_columns(pl.lit(role).alias("role")))
+    rp = pl.concat(parts).sort(["period_id", "oracle_id", "role", "decision_idx", "action"])
+    rp = rp.with_columns(pl.int_range(pl.len()).cast(pl.Int32).alias("repro_id"))
+    atomic_write_parquet(rp, fp)
+    info = {"created": time.strftime("%Y-%m-%dT%H:%M:%S"), "file": str(fp), "rows": rp.height,
+            "by": dict(zip(*(lambda d: ((d["period_id"] + "/" + d["oracle_id"] + "/" + d["role"]).to_list(),
+                                        d["len"].cast(pl.Int64).to_list()))(
+                rp.group_by(["period_id", "oracle_id", "role"]).len().sort(["period_id", "oracle_id", "role"])))),
+            "selection": build_reproducers.__doc__,
+            "reference_starts": [{"period": p, "oracle_id": o, "K": int(oracle_K(ctxs[p], orcs[o])),
+                                  "start": "flat, equity0, first executable open",
+                                  "base_failure": "oracle_bnb.run_path from the period start: live_positions_capacity "
+                                                  "(cap 8192, retry 4096), see run_notes.json",
+                                  "repair": "oracle_targets_ref.solve_resumable (family layered DP)"}
+                                 for p in ("full", "calibration") for o in NEW_REF]}
+    atomic_write_json(info, fj)
+    _log(f"  reproducers: {info['by']}")
+    return info
+
+
+def run_reproducers(ctx: Ctx, oid: str, Q: dict, rg, band, params: dict, attempt: str) -> dict | None:
+    """The reproducers of this partition, one query at a time with this band: status, time, RSS and the search
+    counters (opened, cut by the bound, dominated, live cut, flat cut, certified tails, max live / flat).
+    Written to <fill>/repro_<oid>_<attempt>.parquet."""
+    import polars as pl
+
+    from hlhist import config as hcfg
+    from hlhist.io import atomic_write_parquet
+
+    from . import oracle_bnb as bb
+    root = hcfg.REPO_ROOT / "data" / "results" / "oracle_targets" / "v1"
+    fp = root / "reproducers.parquet"
+    if not fp.exists():
+        return None
+    rp = pl.read_parquet(fp).filter((pl.col("period_id") == ctx.name) & (pl.col("oracle_id") == oid))
+    if not rp.height:
+        return None
+    qid = rp["qid"].to_numpy()
+    for c in REPRO_COLS:                         # the stored state is the state of the rebuilt query
+        if not np.array_equal(rp[c].to_numpy(), np.asarray(Q[c])[qid]):
+            raise RuntimeError(f"{ctx.name}/{oid}: reproducer state {c} differs from the rebuilt query")
+    recs = []
+    for i, q in enumerate(qid):
+        sub = {k: np.asarray(v)[[q]] for k, v in Q.items() if k not in ("row", "action")}
+        t0 = time.perf_counter()
+        o = bb.run_queries(rg, band, sub, margin=params["search_margin_rel"], tol_tail=params["tail_slack_rel"],
+                           maxl=params["max_live_positions"])[0]
+        sec = time.perf_counter() - t0
+        rec = {"repro_id": int(rp["repro_id"][i]), "role": rp["role"][i], "qid": int(q),
+               "decision_idx": int(rp["decision_idx"][i]), "action": int(rp["action"][i]),
+               "status": bb.STATUS_NAMES.get(int(o[2]), str(o[2])), "seconds": sec, "rss_gb": oat._rss_gb(),
+               **{c: float(o[j]) for j, c in enumerate(OUT_COLS) if c not in ("status",)}}
+        recs.append(rec)
+        _log(f"    reproducer {rec['repro_id']} ({rec['role']}, t={rec['decision_idx']}, "
+             f"{oat.ACTIONS[rec['action']]}): {rec['status']} {sec:.2f}s max_live {rec['max_live']:.0f} opened "
+             f"{rec['opened']:.0f} dominated {rec['dominated_open']:.0f} cut {rec['cut_open_bound']:.0f}+"
+             f"{rec['cut_live_bound']:.0f}")
+    atomic_write_parquet(pl.DataFrame(recs), ctx.fill / f"repro_{oid}_{attempt}.parquet")
+    ok = [r["status"] in ("OK", "OK_greedy_fallback") for r in recs]
+    return {"file": str(ctx.fill / f"repro_{oid}_{attempt}.parquet"), "n": len(recs), "completed": int(sum(ok)),
+            "ok": bool(all(ok)), "seconds_total": float(sum(r["seconds"] for r in recs)),
+            "seconds_max": float(max(r["seconds"] for r in recs)), "max_live": float(max(r["max_live"] for r in recs)),
+            "opened_max": float(max(r["opened"] for r in recs)),
+            "dominated_max": float(max(r["dominated_open"] for r in recs))}
+
+
 # ======================================================================== fill
-OUT_COLS = ("q_lo", "q_hi", "status", "minutes", "max_live", "oob", "greedy", "skipped_blocks", "layers_above",
+OUT_COLS =("q_lo", "q_hi", "status", "minutes", "max_live", "oob", "greedy", "skipped_blocks", "layers_above",
             "layers_below", "path_len", "tracked", "t_above", "item_above", "position_minutes", "flat_minutes",
             "opened", "cut_open_bound", "dominated_open", "cut_live_bound", "cut_flat_bound", "certified_tails",
             "max_flats", "spare")
@@ -322,9 +464,18 @@ def control_sample(ctx: Ctx, oid: str, Q: dict, rg, band, params: dict, n_ctrl: 
     return out
 
 
-def fill_partition(ctx: Ctx, o: dict, cfg: dict, threads: int, band_up: int | None = None) -> dict | None:
+def _chunk(n: int, threads: int, cap: int) -> int:
+    """Chunk size of a new attempt: at most the config chunk, but at least ~40 chunks for a small queue (a
+    progress line + checkpoint per chunk), never below 4 queries per thread."""
+    return int(min(cap, max(4 * threads, -(-n // 40))))
+
+
+def fill_partition(ctx: Ctx, o: dict, cfg: dict, threads: int, band_up: int | None = None,
+                   reason: str | None = None) -> dict | None:
     """One attempt over the queued queries of a partition that have no OK outcome yet. Parameters and
-    outcome are recorded in <fill>/attempts_<oid>.json; chunks in <fill>/_ckpt_fill/<oid>/<attempt>/ (resume)."""
+    outcome are recorded in <fill>/attempts_<oid>.json; chunks in <fill>/_ckpt_fill/<oid>/<attempt>/ (resume).
+    A running attempt with other parameters (its process ended) is marked 'stopped' with its kept chunks; the
+    reproducers of the partition run first with the attempt's band and gate the queue."""
     import datetime as dt
     import os
 
@@ -354,20 +505,30 @@ def fill_partition(ctx: Ctx, o: dict, cfg: dict, threads: int, band_up: int | No
               "band_margin_minutes": cfg["search"]["band_margin_minutes"], "max_live_positions": maxl,
               "search_margin_rel": cfg["tolerance"]["search_margin_rel"],
               "tail_slack_rel": cfg["tolerance"]["tail_slack_rel"], "q_log_exact": cfg["tolerance"]["q_log_exact"],
-              "chunk_queries": fc["chunk_queries"]}
+              "chunk_queries": _chunk(len(todo), threads, fc["chunk_queries"])}
     att = _attempts(ctx, oid)
     th = __import__("hashlib").sha256(np.ascontiguousarray(todo).tobytes()).hexdigest()[:16]
     cur = None
     for a in att:
-        if a["status"] == "running" and a["params"] == params and a["todo_hash"] == th:
-            cur = a                                  # resume a stopped run of the same attempt
-        elif a["status"] == "finished" and a["params"] == params:
+        same = {k: v for k, v in a["params"].items() if k != "chunk_queries"} ==             {k: v for k, v in params.items() if k != "chunk_queries"}
+        if a["status"] == "running" and same and a["todo_hash"] == th:
+            cur = a                                  # resume a stopped run of the same attempt (its chunking)
+            params["chunk_queries"] = a["params"]["chunk_queries"]
+        elif a["status"] == "finished" and same:
             raise RuntimeError(f"{ctx.name}/{oid}: an identical attempt ({a['attempt']}) already finished with "
                                f"failures; a new attempt needs other parameters")
     if cur is None:
+        for a in att:                                # a running attempt that is not resumed: its process ended
+            if a["status"] == "running":
+                ckd = ctx.fill / "_ckpt_fill" / oid / a["attempt"]
+                kept = sorted(ckd.glob("chunk_*.npy")) if ckd.exists() else []
+                a.update(status="stopped", stopped_note="process ended before the attempt finished (no outcome "
+                         f"recorded); {len(kept)} checkpointed chunks, not used by later attempts",
+                         marked_stopped=dt.datetime.now().isoformat(timespec="seconds"))
         cur = {"attempt": f"a{len(att) + 1}", "status": "running", "params": params, "todo_hash": th,
                "queries": int(len(todo)), "fill_code_hash": fill_code_hash(), "git_commit": oat._git(),
-               "threads": threads, "started": dt.datetime.now().isoformat(timespec="seconds")}
+               "threads": threads, "started": dt.datetime.now().isoformat(timespec="seconds"),
+               "reason": reason or "first attempt with the config parameters"}
         att.append(cur)
     else:
         cur["resumed"] = cur.get("resumed", 0) + 1
@@ -396,9 +557,20 @@ def fill_partition(ctx: Ctx, o: dict, cfg: dict, threads: int, band_up: int | No
             cur["status"] = "aborted_control_mismatch"
             atomic_write_json(att, ctx.fill / f"attempts_{oid}.json")
             raise RuntimeError(f"{ctx.name}/{oid}: control sample differs from the stored EXACT values")
+    if not cur.get("reproducers", {}).get("ok"):
+        rr = run_reproducers(ctx, oid, Q, rg, band, params, cur["attempt"])
+        if rr is not None:
+            cur["reproducers"] = rr
+            _log(f"    reproducers {ctx.name}/{oid}: {rr['completed']}/{rr['n']} completed, max {rr['seconds_max']:.2f}s, "
+                 f"max_live {rr['max_live']:.0f}")
+            if not rr["ok"]:
+                cur["status"] = "aborted_reproducers_failed"
+                atomic_write_json(att, ctx.fill / f"attempts_{oid}.json")
+                raise RuntimeError(f"{ctx.name}/{oid}: reproducers not completed with these parameters: {rr}")
+            atomic_write_json(att, ctx.fill / f"attempts_{oid}.json")
     ck = ctx.fill / "_ckpt_fill" / oid / cur["attempt"]
     ck.mkdir(parents=True, exist_ok=True)
-    CH = int(fc["chunk_queries"])
+    CH = int(params["chunk_queries"])
     n = len(todo)
     OUT = np.zeros((n, bb.NOUT))
     t0 = time.perf_counter()
@@ -677,6 +849,14 @@ def final_checks(cfg: dict, reg: dict, ctxs: dict, man: dict) -> dict:
                              "epsilon_semantics": part["epsilon_semantics"] == cfg["epsilon_semantics"],
                              "reference_exact": part["reference"].get("status") in ("EXACT", "TRIVIAL_FLAT"),
                              "periods_rows": part["counts"]["rows_expected"] == n}
+            # preservation: base partitions = unchanged files of the inventory; merged partitions = the
+            # cell-by-cell check of the merge (no stored value changed)
+            if e["source"] == "base":
+                r["contract"]["base_files_unchanged"] = not man["periods"][pname]["base_files_changed_since_inventory"]
+            elif e["source"] == "fill_merged":
+                r["contract"]["merge_preservation"] = bool((part.get("fill") or {}).get("preservation", {})
+                                                           .get("ok"))
+            r["contract"]["replay_mismatch_zero"] = int((part.get("verify") or {}).get("replay_mismatch", 0)) == 0
             r["ok"] = bool(r["ok"] and all(r["contract"].values()))
             r["complete"] = bool(r["complete"] and r["ok"])
             r["source"] = e["source"]
@@ -704,13 +884,18 @@ def _setup(threads):
 
 
 def run(stage: str = "all", threads: int | None = None, periods=None, only=None,
-        band_up: int | None = None) -> int:
+        band_up: int | None = None, reason: str | None = None) -> int:
     cfg, fam, reg, m = _setup(threads)
     threads = threads or cfg["run"]["threads"]
     periods = periods or cfg["periods"]
     orcs = {o["oracle_id"]: o for o in oat.oracle_list(reg)}
     sel = [x for x in PARTIAL + NEW_REF if not only or x in only]
     ctxs = {p: Ctx(m, p, cfg, fam, reg) for p in periods}
+    if stage == "repro":
+        allc = ctxs if set(ctxs) == {"full", "calibration"} else {p: Ctx(m, p, cfg, fam, reg)
+                                                                  for p in ("full", "calibration")}
+        build_reproducers(allc, cfg, orcs)
+        return 0
     for pname, ctx in ctxs.items():
         if stage in ("refs", "all"):
             for oid in NEW_REF:
@@ -727,7 +912,7 @@ def run(stage: str = "all", threads: int | None = None, periods=None, only=None,
                 if not (ctx.fill / f"queue_{oid}.json").exists():
                     _log(f"  fill {pname}/{oid}: no queue yet")
                     continue
-                fill_partition(ctx, orcs[oid], cfg, threads, band_up)
+                fill_partition(ctx, orcs[oid], cfg, threads, band_up, reason)
         if stage in ("merge", "all"):
             for oid in sel:
                 if _results(ctx, oid) is None:

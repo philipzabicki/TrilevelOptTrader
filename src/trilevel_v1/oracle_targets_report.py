@@ -383,6 +383,7 @@ def write(cfg: dict) -> None:
     a("- Postęp i wznowienie: zapytania w porcjach z atomowymi checkpointami (`_ckpt/<oracle>/chunk_*.npy`, hash "
       "zbioru zapytań); gotowe partycje są czytane z dysku; log `data/results/oracle_targets/v1/logs/`.\n")
     _gaps_section(a, cfg, srcs, allparts, expected)
+    _fill_section(a, cfg, srcs)
     a("## 9. Ograniczenia\n")
     a("- Stan pochodzi z hipotetycznych transakcji nauczyciela (`state_source = oracle_reference`), nie jest cechą "
       "rynkową; sposób użycia stanu przez model — osobne uzgodnienie.")
@@ -462,6 +463,88 @@ def _gaps_section(a, cfg: dict, srcs: dict, allparts: dict, expected: list) -> N
               f"(zmiana: {m['diff']}); weryfikacja przez ponowne policzenie {', '.join(m['verified_recomputed'])} "
               "nowym kodem — tabele, zapytania i replaye identyczne.")
     a("")
+
+
+def _fill_section(a, cfg: dict, srcs: dict) -> None:
+    """Completion of the missing values (oracle_targets_fill): per repaired partition the gaps before / filled /
+    after, the attempts (parameters, reason, outcome), the reproducers and the new references."""
+    from . import oracle_targets_fill as otf
+    root = oc.config.REPO_ROOT / cfg["run"]["out_root"]
+    a("## 8b. Uzupełnienie braków (`oracle-targets-fill`)\n")
+    a("Tylko brakujące zapytania; zapisane wartości EXACT nie są liczone ponownie (kontrakt §6–6b). Braki przed = "
+      "zapytania `ERROR` bazy albo pełny zbiór zapytań brakującej partycji; braki po = zapytania bez wyniku "
+      "dokładnego w zbiorze końcowym.\n")
+    a("| Partycja | Braki przed | Uzupełnione | Braki po | Status |")
+    a("|---|---:|---:|---:|---|")
+    att_lines, ref_lines = [], []
+    for p in cfg["periods"]:
+        sr = srcs.get(p)
+        fill = getattr(sr, "fill", None) if sr else None
+        if fill is None:
+            continue
+        for oid in otf.PARTIAL + otf.NEW_REF:
+            fq = fill / f"queue_{oid}.json"
+            qi = json.loads(fq.read_text(encoding="utf-8")) if fq.exists() else None
+            fr = fill / f"fillres_{oid}.parquet"
+            filled = int(pl.read_parquet(fr, columns=["status"]).filter(pl.col("status").is_in([0, 2])).height) \
+                if fr.exists() else 0
+            fqf = fill / f"queries_{oid}.parquet"
+            after = (int(pl.read_parquet(fqf, columns=["status"]).filter(~pl.col("status").is_in([0, 2])).height)
+                     if fqf.exists() else None)
+            before = (f"{_fmt(qi['queued'])}" + (" (nowa partycja)" if oid in otf.NEW_REF else "")) if qi else \
+                ("partycja brakująca" if oid in otf.NEW_REF else "?")
+            st = ("COMPLETE" if after == 0 else "PARTIAL" if after is not None else
+                  "BLOCKED" if oid in otf.NEW_REF and not (fill / f"reference_{oid}.json").exists() else "PENDING")
+            a(f"| {p}/{oid} | {before} | {_fmt(filled)} | {'—' if after is None else _fmt(after)} | {st} |")
+            fa = fill / f"attempts_{oid}.json"
+            for x in (json.loads(fa.read_text(encoding="utf-8")) if fa.exists() else []):
+                pr_ = x["params"]
+                rr = x.get("reproducers")
+                att_lines.append(
+                    f"- {p}/{oid} {x['attempt']}: {x['status']}, {x['queries']} zapytań, band_up {pr_['band_up']}, "
+                    f"max_live {pr_['max_live_positions']}, wątki {x.get('threads')}, kod `{x.get('fill_code_hash')}`"
+                    + (f", wynik {x['outcome']}" if x.get("outcome") else "")
+                    + (f", {x['seconds_total'] / 60:.0f} min, RSS {x.get('peak_rss_gb', 0):.1f} GB"
+                       if x.get("seconds_total") else "")
+                    + (f"; reproduktory {rr['completed']}/{rr['n']} (maks. {rr['seconds_max']:.2f} s, max_live "
+                       f"{rr['max_live']:.0f})" if rr else "")
+                    + (f"; replaye {x['verify']['replays']} niezgodne {x['verify']['replay_mismatch']}"
+                       if x.get("verify") else "")
+                    + (f"; powód: {x['reason']}" if x.get("reason") else "")
+                    + (f"; {x['stopped_note']}" if x.get("stopped_note") else ""))
+            fj = fill / f"reference_{oid}.json"
+            if oid in otf.NEW_REF and fj.exists():
+                r = json.loads(fj.read_text(encoding="utf-8"))
+                s_ = r.get("solver", {})
+                ref_lines.append(f"- {p}/{oid}: **{r['status']}**, K = {r['K']}, N = {r['n_trades']}, log G* = "
+                                 f"{r['log_opt']:.6f} (dawna dolna granica {r.get('former_lower_log')}), replay rel "
+                                 f"{r['replay_rel_diff']:.1e}, w granicach rodziny {r['within_family_bounds']}, warstwy "
+                                 f"{s_.get('layers')}, forward {s_.get('forward_seconds', 0) / 60:.0f} min")
+    a("")
+    if ref_lines:
+        a("Dokładne referencje dawnych punktów BOUNDS_ONLY (warstwowy DP rodziny, wznawialny, replay we wspólnej "
+          "księgowości):\n")
+        a("\n".join(ref_lines))
+        a("")
+    if att_lines:
+        a("Próby uzupełnienia (`<okres>/<data_hash>_fill/attempts_<oracle>.json`):\n")
+        a("\n".join(att_lines))
+        a("")
+    fr = root / "reproducers.parquet"
+    if fr.exists():
+        rp = pl.read_parquet(fr)
+        a(f"Reproduktory (`reproducers.parquet`, {rp.height} przypadków; uruchamiane jako pierwsze w każdej próbie "
+          "swojej partycji, kolejka tylko gdy wszystkie się kończą). Wyniki per próba:\n")
+        a("| plik | przypadki | ukończone | maks. s | maks. max_live | maks. otwartych | maks. zdominowanych |")
+        a("|---|---:|---:|---:|---:|---:|---:|")
+        for p in cfg["periods"]:
+            fill = getattr(srcs.get(p), "fill", None)
+            for f in sorted(fill.glob("repro_*.parquet")) if fill else []:
+                d = pl.read_parquet(f)
+                a(f"| {p}/{f.name} | {d.height} | {int(d['status'].is_in(['OK', 'OK_greedy_fallback']).sum())} | "
+                  f"{d['seconds'].max():.2f} | {d['max_live'].max():.0f} | {d['opened'].max():.0f} | "
+                  f"{d['dominated_open'].max():.0f} |")
+        a("")
 
 
 def _examples(df: pl.DataFrame) -> list[tuple[str, dict]]:

@@ -2,11 +2,11 @@
 
 Raport generowany: `python -m hlhist oracle-targets --stage report` (dane w `data/results/oracle_targets/`, poza gitem). Kontrakt: [docs/oracle_action_targets_contract.md](../docs/oracle_action_targets_contract.md), config `configs/oracle_action_targets.json`. Oracle = offline generator znający całą przyszłość okresu (nie cenowy oracle Hyperliquid). Bez Studentów, cech, BASE i modeli.
 
-## 1. Status etapu: **PARTIAL**
+## 1. Status etapu: **COMPLETE**
 
-- full: partycje 23/25, brakujące: f64_h0, f97.4_h0; kontrole wszystkich zapisanych wierszy: OK, partycje niekompletne (luki obliczeń): f16_h0, f32_h0
-- calibration: partycje 23/25, brakujące: f64_h0, f97.4_h0; kontrole wszystkich zapisanych wierszy: OK, partycje niekompletne (luki obliczeń): f16_h0, f32_h0
-- Braki obliczeń (ERROR / PENDING / INTERVAL / BASELINE_INFEASIBLE) we wszystkich zapisanych partycjach: 553414.
+- full: partycje 25/25; kontrole wszystkich zapisanych wierszy: OK, partycje niekompletne (luki obliczeń): brak
+- calibration: partycje 25/25; kontrole wszystkich zapisanych wierszy: OK, partycje niekompletne (luki obliczeń): brak
+- Braki obliczeń (ERROR / PENDING / INTERVAL / BASELINE_INFEASIBLE) we wszystkich zapisanych partycjach: 0.
 - Etap jest ukończony dopiero, gdy tabela istnieje dla całego szeregu i rejestru obu okresów, a legalne akcje nie mają braków obliczeń; inaczej status PARTIAL z listą braków (instrukcja §13).
 
 ## 2. Co jest targetem
@@ -46,8 +46,10 @@ Kolumny: wiersze oczekiwane = minuty źródłowego szeregu okresu; zapisane; dec
 | f6.01_h120 | 3549 | 120 | 850 392 | 850 392 | 835 514 | 14 877 | 1 | 850 391 | 850 391 / 385 183 / 213 261 / 242 188 | 829994 / 402 / 29754 / 0 | 0 | EXACT | 47.3556 | 1062 | 10.9 | 44 |
 | f8_h0 | 4724 | 1 | 850 392 | 850 392 | 835 514 | 14 877 | 1 | 850 391 | 850 391 / 833 759 / 399 596 / 437 215 | 0 / 458 / 29754 / 0 | 0 | EXACT | 61.3836 | 1286 | 10.9 | 61 |
 | f13.4_h30 | 7913 | 30 | 850 392 | 850 392 | 835 514 | 14 877 | 1 | 850 391 | 850 391 / 595 806 / 302 907 / 320 874 | 451084 / 357 / 29754 / 0 | 0 | EXACT | 71.5934 | 1362 | 10.9 | 52 |
-| f16_h0 | 9448 | 1 | 850 392 | 850 392 | 835 514 | 14 877 | 1 | 849 967 | 850 321 / 833 298 / 409 989 / 426 859 | 0 / 386 / 29754 / 0 | 426 | EXACT | 81.7874 | 651 | 10.9 | 61 |
-| f32_h0 | 18897 | 1 | 850 392 | 850 392 | 835 514 | 14 877 | 1 | 709 970 | 846 241 / 697 513 / 347 278 / 348 621 | 0 / 125 / 29754 / 0 | 276700 | EXACT | 105.7748 | 6809 | 9.7 | 57 |
+| f16_h0 | 9448 | 1 | 850 392 | 850 392 | 835 514 | 14 877 | 1 | 850 391 | 850 391 / 833 372 / 410 228 / 427 042 | 0 / 386 / 29754 / 0 | 0 | EXACT, uzupełniona | 81.7874 | 1212 | 27.9 | 61 |
+| f32_h0 | 18897 | 1 | 850 392 | 850 392 | 835 514 | 14 877 | 1 | 850 391 | 850 391 / 834 615 / 415 258 / 421 030 | 0 / 125 / 29754 / 0 | 0 | EXACT, uzupełniona | 105.7748 | 11780 | 27.6 | 62 |
+| f64_h0 | 37795 | 1 | 850 392 | 850 392 | 835 514 | 14 877 | 1 | 850 391 | 850 391 / 834 994 / 417 621 / 418 312 | 0 / 101 / 29754 / 0 | 0 | EXACT (nowa, solver rodziny), nowa partycja | 129.8664 | 7086 | 27.4 | 64 |
+| f97.4_h0 | 57519 | 1 | 850 392 | 850 392 | 835 514 | 14 877 | 1 | 850 391 | 850 391 / 835 092 / 419 805 / 416 083 | 0 / 48 / 29754 / 0 | 0 | EXACT (nowa, solver rodziny), nowa partycja | 141.0740 | 4326 | 28.2 | 65 |
 
 ### calibration
 
@@ -74,8 +76,10 @@ Kolumny: wiersze oczekiwane = minuty źródłowego szeregu okresu; zapisane; dec
 | f6.01_h120 | 2984 | 120 | 715 032 | 715 032 | 702 454 | 12 577 | 1 | 715 031 | 715 031 / 324 243 / 179 683 / 202 775 | 697794 / 413 / 25154 / 0 | 0 | EXACT | 41.1361 | 1432 | 8.6 | 38 |
 | f8_h0 | 3972 | 1 | 715 032 | 715 032 | 702 454 | 12 577 | 1 | 715 031 | 715 031 / 700 018 / 342 509 / 361 851 | 0 / 530 / 25154 / 0 | 0 | EXACT | 53.2610 | 2520 | 8.6 | 52 |
 | f13.4_h30 | 6653 | 30 | 715 032 | 715 032 | 702 454 | 12 577 | 1 | 715 031 | 715 031 / 501 017 / 255 768 / 268 401 | 379220 / 502 / 25154 / 0 | 0 | EXACT | 62.2137 | 1931 | 8.6 | 45 |
-| f16_h0 | 7944 | 1 | 715 032 | 715 032 | 702 454 | 12 577 | 1 | 714 665 | 714 977 / 700 897 / 344 834 / 358 218 | 0 / 530 / 25154 / 0 | 375 | EXACT | 71.0435 | 3888 | 8.9 | 52 |
-| f32_h0 | 15889 | 1 | 715 032 | 715 032 | 702 454 | 12 577 | 1 | 575 384 | 711 292 / 565 000 / 282 922 / 280 401 | 0 / 133 / 25154 / 0 | 275913 | EXACT | 92.0198 | 9591 | 8.5 | 48 |
+| f16_h0 | 7944 | 1 | 715 032 | 715 032 | 702 454 | 12 577 | 1 | 715 031 | 715 031 / 701 062 / 345 047 / 358 269 | 0 / 530 / 25154 / 0 | 0 | EXACT, uzupełniona | 71.0435 | 4254 | 23.5 | 52 |
+| f32_h0 | 15889 | 1 | 715 032 | 715 032 | 702 454 | 12 577 | 1 | 715 031 | 715 031 / 701 846 / 350 041 / 352 888 | 0 / 133 / 25154 / 0 | 0 | EXACT, uzupełniona | 92.0198 | 15250 | 23.8 | 53 |
+| f64_h0 | 31779 | 1 | 715 032 | 715 032 | 702 454 | 12 577 | 1 | 715 031 | 715 031 / 701 896 / 350 162 / 352 739 | 0 / 111 / 25154 / 0 | 0 | EXACT (nowa, solver rodziny), nowa partycja | 113.3778 | 2856 | 24.2 | 55 |
+| f97.4_h0 | 48363 | 1 | 715 032 | 715 032 | 702 454 | 12 577 | 1 | 715 031 | 715 031 / 702 068 / 352 014 / 350 784 | 0 / 42 / 25154 / 0 | 0 | EXACT (nowa, solver rodziny), nowa partycja | 123.5917 | 3193 | 24.3 | 56 |
 
 ## 4. Referencje i statusy dokładności
 
@@ -155,12 +159,18 @@ Kwantyle po wszystkich poprawnych targetach danej akcji (bez KEEP, który jest 0
 | f13.4_h30 | CLOSE | 595 806 | -0.0834 | -0.0075 | -0.0045 | -0.0035 | -0.0027 | -0.0018 | -6.297e-04 | 1.258e-04 | 0.0314 | 1.3% | 0.04% |
 | f13.4_h30 | TO_LONG | 302 907 | -0.1765 | -0.0252 | -0.0155 | -0.0087 | -0.0061 | -0.0038 | -0.0012 | 2.438e-04 | 0.0689 | 1.3% | 0.02% |
 | f13.4_h30 | TO_SHORT | 320 874 | -0.0912 | -0.0241 | -0.0148 | -0.0083 | -0.0058 | -0.0037 | -0.0012 | 1.981e-04 | 0.0177 | 1.2% | 0.02% |
-| f16_h0 | CLOSE | 833 298 | -0.0245 | -0.0054 | -0.0046 | -0.0039 | -0.0031 | -0.0021 | -7.905e-04 | 5.777e-05 | 0.0365 | 1.1% | 0.03% |
-| f16_h0 | TO_LONG | 409 989 | -0.0498 | -0.0108 | -0.0093 | -0.0078 | -0.0063 | -0.0044 | -0.0016 | 1.316e-04 | 0.0740 | 1.1% | 0.01% |
-| f16_h0 | TO_SHORT | 426 859 | -0.0487 | -0.0108 | -0.0093 | -0.0078 | -0.0062 | -0.0042 | -0.0015 | 8.817e-05 | 0.0330 | 1.1% | 0.01% |
-| f32_h0 | CLOSE | 697 513 | -0.0245 | -0.0040 | -0.0033 | -0.0026 | -0.0021 | -0.0014 | -3.927e-04 | 3.988e-04 | 0.0365 | 2.1% | 0.05% |
-| f32_h0 | TO_LONG | 347 278 | -0.0498 | -0.0081 | -0.0065 | -0.0052 | -0.0042 | -0.0028 | -7.976e-04 | 7.853e-04 | 0.0740 | 2.0% | 0.03% |
-| f32_h0 | TO_SHORT | 348 621 | -0.0487 | -0.0081 | -0.0065 | -0.0052 | -0.0041 | -0.0027 | -7.579e-04 | 8.231e-04 | 0.0330 | 2.2% | 0.04% |
+| f16_h0 | CLOSE | 833 372 | -0.0245 | -0.0054 | -0.0046 | -0.0039 | -0.0031 | -0.0021 | -7.896e-04 | 6.101e-05 | 0.0365 | 1.1% | 0.03% |
+| f16_h0 | TO_LONG | 410 228 | -0.0498 | -0.0108 | -0.0093 | -0.0078 | -0.0063 | -0.0044 | -0.0016 | 1.416e-04 | 0.0740 | 1.1% | 0.01% |
+| f16_h0 | TO_SHORT | 427 042 | -0.0487 | -0.0108 | -0.0093 | -0.0078 | -0.0062 | -0.0042 | -0.0015 | 9.224e-05 | 0.0330 | 1.1% | 0.01% |
+| f32_h0 | CLOSE | 834 615 | -0.0245 | -0.0040 | -0.0032 | -0.0026 | -0.0021 | -0.0014 | -3.726e-04 | 4.281e-04 | 0.0365 | 2.2% | 0.06% |
+| f32_h0 | TO_LONG | 415 258 | -0.0498 | -0.0081 | -0.0065 | -0.0052 | -0.0041 | -0.0027 | -7.475e-04 | 8.670e-04 | 0.0740 | 2.2% | 0.03% |
+| f32_h0 | TO_SHORT | 421 030 | -0.0487 | -0.0081 | -0.0065 | -0.0052 | -0.0041 | -0.0027 | -7.327e-04 | 8.417e-04 | 0.0330 | 2.2% | 0.03% |
+| f64_h0 | CLOSE | 834 994 | -0.0245 | -0.0031 | -0.0023 | -0.0017 | -0.0013 | -8.061e-04 | -4.824e-05 | 7.506e-04 | 0.0365 | 4.4% | 0.12% |
+| f64_h0 | TO_LONG | 417 621 | -0.0498 | -0.0062 | -0.0046 | -0.0034 | -0.0026 | -0.0016 | -9.586e-05 | 0.0015 | 0.0740 | 4.5% | 0.06% |
+| f64_h0 | TO_SHORT | 418 312 | -0.0487 | -0.0063 | -0.0046 | -0.0034 | -0.0026 | -0.0016 | -9.572e-05 | 0.0015 | 0.0330 | 4.5% | 0.07% |
+| f97.4_h0 | CLOSE | 835 092 | -0.0245 | -0.0027 | -0.0019 | -0.0013 | -9.526e-04 | -5.545e-04 | 1.416e-04 | 9.330e-04 | 0.0365 | 6.7% | 0.20% |
+| f97.4_h0 | TO_LONG | 419 805 | -0.0498 | -0.0054 | -0.0038 | -0.0025 | -0.0019 | -0.0011 | 2.770e-04 | 0.0018 | 0.0740 | 6.8% | 0.09% |
+| f97.4_h0 | TO_SHORT | 416 083 | -0.0487 | -0.0055 | -0.0038 | -0.0025 | -0.0019 | -0.0011 | 2.891e-04 | 0.0019 | 0.0330 | 6.8% | 0.10% |
 
 ### calibration
 
@@ -226,12 +236,18 @@ Kwantyle po wszystkich poprawnych targetach danej akcji (bez KEEP, który jest 0
 | f13.4_h30 | CLOSE | 501 017 | -0.0834 | -0.0078 | -0.0047 | -0.0036 | -0.0028 | -0.0019 | -6.428e-04 | 1.281e-04 | 0.0314 | 1.3% | 0.03% |
 | f13.4_h30 | TO_LONG | 255 768 | -0.1765 | -0.0262 | -0.0160 | -0.0090 | -0.0063 | -0.0040 | -0.0013 | 2.501e-04 | 0.0689 | 1.3% | 0.01% |
 | f13.4_h30 | TO_SHORT | 268 401 | -0.0897 | -0.0246 | -0.0153 | -0.0086 | -0.0060 | -0.0038 | -0.0012 | 2.094e-04 | 0.0127 | 1.3% | 0.01% |
-| f16_h0 | CLOSE | 700 897 | -0.0239 | -0.0055 | -0.0047 | -0.0040 | -0.0032 | -0.0022 | -8.041e-04 | 5.848e-05 | 0.0365 | 1.1% | 0.02% |
-| f16_h0 | TO_LONG | 344 834 | -0.0498 | -0.0111 | -0.0095 | -0.0080 | -0.0065 | -0.0045 | -0.0016 | 1.391e-04 | 0.0740 | 1.1% | 0.00% |
-| f16_h0 | TO_SHORT | 358 218 | -0.0482 | -0.0112 | -0.0095 | -0.0080 | -0.0064 | -0.0043 | -0.0015 | 9.175e-05 | 0.0330 | 1.1% | 0.00% |
-| f32_h0 | CLOSE | 565 000 | -0.0239 | -0.0042 | -0.0034 | -0.0027 | -0.0021 | -0.0014 | -3.998e-04 | 4.179e-04 | 0.0365 | 2.1% | 0.05% |
-| f32_h0 | TO_LONG | 282 922 | -0.0498 | -0.0084 | -0.0067 | -0.0054 | -0.0043 | -0.0028 | -8.172e-04 | 8.165e-04 | 0.0740 | 2.1% | 0.02% |
-| f32_h0 | TO_SHORT | 280 401 | -0.0451 | -0.0084 | -0.0067 | -0.0054 | -0.0043 | -0.0028 | -7.668e-04 | 8.646e-04 | 0.0330 | 2.2% | 0.02% |
+| f16_h0 | CLOSE | 701 062 | -0.0239 | -0.0055 | -0.0047 | -0.0040 | -0.0032 | -0.0022 | -8.032e-04 | 6.272e-05 | 0.0365 | 1.1% | 0.02% |
+| f16_h0 | TO_LONG | 345 047 | -0.0498 | -0.0111 | -0.0095 | -0.0080 | -0.0065 | -0.0045 | -0.0016 | 1.467e-04 | 0.0740 | 1.2% | 0.00% |
+| f16_h0 | TO_SHORT | 358 269 | -0.0482 | -0.0112 | -0.0095 | -0.0080 | -0.0064 | -0.0043 | -0.0015 | 1.058e-04 | 0.0330 | 1.1% | 0.00% |
+| f32_h0 | CLOSE | 701 846 | -0.0239 | -0.0041 | -0.0033 | -0.0027 | -0.0021 | -0.0014 | -3.817e-04 | 4.358e-04 | 0.0365 | 2.2% | 0.05% |
+| f32_h0 | TO_LONG | 350 041 | -0.0498 | -0.0083 | -0.0067 | -0.0054 | -0.0043 | -0.0028 | -7.738e-04 | 8.821e-04 | 0.0740 | 2.2% | 0.02% |
+| f32_h0 | TO_SHORT | 352 888 | -0.0451 | -0.0084 | -0.0067 | -0.0054 | -0.0042 | -0.0028 | -7.469e-04 | 8.593e-04 | 0.0330 | 2.2% | 0.02% |
+| f64_h0 | CLOSE | 701 896 | -0.0239 | -0.0032 | -0.0024 | -0.0017 | -0.0013 | -8.303e-04 | -4.865e-05 | 7.664e-04 | 0.0365 | 4.4% | 0.12% |
+| f64_h0 | TO_LONG | 350 162 | -0.0498 | -0.0064 | -0.0047 | -0.0035 | -0.0027 | -0.0017 | -9.415e-05 | 0.0015 | 0.0740 | 4.5% | 0.05% |
+| f64_h0 | TO_SHORT | 352 739 | -0.0429 | -0.0064 | -0.0047 | -0.0035 | -0.0027 | -0.0017 | -1.017e-04 | 0.0015 | 0.0330 | 4.4% | 0.06% |
+| f97.4_h0 | CLOSE | 702 068 | -0.0239 | -0.0028 | -0.0019 | -0.0013 | -9.823e-04 | -5.712e-04 | 1.443e-04 | 9.546e-04 | 0.0365 | 6.7% | 0.19% |
+| f97.4_h0 | TO_LONG | 352 014 | -0.0498 | -0.0056 | -0.0039 | -0.0026 | -0.0020 | -0.0011 | 2.858e-04 | 0.0019 | 0.0740 | 6.8% | 0.00% |
+| f97.4_h0 | TO_SHORT | 350 784 | -0.0419 | -0.0056 | -0.0039 | -0.0026 | -0.0020 | -0.0011 | 2.927e-04 | 0.0019 | 0.0330 | 6.9% | 0.00% |
 
 ## 6. Przykładowe rzeczywiste wiersze
 
@@ -267,33 +283,24 @@ Czytanie: np. dla LONG w trakcie trzymania KEEP = 0 (akcja referencyjna, jej Q =
 - Testy: `tests/test_oracle_targets.py` 11/11 (forced actions vs the exhaustive reference, batch search vs oracle_budget.action_values, KEEP = 0 / signs / maximum = G*, h_min / budget / CLOSE vs KEEP / flip fees, gaps never zero, threads / chunks / resume, calibration cutoff, keys and huge amounts, reference reconstruction); full `pytest` 147 passed (2026-11-05, after the run).
 - Zgodność z dotychczasowym API (oracle_budget.action_values) na zapisanych stanach audytu rodziny: 153 wierszy w 51 sytuacjach (funl_h0, funl_h120, funl_h480, f0.25_h0, f1_h30); jednostka: `log_Q = log(Q/E0)`, te same stany (gotówka, q, wejście, budżet); maks. |Q_batch/Q_API − 1| = 0.0e+00 (wyszukiwanie bez certyfikowanego ogona).
 - Próbka replayów: 29 wylosowanych akcji bez weryfikacji (przeszukiwanie ze ścieżką też się przepełnia; w tabeli status ERROR): full/f32_h0 t=8 KEEP, full/f32_h0 t=23210 KEEP, full/f32_h0 t=252 KEEP, full/f32_h0 t=9 CLOSE, full/f32_h0 t=9 TO_LONG, full/f32_h0 t=2 TO_LONG, full/f32_h0 t=248417 KEEP, full/f32_h0 t=85773 CLOSE, full/f32_h0 t=18978 CLOSE, full/f32_h0 t=89253 CLOSE, full/f32_h0 t=93546 CLOSE, full/f32_h0 t=253657 CLOSE, full/f32_h0 t=92505 CLOSE, full/f32_h0 t=34446 CLOSE, full/f32_h0 t=8 TO_SHORT, full/f32_h0 t=252 TO_LONG, full/f32_h0 t=125142 KEEP, calibration/f32_h0 t=8 KEEP, calibration/f32_h0 t=3284 KEEP, calibration/f32_h0 t=252 KEEP, calibration/f32_h0 t=9 CLOSE, calibration/f32_h0 t=9 TO_LONG, calibration/f32_h0 t=2 TO_LONG, calibration/f32_h0 t=237390 KEEP, calibration/f32_h0 t=124247 TO_LONG, calibration/f32_h0 t=222641 TO_SHORT, calibration/f32_h0 t=105651 CLOSE, calibration/f32_h0 t=8 TO_SHORT, calibration/f32_h0 t=252 TO_LONG.
-- Replay deterministycznej próbki wymuszonych akcji (wejście, wyjście, odwrócenie, utrzymanie, czekanie, najbardziej ujemny i najmniejszy niezerowy target, losowe): 1032 ścieżek (prefiks referencji + akcja + optymalna kontynuacja z wyszukiwania) przez wspólny replay; niezgodności: 0; maks. |replay/Q − 1| = 4.7e-13; maks. |log Q_tabela − log Q_dokładne| = 1.0e-10 (certyfikowany ogon).
-- Akcja referencyjna: 171 kontroli Q(akcja ref.) = G* z wyszukiwania; maks. |log różnicy| = 0.0e+00.
+- Replay deterministycznej próbki wymuszonych akcji (wejście, wyjście, odwrócenie, utrzymanie, czekanie, najbardziej ujemny i najmniejszy niezerowy target, losowe): 1268 ścieżek (prefiks referencji + akcja + optymalna kontynuacja z wyszukiwania) przez wspólny replay; niezgodności: 0; maks. |replay/Q − 1| = 4.7e-13; maks. |log Q_tabela − log Q_dokładne| = 1.0e-10 (certyfikowany ogon).
+- Akcja referencyjna: 211 kontroli Q(akcja ref.) = G* z wyszukiwania; maks. |log różnicy| = 0.0e+00.
 - Kontrole wszystkich zapisanych wierszy (full): schemat, unikalność i kompletność klucza wobec kalendarza, maski, stosowalność akcji, wiersze graniczne, KEEP = 0, skończoność, max Q = G* i akcja referencyjna w maksimum, stan, czasy, cutoff okresu: wszystkie OK; suma naruszeń 0 (partycje zapisane; brakujące partycje są osobno w §1 i §8a).
 - Kontrole wszystkich zapisanych wierszy (calibration): schemat, unikalność i kompletność klucza wobec kalendarza, maski, stosowalność akcji, wiersze graniczne, KEEP = 0, skończoność, max Q = G* i akcja referencyjna w maksimum, stan, czasy, cutoff okresu: wszystkie OK; suma naruszeń 0 (partycje zapisane; brakujące partycje są osobno w §1 i §8a).
 
 ## 8. Zasoby, wydajność, wznowienie
 
-- Czas łącznie 15.8 h (relaksacja wsteczna 1.8 h, wyszukiwanie 13.3 h; 50 112 149 zapytań), szczyt RAM procesu 10.9 GB, tabele 2.19 GB (Parquet zstd, poza gitem); suma czasów partycji, przebiegi częściowo równoległe (10 + 6 + 4 wątki) — przebiegi i limity w §8a.
+- Czas łącznie 23.8 h (relaksacja wsteczna 4.4 h, wyszukiwanie 12.8 h; 56 263 719 zapytań), szczyt RAM procesu 28.2 GB, tabele 2.44 GB (Parquet zstd, poza gitem); suma czasów partycji, przebiegi częściowo równoległe (10 + 6 + 4 wątki) — przebiegi i limity w §8a.
 - Algorytm (kontrakt §4): relaksacja bez zaokrąglenia lota (wsteczny DP warstwowy po budżecie, drzewa Li Chao, wavefront po warstwach, pasmo warstw wokół referencji) daje górne granice; dokładne Q każdego zapytania liczy przycinane przeszukiwanie w przód w arytmetyce solvera (dominacja płaskich stanów per warstwa, dominacja liniowa pozycji, przeskok bloków po maksimach blokowych). Wartości identyczne z solverem dla dowolnej liczby wątków i porcji (testy).
 - Postęp i wznowienie: zapytania w porcjach z atomowymi checkpointami (`_ckpt/<oracle>/chunk_*.npy`, hash zbioru zapytań); gotowe partycje są czytane z dysku; log `data/results/oracle_targets/v1/logs/`.
 
 ## 8a. Luki obliczeń i przebieg
 
-- **BLOCKED** full/f64_h0: brak dokładnej referencji (powód niżej)
-- **BLOCKED** full/f97.4_h0: brak dokładnej referencji (powód niżej)
-- **BLOCKED** calibration/f64_h0: brak dokładnej referencji (powód niżej)
-- **BLOCKED** calibration/f97.4_h0: brak dokładnej referencji (powód niżej)
-- Powód BLOCKED (f64_h0, f97.4_h0 (both periods)): exact reference search from the period start overflows (run_path cap 8192; retry ran at 4096); the designed retry at 32768 was skipped by user decision 2026-11-05 15:00 given f32 evidence (most early queries overflow at any cap)
 
 Zapytania bez wyniku (`ERROR` = przepełnienie przeszukiwania; Q i target = null, nigdy 0) — wiersze decyzji z lukami według czasu od początku okresu (udział wśród minut danego przedziału):
 
 | okres | Oracle | zapytania ERROR | wiersze z luką | zakres decision_idx | udział wierszy z luką w dniach 0–90 / 90–180 / 180–365 / 365+ |
 |---|---|---|---|---|---|
-| full | f16_h0 | 426 | 424 | 216 509–442 513 | 0.0% / 0.0% / 0.1% / 0.0% |
-| full | f32_h0 | 276 700 | 140 421 | 2–637 847 | 98.1% / 9.3% / 0.4% / 0.1% |
-| calibration | f16_h0 | 375 | 366 | 215 058–414 454 | 0.0% / 0.1% / 0.1% / 0.0% |
-| calibration | f32_h0 | 275 913 | 139 647 | 2–463 851 | 98.1% / 9.4% / 0.2% / 0.0% |
 
 Limity przeszukiwania (`search.max_live_positions` / ponowna próba) per wywołanie przebiegu (`data/results/oracle_targets/v1/run_notes.json`). Limit decyduje tylko o tym, czy zapytanie kończy się `EXACT`, czy `ERROR`; wartość `EXACT` od limitu nie zależy.
 
@@ -305,7 +312,52 @@ Limity przeszukiwania (`search.max_live_positions` / ponowna próba) per wywoła
 - `logs/run_f32.log` (kod `a66f781559cda44d`, limity [32, 32]): full: f32_h0 (process stopped 16:30 when it moved on to calibration/f32_h0, computed by the separate run); overflow cost scales with the cap; completed f32 queries in the sample had max_live 1
 - `logs/run_f32_calibration.log` (kod `a66f781559cda44d`, limity [32, 32]): calibration: f32_h0
 - `logs/run_f16_calibration.log` (kod `a66f781559cda44d`, limity [4096, 4096]): calibration: f16_h0 (separate process so the heaviest stored-reference partition does not end the run; the main calibration run skips it if finished)
+- `logs/miss_chain.log, logs/miss_<period>_<oracle>_<stage>.log, logs/fill_ref_*_f97.4_r2.log` (kod `None`, limity [4096]): fill: f16_h0, f32_h0 (missing queries), f64_h0, f97.4_h0 (new partitions), both periods; band_up 448; 2026-11-08 01:25 all queued queries EXACT, final checks 50/50 complete
 - full: 19 partycji przeniesionych z kodu `10c64ecef0ce8b19` (zmiana: oracle_action_targets.load_reference: trades read from pr.ref_dir instead of oracle_family.load_trades(pr.per) (calibration reference dir fix)); weryfikacja przez ponowne policzenie f0_h0, funl_h480, f0.25_h0 nowym kodem — tabele, zapytania i replaye identyczne.
+
+## 8b. Uzupełnienie braków (`oracle-targets-fill`)
+
+Tylko brakujące zapytania; zapisane wartości EXACT nie są liczone ponownie (kontrakt §6–6b). Braki przed = zapytania `ERROR` bazy albo pełny zbiór zapytań brakującej partycji; braki po = zapytania bez wyniku dokładnego w zbiorze końcowym.
+
+| Partycja | Braki przed | Uzupełnione | Braki po | Status |
+|---|---:|---:|---:|---|
+| full/f16_h0 | 426 | 426 | 0 | COMPLETE |
+| full/f32_h0 | 276 700 | 276 700 | 0 | COMPLETE |
+| full/f64_h0 | 1 670 927 (nowa partycja) | 1 670 927 | 0 | COMPLETE |
+| full/f97.4_h0 | 1 670 980 (nowa partycja) | 1 670 980 | 0 | COMPLETE |
+| calibration/f16_h0 | 375 | 375 | 0 | COMPLETE |
+| calibration/f32_h0 | 275 913 | 275 913 | 0 | COMPLETE |
+| calibration/f64_h0 | 1 404 797 (nowa partycja) | 1 404 797 | 0 | COMPLETE |
+| calibration/f97.4_h0 | 1 404 866 (nowa partycja) | 1 404 866 | 0 | COMPLETE |
+
+Dokładne referencje dawnych punktów BOUNDS_ONLY (warstwowy DP rodziny, wznawialny, replay we wspólnej księgowości):
+
+- full/f64_h0: **EXACT**, K = 37795, N = 37795, log G* = 129.866433 (dawna dolna granica 110.85303853283826), replay rel 7.0e-14, w granicach rodziny True, warstwy 37795, forward 36 min
+- full/f97.4_h0: **EXACT**, K = 57519, N = 57519, log G* = 141.073955 (dawna dolna granica 127.55803227874097), replay rel 7.1e-14, w granicach rodziny True, warstwy 57519, forward 90 min
+- calibration/f64_h0: **EXACT**, K = 31779, N = 31779, log G* = 113.377811 (dawna dolna granica 97.12633104186597), replay rel 3.2e-14, w granicach rodziny True, warstwy 31779, forward 54 min
+- calibration/f97.4_h0: **EXACT**, K = 48363, N = 48363, log G* = 123.591723 (dawna dolna granica 111.88922520303349), replay rel 4.2e-14, w granicach rodziny True, warstwy 48363, forward 68 min
+
+Próby uzupełnienia (`<okres>/<data_hash>_fill/attempts_<oracle>.json`):
+
+- full/f16_h0 a1: stopped, 426 zapytań, band_up 256, max_live 4096, wątki 8, kod `c580a70027ab4ecd`; process ended before the attempt finished (no outcome recorded); 0 checkpointed chunks, not used by later attempts
+- full/f16_h0 a2: finished, 426 zapytań, band_up 448, max_live 4096, wątki 14, kod `c95df4afc58a338d`, wynik {'OK': 426}, 9 min, RSS 27.9 GB; reproduktory 12/12 (maks. 0.00 s, max_live 1); replaye 23 niezgodne 0; powód: a1 (band_up 256) interrupted 2026-11-05 without an outcome; band_up 448 (f32 evidence, config fill.band_up_note)
+- full/f32_h0 a1: finished, 276700 zapytań, band_up 256, max_live 4096, wątki 12, kod `f84d685b2646829a`, wynik {'OK': 276659, 'live_positions_capacity': 41}, 61 min, RSS 17.6 GB; replaye 24 niezgodne 0
+- full/f32_h0 a2: finished, 41 zapytań, band_up 448, max_live 4096, wątki 10, kod `c580a70027ab4ecd`, wynik {'OK': 41}, 22 min, RSS 27.6 GB; replaye 23 niezgodne 0
+- full/f64_h0 a1: finished, 1670927 zapytań, band_up 448, max_live 4096, wątki 10, kod `c580a70027ab4ecd`, wynik {'OK': 1670927}, 118 min, RSS 27.4 GB; replaye 24 niezgodne 0
+- full/f97.4_h0 a1: finished, 1670980 zapytań, band_up 448, max_live 4096, wątki 14, kod `8dabd51fb87dea74`, wynik {'OK': 1670980}, 72 min, RSS 28.2 GB; replaye 24 niezgodne 0; powód: first attempt with the config parameters
+- calibration/f16_h0 a1: finished, 375 zapytań, band_up 448, max_live 4096, wątki 14, kod `cb2601133165c901`, wynik {'OK': 375}, 6 min, RSS 23.5 GB; reproduktory 12/12 (maks. 0.00 s, max_live 1); replaye 23 niezgodne 0; powód: first attempt; band_up 448 (f32 evidence, config fill.band_up_note)
+- calibration/f32_h0 a1: finished, 275913 zapytań, band_up 256, max_live 4096, wątki 8, kod `c580a70027ab4ecd`, wynik {'OK': 275887, 'live_positions_capacity': 26}, 83 min, RSS 14.4 GB; replaye 24 niezgodne 0
+- calibration/f32_h0 a2: finished, 26 zapytań, band_up 448, max_live 4096, wątki 8, kod `c580a70027ab4ecd`, wynik {'OK': 26}, 11 min, RSS 23.8 GB; reproduktory 11/11 (maks. 0.17 s, max_live 33); replaye 23 niezgodne 0
+- calibration/f64_h0 a1: finished, 1404797 zapytań, band_up 448, max_live 4096, wątki 14, kod `cb2601133165c901`, wynik {'OK': 1404797}, 48 min, RSS 24.2 GB; replaye 24 niezgodne 0; powód: first attempt with the config parameters
+- calibration/f97.4_h0 a1: finished, 1404866 zapytań, band_up 448, max_live 4096, wątki 14, kod `8dabd51fb87dea74`, wynik {'OK': 1404866}, 53 min, RSS 24.3 GB; replaye 24 niezgodne 0; powód: first attempt with the config parameters
+
+Reproduktory (`reproducers.parquet`, 50 przypadków; uruchamiane jako pierwsze w każdej próbie swojej partycji, kolejka tylko gdy wszystkie się kończą). Wyniki per próba:
+
+| plik | przypadki | ukończone | maks. s | maks. max_live | maks. otwartych | maks. zdominowanych |
+|---|---:|---:|---:|---:|---:|---:|
+| full/repro_f16_h0_a2.parquet | 12 | 12 | 0.00 | 1 | 1 | 0 |
+| calibration/repro_f16_h0_a1.parquet | 12 | 12 | 0.00 | 1 | 1 | 0 |
+| calibration/repro_f32_h0_a2.parquet | 11 | 11 | 0.17 | 33 | 4478 | 398 |
 
 ## 9. Ograniczenia
 

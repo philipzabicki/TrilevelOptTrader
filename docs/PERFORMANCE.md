@@ -290,3 +290,27 @@ Ocenione i odrzucone: sama relaksacja jako wartość (błąd do ~5e-5 w log prze
 pasmo ±3/12 (dla f16 stany dryfują ~100 warstw nad referencję przy bliskich remisach na małej gotówce → luźne
 granice Lagrange'a i eksplozja stanów); memo W/F per minutę bez inline (wolniejsze); GPU (sekwencyjne pętle po
 minutach jednego zapytania i nieregularna liczba żywych stanów — praca nie jest jednorodnymi partiami; nie mierzone).
+
+## 12. Uzupełnienie targetów Oracle (2026-11-07/08, `oracle-targets-fill`)
+
+Sprzęt jak §1 (20 wątków logicznych, 64 GB RAM; Python 3.14.5 — `.venv` przepięty z usuniętego 3.14.4 na 3.14.5,
+ta sama wersja minor/ABI, pakiety bez zmian), CPU (GPU nie dotyczy: sekwencyjne przeszukiwanie z nieregularną liczbą
+stanów; nie mierzone). Kod: kernele `oracle_bnb` / `oracle_relaxed` / `oracle_budget` / `replay` bez zmian od
+`a0d4c89`; zmiany tylko w orkiestracji (`oracle_targets_fill.py`).
+
+Przyczyna braków i naprawa (pomiar na reproduktorach `data/results/oracle_targets/v1/reproducers.parquet`): stany
+z dużo większym pozostałym budżetem niż referencja leżały nad zapisanym pasmem relaksacji (`band_up` 128) i miały
+tylko luźną granicę Lagrange'a. Szersze pasmo (448) = ta sama dokładna relaksacja dla większej liczby warstw:
+
+| przypadek | pasmo 128/256 (baza / a1) | pasmo 448 |
+|---|---|---|
+| f16 nieudane (24 reproduktory) | przepełnienie listy żywych pozycji (4096; retry 32 768 > 7 h) | wszystkie OK, < 0,01 s, max_live 1 |
+| f32 nieudane przy 256 (16) | przepełnienie (4096), 1–2 mln zdominowanych otwarć | OK, ≤ 0,01 s, max_live ≤ 41 |
+| f32 początek okresu (10) | przepełnienie przy 128 (wcześniej limit 32) | OK, ~0,15 s, max_live ≤ 33, ~4,5 tys. otwartych |
+
+Koszt: pasmo 448 ~25,5 GB RAM niezależnie od K (RSS procesu 23–28 GB) → jedno zadanie z pasmem naraz; relaksacja
+6–68 min (∝ K), wyszukiwanie: f64/f97.4 pełne 1,67 mln zapytań 30–50 min (10–14 wątków). Referencje f64/f97.4:
+wznawialny warstwowy DP rodziny (checkpointy warstw co ⌊√K⌋ + 1, ~2 GB RAM, 3–10 wątków): forward 36–90 min,
+rekonstrukcja 40–90 min; checkpointy do 4,6 GB na referencję (usuwane po zapisie). Łączny czas ścienny tej sesji
+~3,5 h (21:55 – 01:26), dodatkowe miejsce na dysku: katalogi `_fill` ~1,0 GB (+ stary nieużywany cache pasma
+`_cache/full_f32_h0_8afef13fab2a` 7,7 GB z 2026-11-05, nieusunięty). Szczegóły per próba: raport targetów §8b.

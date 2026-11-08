@@ -58,12 +58,13 @@
   "out_dir": "data/results/oracle_targets/v1/<period>/<data_hash>_fill",
   "base_targets_code_hash": "a66f781559cda44d",
   "band_up": {
-   "f16_h0": 256,
-   "f32_h0": 256,
+   "f16_h0": 448,
+   "f32_h0": 448,
    "f64_h0": 448,
    "f97.4_h0": 448
   },
-  "band_up_note": "cause of the base ERROR queries: live states with up to ~140 more openings left than the reference, above the stored relaxed band (band_up 128), bounded only by the loose Lagrangian bound, so not pruned (live-position list full). A wider band is the same exact relaxed DP stored for more layers (valid bounds, values unchanged); measured on the reproducers. A query that still fails is retried in a new recorded attempt with a wider band, never with the same parameters",
+  "band_up_note": "cause of the base ERROR queries: live states with up to ~140 more openings left than the reference, above the stored relaxed band (band_up 128), bounded only by the loose Lagrangian bound, so not pruned (live-position list full). A wider band is the same exact relaxed DP stored for more layers (valid bounds, values unchanged); measured on the reproducers. A query that still fails is retried in a new recorded attempt with a wider band, never with the same parameters. 2026-11-07: f32_h0 256 -> 448 (its attempts a2 used 448 by --band-up; config now records it) and f16_h0 256 -> 448 before its first finished attempt (its a1 at 256 was interrupted without an outcome): with 256, 41 (full) and 26 (calibration) f32_h0 queries still overflowed, with 448 the 41 full ones completed with max_live <= 7; band memory ~25.5 GB is independent of K",
+  "reproducers": "data/results/oracle_targets/v1/reproducers.parquet (--stage repro, deterministic, written once): run first in every fill attempt of their partition with the attempt band, one query at a time; the queue runs only if all complete",
   "max_live_positions": 4096,
   "chunk_queries": 4000,
   "progress_every_s": 60,

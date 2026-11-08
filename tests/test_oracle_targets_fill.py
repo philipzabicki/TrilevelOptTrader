@@ -6,7 +6,10 @@ Tolerances fixed before running: money |a - b| <= 1e-9 + 1e-12 * |b| USDC (as te
 values of the exact search independent of the band width up to the certified tolerance (1e-9 in log)."""
 from __future__ import annotations
 
+import math
+
 import numpy as np
+import pytest
 import polars as pl
 
 from trilevel_v1 import oracle_action_targets as oat
@@ -135,3 +138,49 @@ def test_preservation_detects_any_change_of_stored_values():
     bad = new.with_columns(pl.when(pl.col("decision_idx") == int(Q["row"][1]))
                            .then(pl.col("keep_q_log") + 1e-12).otherwise(pl.col("keep_q_log")).alias("keep_q_log"))
     assert not otf._preservation(base, bad, Q["row"][gap])["ok"]
+
+
+# ---------------------------------------------------------------- 4. the fill parameters vs the exhaustive reference
+@pytest.mark.parametrize("seed,Bu", [(61, 0), (62, 448)])
+def test_fill_band_values_match_exhaustive(seed, Bu):
+    """The fill search (band_down 8, band_up 0 or 448 as the fill attempts, margin 64, max_live 4096) against
+    the independent exhaustive enumeration of every path, for every forced action on short data: the band
+    only changes which states the relaxed bounds cover, never a value."""
+    from test_oracle_family import enum, exhaustive_q, fixtures, best
+    n = 0
+    for m in fixtures(seed, 4):
+        hz = horizon(m)
+        g = ob.prepare(hz)
+        for K, h in ((1, 1), (2, 1), (3, 2)):
+            paths, points, L = enum(m, K, h)
+            sol = ob.solve_family(g, K, h)
+            assert close_enough(sol.objective, best(paths)[1])
+            st = oat.reference_states(g, sol.trades)
+            rs, ca = oat.legality(g, st, K, h)
+            Q = oat.build_queries(g, st, rs, ca, K)
+            if not len(Q["row"]):
+                continue
+            rg = orx.rgrid(g, h)
+            band = orx.solve_relaxed(rg, K, oat._r_ref(g.n, sol.trades, K), B=8, Bu=Bu, margin=64, threads=2)
+            OUT = bb.run_queries(rg, band, Q, margin=1e-10, tol_tail=1e-10, maxl=4096)
+            for i in range(len(Q["row"])):
+                t, a = int(Q["row"][i]), int(Q["action"][i])
+                d = ob.state_at(g, sol.trades, t)
+                npre = sum(1 for p in points if p <= t)
+                seq = [int(ob.state_at(g, sol.trades, p).side) for p in points[:npre]]
+                tgt = {oat.KEEP: d.side, oat.CLOSE: 0, oat.TO_LONG: 1, oat.TO_SHORT: -1}[a]
+                q = exhaustive_q(paths, points, npre, tuple(seq), tgt)
+                assert q is not None and OUT[i, 2] in (bb.OK, bb.GREEDY_FALLBACK)
+                # tail_slack 1e-10 as the runs: the certified interval contains the exhaustive value
+                assert OUT[i, 0] <= q * (1 + 1e-9) + 1e-9 and q <= OUT[i, 1] * (1 + 1e-9) + 1e-9, (K, h, t, a)
+                assert abs(math.log(OUT[i, 0]) - math.log(q)) <= 1e-9
+                n += 1
+    assert n > 40
+
+
+def test_chunk_rule_and_reproducer_pick_are_deterministic():
+    assert otf._chunk(426, 14, 4000) == 56 and otf._chunk(1_670_927, 14, 4000) == 4000 and otf._chunk(5, 4, 4000) == 16
+    q = pl.DataFrame({"qid": np.arange(20), "kind": [0] * 10 + [2] * 10, "action": [1] * 10 + [0] * 10,
+                      "decision_idx": np.arange(20)[::-1]})
+    p1, p2 = otf._pick(q), otf._pick(q.sample(fraction=1.0, shuffle=True, seed=3))
+    assert p1.equals(p2) and p1.height == 6
