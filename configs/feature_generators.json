@@ -713,7 +713,7 @@
   "order_rule": "cost of one completed evaluation in real parallel execution = wall time of the 100-configuration trial / 100; per generator the median over the checked cases (2 Oracles x 2 BASE+); order slowest -> fastest; ties by the fixed generator id (MA, MACD, BB, KC, ADX, STOCH, CHAIKIN, VP, RP). Rule fixed before any quality analysis."
  },
  "comparison_v4": {
-  "status": "PAUSED by the user 2026-11-09 (instruction: stop, measure performance, propose a much smaller plan). Finished: f4_h0 / BASE / seed 37: MA, MACD, BB x 3 methods (512 each); KC random_refine 368/512 (resumable). Not run: extension to 1024, BASE+ method check. The full plan below is superseded by reduced_plan (not started; needs a user decision).",
+  "status": "Full plan superseded (2026-11-09). Finished earlier: f4_h0 / BASE / seed 37: MA, MACD, BB x 3 methods (512 each); KC random_refine 368/512. The only routine mode is short_test (compare4 --short); the reduced plan and the full plan need a user decision and never start without explicit flags.",
   "oracles": [
    "f4_h0",
    "f4_h120"
@@ -763,7 +763,7 @@
   "interleave": "studies ordered by (seed, Oracle, generator) with the method order rotated per (seed, generator)",
   "confirmation": "winner of each study at 128 / 256 / 512 (/ 1024): s0..s3 and score_v4 on the confirm block with the confirm shifts; never fed back",
   "reduced_plan": {
-   "status": "PROPOSED, NOT RUN",
+   "status": "PROPOSED, NOT RUN; replaced for now by short_test (instruction 2026-11-09 domkniecie wydajnosci). compare4 --reduced runs only non-optional steps; optional steps need --include-optional or --step N.",
    "case": "BASE",
    "workers_per_study": 5,
    "concurrency": "the three methods of one (Oracle, generator, seed) run concurrently on 3 x 5 threads (measured 1.57x completed evaluations per second vs one study on 8 threads)",
@@ -793,10 +793,56 @@
    ],
    "command": "PYTHONPATH=src .venv/Scripts/python.exe -m trilevel_v1.featgen.compare4 --reduced",
    "time_view_note": "time curves compared only between studies run under the same concurrent load (seed 37 studies of MA / MACD / BB ran sequentially on 8 threads)"
+  },
+  "short_test": {
+   "status": "frozen before the run (instruction TRILEVELOPTTRADER_DOMKNIECIE_WYDAJNOSCI_I_KROTKI_TEST_OPTYMALIZATOROW_20261109.md section 5)",
+   "oracle": "f4_h0",
+   "case": "BASE",
+   "families": [
+    "MA",
+    "ADX",
+    "RP"
+   ],
+   "family_order_note": "MA (simple), ADX (composite), RP (costly profile, full 28-column set); order of this short test only - the fit order stays fit_v4.order (measured cost)",
+   "methods": [
+    "random_refine",
+    "tpe",
+    "ga"
+   ],
+   "seed": 37,
+   "budget": 256,
+   "points": [
+    32,
+    64,
+    128,
+    256
+   ],
+   "confirm": "winner of the first 256 valid evaluations only, confirm block + confirm shifts; never told to the optimizer",
+   "workers_per_study": 5,
+   "concurrency": "the three methods of one generator concurrently (3 x 5 threads), generators one after another",
+   "time_limit_s": 1800,
+   "time_limit_rule": "one common wall-clock limit for case preparation, studies and confirmations; after it no new batch / evaluation starts, checkpoints are written, no automatic resume",
+   "exec_id": "cpu-f64",
+   "exec_note": "precision check 2026-11-09 (featgen.prec4): hist-f32 passes the technical tolerance and is 1.044x faster on the evaluation pass, but a new exec id would require recomputing MA (768 more evaluations, ~100 s) to save ~4% of ~1100 s: cpu-f64 with the reused MA studies is the faster complete path for this test",
+   "reuse": "MA: first 256 valid evaluations of the finished 512 studies (same run key, read only); @512 shown as information only",
+   "extra_reused_info": [
+    "MACD",
+    "BB"
+   ],
+   "ga_period_encoding_note": "GA encodes integer periods linearly (pymoo Integer bounds, as the source); TPE / random_refine draw periods log-uniformly (existing distribution); known difference, not changed",
+   "command": "PYTHONPATH=src .venv/Scripts/python.exe -m trilevel_v1.featgen.compare4 --short",
+   "not_automatic": "no extension to other generators, Oracles, seeds, budgets or BASE+",
+   "result": {
+    "finished": "2026-11-09 23:18",
+    "total_wall_s": 1805.7,
+    "limit_exceeded_s": 5.7,
+    "summary": "data/results/featgen/v4/short_test/cpu-f64/summary.json",
+    "report": "reports/feature_generators_v4_short_test_20261109.md"
+   }
   }
  },
  "fit_v4": {
-  "status": "PLAN (order and budgets measured; methods pending the optimizer comparison; not run)",
+  "status": "PLAN (order and budgets measured; working methods set from the short comparison 2026-11-09; not run - the campaign needs a user decision)",
   "order": [
    "RP",
    "VP",
@@ -857,9 +903,39 @@
   },
   "order_rule": "cost of one completed evaluation in real parallel execution = wall time of the 100-configuration trial / 100; per generator the median over the checked cases (2 Oracles x 2 BASE+); order slowest -> fastest; ties by the fixed generator id (MA, MACD, BB, KC, ADX, STOCH, CHAIKIN, VP, RP). Rule fixed before any quality analysis.",
   "order_note": "CHAIKIN, KC, BB, STOCH lie within 0.23-0.25 s per evaluation (median): their mutual order is a near tie, RP > VP > ADX > MACD > (CHAIKIN, KC, BB, STOCH) > MA is stable in all four cases",
-  "methods": null,
+  "methods": {
+   "MA": "tpe",
+   "ADX": "tpe",
+   "RP": "tpe",
+   "MACD": "tpe",
+   "BB": "tpe",
+   "KC": "tpe",
+   "STOCH": "tpe",
+   "CHAIKIN": "tpe",
+   "VP": "tpe"
+  },
   "seed": 37,
   "default_variant": null,
-  "default_variant_note": "no final T chosen (instruction section 7): pass the variant explicitly"
+  "default_variant_note": "no final T chosen (instruction section 7): pass the variant explicitly",
+  "methods_basis": {
+   "rule": "working setting from the short comparison 2026-11-09 (f4_h0 / BASE / seed 37 / 256 valid evaluations, exec cpu-f64); one seed and three generators -> limited working decision, not a universal winner",
+   "ADX": "measured: TPE best at 256 (0.06067 vs random_refine 0.05617, GA 0.04966), highest confirmation (0.0749) and the shortest time under the same concurrent load (332 s vs 425 / 532 s)",
+   "MA": "measured tie: TPE = random_refine at 256 (0.07307, same winner, confirmation 0.08885); GA 0.07075; tie -> existing working method TPE kept",
+   "RP": "unresolved: time limit at 229 / 234 / 245 valid evaluations; at the common 229 TPE 0.08085, random_refine 0.07996, GA 0.07733; no confirmation (limit); existing working method TPE kept",
+   "MACD, BB": "no new measurement; earlier float64 runs (one study at a time, 8 workers) show TPE ahead at 256 - information only; TPE as working setting",
+   "KC, STOCH, CHAIKIN, VP": "NOT compared directly; TPE as working setting (existing default), not a measured winner"
+  }
+ },
+ "execution_precision": {
+  "rule": "precision chosen separately for features, generator / indicator state and metric; priority = real wall time of the whole task using CPU, GPU and RAM (smaller memory is not a goal by itself)",
+  "targets_and_advantages": "float64 (stored Oracle targets, Q(action) - Q(KEEP))",
+  "generator_states": "float64 (MA / profile recursions, VP / RP four horizons, 'all' without decay)",
+  "feature_values": "float64 working matrices by default; float32 storage checked 2026-11-09: NaN masks equal but bin codes move at quantile edges, 3 exceedances of the technical tolerance (VP s1..s3) -> not used",
+  "bin_codes": "uint8",
+  "correction_histograms": "default cpu-f64 (bitwise v3); validated alternatives: 'hist-f32' (float32 gradients + histograms, float64 gains / leaves / loss; max |err| 1.1e-11, no ranking change, 1.044x on the evaluation pass) and 'mixed' (1.004x); selectable through StageMetric4.set_exec / Case(precision=...), own exec id and scope",
+  "loss_and_score": "float64",
+  "gpu": "histogram measurement only (RTX 4060 Laptop, CuPy 14.2): one tree 2.5-3x faster than one CPU thread but 2.3-2.9x lower throughput than 15 concurrent CPU threads; fixed-order chunk sums repeatable, float32 atomics not; not wired into the evaluation",
+  "technical_tolerance": "1e-5 + 1e-3 |reference| on s0..s3 and score_v4 (execution tolerance, not an acceptance threshold)",
+  "measurement": "data/results/featgen/v4/precision/precision.json; frozen configuration set configs/featgen_precision_set_v4.json"
  }
 }

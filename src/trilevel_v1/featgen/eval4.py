@@ -51,7 +51,8 @@ class Case:
     params, columns) of BASE+ beyond BASE."""
 
     def __init__(self, oracle: str, cfg: dict, accepted: list, ctx: common.DevContext | None = None, log=print,
-                 cache_dir: Path | None = None, label: str = "", stage: int | str = "-"):
+                 cache_dir: Path | None = None, label: str = "", stage: int | str = "-", precision: str = "cpu-f64",
+                 feature_dtype: str = "float64"):
         t0 = time.perf_counter()
         self.cfg = cfg
         self.oracle = oracle
@@ -80,7 +81,8 @@ class Case:
         t2 = time.perf_counter()
         self.sm = metric4.StageMetric4(X, names, self.ctx.prob["y"], self.ctx.prob["m"], self.ctx.block,
                                        self.ctx.block_edges, self.ctx.embargo, cfg, cache_dir=cdir, log=log,
-                                       x_hashes=self.x_hashes, shift_material=self.material)
+                                       x_hashes=self.x_hashes, shift_material=self.material,
+                                       precision=precision, feature_dtype=feature_dtype)
         self.timing["stage_metric_s"] = time.perf_counter() - t2
         self.timing.update({k: v for k, v in self.sm.timing.items() if k.endswith("_s")})
         self.timing["reference_cached"] = list(self.sm.timing.get("reference_cached", []))
@@ -117,19 +119,29 @@ class Evaluator:
         t0 = time.perf_counter()
         g = gen3.make(fam, params)
         Z = g.run(self.case.ctx.cols)
+        if self.case.sm.feature_dtype != "float64":           # working copy only (states / BASE untouched)
+            Z = Z.astype(self.case.sm.feature_dtype)
         return Z, gen3.column_names(fam, params), time.perf_counter() - t0, int(g.state_bytes())
 
     def run(self, items: list[dict], on_variant=None, on_config=None, stop_after_variants: int | None = None,
-            confirm: bool = False, Zcache: dict | None = None) -> dict:
+            confirm: bool = False, Zcache: dict | None = None, deadline: float | None = None) -> dict:
         """items: {key, family, params, done: {v: variant record} (optional)}. Returns {key: record} with s0..s3,
         score_v4, timings (gen_s, variant_s, work_s = gen + variants, latency_s = first start .. last end),
         and batch stats (wall_s, busy_s, idle worker-seconds). on_variant(key, v, rec) is called (under a lock) after
-        every variant; stop_after_variants simulates an interruption (remaining tasks are cancelled)."""
+        every variant; stop_after_variants simulates an interruption (remaining tasks are cancelled). `deadline`
+        (time.time() epoch seconds): after it no new generator / variant task starts (running ones finish, queued
+        ones return at once), stats["time_limit"] = True; the caller checkpoints the finished variants."""
         sm = self.case.sm
         t_batch = time.perf_counter()
         out = {}
         stats = {"tasks": 0, "busy_s": 0.0, "gen_busy_s": 0.0}
-        state = {"n_var": 0, "stop": False}
+        state = {"n_var": 0, "stop": False, "time_limit": False}
+
+        def over_time():
+            if deadline is not None and not state["stop"] and time.time() >= deadline:
+                state["stop"] = True
+                state["time_limit"] = True
+            return state["stop"]
         futs = []
         ex = ThreadPoolExecutor(max_workers=self.workers)
         sem = threading.Semaphore(self.inflight)
@@ -141,7 +153,7 @@ class Evaluator:
                 sem.release()
 
         def variant_task(it, v, Z, names):
-            if state["stop"]:
+            if over_time():
                 with self._lock:
                     release(it["key"])
                 return
@@ -166,7 +178,7 @@ class Evaluator:
                     state["stop"] = True
 
         def gen_task(it):
-            if state["stop"]:
+            if over_time():
                 with self._lock:
                     release(it["key"])
                 return
@@ -217,9 +229,9 @@ class Evaluator:
             gfuts = []
             for it in items:                                 # admission: at most `inflight` configurations open
                 while not sem.acquire(timeout=0.05):
-                    if state["stop"]:
+                    if over_time():
                         break
-                if state["stop"]:
+                if over_time():
                     break
                 gfuts.append(ex.submit(gen_task, it))
             wait(gfuts)
@@ -236,7 +248,7 @@ class Evaluator:
             ex.shutdown(wait=True)
         wall = time.perf_counter() - t_batch
         stats.update(wall_s=wall, workers=self.workers, inflight=self.inflight, idle_worker_s=max(0.0, self.workers * wall - stats["busy_s"]),
-                     stopped=state["stop"], configs=len(items))
+                     stopped=state["stop"], time_limit=state["time_limit"], configs=len(items))
         return {"records": out, "stats": stats}
 
     @staticmethod

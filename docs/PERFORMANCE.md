@@ -424,3 +424,17 @@ Komenda: `PYTHONPATH=src .venv/Scripts/python.exe -m trilevel_v1.featgen.cost4` 
   konfigurację) to największe pozostałe koszty; kernele generatorów wierne źródłu nie były zmieniane.
 - GPU: wymaga przebudowy całej korekty (drzewa na GPU, paczki wariantów, deterministyczne sumowanie) — nieweryfikowane
   zyski, opis w raporcie statusu §3.4. Pandas nie występuje w kodzie v4 (`tests/test_perf_policy.py`).
+
+## 18. v4: precyzja, GPU i krotkie porownanie optymalizatorow (2026-11-09)
+
+Raport: [feature_generators_v4_short_test_20261109.md](../reports/feature_generators_v4_short_test_20261109.md); pomiar
+`featgen/prec4.py` -> `data/results/featgen/v4/precision/precision.json` (140 s, limit 600 s); sprzet i wersje jak §17.
+
+| Etap | Wariant | Wynik |
+| --- | --- | --- |
+| ocena v4 (16 konfiguracji x 4 warianty, 8 watkow) | cpu-f64 (domyslny) / cechy f32 / histogramy f32 / mieszana | 7.69 / 7.54 / 7.37 / 7.67 s; cechy f32 odrzucone (3 przekroczenia tolerancji, VP); hist-f32 w tolerancji (1.1e-11), 1.044x, niewlaczony domyslnie |
+| histogram drzewa korekty na GPU (CuPy, RTX 4060 Laptop) | atomiki f32 / porcje f32 w stalej kolejnosci / mieszana | 2.5-3x szybciej niz 1 watek CPU, ale 2.3-2.9x nizsza przepustowosc niz 15 watkow CPU; nieuzywane |
+| krotkie porownanie (3 metody naraz, 3 x 5 watkow) | f4_h0 / BASE / MA, ADX, RP / 256 | 1806 s przy limicie 1800 s; RP zatrzymane limitem przy 229-245 ocenach |
+
+- Precyzje dobieramy osobno dla cech, stanu i metryki; priorytetem jest czas calego zadania. Warianty arytmetyki maja
+  wlasny `exec_id` i scope (`StageMetric4.set_exec`).

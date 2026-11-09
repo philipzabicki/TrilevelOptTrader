@@ -36,6 +36,7 @@ if ($Audit -or -not (Test-Path "$res\profiles_audit.json")) { Step "profiles_aud
 if ($Audit -or -not (Test-Path "$res\ma_evidence.json")) { Step "ma_evidence" @("-m", "trilevel_v1.featgen.ma_evidence") }
 Step "v4_cost" @("-m", "trilevel_v1.featgen.cost4")
 if ($Controls -or -not (Test-Path "$res\v4\controls_f4_h0.json")) { Step "v4_controls" @("-m", "trilevel_v1.featgen.controls4") }
-# Optimizer comparison: PAUSED by the user (2026-11-09). Not started here; the reduced plan needs a decision:
-#   .venv\Scripts\python.exe -m trilevel_v1.featgen.compare4 --reduced   (config comparison_v4.reduced_plan)
+# Optimizer comparison: not started here. Short time-limited test (config comparison_v4.short_test, 1800 s):
+#   .venv\Scripts\python.exe -m trilevel_v1.featgen.compare4 --short
+# compare4 without arguments runs nothing; the reduced / full plans need a user decision.
 Step "v4_report" @("-m", "trilevel_v1.featgen.report4")

@@ -38,7 +38,11 @@ def n_valid(rec) -> int:
 
 
 def run_study(case, evaluator, family: str, method: str, seed: int, budget: int, path: Path, cfg: dict,
-              stop_after_variants: int | None = None, log=print, confirm_at=(), save_every_s: float = 5.0) -> dict:
+              stop_after_variants: int | None = None, log=print, confirm_at=(), save_every_s: float = 5.0,
+              deadline: float | None = None) -> dict:
+    """`deadline` (time.time() epoch): after it no new batch is proposed and no new evaluation starts; finished
+    variants / configurations are checkpointed, status PARTIAL_TIME_LIMIT (resumable by a later explicit run;
+    never resumed automatically), confirmations not yet computed are skipped (recorded in `confirm_skipped`)."""
     path = Path(path)
     key = run_key(case, family, method, seed, cfg)
     if path.exists():
@@ -82,9 +86,13 @@ def run_study(case, evaluator, family: str, method: str, seed: int, budget: int,
         rec.setdefault("replay_s", 0.0)
         rec["replay_s"] += time.perf_counter() - t0
     stopped = False
+    time_limit = False
     n_sess = [0]                                             # variants finished in this session (interruption test)
     while True:
         if n_valid(rec) >= budget and pending is None:
+            break
+        if deadline is not None and time.time() >= deadline:
+            stopped = time_limit = True
             break
         if pending is None:
             t0 = time.perf_counter()
@@ -139,10 +147,12 @@ def run_study(case, evaluator, family: str, method: str, seed: int, budget: int,
             if left is not None and left <= 0:
                 stopped = True
                 break
-            res = evaluator.run(items, on_variant=on_variant, on_config=on_config, stop_after_variants=left)
+            res = evaluator.run(items, on_variant=on_variant, on_config=on_config, stop_after_variants=left,
+                                deadline=deadline)
             b.setdefault("eval", []).append(res["stats"])
             if res["stats"]["stopped"]:
                 stopped = True
+                time_limit = bool(res["stats"].get("time_limit"))
                 break
         if stopped:
             break
@@ -160,7 +170,9 @@ def run_study(case, evaluator, family: str, method: str, seed: int, budget: int,
         pending = None
         save(force=True)
     if stopped:
-        rec["status"] = "PARTIAL"
+        rec["status"] = "PARTIAL_TIME_LIMIT" if time_limit else "PARTIAL"
+        if time_limit:
+            rec.setdefault("time_limit_stops", []).append({"t": now(), "n_valid": n_valid(rec)})
         save(force=True)
         return rec
     rec["status"] = "BUDGET_REACHED"
@@ -175,7 +187,14 @@ def run_study(case, evaluator, family: str, method: str, seed: int, budget: int,
         w = max(ok, key=lambda e: (e["score_v4"], -e["order"]))
         rec["winners"][str(c)] = w["key"]
         if w["key"] not in rec["confirm"]:
-            r = evaluator.run([{"key": w["key"], "family": family, "params": w["params"]}], confirm=True)
+            if deadline is not None and time.time() >= deadline:
+                rec.setdefault("confirm_skipped", []).append(c)
+                continue
+            r = evaluator.run([{"key": w["key"], "family": family, "params": w["params"]}], confirm=True,
+                              deadline=deadline)
+            if r["stats"].get("time_limit") or r["records"][w["key"]].get("status") == "PENDING":
+                rec.setdefault("confirm_skipped", []).append(c)
+                continue
             rec["confirm"][w["key"]] = eval4.compact(r["records"][w["key"]])
     save(force=True)
     return rec

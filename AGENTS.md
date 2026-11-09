@@ -180,6 +180,24 @@ start `scripts/run_feature_selection.ps1` bez argumentów; raporty [reports/feat
   dane < 2026-08-01 (blokada w `featgen/data.py`). Wyniki z odczytem holdoutu (pilot 2026-11-08) nie obowiązują.
 - Studenci, wybór docelowych (f, h_min, ε), progi wykonania i handel nadal wymagają osobnej decyzji użytkownika.
 
+## Wykonanie v4: precyzja, sprzęt, krótkie porównania (2026-11-09)
+
+Raport: [reports/feature_generators_v4_short_test_20261109.md](reports/feature_generators_v4_short_test_20261109.md);
+config `execution_precision`, `comparison_v4.short_test`; pomiar `featgen/prec4.py`.
+
+- Precyzję dobieramy **osobno** dla cech, stanu i metryki: targety/przewagi Q, stany średnich i profili, strata i score
+  w float64; kody binów uint8; macierze cech i robocze gradienty/histogramy można zmienić tylko po sprawdzeniu
+  tolerancji technicznej `1e-5 + 1e-3·|ref|` (s0..s3, score_v4), masek NaN i braku odwróceń rankingu. Wariant o innej
+  arytmetyce ma własny `exec_id` i zakres wyników (`StageMetric4.set_exec`); nie mieszać go z historią float64.
+  Domyślnie `cpu-f64`; `hist-f32` zwalidowane (1,044×), float32 cech odrzucone (przesuwa kody binów).
+- Priorytetem jest rzeczywisty czas **całego zadania** przy użyciu CPU, GPU i RAM; mniejsza pamięć nie jest celem
+  samym w sobie. GPU tylko po pomiarze całego etapu z transferami i przepustowości względem współbieżnego CPU
+  (histogram GPU zmierzony: wolniejszy w przepustowości, nieużywany).
+- Małe porównanie ma zapisany zakres i limit czasu **przed startem** (`plan.json`), sterownik zatrzymuje się po limicie
+  (checkpoint, bez automatycznego wznawiania i bez rozszerzania na inne generatory/Oracle'e/seedy/budżety/BASE+).
+  `compare4` bez argumentów nic nie uruchamia; `--short` = jedyny tryb rutynowy; kroki `optional` planu reduced tylko
+  jawnie (`--include-optional` / `--step N`); plan reduced i pełny wymagają decyzji użytkownika.
+
 ## Generatory cech v3 (2026-11-09) — HISTORYCZNE w części akceptacji / kolejności / optymalizatora
 
 Kontrakt §10–§17; config `configs/feature_generators_v3.json`; raporty `reports/feature_generators_tpe_v3_pilot.md`,

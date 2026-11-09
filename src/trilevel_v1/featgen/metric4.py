@@ -680,13 +680,77 @@ def correction_fast2(Kx, Kz, nc, F0, y, m, w, trees, depth, nb, lam, lr, min_row
     return D, cols, start
 
 
+@njit(cache=True, nogil=True)
+def correction_fast2p(Kx, Kz, nc, F0, y, m, w, trees, depth, nb, lam, lr, min_rows, max_delta,
+                      T_col, T_thr, T_ml, T_leaf, T_best, T_par, T_GP, T_HP, T_CP, TG, TH, TD, HP):
+    """Precision variant of correction_fast2 (instruction 2026-11-09 section 3; NOT the default): working gradients
+    TG / TH in their own dtype (float32 copies of the control states) and Z / X histograms in the dtype of the
+    prototype HP (float32 = 'hist-f32'; float64 sums of float32 gradients = 'mixed'). Split gains, leaves, D, loss and
+    score stay float64 (same kernels _z_wins / _fit_tree8, compiled for these dtypes). Control flow = correction_fast2."""
+    n = Kx.shape[0]
+    A = F0.shape[1]
+    kz = Kz.shape[1]
+    k = Kx.shape[1] + kz
+    nmax = 2 ** (depth - 1)
+    node_of = np.zeros(nc, np.int64)
+    cols = np.full((trees, 2 ** depth - 1), -1, np.int64)
+    HZ = np.zeros((nmax, kz, nb, 8), HP.dtype)
+    HZp = np.zeros((nmax, kz, nb, 8), HP.dtype)
+    start = trees
+    for tr in range(trees):
+        win = False
+        if kz > 0:
+            win = _z_wins(Kx, Kz, nc, TG[tr], TH, nb, depth, lam, min_rows, T_col[tr], T_thr[tr], T_ml[tr],
+                          T_best[tr], T_par[tr], T_GP[tr], T_HP[tr], T_CP[tr], node_of, HZ, HZp)
+        if win:
+            start = tr
+            break
+        cols[tr] = T_col[tr]
+    if start == trees:
+        return np.zeros((0, A)), cols, trees
+    D = TD[start].copy()
+    g = TG[start].copy()
+    h = TH
+    Hs = np.zeros((nmax, k, nb, 8), HP.dtype)
+    Hsp = np.zeros((nmax, k, nb, 8), HP.dtype)
+    for tr in range(start, trees):
+        if tr > start:
+            for i in range(nc):
+                for a in range(A):
+                    if m[i, a]:
+                        g[i, a] = 2.0 * w[i] * (F0[i, a] + D[i, a] - y[i, a])
+                    else:
+                        g[i, a] = 0.0
+        s_col = np.full(2 ** depth - 1, -1, np.int64)
+        s_thr = np.full(2 ** depth - 1, -1, np.int64)
+        s_ml = np.zeros(2 ** depth - 1, np.bool_)
+        leaf = _fit_tree8(Kx, Kz, nc, g, h, nb, depth, lam, lr, min_rows, max_delta, node_of, Hs, Hsp, s_col, s_thr,
+                          s_ml)
+        _apply_tree2(Kx, Kz, nb, depth, s_col, s_thr, s_ml, leaf, D)
+        cols[tr] = s_col
+    return D, cols, start
+
+
+# precision id -> (gradient dtype, histogram dtype); None = the default float64 path (correction_fast2)
+PRECISIONS = {"cpu-f64": None, "hist-f32": ("float32", "float32"), "mixed": ("float32", "float64")}
+FEATURE_DTYPES = ("float64", "float32")
+
+
 # ------------------------------------------------------------------------------------------------ stage metric v4
 class StageMetric4(metric3.StageMetric):
     """metric3.StageMetric (F0 per scheme, X codes, control corrections: unchanged) + control traces for the exact
     fast correction, the fixed shift sets and the v4 evaluation of one configuration (four variants)."""
 
-    def __init__(self, *a, shift_material: dict | None = None, keep_states: bool = True, **kw):
-        self.keep_states = bool(keep_states)
+    def __init__(self, *a, shift_material: dict | None = None, keep_states: bool = True, precision: str = "cpu-f64",
+                 feature_dtype: str = "float64", **kw):
+        """precision: 'cpu-f64' (default, bitwise v3) | 'hist-f32' | 'mixed' (correction_fast2p); feature_dtype:
+        working dtype of the candidate columns Z (the evaluator casts Z once after generation; generator states stay
+        float64). A non-default choice changes the scope (separate run keys / results)."""
+        if precision not in PRECISIONS or feature_dtype not in FEATURE_DTYPES:
+            raise ValueError(f"precision {precision!r} / feature_dtype {feature_dtype!r}")
+        self.precision = "cpu-f64"
+        self.feature_dtype = "float64"
+        self.keep_states = bool(keep_states) or precision != "cpu-f64"
         super().__init__(*a, **kw)
         t0 = time.perf_counter()
         c = self.cc
@@ -708,20 +772,55 @@ class StageMetric4(metric3.StageMetric):
         self.n_rows = self.y.shape[0]
         self.shifts = None
         self.confirm_shifts = None
-        if shift_material is not None:
-            self.set_shifts(shift_material)
+        self.set_exec(precision, feature_dtype, material=shift_material)
+
+    def set_exec(self, precision: str = "cpu-f64", feature_dtype: str = "float64", material: dict | None = None):
+        """Switch the score arithmetic (precision measurement / runs with another execution id): rebuilds the working
+        float32 control states and the scope. Not thread-safe (call between evaluations)."""
+        if precision not in PRECISIONS or feature_dtype not in FEATURE_DTYPES:
+            raise ValueError(f"precision {precision!r} / feature_dtype {feature_dtype!r}")
+        if precision != "cpu-f64" and not all("states" in s for s in self.schemes.values()):
+            raise ValueError("precision variants need the control states in RAM (keep_states)")
+        self.precision = precision
+        self.feature_dtype = feature_dtype
+        for s in self.schemes.values():
+            s.pop("states_p", None)
+            if precision != "cpu-f64":
+                gdt, hdt = PRECISIONS[precision]
+                TG, TH, TD = s["states"]
+                s["states_p"] = (TG.astype(gdt), TH.astype(gdt), TD, np.zeros(1, hdt))
+        material = material if material is not None else getattr(self, "shift_material", None)
+        if material is not None:
+            self.set_shifts(material)
 
     def set_shifts(self, material: dict):
         self.shift_material = dict(material)
         self.shifts = fixed_shifts(self.n_rows, dict(material, role="ranking"))
         self.confirm_shifts = fixed_shifts(self.n_rows, dict(material, role="confirm"), exclude=self.shifts)
-        self.scope = hashlib.sha1(json.dumps({"metric_key": self.key, "metric4": METRIC4_VERSION,
-                                              "shifts": self.shifts, "confirm_shifts": self.confirm_shifts},
-                                             sort_keys=True).encode()).hexdigest()[:16]
+        sc = {"metric_key": self.key, "metric4": METRIC4_VERSION, "shifts": self.shifts,
+              "confirm_shifts": self.confirm_shifts}
+        if self.exec_id != "cpu-f64":                        # default scope unchanged (old results stay valid)
+            sc["exec"] = self.exec_id
+        self.scope = hashlib.sha1(json.dumps(sc, sort_keys=True).encode()).hexdigest()[:16]
+
+    @property
+    def exec_id(self) -> str:
+        """Execution id of the score arithmetic: 'cpu-f64' = default v4 path; else e.g. 'hist-f32', 'mixed',
+        'cpu-f64+zf32'."""
+        e = self.precision
+        return e if self.feature_dtype == "float64" else f"{e}+zf32"
 
     def _corr_fast(self, s, Kz):
         c = self.cc
         CV = s["CV"]
+        if "states_p" in s:
+            D, cols, rep = correction_fast2p(s["Kx"], Kz, s["nc"], s["F0"], self.y[CV], self.m[CV], self.w[CV],
+                                             int(c["trees"]), int(c["depth"]), self.nb, float(c["lambda"]),
+                                             float(c["learning_rate"]), float(c["min_rows_leaf"]),
+                                             float(c["max_delta"]), *s["trace"], *s["states_p"])
+            if D.shape[0] == 0:
+                D = s["states"][2][-1]
+            return D, cols, rep
         if "states" in s:
             D, cols, rep = correction_fast2(s["Kx"], Kz, s["nc"], s["F0"], self.y[CV], self.m[CV], self.w[CV],
                                             int(c["trees"]), int(c["depth"]), self.nb, float(c["lambda"]),

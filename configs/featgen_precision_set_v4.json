@@ -1,0 +1,285 @@
+{
+ "rule": "of any score) sorted by the principal period (MA period; ADX longest period; VP / RP long half-life), the samples at ranks round(q (N-1)), q = 0, 1/3, 2/3, 1: shortest, two middle, longest (long memory).",
+ "source": "data/results/featgen/v4/cost/samples.json",
+ "oracle": "f4_h0",
+ "case": "BASE",
+ "frozen_at": "2026-11-09 22:44:28",
+ "configs": {
+  "MA": [
+   {
+    "key": "40d94a082e764da6",
+    "params": {
+     "ma_period": 2,
+     "ma_type": "KAMA",
+     "source": "close"
+    },
+    "principal_period": 2
+   },
+   {
+    "key": "7493ac055b786c47",
+    "params": {
+     "ma_period": 21,
+     "ma_type": "FWMA",
+     "source": "low"
+    },
+    "principal_period": 21
+   },
+   {
+    "key": "eb93f5e6314632c9",
+    "params": {
+     "ma_period": 190,
+     "ma_type": "SWMA",
+     "source": "hlcc4"
+    },
+    "principal_period": 190
+   },
+   {
+    "key": "1643751d45dde1dc",
+    "params": {
+     "ma_period": 1910,
+     "ma_type": "SWMA_INV",
+     "source": "close"
+    },
+    "principal_period": 1910
+   }
+  ],
+  "ADX": [
+   {
+    "key": "194c7a90f27f12a4",
+    "params": {
+     "adx_period": 4,
+     "atr_period": 7,
+     "ma_type_adx": "RMA",
+     "ma_type_atr": "NW_EPAN",
+     "ma_type_negDM": "TRIMA",
+     "ma_type_posDM": "FWMA",
+     "negDM_period": 5,
+     "posDM_period": 3
+    },
+    "principal_period": 7
+   },
+   {
+    "key": "6ed76d8bcbe883ce",
+    "params": {
+     "adx_period": 477,
+     "atr_period": 4,
+     "ma_type_adx": "FBA",
+     "ma_type_atr": "SWMA",
+     "ma_type_negDM": "WMA",
+     "ma_type_posDM": "NW_GAUSS",
+     "negDM_period": 368,
+     "posDM_period": 3
+    },
+    "principal_period": 477
+   },
+   {
+    "key": "ce1f95dc9dd3cb75",
+    "params": {
+     "adx_period": 13,
+     "atr_period": 18,
+     "ma_type_adx": "SWMA_INV",
+     "ma_type_atr": "RMA",
+     "ma_type_negDM": "NW_BIW",
+     "ma_type_posDM": "VIDYA",
+     "negDM_period": 36,
+     "posDM_period": 1017
+    },
+    "principal_period": 1017
+   },
+   {
+    "key": "2150544426e84229",
+    "params": {
+     "adx_period": 240,
+     "atr_period": 36,
+     "ma_type_adx": "SWMA",
+     "ma_type_atr": "FWMA",
+     "ma_type_negDM": "NW_BIW",
+     "ma_type_posDM": "HAMMING",
+     "negDM_period": 284,
+     "posDM_period": 1987
+    },
+    "principal_period": 1987
+   }
+  ],
+  "VP": [
+   {
+    "key": "c59170551877dd8c",
+    "params": {
+     "all_local_window": 4,
+     "all_min_sigma": 5.716396545403518,
+     "all_sigma_divisor": 5.126097642286229,
+     "all_step": 2,
+     "long_half_life": 21810,
+     "long_local_window": 5,
+     "long_min_sigma": 3.8752972159831134,
+     "long_sigma_divisor": 6.042127851566077,
+     "long_step": 11,
+     "medium_half_life": 11751,
+     "medium_local_window": 2,
+     "medium_min_sigma": 1.3887820512929907,
+     "medium_sigma_divisor": 3.4650142545791134,
+     "medium_step": 1,
+     "neighbor_bins": 2,
+     "short_half_life": 858,
+     "short_local_window": 5,
+     "short_min_sigma": 7.170995327102261,
+     "short_sigma_divisor": 4.3150232731259885,
+     "short_step": 2
+    },
+    "principal_period": 21810
+   },
+   {
+    "key": "b4b75f43669974fb",
+    "params": {
+     "all_local_window": 7,
+     "all_min_sigma": 6.568189199543155,
+     "all_sigma_divisor": 7.785316298720136,
+     "all_step": 3,
+     "long_half_life": 45563,
+     "long_local_window": 2,
+     "long_min_sigma": 5.388798911752612,
+     "long_sigma_divisor": 6.892160639937155,
+     "long_step": 268,
+     "medium_half_life": 6775,
+     "medium_local_window": 6,
+     "medium_min_sigma": 8.454485384656472,
+     "medium_sigma_divisor": 7.444575642499469,
+     "medium_step": 2,
+     "neighbor_bins": 1,
+     "short_half_life": 1041,
+     "short_local_window": 2,
+     "short_min_sigma": 1.7890305541773055,
+     "short_sigma_divisor": 7.945331967232203,
+     "short_step": 64
+    },
+    "principal_period": 45563
+   },
+   {
+    "key": "09f358b9ebb526a0",
+    "params": {
+     "all_local_window": 7,
+     "all_min_sigma": 3.460698737241751,
+     "all_sigma_divisor": 5.644069938369994,
+     "all_step": 305,
+     "long_half_life": 95192,
+     "long_local_window": 2,
+     "long_min_sigma": 7.801524509387669,
+     "long_sigma_divisor": 3.8248641955224674,
+     "long_step": 19,
+     "medium_half_life": 15637,
+     "medium_local_window": 1,
+     "medium_min_sigma": 0.5302494412493169,
+     "medium_sigma_divisor": 7.95250344234808,
+     "medium_step": 2,
+     "neighbor_bins": 1,
+     "short_half_life": 529,
+     "short_local_window": 8,
+     "short_min_sigma": 9.325593035171941,
+     "short_sigma_divisor": 6.019392814771949,
+     "short_step": 131
+    },
+    "principal_period": 95192
+   },
+   {
+    "key": "854df712a6a50046",
+    "params": {
+     "all_local_window": 3,
+     "all_min_sigma": 7.142230377046283,
+     "all_sigma_divisor": 5.7860182120407,
+     "all_step": 2,
+     "long_half_life": 197050,
+     "long_local_window": 3,
+     "long_min_sigma": 2.5267024060998224,
+     "long_sigma_divisor": 2.7201711741726804,
+     "long_step": 7,
+     "medium_half_life": 7048,
+     "medium_local_window": 2,
+     "medium_min_sigma": 1.0816493177297613,
+     "medium_sigma_divisor": 7.594451769039707,
+     "medium_step": 61,
+     "neighbor_bins": 1,
+     "short_half_life": 38,
+     "short_local_window": 1,
+     "short_min_sigma": 2.009555529204529,
+     "short_sigma_divisor": 4.660246931380065,
+     "short_step": 1
+    },
+    "principal_period": 197050
+   }
+  ],
+  "RP": [
+   {
+    "key": "915e90bf941f5a50",
+    "params": {
+     "all_local_window": 42,
+     "bin_size": 30,
+     "distance_power": 1.0,
+     "long_half_life": 10319,
+     "long_local_window": 86,
+     "medium_half_life": 2771,
+     "medium_local_window": 26,
+     "min_reaction_strength": 0.0,
+     "neighbor_bins": 5.365156353698482,
+     "short_half_life": 69,
+     "short_local_window": 124,
+     "wick_power": 1.0
+    },
+    "principal_period": 10319
+   },
+   {
+    "key": "3a5b186172f2ba69",
+    "params": {
+     "all_local_window": 118,
+     "bin_size": 8,
+     "distance_power": 1.0,
+     "long_half_life": 27909,
+     "long_local_window": 10,
+     "medium_half_life": 1786,
+     "medium_local_window": 74,
+     "min_reaction_strength": 0.0,
+     "neighbor_bins": 0.8382375560445099,
+     "short_half_life": 112,
+     "short_local_window": 122,
+     "wick_power": 1.0
+    },
+    "principal_period": 27909
+   },
+   {
+    "key": "e65574aa7fa179bb",
+    "params": {
+     "all_local_window": 31,
+     "bin_size": 2,
+     "distance_power": 1.0,
+     "long_half_life": 72898,
+     "long_local_window": 101,
+     "medium_half_life": 1982,
+     "medium_local_window": 91,
+     "min_reaction_strength": 0.0,
+     "neighbor_bins": 4.8526314721589845,
+     "short_half_life": 147,
+     "short_local_window": 99,
+     "wick_power": 1.0
+    },
+    "principal_period": 72898
+   },
+   {
+    "key": "ca56f71df26f0a9c",
+    "params": {
+     "all_local_window": 74,
+     "bin_size": 3,
+     "distance_power": 1.0,
+     "long_half_life": 199976,
+     "long_local_window": 123,
+     "medium_half_life": 6080,
+     "medium_local_window": 37,
+     "min_reaction_strength": 0.0,
+     "neighbor_bins": 3.0903874185865816,
+     "short_half_life": 48,
+     "short_local_window": 57,
+     "wick_power": 1.0
+    },
+    "principal_period": 199976
+   }
+  ]
+ }
+}
