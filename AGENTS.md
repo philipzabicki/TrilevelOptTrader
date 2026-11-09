@@ -143,22 +143,28 @@ Kontrakt: [docs/base_features_contract.md](docs/base_features_contract.md) (`con
 - Jedna implementacja wzorów: kernel `_candle_kernel` (Numba) dla batch i `BaseState.update_closed_candle`; kalendarz z czasu decyzji (`calendar`). Nie twórz drugiej definicji cech dla live lub historii.
 - Świeca live = agregacja publicznego `trades` (ten sam zbiór transakcji co świece historyczne); kanał `candle` tylko do porównań (OHLC API pomija likwidacje). Zatwierdzonej minuty nie nadpisuje się; późne dane = zalogowana korekta.
 
-## Generatory cech i sekwencyjna selekcja pseudo boost gain (2026-11-09; zastępuje ustalenia z 2026-11-08)
+## Generatory cech — TPE i metryka całych zestawów v3 (2026-11-09; zastępuje v2 i pilota 2026-11-08)
 
-Kontrakt i **trwałe zasady**: [docs/feature_generators_contract.md](docs/feature_generators_contract.md)
-(`configs/feature_generators.json` v2.0, kod `src/trilevel_v1/featgen/`, start `scripts/run_feature_selection.ps1` bez
-argumentów, raporty `reports/feature_generators_correction_20261109.md`, `reports/feature_generators_ma_changes.md`).
+Kontrakt i **trwałe zasady**: [docs/feature_generators_contract.md](docs/feature_generators_contract.md) (§1, §10–§17;
+`configs/feature_generators.json` v3.0, kod `src/trilevel_v1/featgen/` `gen3`/`metric3`/`tpe3`/`search3`, start
+`scripts/run_feature_selection.ps1` bez argumentów, raporty `reports/feature_generators_tpe_v3_pilot.md`,
+`reports/feature_generators_metric_v3_controls.md`, karty średnich `reports/feature_generators_ma_changes.md`).
 
-- Każdy generator: przyczynowy (test prefiksu), jawny stan od **stałego początku akumulacji** (pierwsza minuta siatki),
-  batch = porcje = pojedyncze świece bitowo, zapis/odczyt stanu (`featgen/state.py`), live kontynuuje stan. Długa
-  pamięć (EMA/KAMA/VIDYA/VP/RP `all`…) nie jest powodem odrzucenia; rozgrzewka to informacja o restarcie bez stanu.
-- VP/RP z pełną semantyką źródła (długie half-life i `all`, bitowo jak źródło); bez arbitralnych limitów okna.
-- Selekcja per Oracle **sekwencyjna**: S = BASE + stan referencji + zaakceptowane; jeden generator naraz przy
-  zamrożonym S i referencji, wielu kandydatów, akceptacja albo pominięcie, odświeżenie referencji. Bez LightGBM
-  jako arbitra, bez sterowania decyzjami/PnL modelu i rozrzutem seedów (pilot LGBM tylko w `featgen/experiments/`).
-- Referencja BASE+, strata ocen, agregacja grup, reguła akceptacji i kolejność generatorów są **tymczasowe** do
-  decyzji użytkownika; nie uruchamiać pełnej kampanii na nieuzgodnionej metryce.
-- Holdout = fold `T` `configs/oracle_population.json` (2026-08-01 … 2026-11-03): ten etap czyta tylko tabelę
-  `calibration` i dane < 2026-08-01 (blokada w `featgen/data.py`). Pilot 2026-11-08 odczytał 2026-08-01 … 2026-09-15
-  (opis w raporcie korekty) — przed oceną wymagającą holdoutu decyzja użytkownika.
+- Każdy generator: przyczynowy, jawny stan od **stałego początku akumulacji**, batch = porcje = pojedyncze świece
+  bitowo, zapis/odczyt stanu, live kontynuuje stan. Długa pamięć (EMA/KAMA/VIDYA/VP/RP `all`…) nie jest powodem
+  odrzucenia. VP/RP: **jedna konfiguracja = 4 horyzonty źródła** (short/medium/long/all, własne stany, `all` bez
+  zaniku), przyjmowana w całości (VP 4 × (2·nb + 3), RP 28 kolumn).
+- Selekcja per Oracle **sekwencyjna**: własne S = BASE, kontekst C osobno, X = [S, C]; jeden generator naraz, nowe
+  study TPE (Optuna 5.0.0, partie deterministyczne, wznawialne), kandydat = cały zestaw wyjść, akceptacja całości
+  albo pominięcie, F0 odświeżane. Kolejność MA, MACD, BB, KC, ADX, STOCH, CHAIKIN, VP, RP.
+- Metryka (zatwierdzona przez użytkownika): strata `adv-sq-minute-1.0` (równa waga minut, legalne akcje), F0 =
+  deterministyczny `hist_gbdt` na R, korekty D_X / D_XZ (8 drzew, głębokość 3, 32 biny) na C, score na V. Bez
+  LightGBM jako arbitra, bez Studenta/PnL jako arbitra, bez Hubera / przycinania / logloss bez decyzji użytkownika.
+  Zmiana parametrów metryki = nowa wersja (nie mieszać w jednym study).
+- Akceptacja pełna: s > 0, potwierdzenie > 0, p_emp ≤ 0,05 z B = 39 replik całego wyszukiwania; bez pełnej
+  kalibracji tylko `ACCEPTED_TECHNICAL` (prowizoryczne). Duża kampania (wszystkie Oracle'e, 10 000 konfiguracji)
+  tylko po osobnej decyzji.
+- Holdout = **2026-08-01 … teraz**: nie czytać, nie przesuwać, nie zmieniać nazwy. Etap czyta tylko `calibration` i
+  dane < 2026-08-01 (blokada w `featgen/data.py`). Wyniki z odczytem holdoutu (pilot 2026-11-08) nie obowiązują;
+  refit tylko na development.
 - Studenci, wybór docelowych (f, h_min, ε), progi wykonania i handel nadal wymagają osobnej decyzji użytkownika.

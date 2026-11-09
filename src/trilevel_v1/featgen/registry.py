@@ -32,7 +32,8 @@ FAMILY_META_KEYS = {"half_life_all_share"}     # sampling controls, not generato
 
 
 def config() -> dict:
-    return json.loads((data.ROOT / "configs/feature_generators.json").read_text(encoding="utf-8"))
+    # v2 code reads the frozen v2 configuration (configs/feature_generators.json is v3 since 2026-11-09: featgen/gen3.py)
+    return json.loads((data.ROOT / "configs/feature_generators_v2.json").read_text(encoding="utf-8"))
 
 
 def _choices(dom, name):

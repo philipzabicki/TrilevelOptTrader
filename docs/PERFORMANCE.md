@@ -380,3 +380,23 @@ dane development (715 032 minuty, Oracle f4_h0). Wyniki szczegółowe: raport ko
   Szacunek: 10 000 kandydatów × 9 generatorów ≈ 4,1 h / Oracle.
 - Live zaakceptowanego zestawu (pętla Python per świeca): 156 µs (3 generatory, 19 KB stanu) / 323 µs
   (5 generatorów, 51 KB stanu).
+
+## 16. Generatory v3: TPE + metryka całych zestawów (2026-11-09, `featgen` v3.0)
+
+Kod `featgen/gen3.py`, `metric3.py`, `tpe3.py`, `search3.py`; benchmark `benchmarks/featgen_v3_bench.py` → `data/results/featgen/v3_bench.json` (i7-13650HX, 20 wątków logicznych, Python 3.14.5, NumPy 2.5.4, Numba 0.68.1, Optuna 5.0.0; kod v3 `1c439e208ae67480` w chwili pomiaru), dane development f4_h0 (715 032 minuty, etap 0, X = 18 kolumn). Raport: [reports/feature_generators_tpe_v3_pilot.md](../reports/feature_generators_tpe_v3_pilot.md) §6–§7.
+
+| Etap | Backend / równoległość | Pomiar |
+| --- | --- | --- |
+| F0 (`hist_gbdt`, 3 schematy R→C→V, 150 rund, głęb. 4) | kernele `reference.py` (Numba `prange` po kolumnach, deterministyczne) | 34.3 s zimno, 0 s z cache dyskowego (klucz = rzeczywiste wejścia) |
+| kody X + kontrole D_X (3 schematy) | Numba `nogil`, sekwencyjne | 0.65 s + 1.20 s |
+| korekta D_XZ (8 drzew, głęb. 3, 32 biny, ~109 tys. minut C) | Numba `nogil`, 1 wątek / korekta, odejmowanie histogramów, float64 | metryka 2 schematów: 0.94 s (1 kol.), 1.19 s (5 kol.), 2.84 s (28 kol.) |
+| generator od początku akumulacji | Numba (jak v2); VP/RP = 4 kernele jednohoryzontowe | MA 0.08 s, VP domyślny 1.85 s (step 1: 6.51 s), RP 4.57 s |
+| partia 8 konfiguracji, 1/4/8 wątków | ThreadPool po kandydatach | MA 10.0/4.4/3.0 s, VP 48.4/15.3/9.9 s, RP 60.4/16.1/12.0 s |
+| TPE ask/tell (sampler odtwarzany co partię) | Optuna 5.0.0, koordynator | 5.8 s na 128 prób VP |
+| pilot f4_h0 (9 × 128 unikalnych + 3 repliki RP) | 8 wątków | 1756 s ściennie; czas wątków: generator 5397 s, metryka 2973 s, F0 233 s; peak RSS 3.9 GB |
+| pilot f4_h120 (9 × 128 unikalnych) | 8 wątków | 920 s ściennie; czas wątków: generator 2533 s, metryka 1150 s, F0 102 s; peak RSS 3.8 GB |
+
+- Wybory: równoległość po kandydatach (wątki, kernele `nogil`; brak zagnieżdżonego `prange` w wątkach); F0 raz na etap i schemat, cache dyskowy (etap pominięty → bez refitu); X zakodowane raz, D_X raz; histogram prawego dziecka przez odejmowanie. Generacja VP/RP dominuje czas wątków w etapach profili. Skalowanie przy 8 wątkach 3,3× (MA, narzut Pythona przy kwantylach) do 5× (VP/RP).
+- GPU: nieużywane i niezmierzone (brak implementacji). Praca na kandydata to ~110 tys. × (X + Z) kodów uint8 i 8 płytkich drzew; uzasadnienie GPU wymagałoby pomiaru całego etapu z transferami — nieweryfikowane.
+- Pandas nie występuje w kodzie v3 (`tests/test_perf_policy.py`); tabele eksportu w Polars.
+- Koszt dużej kampanii (szacunek, nieuruchamiana): ~15 h na Oracle przy 10 000 konfiguracji na generator bez kalibracji, ~40× więcej z B = 39 replikami (raport pilota §7).

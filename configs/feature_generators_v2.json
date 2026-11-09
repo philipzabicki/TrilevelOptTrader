@@ -1,0 +1,570 @@
+{
+ "name": "feature_generators_pseudo_boost_gain",
+ "version": "2.0",
+ "frozen_at": "2026-11-09",
+ "frozen_before_results": true,
+ "instruction": "TRILEVELOPTTRADER_INSTRUKCJA_ZBIORCZA_KOREKTA_GENERATOROW_20261109.md (replaces the conflicting parts of ..._GENERATORY_I_PSEUDO_BOOST_GAIN_20261108.md: no LightGBM arbiter, no decision evaluation, sequential search, full VP/RP state, holdout never read)",
+ "doc": "docs/feature_generators_contract.md",
+ "semantics": {
+  "ma": "ma-2.1",
+  "indicators": "ind-2.0",
+  "vp": "vp-2.1",
+  "rp": "rp-2.1",
+  "loss": "adv-sq-1.0",
+  "probe": "stump-hist-1.1",
+  "reference": "ref-hgb-1.0"
+ },
+ "source": {
+  "repo": "https://github.com/philipzabicki/5min_up_down_pred",
+  "local_path": "D:/Cloud/filips19/github/5min_up_down_pred",
+  "commit": "949acb1",
+  "ta_custom_ma_blob_sha1": "7526fa01a0d0a941a0def9714e29f30c94d18fd0"
+ },
+ "ma_audit": {
+  "periods": [
+   5,
+   20,
+   100,
+   500,
+   2000
+  ],
+  "starts": 12,
+  "max_age_periods": 60,
+  "max_age_cap": 200000,
+  "max_age_min": 50000,
+  "tolerances_rel": [
+   1e-06,
+   1e-09
+  ],
+  "tolerance_note": "fixed before the run: error / |reference| for price inputs, error / std(input) for the log-return input; 1e-6 = 0.01 bp of price, far below the 1-minute return scale (~1e-3); 1e-9 strict",
+  "seed": 37
+ },
+ "warmup": {
+  "anchor": "first minute of the frozen grid 2025-03-22T10:48:00Z: every generator accumulates from it with persistent state (featgen/state.py); live continues the saved state",
+  "burn_in_minutes": 43200,
+  "rule": "fixed evaluation mask per Oracle: decision rows of the calibration table from burn_in on, identical for every candidate (a candidate NaN goes to the missing bin, rows are never dropped per candidate); the generator warm-up W(1e-6) is reported as the restart-WITHOUT-state horizon, never used to reject a generator (slow forgetting / infinite memory with a small exact state is allowed)",
+  "unmeasured_kind_factor": 60
+ },
+ "domains": {
+  "price_sources": [
+   "open",
+   "high",
+   "low",
+   "close",
+   "hl2",
+   "hlc3",
+   "ohlc4",
+   "hlcc4"
+  ],
+  "ma_kinds_price": [
+   "SMA",
+   "EMA",
+   "WMA",
+   "KAMA",
+   "TRIMA",
+   "DEMA",
+   "TEMA",
+   "T3",
+   "LINREG",
+   "HMA",
+   "RMA",
+   "GMA",
+   "MGD",
+   "FBA",
+   "VIDYA",
+   "NW_GAUSS",
+   "NW_EPAN",
+   "NW_BIW",
+   "NW_COS",
+   "ALMA",
+   "SWMA",
+   "SWMA_INV",
+   "HAMMING",
+   "FWMA",
+   "VWMA"
+  ],
+  "ma_kinds_signed": [
+   "SMA",
+   "EMA",
+   "WMA",
+   "KAMA",
+   "TRIMA",
+   "DEMA",
+   "TEMA",
+   "T3",
+   "LINREG",
+   "HMA",
+   "RMA",
+   "FBA",
+   "VIDYA",
+   "NW_GAUSS",
+   "NW_EPAN",
+   "NW_BIW",
+   "NW_COS",
+   "ALMA",
+   "SWMA",
+   "SWMA_INV",
+   "HAMMING",
+   "FWMA"
+  ],
+  "ma_kinds_nonneg": [
+   "SMA",
+   "EMA",
+   "WMA",
+   "TRIMA",
+   "RMA",
+   "KAMA",
+   "VIDYA",
+   "FBA",
+   "NW_GAUSS",
+   "NW_EPAN",
+   "NW_BIW",
+   "NW_COS",
+   "ALMA",
+   "SWMA",
+   "SWMA_INV",
+   "HAMMING",
+   "FWMA"
+  ],
+  "ma_kinds_shift_equivariant": [
+   "SMA",
+   "EMA",
+   "WMA",
+   "KAMA",
+   "TRIMA",
+   "DEMA",
+   "TEMA",
+   "T3",
+   "LINREG",
+   "HMA",
+   "RMA",
+   "FBA",
+   "VIDYA",
+   "NW_GAUSS",
+   "NW_EPAN",
+   "NW_BIW",
+   "NW_COS",
+   "ALMA",
+   "SWMA",
+   "SWMA_INV",
+   "HAMMING",
+   "FWMA"
+  ],
+  "domain_note": "signed = inputs that can be <= 0 (MACD line, Stochastic K): GMA/MGD excluded (positive domain), VWMA excluded (needs volume weights, source excluded it too); nonneg = smoothing of variance / TR / DM: kinds that can turn a non-negative input negative (DEMA, TEMA, T3, LINREG, HMA) are excluded; Chaikin: ADL has an arbitrary origin, only shift-equivariant kinds (checked in the MA audit) cancel it",
+  "families": {
+   "MA": {
+    "ma_type": "ma_kinds_price",
+    "ma_period": [
+     2,
+     2000
+    ],
+    "source": "price_sources"
+   },
+   "MACD": {
+    "fast_source": "price_sources",
+    "slow_source": "price_sources",
+    "fast_period": [
+     2,
+     1000
+    ],
+    "slow_period": [
+     2,
+     2000
+    ],
+    "signal_period": [
+     2,
+     2000
+    ],
+    "fast_ma_type": "ma_kinds_price",
+    "slow_ma_type": "ma_kinds_price",
+    "signal_ma_type": "ma_kinds_signed"
+   },
+   "BB": {
+    "ma_type": "ma_kinds_price",
+    "ma_period": [
+     2,
+     2000
+    ],
+    "ma_source": "price_sources",
+    "std_ma_type": "ma_kinds_nonneg",
+    "std_ma_period": [
+     2,
+     2000
+    ],
+    "std_source": "price_sources"
+   },
+   "KC": {
+    "ma_type": "ma_kinds_price",
+    "ma_period": [
+     2,
+     2000
+    ],
+    "atr_ma_type": "ma_kinds_nonneg",
+    "atr_period": [
+     2,
+     2000
+    ],
+    "source": "price_sources"
+   },
+   "ADX": {
+    "atr_period": [
+     2,
+     2000
+    ],
+    "posDM_period": [
+     2,
+     2000
+    ],
+    "negDM_period": [
+     2,
+     2000
+    ],
+    "adx_period": [
+     2,
+     2000
+    ],
+    "ma_type_atr": "ma_kinds_nonneg",
+    "ma_type_posDM": "ma_kinds_nonneg",
+    "ma_type_negDM": "ma_kinds_nonneg",
+    "ma_type_adx": "ma_kinds_nonneg"
+   },
+   "STOCH": {
+    "fastK_period": [
+     2,
+     1000
+    ],
+    "slowK_period": [
+     1,
+     2000
+    ],
+    "slowD_period": [
+     2,
+     2000
+    ],
+    "slowK_ma_type": "ma_kinds_nonneg",
+    "slowD_ma_type": "ma_kinds_signed"
+   },
+   "CHAIKIN": {
+    "fast_period": [
+     2,
+     1000
+    ],
+    "slow_period": [
+     2,
+     2000
+    ],
+    "fast_ma_type": "ma_kinds_shift_equivariant",
+    "slow_ma_type": "ma_kinds_shift_equivariant"
+   },
+   "VP": {
+    "step": [
+     1,
+     400
+    ],
+    "half_life": [
+     30,
+     200000
+    ],
+    "local_window": [
+     1,
+     8
+    ],
+    "neighbor_bins": [
+     1,
+     3
+    ],
+    "sigma_divisor": [
+     2.0,
+     8.0
+    ],
+    "min_sigma": [
+     0.5,
+     10.0
+    ],
+    "half_life_all_share": 0.15
+   },
+   "RP": {
+    "bin_size": [
+     1,
+     200
+    ],
+    "half_life": [
+     30,
+     200000
+    ],
+    "local_window": [
+     4,
+     128
+    ],
+    "neighbor_bins": [
+     0.0,
+     6.0
+    ],
+    "half_life_all_share": 0.15
+   }
+  },
+  "constraints": "MACD: fast and slow branches must differ; HMA period >= 4, LINREG >= 2, FBA >= 2 (kernel domain); STOCH slowK_period = 1 means raw fast K; periods are log-uniformly sampled",
+  "stoch_slowK_note": "the source allowed every no-volume MA for slowK; fast K is in [0, 100] (non-negative), so the non-negativity-preserving set is used for slowK",
+  "profile_half_life_note": "half_life in candles (VP: traded candles, RP: grid minutes, as the source); None = source horizon all (no decay). Source defaults VP 1440/10080/43200/all, RP 60/3600/20000/all lie inside the domain; 200000 ~ 139 days, about a quarter of the dev range (upper bound of the sampled domain, not a definition limit)"
+ },
+ "data": {
+  "oracles_trial": [
+   "f4_h0",
+   "f4_h120"
+  ],
+  "oracles_note": "technical trials only; every Oracle id of the registry is accepted by the same code (own selection, own reference, own checkpoint)",
+  "dev_period": "calibration",
+  "dev_end": "2026-08-01T00:00:00Z",
+  "dev_note": "calibration table: own optimisation to 2026-08-01, labels end 2026-08-01; OHLCV / BASE are read only up to 2026-08-01 (data.dev_end_index)",
+  "holdout": {
+   "source": "configs/oracle_population.json calendar fold T (role final_test)",
+   "start": "2026-08-01T00:00:00Z",
+   "end": "2026-11-03T00:00:00Z",
+   "status": "never read by this stage (targets, BASE, OHLCV); the 2026-11-08 pilot read part of it, see reports/feature_generators_correction_20261109.md"
+  },
+  "blocks": 6,
+  "embargo_minutes": 1440,
+  "embargo_note": "the target of every minute depends on the whole future up to the period end (Oracle by definition): inner dev folds are development folds; the embargo only separates adjacent minutes technically"
+ },
+ "loss": {
+  "name": "adv-sq-1.0",
+  "target": "y[i, a] = target_delta_log(t, a) for a in (close, to_long, to_short), legal and exact; KEEP = reference (0, always legal on decision rows)",
+  "prediction": "f[i, a] = predicted advantage of a over KEEP at the reference state; decision a_hat = argmax over legal {KEEP: 0, a: f[i, a]}",
+  "loss": "sum over decision rows and legal a of w (f - y)^2, w = 1; gradient 2 w (f - y), hessian 2 w (diagonal, exact: the loss is separable over actions)",
+  "rows": "row_status = 0 and keep legal; per-minute vector target (actions of the same minute never split across folds)",
+  "decision_metrics": [
+   "mean regret per decision (log units, max_a y - y[a_hat])",
+   "share of decisions with zero regret",
+   "epsilon acceptance of a_hat at the reference state for epsilon in the grid of configs/oracle_epsilon_v2.json (eps_req <= epsilon)"
+  ],
+  "status": "EXPERIMENTAL: agent's choice in the 2026-11-08 pilot, not an accepted user contract (pending decision)"
+ },
+ "probe": {
+  "bins": 64,
+  "edges_from": "first fit window only (dev blocks 1..2): quantiles of the candidate column; reused for every later evaluation (allowed past)",
+  "lambda": 1.0,
+  "lambda_note": "in units of the hessian sum (2 per legal action row): small vs the ~1e5 rows of a block",
+  "min_rows_leaf": 2000,
+  "max_delta": 0.01,
+  "max_delta_note": "cap of the correction per action (log units): about the typical |target|",
+  "missing": "own bin; default direction learned in the fit window",
+  "evaluations": [
+   [
+    [
+     1,
+     2
+    ],
+    3
+   ],
+   [
+    [
+     1,
+     2,
+     3
+    ],
+    4
+   ]
+  ],
+  "evaluation_note": "ranking uses the frozen corrections fitted on blocks 1..2 -> 3 and 1..3 -> 4; block 5 (fit 1..4) is the confirmation, never used for ranking; score = exact next-block change of the loss of the frozen stump minus that of a constant shift fitted on the same window",
+  "score": "relative improvement = -sum dL / sum baseline loss over the evaluated blocks; also blocks improved",
+  "confirm": [
+   [
+    [
+     1,
+     2,
+     3,
+     4
+    ],
+    5
+   ]
+  ],
+  "score_variant": "global",
+  "score_variant_note": "global stump only (the pilot took the max of global / side-stratified, a selection over two variants); side-stratified is reported as a diagnostic",
+  "bins_note": "64 (32 compared in the controls; configuration, not a constant)"
+ },
+ "baseline": {
+  "model": "lightgbm",
+  "state_features": [
+   "state_side",
+   "state_hold_left",
+   "budget_rate"
+  ],
+  "state_note": "conditioning state of the target (Oracle reference path, docs/oracle_action_targets_contract.md §8): it carries hindsight; required to define the action values, not a market feature",
+  "params": {
+   "objective": "regression",
+   "learning_rate": 0.1,
+   "num_leaves": 31,
+   "min_data_in_leaf": 1000,
+   "feature_fraction": 0.9,
+   "bagging_fraction": 1.0,
+   "lambda_l2": 1.0,
+   "num_boost_round": 150,
+   "num_threads": 16,
+   "deterministic": true,
+   "force_row_wise": true,
+   "seed": 37,
+   "verbose": -1
+  },
+  "train_row_stride": 2,
+  "train_row_stride_note": "adjacent minutes are nearly duplicate samples; every 2nd decision row is used for fitting (prediction on all rows)"
+ },
+ "search": {
+  "mode": "sequential",
+  "order": [
+   "MA",
+   "MACD",
+   "BB",
+   "KC",
+   "ADX",
+   "STOCH",
+   "CHAIKIN",
+   "VP",
+   "RP"
+  ],
+  "order_note": "agent's technical order for the trials (simple to composite, profiles last); NOT a user decision",
+  "unit": "column",
+  "unit_note": "the accepted unit is one output column of the best candidate (the generator still runs whole: its state is shared by its outputs); 'group' (all outputs) is supported for comparison; candidate score = best column score (selection over k outputs, measured by the group control)",
+  "seed": 37,
+  "per_generator": {
+   "n_random": 200,
+   "refine_rounds": 2,
+   "refine_top": 8,
+   "refine_per_top": 6,
+   "refine_note": "log-normal perturbation of periods / half-lives (sigma 0.35), each categorical re-drawn with p 0.15; deterministic RNG seeded by (seed, stage index, family, phase); refinement plans depend only on stored scores, so a resumed run plans the same"
+  },
+  "acceptance": {
+   "status": "PROVISIONAL (technical trials; pending user decision)",
+   "null_shifts": 20,
+   "min_shift_share": 0.1,
+   "rule": "best candidate (max selection score, ties by key): accept its best column iff its confirmation dloss on block 5 is < 0 AND its selection score exceeds every one of null_shifts circular shifts of the same column over the dev rows (shift >= min_shift_share of the rows) scored identically; else the generator is SKIPPED (no forced acceptance)",
+   "note": "calibrated on development only; no LightGBM, no seed spread, no 2x / 4-of-5 rule"
+  },
+  "workers": 8,
+  "max_candidates_total": 20000,
+  "max_seconds": 36000
+ },
+ "output": {
+  "root": "data/results/featgen",
+  "feature_store": "data/results/featgen/features_v2 (dev rows only, target independent)",
+  "search_root": "data/results/featgen/seq",
+  "feature_dtype": "float64"
+ },
+ "reference": {
+  "kind": "hist_gbdt",
+  "status": "PROVISIONAL: agent's proposal for technical trials, pending the user's decision on how the BASE+ reference is built (not LightGBM)",
+  "params": {
+   "bins": 64,
+   "lambda": 1.0,
+   "learning_rate": 0.1,
+   "depth": 4,
+   "rounds": 150,
+   "min_rows_leaf": 1000,
+   "train_row_stride": 2
+  },
+  "inputs": "BASE (base-1.0 core + enabled extensions) + reference-state columns (state_side, state_hold_left, budget_rate) + accepted columns of this Oracle",
+  "state_note": "conditioning state of the target (Oracle reference path): required to define the action values; carries hindsight; not a market feature"
+ },
+ "superseded_1.0": {
+  "status": "HISTORICAL (pilot 2026-11-08, commit 537b0b6; code featgen/experiments/lgbm_pilot_*)",
+  "reason": "instruction 2026-11-09: LightGBM baseline / arbiter and decision metrics were not agreed; the validation range lies in the registered holdout; VP/RP half_life cap 2160 and warm-up admissibility removed",
+  "version": "1.0",
+  "frozen_at": "2026-11-08",
+  "instruction": "TRILEVELOPTTRADER_GENERATORY_I_PSEUDO_BOOST_GAIN_20261108.md (causal generators, MA audit, loss contract, histogram probe, pilot + resumable search; no trading, no change of Oracle / BASE / accounting)",
+  "data": {
+   "oracles_pilot": [
+    "f4_h0",
+    "f4_h120"
+   ],
+   "oracles_note": "pilot: two budgeted Oracles with the same opening budget (K = floor(4 D)), h_min 0 and 120 min, each with its own selection; every other Oracle id of the registry is accepted by the same code (own selection, own baseline, own checkpoint)",
+   "dev_period": "calibration",
+   "dev_note": "calibration table: own optimisation to 2026-08-01, labels never read data after its end",
+   "validation": {
+    "period": "full",
+    "start": "2026-08-01T00:00:00Z",
+    "end": "2026-09-15T00:00:00Z",
+    "note": "rows of the full-period table; leak-free w.r.t. every dev label (all end 2026-08-01); used ONCE per pilot for the accepted set, never per candidate; the range 2026-08-01.. was already shown descriptively in earlier stages (configs/oracle_family.json), so it is a development check, not a pristine test"
+   },
+   "reserved": {
+    "period": "full",
+    "start": "2026-09-15T00:00:00Z",
+    "end": "2026-11-03T00:00:00Z",
+    "note": "not read by this stage"
+   },
+   "blocks": 6,
+   "embargo_minutes": 1440,
+   "embargo_note": "the target of every minute depends on the whole future up to the period end (budget shadow price): no finite gap purges it. Inner dev folds are DEVELOPMENT folds (limitation recorded); the only leak-free split is calibration -> full rows after 2026-08-01"
+  },
+  "baseline": {
+   "model": "lightgbm",
+   "state_features": [
+    "state_side",
+    "state_hold_left",
+    "budget_rate"
+   ],
+   "state_note": "conditioning state of the target (Oracle reference path, docs/oracle_action_targets_contract.md §8): it carries hindsight; required to define the action values, not a market feature",
+   "params": {
+    "objective": "regression",
+    "learning_rate": 0.1,
+    "num_leaves": 31,
+    "min_data_in_leaf": 1000,
+    "feature_fraction": 0.9,
+    "bagging_fraction": 1.0,
+    "lambda_l2": 1.0,
+    "num_boost_round": 150,
+    "num_threads": 16,
+    "deterministic": true,
+    "force_row_wise": true,
+    "seed": 37,
+    "verbose": -1
+   },
+   "train_row_stride": 2,
+   "train_row_stride_note": "adjacent minutes are nearly duplicate samples; every 2nd decision row is used for fitting (prediction on all rows)"
+  },
+  "search": {
+   "seed": 37,
+   "rounds": 3,
+   "column_budget_per_family": 48,
+   "budget_note": "candidates per family per round = floor(budget / outputs of the family): equal probe budget in evaluated columns",
+   "families": [
+    "MA",
+    "MACD",
+    "BB",
+    "KC",
+    "ADX",
+    "STOCH",
+    "CHAIKIN",
+    "VP",
+    "RP"
+   ],
+   "finalists_per_round": 8,
+   "finalist_rule": "best column score per candidate, then the top finalists_per_round candidates by that score (at most 2 per family) with score > 0",
+   "accept_rule": "full-model OOF loss improvement over the current baseline >= min_rel_improvement on dev blocks 1..5 AND improved in >= min_blocks_improved blocks; the best qualifying finalist (whole output group) is accepted, then the baseline is refreshed",
+   "min_rel_improvement": 0.002,
+   "min_blocks_improved": 3,
+   "noise_seeds": [
+    38,
+    39,
+    40
+   ],
+   "noise_note": "after the rounds: the round-1 baseline refitted with these seeds is scored like a candidate (noise of the full-model check); reported, the acceptance rule is not changed by it",
+   "max_candidates_total": 2000,
+   "max_seconds": 14400
+  },
+  "warmup": {
+   "burn_in_minutes": 43200,
+   "rule": "a generator is admissible only if its conservative graph warm-up (sum along every dependency chain of the component W(1e-6) from the MA audit, or lookback+1 for finite windows) is <= burn_in_minutes; rows before burn_in are never used for fitting or scoring",
+   "unmeasured_kind_factor": 60
+  },
+  "domains_VP_RP_half_life": [
+   [
+    30,
+    2160
+   ],
+   [
+    30,
+    2160
+   ]
+  ],
+  "profile_half_life_note": "VP / RP half_life capped at 2160: warm-up = half_life * log2(1e6) ~ 20 half-lives must fit the 30-day burn-in; the source horizons medium / long (3 410 .. 43 200) need a burn-in of up to ~2 years and are outside this pilot (domain limit, not a rejection of the family)"
+ }
+}

@@ -10,3 +10,4 @@ matplotlib>=3.8
 numba>=0.60
 lightgbm>=4.5
 websockets>=13
+optuna==5.0.0
