@@ -1,0 +1,22 @@
+{
+ "commit_base": "8d3aead",
+ "metric4": "setgain-shift4-1.0/setgain-3.0/adv-sq-minute-1.0/ref-hgb-3.0/corr-hist-3.0",
+ "files": {
+  "compare_curves.csv": {
+   "sha256": "3e6a5600572c27ca82b7b1a836b756f5b32c0430f03837c69fe2de584b0acdb3",
+   "bytes": 10835
+  },
+  "compare_evaluations.csv.gz": {
+   "sha256": "369e08fb89d47e2050e20353bd67d5ccca65a5150dfcd92188685c769c8530ca",
+   "bytes": 634165
+  },
+  "cost_evaluations.csv.gz": {
+   "sha256": "f23ce5c9f336c0cd585e8f08b834c2e09d813715a9c82a8c9b60f5cf1078f0b3",
+   "bytes": 553914
+  },
+  "samples.json": {
+   "sha256": "ea2953214cebd4162dc581bf5c7acecf8a68cdb27b0b6af8f8d95a9d91e5832c",
+   "bytes": 276326
+  }
+ }
+}

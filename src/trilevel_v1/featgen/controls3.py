@@ -41,7 +41,7 @@ def _q(v):
 
 
 def run(oracle: str, cfg=None, workers=8, seed=37) -> dict:
-    cfg = cfg or gen3.config()
+    cfg = cfg or gen3.config_v3()
     t0 = time.perf_counter()
     ctx = common.DevContext(oracle, cfg)
     s = search3.Search3(oracle, cfg, log=print, workers=workers)
@@ -141,7 +141,7 @@ def run(oracle: str, cfg=None, workers=8, seed=37) -> dict:
 
 
 if __name__ == "__main__":
-    c = gen3.config()
+    c = gen3.config_v3()
     for o in (sys.argv[1:] or [c["comparison"]["oracle"]]):
         r = run(o, c)
         print(json.dumps(r["summary"], indent=1, default=str))

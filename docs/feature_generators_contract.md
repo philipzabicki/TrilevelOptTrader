@@ -1,19 +1,30 @@
 # Generatory cech i sekwencyjna selekcja per Oracle — kontrakt i trwałe zasady
 
-Stan: 2026-11-09, **wersja 3.0** (TPE + metryka całych zestawów). Instrukcje:
-`TRILEVELOPTTRADER_TPE_METRYKA_ZESTAWOW_V3_20261109.md` (nadrzędna; zastępuje sprzeczne części poprzednich:
-losowanie + dwie perturbacje, score maksimum pojedynczej kolumny, jednohoryzontowe VP/RP, strata z równą wagą
-każdej pary minuta–akcja), wcześniej `..._INSTRUKCJA_ZBIORCZA_KOREKTA_GENERATOROW_20261109.md` i
+Stan: 2026-11-09, **wersja 4.0** (score_v4 z trzema stałymi przesunięciami, koszty, kolejność, porównanie
+optymalizatorów; §18–§24). Instrukcja nadrzędna: `TRILEVELOPTTRADER_V4_OCENA_KONFIGURACJI_KOSZTY_I_OPTYMALIZATORY_20261109.md`
+(zastępuje sprzeczne części v3: 39 dodatkowych wyszukiwań / p_emp / α 0,05 jako domyślny warunek akceptacji, TPE jako
+jedyny optymalizator, VP/RP na końcu, równy budżet 128 na generator). Podstawa metryki v3 (§11–§14) **bez zmian**.
+Wcześniej: `TRILEVELOPTTRADER_TPE_METRYKA_ZESTAWOW_V3_20261109.md`, `..._INSTRUKCJA_ZBIORCZA_KOREKTA_GENERATOROW_20261109.md`,
 `..._GENERATORY_I_PSEUDO_BOOST_GAIN_20261108.md`. Config: [`configs/feature_generators.json`](../configs/feature_generators.json)
-(`version` 3.0); zamrożona kopia v2: [`configs/feature_generators_v2.json`](../configs/feature_generators_v2.json)
+(`version` 4.0; sekcje `score_v4`, `optimizers`, `measurement`, `comparison_v4`, `fit_v4`, `superseded_v3`); zamrożona
+kopia v3: [`configs/feature_generators_v3.json`](../configs/feature_generators_v3.json) (hash `c47cf6f94d8bb25c`,
+`gen3.config_v3()` w `search3` / `controls3` / `report3`); kopia v2: [`configs/feature_generators_v2.json`](../configs/feature_generators_v2.json)
 (hash `204ce9ed5147ea50`, czytana przez kod v2 przez `registry.config()`; zawiera też `superseded_1.0`).
 
-Kod v3: `src/trilevel_v1/featgen/` `gen3` (generatory, pakiety VP/RP 4 horyzonty, przestrzenie TPE, stan),
-`metric3` (strata, F0, korekty, score), `tpe3` (TPE w partiach), `search3` (sekwencja per Oracle, kontrola
-przesunięć, porównanie), `controls3`, `report3`; wspólne i niezmienione: `ma`, `indicators`, `profiles`, `state`,
-`reference` (kernele), `data`, `common`. Kod v2 (historyczny): `loss`, `probe`, `seqsearch`, `controls`,
+Kod v4: `src/trilevel_v1/featgen/` `metric4` (score_v4, stałe przesunięcia, dokładna szybka korekta), `eval4`
+(przypadek Oracle + BASE+, równoległa ocena), `opt4` (losowe + perturbacje, TPE, GA), `study4` (study z
+checkpointem), `cost4` (koszty), `compare4` (porównanie metod), `controls4`, `search4` (sekwencyjny fit — plan),
+`report4`. Kod v3: `gen3` (generatory, pakiety VP/RP 4 horyzonty, przestrzenie, stan), `metric3` (strata, F0,
+korekty, score), `tpe3`, `search3`, `controls3`, `report3`; wspólne i niezmienione: `ma`, `indicators`, `profiles`,
+`state`, `reference` (kernele), `data`, `common`. Kod v2 (historyczny): `loss`, `probe`, `seqsearch`, `controls`,
 `pilot_inventory`, `correction_report`; eksperyment v1: `experiments/lgbm_pilot_*`. Testy: `tests/test_featgen_*.py`
-(v3: `test_featgen_v3.py`, `test_featgen_v3_search.py`). Start: `scripts/run_feature_selection.ps1` (bez argumentów).
+(v4: `test_featgen_v4.py`; v3: `test_featgen_v3.py`, `test_featgen_v3_search.py`). Start:
+`scripts/run_feature_selection.ps1` (bez argumentów).
+
+Raporty v4: [`reports/feature_generators_v4.md`](../reports/feature_generators_v4.md) (wnioski),
+[`reports/feature_generators_v4_costs.md`](../reports/feature_generators_v4_costs.md) (koszty, kolejność, budżety),
+[`reports/feature_generators_v4_optimizers.md`](../reports/feature_generators_v4_optimizers.md) (porównanie metod),
+eksport [`reports/featgen_v4_export/`](../reports/featgen_v4_export/).
 
 Raporty v3: [`reports/feature_generators_tpe_v3_pilot.md`](../reports/feature_generators_tpe_v3_pilot.md) (tabela per
 Oracle i generator, kontrola przesunięć, porównanie TPE/losowanie, koszt, kampania, ograniczenia),
@@ -49,11 +60,13 @@ selekcji lub cech poza BASE.
    bez pandas w gorącej ścieżce; kandydaci porcjami i zwalniani, równolegle po kandydatach (wątki); zapisywane
    tylko zaakceptowane cechy (magazyn niezależny od targetu, współdzielony przez Oracle'e). GPU tylko po pomiarze
    całego etapu z transferami.
-6. **Sekwencyjna selekcja per Oracle, całe zestawy (§11–§16).** Każdy Oracle zaczyna od własnego S = BASE; kontekst
-   stanu referencji C jest osobny (nie cecha rynkowa), X = [S, C]. Jeden generator naraz przy zamrożonym X i F0,
-   nowe study TPE na generator (nic nie przechodzi między generatorami ani Oracle'ami), kandydat = cała konfiguracja
-   (wszystkie wyjścia; VP/RP 4 horyzonty), akceptacja całego zestawu albo jawne pominięcie, odświeżenie F0 przed
-   następnym generatorem. Nie wybieramy najlepszej kolumny, horyzontu ani części zestawu.
+6. **Sekwencyjna selekcja per Oracle, całe zestawy (§11–§16, §23).** Każdy Oracle zaczyna od własnego S = BASE;
+   kontekst stanu referencji C jest osobny (nie cecha rynkowa), X = [S, C]. Jeden generator naraz przy zamrożonym X
+   i F0, nowe study na generator (nic nie przechodzi między generatorami ani Oracle'ami; optymalizator per generator
+   z rekomendacji §22, wynik dla optymalizatora = score_v4 §19), kandydat = cała konfiguracja (wszystkie wyjścia;
+   VP/RP 4 horyzonty), akceptacja całego zestawu albo jawne pominięcie, odświeżenie F0 przed następnym generatorem.
+   Kolejność = zmierzony koszt pełnej oceny v4, od najwolniejszego, także VP/RP (§21). Nie wybieramy najlepszej
+   kolumny, horyzontu ani części zestawu.
 7. **Bez arbitra-modelu.** Żaden eksperymentalny model (LightGBM, Student) nie jest arbitrem selekcji; nie
    sterujemy akceptacją decyzjami / PnL modelu ani rozrzutem seedów. Referencja jest deterministyczna i jawnie
    wersjonowana (§7.2).
@@ -65,9 +78,10 @@ selekcji lub cech poza BASE.
    ponowne dopasowanie wyłącznie na development; historia odczytów w raporcie korekty §2.
 9. **Uczciwe statusy.** COMPLETE = wykonanie zadeklarowanego przebiegu ≠ sprawdzenie metryki ≠ kalibracja progu ≠
    gotowość dużej kampanii. Próby: `REJECTED` (niedopuszczalna konfiguracja, trial FAIL — nigdy wynik 0),
-   `DUPLICATE` (ta sama konfiguracja kanoniczna, liczona osobno), `FAILED_GENERATOR`, `CONTROL_LOSS_ZERO`; etapy
-   `ACCEPTED` (pełna kalibracja tła), `ACCEPTED_TECHNICAL` (bez niej: prowizoryczne), `SKIPPED`. Wynik metryki to
-   nie zysk strategii ani wybór Studenta.
+   `DUPLICATE` (ta sama konfiguracja kanoniczna, liczona osobno), `FAILED_GENERATOR`, `CONTROL_LOSS_ZERO`; etapy v4
+   `ACCEPTED_V4` (score_v4 > 0 i potwierdzenie score_v4 > 0 — robocza reguła development), `SKIPPED`; v3 `ACCEPTED`
+   / `ACCEPTED_TECHNICAL` są historyczne. score_v4 nie jest prawdopodobieństwem ani p-value. Wynik metryki to nie
+   zysk strategii ani wybór Studenta.
 10. Bez zmian Oracle'a, legalności akcji, księgowości, zamrożonych danych, ε, dźwigni ≤ 1×; bez handlu; bez
     ponownej naprawy płaskich świec; gotowość cech w 2 s odłożona na koniec projektu (przyczynowość nadal wymagana).
 
@@ -260,7 +274,7 @@ trenujemy Studenta, nie dobieramy jego architektury, nie używamy PnL/replayu St
   (≤ 1e-12 · L(F=0)) → `CONTROL_LOSS_ZERO`, bez score względnego. Raportowane też ΔL i score każdego bloku.
 - Znaczenie: przyrostowa użyteczność dla przyjętej klasy korekt, nie dowód informacji niewyprowadzalnej z X.
 
-## 15. TPE (`tpe-3.0`, Optuna 5.0.0, `featgen/tpe3.py`)
+## 15. TPE (`tpe-3.0`, Optuna 5.0.0, `featgen/tpe3.py`) — w v4 jedna z trzech metod (§22)
 
 - `TPESampler(multivariate=True, group=True, constant_liar=True, n_ei_candidates=24, n_startup_trials=32)`;
   przypięte `optuna==5.0.0` (requirements.txt). Jedno study na (Oracle, etap/generator, hash BASE+, wersja metryki,
@@ -277,7 +291,7 @@ trenujemy Studenta, nie dobieramy jego architektury, nie używamy PnL/replayu St
 - Pilot techniczny: 128 unikalnych poprawnych konfiguracji na generator i Oracle (pierwsze 32 zakończone próby =
   losowanie startowe samplera, dalej TPE), partia 8, 8 wątków. To limit próby, nie budżet kampanii.
 
-## 16. Akceptacja i kontrola całego wyszukiwania
+## 16. HISTORYCZNE v3: akceptacja i kontrola całego wyszukiwania — zastąpione przez §19–§20 (score_v4)
 
 - Replika b: jedno przesunięcie kołowe o_b ∈ [0,1n, 0,9n) (seed `[37, etap, 7919, b]`) wszystkich kolumn każdego
   proponowanego Z łącznie (maska NaN z wartościami; X, targety, maski stałe); nowe study TPE o tym samym budżecie
@@ -298,3 +312,134 @@ trenujemy Studenta, nie dobieramy jego architektury, nie używamy PnL/replayu St
 - Duża kampania (wszystkie Oracle'e, 10 000 konfiguracji na generator, B = 39) **nie jest uruchamiana** bez
   osobnej decyzji; konfiguracja `campaign` i koszt w raporcie pilota §7.
 - Ograniczenia przybliżonej metryki: raport pilota §8 (zapisane osobno, nie zastępowane przez „testy przechodzą”).
+
+## 18. Wersja 4.0 — przegląd (2026-11-09)
+
+Zaakceptowane przez użytkownika (instrukcja v4 §1), zastępuje sprzeczne części v3:
+
+- optymalizator dostaje **score_v4 = s0 − max(0, s1, s2, s3)** tej samej konfiguracji (§19); 39 dodatkowych
+  wyszukiwań, p_emp i próg 0,05 nie są już domyślnym warunkiem akceptacji (kod v3 i raporty zostają jako historia,
+  nie blokują ścieżki v4 i nie mnożą jej kosztu);
+- porównujemy **losowe + perturbacje, TPE i GA** (pymoo MixedVariableGA ze źródła) na tym samym score_v4; TPE nie jest
+  z góry zwycięzcą; rekomendacja per generator (§22);
+- **kolejność generatorów = koszt pełnej oceny v4, od najwolniejszego**, także VP/RP (polecenie „VP/RP na końcu” jest
+  zastąpione; cztery horyzonty i pełny zestaw bez zmian) (§21);
+- **budżet per generator** z czasu: podobny czas etapu → więcej ocen tańszych generatorów (§21, `fit_v4`).
+
+Nie zmieniono (podstawa v3, §11–§14): target y = Q_log(a) − Q_log(KEEP), maski legalności, strata
+`adv-sq-minute-1.0` z równą wagą minut, deterministyczne F0 `ref-hgb-3.0` z BASE+ i kontekstu C, korekty
+`corr-hist-3.0` (8 drzew, głębokość 3, 32 biny, identyczny budżet kontroli i kandydata), role bloków R → C → V,
+score `setgain-3.0` (to jest s0), całe zestawy (VP/RP 4 horyzonty, domyślnie 28 kolumn), STOCH slowK − slowD,
+poprawki średnich (VIDYA ze stanem). Zmiana tej podstawy razem z badaniem optymalizatorów jest zabroniona; wyniki
+różnych wersji metryki nie są porównywalne jako dowód przewagi metody.
+
+## 19. score_v4 (`setgain-shift4-1.0`, `featgen/metric4.py`)
+
+- Dla parametrów p: Z(p) liczone **raz** (pełny stan, wszystkie wyjścia). s0 = score v3 całego zestawu na właściwych
+  minutach (V3 + V4 schematów ranking). s1, s2, s3 = ten sam score tych samych kolumn przesuniętych **wspólnie**
+  (kołowo po wierszach development, z maską braków) o trzy stałe odległości. BASE+, targety, kontekst, role bloków,
+  maski i wagi zostają na miejscu.
+- Każdy wariant dopasowuje własną małą korektę kandydata D_XZ na swojej (przesuniętej) części C — biny z tej części,
+  te same reguły — i ocenia ją na swojej części V. F0 i korekta kontrolna D_X są wspólne dla czterech ocen (raz na
+  etap). Samo przesunięcie wejść gotowej korekty przy predykcji to inne badanie i go nie zastępuje.
+- Wynik ciągły (nie flaga 0/1); wartości ujemne zachowane; gdy wszystkie s1..s3 < 0, kara = 0 (nie premia).
+  Brak wyniku któregokolwiek wariantu (CONTROL_LOSS_ZERO) → brak score_v4 (status wariantu).
+- Wszystkie cztery oceny są liczone zawsze (bez przerywania po pierwszym niekorzystnym przesunięciu, bez
+  przybliżonego score_v4).
+- Znaczenie: przybliżona ocena użyteczności odpornej na kontrolę przypadkowej zgodności czasowej. Nie
+  prawdopodobieństwo, nie p-value, nie dowód pełnej informacji warunkowej; optymalizator może dopasować się do tej
+  oceny (kontrole na szumie w raporcie zbiorczym).
+- **Dokładna szybka ścieżka** (wynik bitowo równy `metric3`, testy na danych syntetycznych i rzeczywistych): korekta
+  kandydata odtwarza zapisane drzewa kontroli, dopóki żadna kolumna Z nie wygrywa podziału w żadnym węźle (te same
+  wiersze, gradienty, liście); histogramy Z budowane w tej samej kolejności i arytmetyce; od pierwszego drzewa z
+  wygraną Z — pełny kernel z przeplatanym histogramem (jedna linia cache na (węzeł, kolumna, bin)); binning
+  bezgałęziowy z tymi samymi krawędziami (kwantyle numpy). To optymalizacja implementacji, nie zmiana metryki.
+
+## 20. Stałe przesunięcia i zakres wyników
+
+- Trzy różne, niezerowe przesunięcia w [0,1·n, 0,9·n) (reguła v3: min. 10% długości, wykluczony odpowiednik od
+  drugiego końca), z ziarna `SeedSequence(sha256(json{reguła v4-shift-1.0, Oracle, sha256 targetów, hash maski,
+  liczba wierszy dev, hash BASE+, etap, rola}))`, zapisane w każdym wierszu wyniku. Za mało dopuszczalnych odległości →
+  jawny błąd konfiguracji.
+- Te same trzy odległości dla wszystkich kandydatów i wszystkich optymalizatorów w identycznym przypadku
+  Oracle + BASE+; nie losować ponownie przy ponownej ocenie ani dla innego samplera; nie dobierać pod wyniki.
+- Potwierdzenie wybranej konfiguracji: schemat `confirm` (R 0–3 → C 4 → V 5) z **trzema innymi** stałymi
+  przesunięciami (rola `confirm`, wykluczone odległości rankingu); s0..s3 i score_v4 raportowane; nie trafia do
+  optymalizatora. Robocza reguła przyjęcia: score_v4 > 0 w rankingu i w potwierdzeniu (`ACCEPTED_V4`) — reguła
+  development, nie gwarancja wyniku; blok potwierdzający używany wielokrotnie w sekwencji nie jest testem końcowym.
+- Przesuwane są gotowe kolumny (nie świece przed generatorem), kołowo; wszystkie kolumny konfiguracji, horyzonty i
+  maski braków razem; targety i maski legalności nie są przesuwane. To kontrola offline wyłącznie na development, nie
+  przyczynowa cecha live. Oceniane minuty są identyczne między kandydatami; braki → ustalony bin braków.
+- Zakres wyniku (`Case.scope`, klucz study): Oracle i sha256 targetów calibration; generator, semantyka i pełne
+  kanoniczne parametry (klucz konfiguracji); BASE+ (hash nazw i kolumn) + kontekst + klucze referencji/metryki
+  (`StageMetric.key`: hash X, maska, wiersze schematów, parametry F0 i korekt, wersje straty/score); trzy
+  przesunięcia rankingu i potwierdzenia; wersja score_v4. Po zmianie BASE+ stary score nie jest reużywany; F0 tylko
+  przy identycznych rzeczywistych wejściach (cache po kluczu wejść). Cache kolumn transformacji (Z) może być
+  niezależny od targetu, wynik oceny ma zawsze powyższy zakres.
+
+## 21. Koszty, kolejność, budżety (`featgen/cost4.py`, config `measurement`, `fit_v4`)
+
+- Koszt decydujący o kolejności = pełna ocena v4 (generator + 4 warianty), nie sama generacja. Po 100 poprawnych
+  unikalnych konfiguracji na generator (pierwsze 10 ⊂ 100; hiperkostki łacińskie 10 + 90, seed 37, zapisane przed
+  wynikami), próby 10 i 100 osobno i na zimno (bez gotowego score i Z), JIT i przygotowanie etapu mierzone osobno;
+  2 Oracle'e × {BASE, BASEPLUS_V3 = BASE + techniczny zestaw v3 tego samego Oracle'a}; 8 workerów, jeden wątek dla
+  prób 10 na BASE, skalowanie 4/8/12/16, korzyść cache; kolejność generatorów przeplatana między przypadkami.
+- Koszt jednej ukończonej oceny = czas ścienny próby 100 / 100 (rzeczywista równoległość, nie suma czasów workerów).
+  Kolejność: mediana tego kosztu z czterech przypadków, malejąco, remis → stały identyfikator generatora (reguła
+  zapisana przed analizą jakości). Niestabilność między przypadkami jest raportowana jako wariant.
+- Budżet per generator: n ≈ (T − przygotowanie − potwierdzenie) / (c + o) przy podobnym czasie T na generator
+  (warianty 10 / 30 / 60 min w `fit_v4.budgets`; końcowe T nie jest wybrane). Bez mnożnika „każdy następny 2×”.
+  Prognozę etapu wolno zaktualizować z jego właściwego BASE+ (zapis zmiany); bez mieszania score między etapami i bez
+  zmiany celu w trakcie.
+
+## 22. Porównanie optymalizatorów (`featgen/opt4.py`, `study4.py`, `compare4.py`)
+
+- Metody: `random_refine` (kod v3: 80 losowych, w tym 32 wspólne, potem rundy 8 najlepszych × 3 perturbacje), `tpe`
+  (Optuna 5.0.0 jak v3, 32 startowe = wspólny start, partie po 8), `ga` (pymoo 0.6.2 MixedVariableGA z
+  `5min_up_down_pred/fit_indicators.py`: MixedVariableSampling, RandomSelection, FitnessSurvival, SBX eta 3, PM eta 7,
+  RoundingRepair, UX, ChoiceRandomMutation, eliminacja duplikatów; populacja według reguły źródła
+  `compute_indicator_pop_sizes` z base_pop_size 32; liczby całkowite liniowe jak w źródle; minimalizacja −score_v4,
+  znak testowany). Ta sama przestrzeń, kanonizacja, reguła duplikatów, score_v4 i przesunięcia; seed zmienia tylko
+  propozycje. Nie kopiujemy ze źródła binarnego targetu, starych metryk ani pandas.
+- Każda metoda jest deterministyczną funkcją (seed, generator, historia); checkpoint = partie z propozycjami (zapis
+  przed oceną), zakończone konfiguracje, zakończone warianty konfiguracji w toku; wznowienie odtwarza partie przez
+  optymalizator (porównanie kluczy), więc restart w połowie partii i w trakcie czterech wariantów daje te same
+  parametry i score (test). Budżety 128 / 256 / 512 to prefiksy jednego przebiegu; 1024 tylko według zamrożonej
+  reguły `comparison_v4.extend_rule`.
+- Porównanie per (Oracle, generator, zamrożony BASE+), seedy 37/38/39, jedno study naraz na tej samej puli 8
+  workerów, kolejność metod rotowana. Dwa widoki: najlepszy score_v4 vs liczba unikalnych ocen i vs cały czas
+  wyszukiwania (proponowanie, duplikaty, oczekiwanie na partie; bezczynność workerów osobno). Potwierdzenie zwycięzcy
+  na bloku `confirm` z innymi przesunięciami (nie wraca do algorytmu). Większy BASE+ (f4_h0, BASEPLUS_V3) na
+  przedstawicielach wybranych przed wynikami jakości (prosty MA, złożony ADX, profil VP).
+- Rekomendacja per generator (metoda, wynik typowy i rozrzut, koszt, przebieg, pewność: wyraźna / słaba /
+  niejednoznaczna); bez ogłaszania przewagi z pojedynczego seeda; bez nowych klas optymalizatorów przed rzetelnym
+  porównaniem tych trzech.
+
+## 23. Sekwencyjny fit v4 (`featgen/search4.py`, config `fit_v4`) — plan, nieuruchamiany jako kampania
+
+    dla konkretnego Oracle:
+        S = BASE
+        dla generatora w kolejności fit_v4.order:
+            nowe study metody fit_v4.methods[g] względem zamrożonego S (własne przesunięcia z hash BASE+ i etapu)
+            score_v4 każdej konfiguracji trafia do optymalizatora
+            koniec (budżet fit_v4.budgets[wariant]) -> zwycięzca -> potwierdzenie całego zestawu
+            przyjęcie (score_v4 > 0 i potwierdzenie > 0) -> S += cały zestaw; pominięcie -> S bez zmian
+
+Każdy generator zaczyna nowe wyszukiwanie z własną historią; nic nie przechodzi między generatorami ani Oracle'ami;
+ocena bieżącego generatora nie zmienia S do końca etapu. Pełnej kampanii 25 Oracle'i nie uruchamiać bez decyzji
+użytkownika; wcześniejszych fitów z odczytem holdoutu nie używać do wyboru parametrów.
+
+## 24. Ograniczenia v4 (nie zapominać)
+
+- score_v4 ocenia tylko przyrost dla przyjętej klasy płytkich korekt przy danym F0; trzy przesunięcia to przybliżona
+  kontrola przypadkowej zgodności czasowej, nie kalibracja tła; wybór maksimum z setek konfiguracji nadal zawyża
+  wynik, stąd potwierdzenie z innymi przesunięciami.
+- Porównanie metod: 2 Oracle'e, 3 seedy, budżety ≤ 512 (wybrane 1024); nie dowód globalnego optimum.
+- GPU: brak implementacji i pomiaru; ścieżka CPU (Numba, wątki) jest jedyną wspieraną.
+- Studenci, wybór docelowych (f, h_min, ε), progi wykonania i handel nadal wymagają osobnej decyzji użytkownika.
+- **Stan 2026-11-09 (decyzja użytkownika):** pełne porównanie §22 wstrzymane po 9 pełnych study (f4_h0, seed 37: MA,
+  MACD, BB × 3 metody) i jednym przerwanym (KC losowe 368/512, wznawialne); bez rozszerzeń do 1024 i bez BASE+.
+  Zastępuje je mniejszy plan `comparison_v4.reduced_plan` (f4_h0, seedy 37–38, budżet 256, trzy metody danego
+  przypadku równolegle 3 × 5 wątków; opcjonalnie f4_h120 seed 37) — **nie uruchamiać bez decyzji użytkownika**
+  (`compare4 --reduced`). Stany i gradienty kontroli trzymane w RAM (dokładne odtwarzanie drzew) są częścią szybkiej
+  ścieżki §19. Raport: `reports/feature_generators_v4_status_20261109.md`.

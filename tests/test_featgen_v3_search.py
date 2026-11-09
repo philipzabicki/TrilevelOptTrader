@@ -16,7 +16,7 @@ pytestmark = pytest.mark.skipif(not data.TARGETS_MANIFEST.exists() or not (data.
 
 
 def _cfg():
-    c = copy.deepcopy(gen3.config())
+    c = copy.deepcopy(gen3.config_v3())
     c["search"]["order"] = ["MA", "RP"]
     c["search"]["per_generator"].update(unique_valid=6, n_startup=3, batch=4, max_asks=40)
     c["reference"]["params"].update(rounds=6)

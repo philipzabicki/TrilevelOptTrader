@@ -22,7 +22,7 @@ from trilevel_v1.featgen import common, data, gen3, metric3, search3, tpe3
 
 
 def main(oracle="f4_h0"):
-    cfg = gen3.config()
+    cfg = gen3.config_v3()
     rss = common.PeakRSS()
     out = {"oracle": oracle, "machine": f"{platform.processor()} / {os.cpu_count()} logical CPUs",
            "python": sys.version.split()[0], "code_hash_v3": search3.code_hash3(),

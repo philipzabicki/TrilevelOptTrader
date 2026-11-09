@@ -46,7 +46,13 @@ RP_SUFFIX = ("support_below", "resistance_above", "support_above", "resistance_b
 
 
 def config() -> dict:
+    """Current config (v4.0: domains shared with v3, score_v4 / optimizers / measurement / fit_v4)."""
     return json.loads((data.ROOT / "configs/feature_generators.json").read_text(encoding="utf-8"))
+
+
+def config_v3() -> dict:
+    """Frozen v3.0 config (hash c47cf6f94d8bb25c) used by the historical v3 modules search3 / controls3 / report3."""
+    return json.loads((data.ROOT / "configs/feature_generators_v3.json").read_text(encoding="utf-8"))
 
 
 # ------------------------------------------------------------------------------------------------ VP / RP packages

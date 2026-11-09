@@ -50,7 +50,7 @@ def _col_hash(x) -> str:
 
 class Search3:
     def __init__(self, oracle: str, cfg: dict | None = None, root: Path | None = None, log=print, workers=None):
-        self.cfg = cfg or gen3.config()
+        self.cfg = cfg or gen3.config_v3()
         self.oracle = oracle
         self.log = log
         out = Path(data.ROOT / self.cfg["output"]["root"]) if root is None else Path(root)
@@ -409,7 +409,7 @@ def main(argv=None):
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("--no-compare", action="store_true")
     a = ap.parse_args(argv)
-    cfg = gen3.config()
+    cfg = gen3.config_v3()
     log = lambda m: print(time.strftime("%H:%M:%S"), m, flush=True)   # noqa: E731
     for o in a.oracle or cfg["data"]["oracles_trial"]:
         s = Search3(o, cfg, log=log, workers=a.workers)

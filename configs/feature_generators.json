@@ -1,9 +1,9 @@
 {
- "name": "feature_generators_set_gain_tpe",
- "version": "3.0",
+ "name": "feature_generators_set_gain_shift4",
+ "version": "4.0",
  "frozen_at": "2026-11-09",
  "frozen_before_results": true,
- "instruction": "TRILEVELOPTTRADER_TPE_METRYKA_ZESTAWOW_V3_20261109.md (user approved TPE and the set metric: deterministic BASE+ reference, squared loss of legal-action advantages with equal minute weights, small common histogram correction scored against the equivalent correction of BASE+ alone; VP / RP four horizons, last; replaces random + 2 perturbations, best single-column score, one-horizon VP / RP and the equal weight per (minute, action) loss of v2)",
+ "instruction": "TRILEVELOPTTRADER_V4_OCENA_KONFIGURACJI_KOSZTY_I_OPTYMALIZATORY_20261109.md (user accepted: score_v4 = s0 - max(0, s1, s2, s3) of the SAME configuration on three fixed joint shifts replaces the 39 extra searches / p_emp / alpha 0.05; random + perturbation vs TPE vs GA (pymoo MixedVariableGA of the source) compared on the same score; generator order = full v4 evaluation cost, slowest first (also VP / RP); per-generator budgets from measured cost). v3 metric basis (loss, reference, corrections, schemes, whole sets, four-horizon VP / RP) unchanged.",
  "doc": "docs/feature_generators_contract.md",
  "semantics": {
   "ma": "ma-2.1",
@@ -13,8 +13,9 @@
   "loss": "adv-sq-minute-1.0",
   "reference": "ref-hgb-3.0",
   "correction": "corr-hist-3.0",
-  "score": "setgain-3.0",
-  "search": "tpe-3.0"
+  "score": "setgain-3.0 (s0..s3)",
+  "search": "v4 (random_refine | tpe | ga)",
+  "score_v4": "setgain-shift4-1.0"
  },
  "source": {
   "repo": "https://github.com/philipzabicki/5min_up_down_pred",
@@ -570,84 +571,27 @@
   "meaning": "0.03 = 3% less error than the control correction in this evaluation; not PnL, not a share of mathematical information; incremental usefulness for the adopted correction class"
  },
  "search": {
-  "mode": "sequential",
-  "order": [
-   "MA",
-   "MACD",
-   "BB",
-   "KC",
-   "ADX",
-   "STOCH",
-   "CHAIKIN",
-   "VP",
-   "RP"
-  ],
-  "order_note": "v3: VP then RP last (user); the others keep the configured order",
-  "optimizer": "optuna.samplers.TPESampler",
-  "optuna_version": "5.0.0",
-  "tpe": {
-   "multivariate": true,
-   "group": true,
-   "constant_liar": true,
-   "n_ei_candidates": 24
-  },
-  "per_generator": {
-   "unique_valid": 128,
-   "n_startup": 32,
-   "batch": 8,
-   "max_asks": 512
-  },
-  "budget_note": "technical pilot limits per generator and Oracle (startup random proposals of the TPE sampler for the first 32 trials, then TPE proposals, until 128 unique valid evaluations), not the approved campaign budget",
-  "seed": 37,
-  "seed_rule": "the sampler of batch b of stage s is re-created with seed SeedSequence([seed, s, b]) and the finished trials of THIS study are re-added in trial order before the batch is proposed (identical for an uninterrupted and a resumed run); independent of the Oracle (equal startup proposals for every Oracle: shared feature values, separate scores)",
-  "workers": 8,
-  "study_key": "Oracle, stage / generator, BASE+ hash, metric version, space version"
+  "status": "SUPERSEDED by optimizers / fit_v4 (v3 TPE search: configs/feature_generators_v3.json)"
  },
  "acceptance": {
-  "full_rule": "s > 0, confirmation score > 0 and p_emp = (1 + #{M_b >= s}) / (B + 1) <= alpha with B = replicas_full whole-search shift replicas of the stage (executive settings of the instruction, not an earlier user agreement)",
-  "technical_rule": "pilot without full background calibration: s > 0 and confirmation score > 0 -> ACCEPTED_TECHNICAL (provisional, not a target feature set); else SKIPPED",
-  "note": "no threshold tuned after seeing a confirmation; no global error control over generators / Oracles"
+  "status": "SUPERSEDED by score_v4.acceptance (v3 rule: configs/feature_generators_v3.json)"
  },
  "shift_control": {
-  "replicas_full": 39,
-  "alpha": 0.05,
-  "min_shift_share": 0.1,
-  "rule": "replica b: one circular shift o_b (uniform integer in [min_shift_share n, (1 - min_shift_share) n) over the n dev rows, seed SeedSequence([seed, stage, 7919, b])) applied jointly to every column of every proposed Z (horizons / outputs keep their relations, the NaN mask moves with the values); X, targets, masks fixed; a new TPE study with the same budget and seeds sees only control scores; M_b = max score of the replica",
-  "technical": {
-   "oracle": "f4_h0",
-   "family": "RP",
-   "replicas": 3,
-   "note": "test of function and cost, not a threshold calibration (resolution 1/4)"
-  }
+  "status": "SUPERSEDED by score_v4 (v3 replicas: configs/feature_generators_v3.json)"
  },
  "comparison": {
-  "oracle": "f4_h0",
-  "families": [
-   "MA",
-   "VP"
-  ],
-  "random_refine": {
-   "n_random": 80,
-   "rounds": 2,
-   "top": 8,
-   "per_top": 3,
-   "sigma": 0.35,
-   "p_cat": 0.15
-  },
-  "note": "v2-style random + local perturbation scaled to the same 128 unique valid evaluations, same stage reference / metric; wall time reported apart"
+  "status": "SUPERSEDED by comparison_v4"
  },
  "campaign": {
-  "status": "NOT RUN (instruction §11.7): configuration and cost estimate only",
-  "oracles": "every Oracle of the registry",
-  "unique_valid_per_generator": 10000,
-  "shift_replicas": 39
+  "status": "NOT RUN; see fit_v4 (budget variants 10 / 30 / 60 min per generator)"
  },
  "output": {
   "root": "data/results/featgen",
   "search_root": "data/results/featgen/v3",
   "reference_cache": "data/results/featgen/v3_cache",
   "feature_dtype": "float64",
-  "accepted_note": "accepted configurations are regenerated from their canonical parameters (deterministic, from the anchor) when BASE+ is built; no candidate feature table is stored"
+  "accepted_note": "accepted configurations are regenerated from their canonical parameters (deterministic, from the anchor) when BASE+ is built; no candidate feature table is stored",
+  "search_root_v4": "data/results/featgen/v4"
  },
  "history": {
   "2.0": {
@@ -658,5 +602,264 @@
    "status": "HISTORICAL: LightGBM pilot 2026-11-08 (read part of the holdout; not binding)",
    "config": "superseded_1.0 block of configs/feature_generators_v2.json"
   }
+ },
+ "superseded_v3": {
+  "config": "configs/feature_generators_v3.json (frozen copy, config hash c47cf6f94d8bb25c; the v3 runs data/results/featgen/v3 and search3.py / report3.py belong to it)",
+  "replaced": {
+   "acceptance.full_rule (p_emp <= 0.05 with B = 39 whole-search shift replicas)": "score_v4 > 0 in the ranking and score_v4 > 0 on the confirmation block with three other fixed shifts (working development rule)",
+   "shift_control (replicas of the whole search with a random shift per replica)": "three fixed shifts per case applied to every candidate inside its own evaluation (score_v4)",
+   "search.order (VP, RP last)": "fit_v4.order = measured cost of the full v4 evaluation, slowest first, ties by the fixed generator id",
+   "search.optimizer = TPE only": "optimizers random_refine, tpe, ga compared per generator (comparison_v4); recommendation per generator",
+   "search.per_generator.unique_valid = 128 for all": "fit_v4 budgets per generator from a time budget T / measured cost c"
+  },
+  "kept": "loss adv-sq-minute-1.0, reference ref-hgb-3.0, corrections corr-hist-3.0, evaluation schemes, score formula setgain-3.0 (now s0), whole output sets, VP / RP four horizons, STOCH slowK - slowD, MA audit corrections, holdout lock"
+ },
+ "score_v4": {
+  "version": "setgain-shift4-1.0",
+  "formula": "score_v4(p) = s0 - max(0, s1, s2, s3); s0 = setgain-3.0 score (ranking schemes, V3 + V4) of the whole output set Z(p) on its own minutes; s_k = the same score of the same columns rolled jointly by o_k rows (circular, the NaN mask moves with the values); negative values kept; all s_k < 0 -> penalty 0",
+  "shared": "X = [BASE+, C], targets, legality masks, minute weights, block roles, F0 per scheme and the control corrections D_X are fixed and shared by the four evaluations (fitted once per stage)",
+  "per_variant": "the candidate correction D_XZ is fitted on the (shifted) C rows of its own variant, bin edges from that C part (same rules), scored on its V rows; dedup / constant columns per variant as in v3",
+  "generator_runs": "one per configuration (Z computed once, used by the four variants)",
+  "shifts": {
+   "n": 3,
+   "min_shift_share": 0.1,
+   "range": "[0.1 n, 0.9 n) over the n development rows (the v3 rule; the mirror range at the other end excluded)",
+   "distinct": true,
+   "seed": "SeedSequence(sha256(json{rule v4-shift-1.0, Oracle, targets sha256, mask hash, dev rows, BASE+ hash, stage, role}))",
+   "roles": {
+    "ranking": "three shifts used in score_v4 (told to the optimizer)",
+    "confirm": "three OTHER shifts (ranking ones excluded), only on the confirmation block"
+   },
+   "fixed": "identical for every candidate and every optimizer of the same Oracle + BASE+ case; never re-drawn on re-evaluation; never chosen from results",
+   "error": "fewer than three distinct admissible shifts -> configuration error (metric4.fixed_shifts raises)"
+  },
+  "confirmation": "the selected configuration: s0..s3 and score_v4 on the confirm scheme (R 0-3 -> C 4 -> V 5) with the confirm shifts; never told to the optimizer",
+  "acceptance": {
+   "rule": "score_v4 > 0 (ranking) and score_v4 > 0 (confirmation) -> ACCEPTED_V4 (working development rule, not a guarantee of a final result); else SKIPPED",
+   "note": "the confirmation block is reused along the sequence: not an independent final test"
+  },
+  "meaning": "approximate incremental usefulness of the whole set for the adopted correction class, robust to this control of accidental temporal alignment; not a probability, not a p-value, not proof of conditional information; the optimizer can still fit this score",
+  "fast_correction": "exact (bitwise equal to corr-hist-3.0, tested): control trees replayed while no Z column beats the control split, interleaved histograms, branchless binning (featgen/metric4.py)"
+ },
+ "optimizers": {
+  "shared_start": 32,
+  "shared_start_note": "random_refine and tpe start with the same 32 configurations per (generator, seed): independent uniform / log-uniform draws of the space (tpe3._rand_raw), rng SeedSequence([seed, generator id, 5151]); GA keeps its natural pymoo initial population (MixedVariableSampling, linear integers): initialisation recorded, spread over seeds compared",
+  "seeds": [
+   37,
+   38,
+   39
+  ],
+  "random_refine": {
+   "n_random": 80,
+   "top": 8,
+   "per_top": 3,
+   "sigma": 0.35,
+   "p_cat": 0.15,
+   "batch": "phase (80, then rounds of top x per_top)",
+   "source": "v3 comparison settings (featgen/tpe3.py random_refine_plan, _mutate_raw) continued in rounds until the budget; an empty round is filled with random configurations"
+  },
+  "tpe": {
+   "sampler": "optuna.samplers.TPESampler",
+   "optuna_version": "5.0.0",
+   "multivariate": true,
+   "group": true,
+   "constant_liar": true,
+   "n_ei_candidates": 24,
+   "n_startup": 32,
+   "batch": 8,
+   "seed_rule": "fresh sampler per batch with SeedSequence([seed, generator id, batch]), told trials re-added in order (deterministic ask / tell, restart-safe; the rebuild is part of the measured time)"
+  },
+  "ga": {
+   "source": "5min_up_down_pred/fit_indicators.py (commit 949acb1): ALGORITHM MixedVariableGA, MATING, TERMINATION; features/common_utils.compute_indicator_pop_sizes",
+   "pymoo_version": "0.6.2",
+   "sampling": "MixedVariableSampling",
+   "selection": "RandomSelection (MixedVariableMating default)",
+   "survival": "FitnessSurvival",
+   "n_offsprings": "pop_size (GeneticAlgorithm default)",
+   "crossover": "Real SBX(eta 3); Integer SBX(eta 3, vtype float, RoundingRepair); Choice UX; Binary UX",
+   "mutation": "Real PM(eta 7); Integer PM(eta 7, vtype float, RoundingRepair); Choice ChoiceRandomMutation; Binary BFM",
+   "sbx_eta": 3,
+   "pm_eta": 7,
+   "duplicates": "MixedVariableDuplicateElimination (raw space) + canonical duplicates told the stored value",
+   "base_pop_size": 32,
+   "real_var_weight": 8.0,
+   "binary_var_weight": 1.0,
+   "pop_size_rule": "round(base_pop_size x space score / mean space score of the nine generators), space score = sum Integer log2(count) + Choice log2(options) + Real 8 (source rule); base_pop_size 32 instead of the source 128..1024 so that a 512-evaluation study has several generations (MA 10 -> ~50 generations = the source n_max_gen; VP 88 -> ~6)",
+   "integer_encoding": "linear Integer bounds as the source problems (no log encoding; tpe / random_refine sample periods log-uniformly): part of the natural definition, reported as a difference",
+   "objective": "minimise F = -score_v4 (sign tested); rejected / failed F = 1e6",
+   "termination_source": "DefaultSingleObjectiveTermination(xtol 1e-6, ftol 1e-6, period 10, n_max_gen 50)",
+   "termination_v4": "unique valid evaluation budget (equal for the three methods); the source tolerance stop is not used"
+  }
+ },
+ "measurement": {
+  "status": "frozen before results",
+  "oracles": [
+   "f4_h0",
+   "f4_h120"
+  ],
+  "cases": {
+   "BASE": "BASE base-1.0 (15 columns) + context C (3)",
+   "BASEPLUS_V3": "BASE + the complete technical v3 set of the same Oracle (data/results/featgen/v3/<oracle>/c47cf6f94d8bb25c accepted; technical input of the larger case, not an approved v4 set; no Oracle gets another Oracle's fitted columns); column list and hash frozen in the cost report"
+  },
+  "configs_per_generator": 100,
+  "subset": 10,
+  "sampling": "per generator: first 10 = Latin hypercube of 10, next 90 = Latin hypercube of 90 over the space (integers / floats stratified in log space when log=True, else linear; categoricals balanced random cycles of the choices; STOCH slowK_ma_type only when slowK_period > 1); canonical unique valid configurations (an invalid / duplicate row is redrawn from the same stream); rng SeedSequence([37, generator id, 100100]); independent of any score",
+  "workers": 8,
+  "single_thread": "the 10-configuration trial on BASE for both Oracles also with 1 worker",
+  "scaling": "10-configuration trials with 4 / 8 / 12 / 16 workers for MA, ADX, VP, RP on f4_h0 BASE",
+  "cold": "no stored score, no precomputed Z: every trial generates and scores; the shared stage preparation (F0 from the reference cache, X codes, control traces) is timed apart; JIT warm-up timed apart before the trials",
+  "cache_benefit": "the 10 configurations re-scored with their Z kept in memory (generator skipped) and a score-cache lookup (no evaluation)",
+  "interleave": "generator order alternates between cases (forward / reverse) so that no generator always runs on the warmer machine",
+  "order_rule": "cost of one completed evaluation in real parallel execution = wall time of the 100-configuration trial / 100; per generator the median over the checked cases (2 Oracles x 2 BASE+); order slowest -> fastest; ties by the fixed generator id (MA, MACD, BB, KC, ADX, STOCH, CHAIKIN, VP, RP). Rule fixed before any quality analysis."
+ },
+ "comparison_v4": {
+  "status": "PAUSED by the user 2026-11-09 (instruction: stop, measure performance, propose a much smaller plan). Finished: f4_h0 / BASE / seed 37: MA, MACD, BB x 3 methods (512 each); KC random_refine 368/512 (resumable). Not run: extension to 1024, BASE+ method check. The full plan below is superseded by reduced_plan (not started; needs a user decision).",
+  "oracles": [
+   "f4_h0",
+   "f4_h120"
+  ],
+  "case": "BASE",
+  "families": "all nine",
+  "methods": [
+   "random_refine",
+   "tpe",
+   "ga"
+  ],
+  "seeds": [
+   37,
+   38,
+   39
+  ],
+  "budgets": [
+   128,
+   256,
+   512
+  ],
+  "extend_to": 1024,
+  "extend_rule": "an (Oracle, generator) case is extended to 1024 for all methods and seeds only if at 512 (a) the median best score_v4 of the leading method grew by more than 10% of its value and by more than 1e-4 between 256 and 512, or (b) the ranking is ambiguous: best and second-best method medians differ by less than the larger seed range of the two; fixed before results",
+  "baseplus_check": {
+   "case": "BASEPLUS_V3",
+   "oracle": "f4_h0",
+   "families": "one simple indicator, one composite indicator and one profile, chosen from the cost / space-size measurement before any quality result (cost report)",
+   "budgets": [
+    128,
+    256,
+    512
+   ],
+   "seeds": [
+    37,
+    38,
+    39
+   ],
+   "families_selected": [
+    "MA",
+    "ADX",
+    "VP"
+   ],
+   "selection_rule": "fixed before any quality result from the space size of the source rule (Integer log2(count) + Choice log2(options) + Real 8): simple = MA (1 output, smallest space 18.6), composite = the non-profile indicator with the largest space = ADX (60.2; 5 outputs), profile = the profile with the larger space = VP (155.7; 4 horizons, 20/28/36 columns); costs of all three are in the cost report"
+  },
+  "workers": 8,
+  "queue": "one study at a time on the whole worker pool; batches are the natural unit of each method (random_refine phase, tpe 8, ga generation); idle worker-seconds and propose / tell time recorded apart",
+  "interleave": "studies ordered by (seed, Oracle, generator) with the method order rotated per (seed, generator)",
+  "confirmation": "winner of each study at 128 / 256 / 512 (/ 1024): s0..s3 and score_v4 on the confirm block with the confirm shifts; never fed back",
+  "reduced_plan": {
+   "status": "PROPOSED, NOT RUN",
+   "case": "BASE",
+   "workers_per_study": 5,
+   "concurrency": "the three methods of one (Oracle, generator, seed) run concurrently on 3 x 5 threads (measured 1.57x completed evaluations per second vs one study on 8 threads)",
+   "steps": [
+    {
+     "oracles": [
+      "f4_h0"
+     ],
+     "seeds": [
+      37,
+      38
+     ],
+     "budget": 256,
+     "note": "seed 37 reuses the finished 512 studies (256 = prefix); estimated 1.3-1.8 h"
+    },
+    {
+     "oracles": [
+      "f4_h120"
+     ],
+     "seeds": [
+      37
+     ],
+     "budget": 256,
+     "optional": true,
+     "note": "second Oracle check, estimated 0.6-0.8 h"
+    }
+   ],
+   "command": "PYTHONPATH=src .venv/Scripts/python.exe -m trilevel_v1.featgen.compare4 --reduced",
+   "time_view_note": "time curves compared only between studies run under the same concurrent load (seed 37 studies of MA / MACD / BB ran sequentially on 8 threads)"
+  }
+ },
+ "fit_v4": {
+  "status": "PLAN (order and budgets measured; methods pending the optimizer comparison; not run)",
+  "order": [
+   "RP",
+   "VP",
+   "ADX",
+   "MACD",
+   "CHAIKIN",
+   "KC",
+   "BB",
+   "STOCH",
+   "MA"
+  ],
+  "budgets": {
+   "10min": {
+    "minutes_per_generator": 10,
+    "unique_valid": {
+     "RP": 347,
+     "VP": 647,
+     "ADX": 1274,
+     "MACD": 2040,
+     "CHAIKIN": 2416,
+     "KC": 2417,
+     "BB": 2390,
+     "STOCH": 2595,
+     "MA": 2966
+    },
+    "note": "BASE, one study on 8 workers, optimizer overhead not included (median of the two Oracles); concurrent studies raise throughput ~1.3-1.6x"
+   },
+   "30min": {
+    "minutes_per_generator": 30,
+    "unique_valid": {
+     "RP": 1050,
+     "VP": 1953,
+     "ADX": 3841,
+     "MACD": 6148,
+     "CHAIKIN": 7279,
+     "KC": 7283,
+     "BB": 7200,
+     "STOCH": 7819,
+     "MA": 8937
+    },
+    "note": "BASE, one study on 8 workers, optimizer overhead not included (median of the two Oracles); concurrent studies raise throughput ~1.3-1.6x"
+   },
+   "60min": {
+    "minutes_per_generator": 60,
+    "unique_valid": {
+     "RP": 2104,
+     "VP": 3912,
+     "ADX": 7691,
+     "MACD": 12310,
+     "CHAIKIN": 14574,
+     "KC": 14582,
+     "BB": 14416,
+     "STOCH": 15654,
+     "MA": 17894
+    },
+    "note": "BASE, one study on 8 workers, optimizer overhead not included (median of the two Oracles); concurrent studies raise throughput ~1.3-1.6x"
+   }
+  },
+  "order_rule": "cost of one completed evaluation in real parallel execution = wall time of the 100-configuration trial / 100; per generator the median over the checked cases (2 Oracles x 2 BASE+); order slowest -> fastest; ties by the fixed generator id (MA, MACD, BB, KC, ADX, STOCH, CHAIKIN, VP, RP). Rule fixed before any quality analysis.",
+  "order_note": "CHAIKIN, KC, BB, STOCH lie within 0.23-0.25 s per evaluation (median): their mutual order is a near tie, RP > VP > ADX > MACD > (CHAIKIN, KC, BB, STOCH) > MA is stable in all four cases",
+  "methods": null,
+  "seed": 37,
+  "default_variant": null,
+  "default_variant_note": "no final T chosen (instruction section 7): pass the variant explicitly"
  }
 }

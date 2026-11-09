@@ -1,0 +1,662 @@
+{
+ "name": "feature_generators_set_gain_tpe",
+ "version": "3.0",
+ "frozen_at": "2026-11-09",
+ "frozen_before_results": true,
+ "instruction": "TRILEVELOPTTRADER_TPE_METRYKA_ZESTAWOW_V3_20261109.md (user approved TPE and the set metric: deterministic BASE+ reference, squared loss of legal-action advantages with equal minute weights, small common histogram correction scored against the equivalent correction of BASE+ alone; VP / RP four horizons, last; replaces random + 2 perturbations, best single-column score, one-horizon VP / RP and the equal weight per (minute, action) loss of v2)",
+ "doc": "docs/feature_generators_contract.md",
+ "semantics": {
+  "ma": "ma-2.1",
+  "indicators": "ind-2.0",
+  "vp": "vp4-3.0(vp-2.1)",
+  "rp": "rp4-3.0(rp-2.1)",
+  "loss": "adv-sq-minute-1.0",
+  "reference": "ref-hgb-3.0",
+  "correction": "corr-hist-3.0",
+  "score": "setgain-3.0",
+  "search": "tpe-3.0"
+ },
+ "source": {
+  "repo": "https://github.com/philipzabicki/5min_up_down_pred",
+  "local_path": "D:/Cloud/filips19/github/5min_up_down_pred",
+  "commit": "949acb1",
+  "ta_custom_ma_blob_sha1": "7526fa01a0d0a941a0def9714e29f30c94d18fd0"
+ },
+ "warmup": {
+  "anchor": "first minute of the frozen grid 2025-03-22T10:48:00Z: every generator accumulates from it with persistent state (featgen/state.py); live continues the saved state",
+  "burn_in_minutes": 43200,
+  "rule": "fixed evaluation mask per Oracle: decision rows of the calibration table with k_i >= 1 legal exact non-KEEP actions, from burn_in on, identical for every candidate; candidate NaN = missing bin (rows never dropped per candidate); generator warm-up is information about a restart without state, never a rejection"
+ },
+ "domains": {
+  "price_sources": [
+   "open",
+   "high",
+   "low",
+   "close",
+   "hl2",
+   "hlc3",
+   "ohlc4",
+   "hlcc4"
+  ],
+  "ma_kinds_price": [
+   "SMA",
+   "EMA",
+   "WMA",
+   "KAMA",
+   "TRIMA",
+   "DEMA",
+   "TEMA",
+   "T3",
+   "LINREG",
+   "HMA",
+   "RMA",
+   "GMA",
+   "MGD",
+   "FBA",
+   "VIDYA",
+   "NW_GAUSS",
+   "NW_EPAN",
+   "NW_BIW",
+   "NW_COS",
+   "ALMA",
+   "SWMA",
+   "SWMA_INV",
+   "HAMMING",
+   "FWMA",
+   "VWMA"
+  ],
+  "ma_kinds_signed": [
+   "SMA",
+   "EMA",
+   "WMA",
+   "KAMA",
+   "TRIMA",
+   "DEMA",
+   "TEMA",
+   "T3",
+   "LINREG",
+   "HMA",
+   "RMA",
+   "FBA",
+   "VIDYA",
+   "NW_GAUSS",
+   "NW_EPAN",
+   "NW_BIW",
+   "NW_COS",
+   "ALMA",
+   "SWMA",
+   "SWMA_INV",
+   "HAMMING",
+   "FWMA"
+  ],
+  "ma_kinds_nonneg": [
+   "SMA",
+   "EMA",
+   "WMA",
+   "TRIMA",
+   "RMA",
+   "KAMA",
+   "VIDYA",
+   "FBA",
+   "NW_GAUSS",
+   "NW_EPAN",
+   "NW_BIW",
+   "NW_COS",
+   "ALMA",
+   "SWMA",
+   "SWMA_INV",
+   "HAMMING",
+   "FWMA"
+  ],
+  "ma_kinds_shift_equivariant": [
+   "SMA",
+   "EMA",
+   "WMA",
+   "KAMA",
+   "TRIMA",
+   "DEMA",
+   "TEMA",
+   "T3",
+   "LINREG",
+   "HMA",
+   "RMA",
+   "FBA",
+   "VIDYA",
+   "NW_GAUSS",
+   "NW_EPAN",
+   "NW_BIW",
+   "NW_COS",
+   "ALMA",
+   "SWMA",
+   "SWMA_INV",
+   "HAMMING",
+   "FWMA"
+  ],
+  "domain_note": "signed = inputs that can be <= 0 (MACD line, Stochastic K): GMA/MGD excluded (positive domain), VWMA excluded (needs volume weights, source excluded it too); nonneg = smoothing of variance / TR / DM: kinds that can turn a non-negative input negative (DEMA, TEMA, T3, LINREG, HMA) are excluded; Chaikin: ADL has an arbitrary origin, only shift-equivariant kinds (checked in the MA audit) cancel it",
+  "stoch_slowK_note": "the source allowed every no-volume MA for slowK; fast K is in [0, 100] (non-negative), so the non-negativity-preserving set is used for slowK",
+  "families": {
+   "MA": {
+    "ma_type": "ma_kinds_price",
+    "ma_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 2000,
+     "log": true
+    },
+    "source": "price_sources"
+   },
+   "MACD": {
+    "fast_source": "price_sources",
+    "slow_source": "price_sources",
+    "fast_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 1000,
+     "log": true
+    },
+    "slow_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 2000,
+     "log": true
+    },
+    "signal_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 2000,
+     "log": true
+    },
+    "fast_ma_type": "ma_kinds_price",
+    "slow_ma_type": "ma_kinds_price",
+    "signal_ma_type": "ma_kinds_signed"
+   },
+   "BB": {
+    "ma_type": "ma_kinds_price",
+    "ma_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 2000,
+     "log": true
+    },
+    "ma_source": "price_sources",
+    "std_ma_type": "ma_kinds_nonneg",
+    "std_ma_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 2000,
+     "log": true
+    },
+    "std_source": "price_sources"
+   },
+   "KC": {
+    "ma_type": "ma_kinds_price",
+    "ma_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 2000,
+     "log": true
+    },
+    "atr_ma_type": "ma_kinds_nonneg",
+    "atr_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 2000,
+     "log": true
+    },
+    "source": "price_sources"
+   },
+   "ADX": {
+    "atr_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 2000,
+     "log": true
+    },
+    "posDM_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 2000,
+     "log": true
+    },
+    "negDM_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 2000,
+     "log": true
+    },
+    "adx_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 2000,
+     "log": true
+    },
+    "ma_type_atr": "ma_kinds_nonneg",
+    "ma_type_posDM": "ma_kinds_nonneg",
+    "ma_type_negDM": "ma_kinds_nonneg",
+    "ma_type_adx": "ma_kinds_nonneg"
+   },
+   "STOCH": {
+    "fastK_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 1000,
+     "log": true
+    },
+    "slowK_period": {
+     "type": "int",
+     "lo": 1,
+     "hi": 2000,
+     "log": true
+    },
+    "slowD_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 2000,
+     "log": true
+    },
+    "slowK_ma_type": "ma_kinds_nonneg",
+    "slowD_ma_type": "ma_kinds_signed"
+   },
+   "CHAIKIN": {
+    "fast_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 1000,
+     "log": true
+    },
+    "slow_period": {
+     "type": "int",
+     "lo": 2,
+     "hi": 2000,
+     "log": true
+    },
+    "fast_ma_type": "ma_kinds_shift_equivariant",
+    "slow_ma_type": "ma_kinds_shift_equivariant"
+   },
+   "VP": {
+    "neighbor_bins": {
+     "type": "int",
+     "lo": 1,
+     "hi": 3,
+     "log": false
+    },
+    "short_step": {
+     "type": "int",
+     "lo": 1,
+     "hi": 400,
+     "log": true
+    },
+    "short_local_window": {
+     "type": "int",
+     "lo": 1,
+     "hi": 8,
+     "log": false
+    },
+    "short_sigma_divisor": {
+     "type": "float",
+     "lo": 2.0,
+     "hi": 8.0,
+     "log": false
+    },
+    "short_min_sigma": {
+     "type": "float",
+     "lo": 0.5,
+     "hi": 10.0,
+     "log": false
+    },
+    "short_half_life": {
+     "type": "int",
+     "lo": 30,
+     "hi": 4320,
+     "log": true
+    },
+    "medium_step": {
+     "type": "int",
+     "lo": 1,
+     "hi": 400,
+     "log": true
+    },
+    "medium_local_window": {
+     "type": "int",
+     "lo": 1,
+     "hi": 8,
+     "log": false
+    },
+    "medium_sigma_divisor": {
+     "type": "float",
+     "lo": 2.0,
+     "hi": 8.0,
+     "log": false
+    },
+    "medium_min_sigma": {
+     "type": "float",
+     "lo": 0.5,
+     "hi": 10.0,
+     "log": false
+    },
+    "medium_half_life": {
+     "type": "int",
+     "lo": 4321,
+     "hi": 21600,
+     "log": true
+    },
+    "long_step": {
+     "type": "int",
+     "lo": 1,
+     "hi": 400,
+     "log": true
+    },
+    "long_local_window": {
+     "type": "int",
+     "lo": 1,
+     "hi": 8,
+     "log": false
+    },
+    "long_sigma_divisor": {
+     "type": "float",
+     "lo": 2.0,
+     "hi": 8.0,
+     "log": false
+    },
+    "long_min_sigma": {
+     "type": "float",
+     "lo": 0.5,
+     "hi": 10.0,
+     "log": false
+    },
+    "long_half_life": {
+     "type": "int",
+     "lo": 21601,
+     "hi": 200000,
+     "log": true
+    },
+    "all_step": {
+     "type": "int",
+     "lo": 1,
+     "hi": 400,
+     "log": true
+    },
+    "all_local_window": {
+     "type": "int",
+     "lo": 1,
+     "hi": 8,
+     "log": false
+    },
+    "all_sigma_divisor": {
+     "type": "float",
+     "lo": 2.0,
+     "hi": 8.0,
+     "log": false
+    },
+    "all_min_sigma": {
+     "type": "float",
+     "lo": 0.5,
+     "hi": 10.0,
+     "log": false
+    }
+   },
+   "RP": {
+    "bin_size": {
+     "type": "int",
+     "lo": 1,
+     "hi": 200,
+     "log": true
+    },
+    "neighbor_bins": {
+     "type": "float",
+     "lo": 0.0,
+     "hi": 6.0,
+     "log": false
+    },
+    "short_local_window": {
+     "type": "int",
+     "lo": 4,
+     "hi": 128,
+     "log": false
+    },
+    "short_half_life": {
+     "type": "int",
+     "lo": 30,
+     "hi": 720,
+     "log": true
+    },
+    "medium_local_window": {
+     "type": "int",
+     "lo": 4,
+     "hi": 128,
+     "log": false
+    },
+    "medium_half_life": {
+     "type": "int",
+     "lo": 721,
+     "hi": 10080,
+     "log": true
+    },
+    "long_local_window": {
+     "type": "int",
+     "lo": 4,
+     "hi": 128,
+     "log": false
+    },
+    "long_half_life": {
+     "type": "int",
+     "lo": 10081,
+     "hi": 200000,
+     "log": true
+    },
+    "all_local_window": {
+     "type": "int",
+     "lo": 4,
+     "hi": 128,
+     "log": false
+    }
+   }
+  },
+  "fixed": {
+   "RP": {
+    "wick_power": 1.0,
+    "distance_power": 1.0,
+    "min_reaction_strength": 0.0
+   }
+  },
+  "fixed_note": "RP wick_power / distance_power / min_reaction_strength stay at the source defaults (shared by the four horizons, as in the source schema); VP / RP price grids and eps as the source",
+  "profile_note": "VP / RP: one configuration = 4 horizons short / medium / long / all (source schema: VP shared neighbor_bins, per horizon step / local_window / sigma_divisor / min_sigma / half_life; RP shared bin_size / neighbor_bins (+ fixed powers), per horizon local_window / half_life). half_life in candles (VP traded candles, RP grid minutes, as the source); disjoint ordered ranges keep the horizon names meaningful; all = no decay (fixed, never sampled). Source defaults VP 1440/10080/43200/all, RP 60/3600/20000/all lie inside (compatibility test, not a fitted value). 200 000 ~ 139 days = upper bound of the sampled domain, not a definition limit",
+  "constraints": "MACD: fast and slow branches must differ (else REJECTED, TPE trial FAIL); HMA period >= 4, LINREG / FBA / VIDYA >= 2 applied after the proposal (canonical form); STOCH slowK_ma_type conditional on slowK_period > 1; equal canonical configurations are duplicates (counted apart, never re-evaluated)"
+ },
+ "data": {
+  "oracles_trial": [
+   "f4_h0",
+   "f4_h120"
+  ],
+  "oracles_note": "technical pilot; every Oracle id of the registry runs with the same code (own S = BASE, own reference, studies, checkpoints)",
+  "dev_period": "calibration",
+  "dev_end": "2026-08-01T00:00:00Z",
+  "dev_note": "calibration table (own optimisation to 2026-08-01, labels end 2026-08-01); OHLCV / BASE read only up to 2026-08-01 (data.dev_end_index); data.load_targets refuses other periods",
+  "holdout": {
+   "start": "2026-08-01T00:00:00Z",
+   "end": "open (until now; the frozen data part is fold T of configs/oracle_population.json, 2026-08-01 .. 2026-11-03)",
+   "status": "never read by this stage; earlier reads (pilot 2026-11-08: 2026-08-01 .. 2026-09-15) are recorded in reports/feature_generators_correction_20261109.md; their selections are not binding"
+  },
+  "blocks": 6,
+  "embargo_minutes": 1440,
+  "embargo_note": "the target of every minute depends on the future up to the end of calibration (Oracle by definition): inner blocks are development blocks for search stability, not an independent test; the embargo separates adjacent minutes technically and does not remove the dependence"
+ },
+ "context": {
+  "columns": [
+   "state_side",
+   "state_hold_left",
+   "budget_rate"
+  ],
+  "note": "C = Oracle reference-state context required to interpret the target (docs/oracle_action_targets_contract.md §8); carries hindsight; not a market feature. X = [S, C] for the reference and both corrections; legality masks = target masks (close / to_long / to_short reason == 0)"
+ },
+ "loss": {
+  "name": "adv-sq-minute-1.0",
+  "target": "y[i,a] = Q_log(i,a) - Q_log(i,KEEP) for a in (close, to_long, to_short) legal and exact; KEEP = 0 fixed reference, not a learned output",
+  "rows": "A_i = legal non-KEEP actions with an exact target, k_i = |A_i|; rows with k_i = 0 are excluded from the fixed mask (identical for every candidate); no artificial target",
+  "loss": "L_i = (1/k_i) sum_{a in A_i} (F[i,a] - y[i,a])^2; L = sum of L_i over the fixed minute mask (equal weight per minute); reports may divide by the number of minutes",
+  "gradient": "g[i,a] = 2 m[i,a] (F[i,a] - y[i,a]) / k_i, h[i,a] = 2 m[i,a] / k_i (exact, diagonal); illegal actions m = 0 (not a legal target 0)",
+  "regularisation_scale": "lambda is in units of the summed hessian of this loss (sum over the legal actions of a minute = 2); the sum form is used everywhere (no silent rescaling)",
+  "not_added": "no Huber, no target clipping, no switch-minute weights, no binary logloss (instruction §5)"
+ },
+ "reference": {
+  "kind": "hist_gbdt",
+  "version": "ref-hgb-3.0",
+  "params": {
+   "bins": 64,
+   "depth": 4,
+   "rounds": 150,
+   "learning_rate": 0.1,
+   "lambda": 1.0,
+   "min_rows_leaf": 1000,
+   "train_row_stride": 2
+  },
+  "params_note": "start configuration of the v2 reference kept (64 bins, depth 4, 150 rounds, lr 0.1, no random sampling; deterministic stride 2 of adjacent minutes, lambda 1 and min 1000 rows per leaf as v2); loss / weights of adv-sq-minute-1.0; frozen before any candidate is scored; not a Student, not a parameter of TPE",
+  "inputs": "X = [BASE+ (BASE base-1.0 core + enabled extensions + every accepted column of this Oracle), C]",
+  "fit": "F0 of a scheme is fitted on its R blocks only (rows ending embargo minutes before C), bin edges from R; predicted on C and V; cached by the real inputs (column hashes of X, mask, loss, scheme, params): a skipped stage reuses it"
+ },
+ "correction": {
+  "version": "corr-hist-3.0",
+  "trees": 8,
+  "depth": 3,
+  "bins": 32,
+  "learning_rate": 0.1,
+  "lambda": 1.0,
+  "min_rows_leaf": 2000,
+  "max_delta": 0.01,
+  "units": "learning_rate dimensionless; lambda in hessian units of adv-sq-minute-1.0 (h = 2/k_i per legal action); min_rows_leaf in minutes of C; max_delta = cap of one tree's leaf value per action in log units (v2 probe value)",
+  "rules": "boosting with offset F0 (frozen), correction starting at 0; each tree fitted to the gradients at F0 + current correction on C (updated residuals), vector leaf over the 3 non-KEEP actions with the masks / weights of the loss, split gain sum_a G^2/(H+lambda) (diagonal Newton), leaf -lr G/(H+lambda) clipped to +-max_delta; deterministic splits (fixed column order X then Z, thresholds ascending, missing right before left, strict improvement), no row / column sampling; bin edges from C (X and Z); identical budget for D_X and D_XZ",
+  "dedup": "a Z column whose bin codes (with the missing mask) on C and V equal those of an X column or of an earlier Z column is dropped from the computation (mapping kept); the full declared schema of an accepted configuration enters BASE+",
+  "note": "values fixed before any score (v2 probe lambda / min rows / max_delta, v2 reference learning rate)"
+ },
+ "evaluation": {
+  "schemes": [
+   {
+    "role": "ranking1",
+    "R": [
+     0,
+     1
+    ],
+    "C": 2,
+    "V": 3
+   },
+   {
+    "role": "ranking2",
+    "R": [
+     0,
+     1,
+     2
+    ],
+    "C": 3,
+    "V": 4
+   },
+   {
+    "role": "confirm",
+    "R": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "C": 4,
+    "V": 5
+   }
+  ],
+  "note": "R fits F0, C fits D_X and D_XZ, V scores the frozen corrections; R rows end embargo minutes before C, C rows end embargo minutes before V; confirmation never feeds TPE or the ranking (computed for the best candidate after the study); blocks 0..5 after the common burn-in (versioned change of the v2 probe contract)"
+ },
+ "score": {
+  "formula": "score(Z) = (sum_V L_control - sum_V L_candidate) / sum_V L_control, sums over V of both ranking schemes (same minutes and weights); confirmation = same formula on its V",
+  "zero_control_rel_tol": 1e-12,
+  "zero_control": "if sum_V L_control <= zero_control_rel_tol * sum_V L(F = 0): status CONTROL_LOSS_ZERO, absolute difference reported, relative score undefined",
+  "meaning": "0.03 = 3% less error than the control correction in this evaluation; not PnL, not a share of mathematical information; incremental usefulness for the adopted correction class"
+ },
+ "search": {
+  "mode": "sequential",
+  "order": [
+   "MA",
+   "MACD",
+   "BB",
+   "KC",
+   "ADX",
+   "STOCH",
+   "CHAIKIN",
+   "VP",
+   "RP"
+  ],
+  "order_note": "v3: VP then RP last (user); the others keep the configured order",
+  "optimizer": "optuna.samplers.TPESampler",
+  "optuna_version": "5.0.0",
+  "tpe": {
+   "multivariate": true,
+   "group": true,
+   "constant_liar": true,
+   "n_ei_candidates": 24
+  },
+  "per_generator": {
+   "unique_valid": 128,
+   "n_startup": 32,
+   "batch": 8,
+   "max_asks": 512
+  },
+  "budget_note": "technical pilot limits per generator and Oracle (startup random proposals of the TPE sampler for the first 32 trials, then TPE proposals, until 128 unique valid evaluations), not the approved campaign budget",
+  "seed": 37,
+  "seed_rule": "the sampler of batch b of stage s is re-created with seed SeedSequence([seed, s, b]) and the finished trials of THIS study are re-added in trial order before the batch is proposed (identical for an uninterrupted and a resumed run); independent of the Oracle (equal startup proposals for every Oracle: shared feature values, separate scores)",
+  "workers": 8,
+  "study_key": "Oracle, stage / generator, BASE+ hash, metric version, space version"
+ },
+ "acceptance": {
+  "full_rule": "s > 0, confirmation score > 0 and p_emp = (1 + #{M_b >= s}) / (B + 1) <= alpha with B = replicas_full whole-search shift replicas of the stage (executive settings of the instruction, not an earlier user agreement)",
+  "technical_rule": "pilot without full background calibration: s > 0 and confirmation score > 0 -> ACCEPTED_TECHNICAL (provisional, not a target feature set); else SKIPPED",
+  "note": "no threshold tuned after seeing a confirmation; no global error control over generators / Oracles"
+ },
+ "shift_control": {
+  "replicas_full": 39,
+  "alpha": 0.05,
+  "min_shift_share": 0.1,
+  "rule": "replica b: one circular shift o_b (uniform integer in [min_shift_share n, (1 - min_shift_share) n) over the n dev rows, seed SeedSequence([seed, stage, 7919, b])) applied jointly to every column of every proposed Z (horizons / outputs keep their relations, the NaN mask moves with the values); X, targets, masks fixed; a new TPE study with the same budget and seeds sees only control scores; M_b = max score of the replica",
+  "technical": {
+   "oracle": "f4_h0",
+   "family": "RP",
+   "replicas": 3,
+   "note": "test of function and cost, not a threshold calibration (resolution 1/4)"
+  }
+ },
+ "comparison": {
+  "oracle": "f4_h0",
+  "families": [
+   "MA",
+   "VP"
+  ],
+  "random_refine": {
+   "n_random": 80,
+   "rounds": 2,
+   "top": 8,
+   "per_top": 3,
+   "sigma": 0.35,
+   "p_cat": 0.15
+  },
+  "note": "v2-style random + local perturbation scaled to the same 128 unique valid evaluations, same stage reference / metric; wall time reported apart"
+ },
+ "campaign": {
+  "status": "NOT RUN (instruction §11.7): configuration and cost estimate only",
+  "oracles": "every Oracle of the registry",
+  "unique_valid_per_generator": 10000,
+  "shift_replicas": 39
+ },
+ "output": {
+  "root": "data/results/featgen",
+  "search_root": "data/results/featgen/v3",
+  "reference_cache": "data/results/featgen/v3_cache",
+  "feature_dtype": "float64",
+  "accepted_note": "accepted configurations are regenerated from their canonical parameters (deterministic, from the anchor) when BASE+ is built; no candidate feature table is stored"
+ },
+ "history": {
+  "2.0": {
+   "config": "configs/feature_generators_v2.json (frozen copy, config hash 204ce9ed5147ea50)",
+   "status": "HISTORICAL: random 200 + 2 x 8 x 6 perturbations, best single column, one-horizon VP / RP, loss adv-sq-1.0 (equal weight per minute-action pair), stump probe; results data/results/featgen/seq, reports/feature_generators_pilot_configuration.md"
+  },
+  "1.0": {
+   "status": "HISTORICAL: LightGBM pilot 2026-11-08 (read part of the holdout; not binding)",
+   "config": "superseded_1.0 block of configs/feature_generators_v2.json"
+  }
+ }
+}

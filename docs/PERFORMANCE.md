@@ -400,3 +400,27 @@ Kod `featgen/gen3.py`, `metric3.py`, `tpe3.py`, `search3.py`; benchmark `benchma
 - GPU: nieużywane i niezmierzone (brak implementacji). Praca na kandydata to ~110 tys. × (X + Z) kodów uint8 i 8 płytkich drzew; uzasadnienie GPU wymagałoby pomiaru całego etapu z transferami — nieweryfikowane.
 - Pandas nie występuje w kodzie v3 (`tests/test_perf_policy.py`); tabele eksportu w Polars.
 - Koszt dużej kampanii (szacunek, nieuruchamiana): ~15 h na Oracle przy 10 000 konfiguracji na generator bez kalibracji, ~40× więcej z B = 39 replikami (raport pilota §7).
+
+## 17. Generatory v4: score_v4, koszty wszystkich generatorów, wydajność (2026-11-09, `featgen` v4.0)
+
+Kod `featgen/metric4.py`, `eval4.py`, `opt4.py`, `study4.py`, `cost4.py`, `compare4.py`; i7-13650HX (6P + 8E, 20 wątków),
+68 GB RAM, RTX 4060 Laptop; Python 3.14.5, NumPy 2.5.4, Numba 0.68.1, Optuna 5.0.0, pymoo 0.6.2, CuPy 14.2.0 (tylko
+mikropomiar). Raporty: [koszty](../reports/feature_generators_v4_costs.md), [stan i wydajność](../reports/feature_generators_v4_status_20261109.md).
+Komenda: `PYTHONPATH=src .venv/Scripts/python.exe -m trilevel_v1.featgen.cost4` → `data/results/featgen/v4/cost/cost.json`.
+
+| Etap | Backend / równoległość | Pomiar |
+| --- | --- | --- |
+| pełna ocena v4 (generator + 4 warianty × 2 schematy) | wątki (8), Numba `nogil`, generator → 4 zadania wariantów, ≤ 16 konfiguracji w locie | s / ukończoną ocenę (mediana 4 przypadków): RP 1.73, VP 0.94, ADX 0.48, MACD 0.30, CHAIKIN 0.25, KC 0.25, BB 0.25, STOCH 0.23, MA 0.21 |
+| korekta kandydata | dokładna szybka ścieżka: odtwarzanie drzew kontroli (stany i gradienty kontroli w RAM, ~0.2 GB/przypadek), przeplatany histogram, binning bezgałęziowy | bitowo = v3; ocena 2× szybsza niż kernel v3 (37.6 vs 78 s na 48 wariantów MA/ADX/RP); stany w RAM: MA 1.18×, inne 1.03–1.05× |
+| przygotowanie etapu | F0 ×3 (`reference.py`, `prange`), kody X, kontrola, ślad | 28–88 s zimno (F0 25–62 s), 2–7 s z cache F0 |
+| JIT | Numba `cache=True` | budowa przypadku 21.5 s przy pustym cache, 2.2 s przy ciepłym |
+| liczba workerów w jednym study | 1/4/8/12/16 | optimum 8 (12/16 bez zysku: rdzenie E, synchronizacja partii) |
+| równoległe niezależne study | 3 × 5 wątków vs 1 × 8 | **1.57×** ukończonych ocen/s (TPE, MA) |
+| GPU (histogram poziomu drzewa, atomiki float64) | CuPy RawKernel, z transferami | 2.2 ms/poziom/wariant (46 kol.) vs ~1.6 ms efektywnie na 8 wątkach CPU; sumy niepowtarzalne bitowo → nieużywane |
+| RAM prób VP/RP (100 konfiguracji) | ograniczenie konfiguracji w locie | 17.5 → ~4 GB bez zmiany przepustowości |
+
+- Wybory: jedna warstwa równoległości (wątki po zadaniach, bez zagnieżdżonych pul Numba/BLAS); przy porównaniu metod
+  3 niezależne study naraz (`compare4 --reduced`). Generator RP (4,6 s jednowątkowo) i kwantyle binów VP (~3 s na
+  konfigurację) to największe pozostałe koszty; kernele generatorów wierne źródłu nie były zmieniane.
+- GPU: wymaga przebudowy całej korekty (drzewa na GPU, paczki wariantów, deterministyczne sumowanie) — nieweryfikowane
+  zyski, opis w raporcie statusu §3.4. Pandas nie występuje w kodzie v4 (`tests/test_perf_policy.py`).

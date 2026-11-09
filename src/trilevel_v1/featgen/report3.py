@@ -539,7 +539,7 @@ def controls_report(cfg):
 
 
 def main():
-    cfg = gen3.config()
+    cfg = gen3.config_v3()
     runs = load(cfg)
     comp = comparison(cfg, runs)
     man = export(cfg, runs, comp)

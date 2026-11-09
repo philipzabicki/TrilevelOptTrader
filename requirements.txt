@@ -11,3 +11,4 @@ numba>=0.60
 lightgbm>=4.5
 websockets>=13
 optuna==5.0.0
+pymoo==0.6.2

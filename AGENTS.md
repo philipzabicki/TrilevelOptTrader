@@ -143,28 +143,46 @@ Kontrakt: [docs/base_features_contract.md](docs/base_features_contract.md) (`con
 - Jedna implementacja wzorów: kernel `_candle_kernel` (Numba) dla batch i `BaseState.update_closed_candle`; kalendarz z czasu decyzji (`calendar`). Nie twórz drugiej definicji cech dla live lub historii.
 - Świeca live = agregacja publicznego `trades` (ten sam zbiór transakcji co świece historyczne); kanał `candle` tylko do porównań (OHLC API pomija likwidacje). Zatwierdzonej minuty nie nadpisuje się; późne dane = zalogowana korekta.
 
-## Generatory cech — TPE i metryka całych zestawów v3 (2026-11-09; zastępuje v2 i pilota 2026-11-08)
+## Generatory cech v4 — score_v4, koszty, kolejność, optymalizatory (2026-11-09; zastępuje sprzeczne części v3)
 
-Kontrakt i **trwałe zasady**: [docs/feature_generators_contract.md](docs/feature_generators_contract.md) (§1, §10–§17;
-`configs/feature_generators.json` v3.0, kod `src/trilevel_v1/featgen/` `gen3`/`metric3`/`tpe3`/`search3`, start
-`scripts/run_feature_selection.ps1` bez argumentów, raporty `reports/feature_generators_tpe_v3_pilot.md`,
-`reports/feature_generators_metric_v3_controls.md`, karty średnich `reports/feature_generators_ma_changes.md`).
+Kontrakt i **trwałe zasady**: [docs/feature_generators_contract.md](docs/feature_generators_contract.md) (§1, §11–§14
+podstawa metryki, §18–§24 v4; `configs/feature_generators.json` v4.0, zamrożona kopia v3 `configs/feature_generators_v3.json`;
+kod `src/trilevel_v1/featgen/` `metric4`/`eval4`/`opt4`/`study4`/`cost4`/`compare4`/`controls4`/`search4`/`report4`;
+start `scripts/run_feature_selection.ps1` bez argumentów; raporty [reports/feature_generators_v4.md](reports/feature_generators_v4.md),
+[koszty](reports/feature_generators_v4_costs.md), [optymalizatory](reports/feature_generators_v4_optimizers.md), eksport
+`reports/featgen_v4_export/`; karty średnich `reports/feature_generators_ma_changes.md`).
 
 - Każdy generator: przyczynowy, jawny stan od **stałego początku akumulacji**, batch = porcje = pojedyncze świece
   bitowo, zapis/odczyt stanu, live kontynuuje stan. Długa pamięć (EMA/KAMA/VIDYA/VP/RP `all`…) nie jest powodem
   odrzucenia. VP/RP: **jedna konfiguracja = 4 horyzonty źródła** (short/medium/long/all, własne stany, `all` bez
   zaniku), przyjmowana w całości (VP 4 × (2·nb + 3), RP 28 kolumn).
-- Selekcja per Oracle **sekwencyjna**: własne S = BASE, kontekst C osobno, X = [S, C]; jeden generator naraz, nowe
-  study TPE (Optuna 5.0.0, partie deterministyczne, wznawialne), kandydat = cały zestaw wyjść, akceptacja całości
-  albo pominięcie, F0 odświeżane. Kolejność MA, MACD, BB, KC, ADX, STOCH, CHAIKIN, VP, RP.
-- Metryka (zatwierdzona przez użytkownika): strata `adv-sq-minute-1.0` (równa waga minut, legalne akcje), F0 =
-  deterministyczny `hist_gbdt` na R, korekty D_X / D_XZ (8 drzew, głębokość 3, 32 biny) na C, score na V. Bez
-  LightGBM jako arbitra, bez Studenta/PnL jako arbitra, bez Hubera / przycinania / logloss bez decyzji użytkownika.
-  Zmiana parametrów metryki = nowa wersja (nie mieszać w jednym study).
-- Akceptacja pełna: s > 0, potwierdzenie > 0, p_emp ≤ 0,05 z B = 39 replik całego wyszukiwania; bez pełnej
-  kalibracji tylko `ACCEPTED_TECHNICAL` (prowizoryczne). Duża kampania (wszystkie Oracle'e, 10 000 konfiguracji)
-  tylko po osobnej decyzji.
+- Wynik dla optymalizatora (zatwierdzony): **score_v4 = s0 − max(0, s1, s2, s3)** — s0 = score v3 całego zestawu,
+  s1..s3 = ten sam zestaw przesunięty wspólnie o trzy stałe odległości (≥ 10% n, ziarno z Oracle, danych, BASE+,
+  etapu), własna korekta kandydata na każdym wariancie, F0 i kontrola wspólne; ujemne zachowane, bez premii.
+  Generator raz na konfigurację; wszystkie cztery oceny zawsze. Potwierdzenie: blok `confirm` z trzema innymi
+  przesunięciami, nie wraca do optymalizatora. Przyjęcie robocze: score_v4 > 0 i potwierdzenie > 0 (`ACCEPTED_V4`).
+  Replik B = 39 / p_emp / α 0,05 nie używać jako domyślnego warunku. score_v4 to nie p-value ani wynik Studenta.
+- Metryka (zatwierdzona, bez zmian od v3): strata `adv-sq-minute-1.0`, F0 `hist_gbdt` na R, korekty D_X / D_XZ (8 drzew,
+  głębokość 3, 32 biny) na C, score na V. Szybka ścieżka v4 jest bitowo równa v3 (test). Zmiana parametrów metryki =
+  nowa wersja; nie zmieniać jej razem z badaniem optymalizatorów.
+- Selekcja per Oracle **sekwencyjna**: S = BASE, kontekst C osobno, jeden generator naraz, nowe study na generator,
+  cały zestaw albo pominięcie. **Kolejność = zmierzony koszt pełnej oceny v4, od najwolniejszego** (także VP/RP;
+  `fit_v4.order`), budżet per generator z czasu T / koszt (warianty 10/30/60 min; końcowe T niewybrane).
+- Optymalizatory: losowe + perturbacje, TPE (Optuna 5.0.0), GA (pymoo MixedVariableGA ze źródła) na tym samym
+  score_v4, przestrzeni, kanonizacji i przesunięciach; rekomendacja per generator w raporcie i `fit_v4.methods`.
+  Deterministyczne, wznawialne w połowie partii i w trakcie czterech wariantów. Bez nowych klas optymalizatorów przed
+  decyzją użytkownika. Pełne porównanie **wstrzymane** przez użytkownika (2026-11-09); mniejszy plan
+  `comparison_v4.reduced_plan` (`compare4 --reduced`, 3 study równolegle) uruchamiać dopiero po decyzji. Stan i
+  pomiary wydajności: `reports/feature_generators_v4_status_20261109.md` (GPU zmierzone: bez zysku, sumy
+  niepowtarzalne).
+- Sekwencyjny fit (`featgen/search4.py`) i kampania 25 Oracle'i — **nie uruchamiać** bez decyzji użytkownika.
 - Holdout = **2026-08-01 … teraz**: nie czytać, nie przesuwać, nie zmieniać nazwy. Etap czyta tylko `calibration` i
-  dane < 2026-08-01 (blokada w `featgen/data.py`). Wyniki z odczytem holdoutu (pilot 2026-11-08) nie obowiązują;
-  refit tylko na development.
+  dane < 2026-08-01 (blokada w `featgen/data.py`). Wyniki z odczytem holdoutu (pilot 2026-11-08) nie obowiązują.
 - Studenci, wybór docelowych (f, h_min, ε), progi wykonania i handel nadal wymagają osobnej decyzji użytkownika.
+
+## Generatory cech v3 (2026-11-09) — HISTORYCZNE w części akceptacji / kolejności / optymalizatora
+
+Kontrakt §10–§17; config `configs/feature_generators_v3.json`; raporty `reports/feature_generators_tpe_v3_pilot.md`,
+`reports/feature_generators_metric_v3_controls.md`. Zastąpione przez v4: akceptacja p_emp z B = 39, kolejność z VP/RP
+na końcu, TPE jako jedyny optymalizator, równy budżet 128. Obowiązują nadal: metryka (§11–§14), całe zestawy, VP/RP
+cztery horyzonty, holdout.

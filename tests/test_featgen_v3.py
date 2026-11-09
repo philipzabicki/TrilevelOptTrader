@@ -16,7 +16,7 @@ from trilevel_v1.featgen import data, gen3, metric3, search3, tpe3
 
 
 def _cfg(**corr):
-    c = copy.deepcopy(gen3.config())
+    c = copy.deepcopy(gen3.config_v3())
     c["reference"]["params"].update(rounds=10, min_rows_leaf=100)
     c["correction"].update(min_rows_leaf=200, **corr)
     return c
@@ -297,7 +297,7 @@ def test_vp_rp_full_sets_and_state():
 
 
 def _src(name, fname):
-    root = Path(gen3.config()["source"]["local_path"])
+    root = Path(gen3.config_v3()["source"]["local_path"])
     f = root / "features" / fname
     if not f.exists():
         pytest.skip("source repository 5min_up_down_pred not available")
@@ -382,7 +382,7 @@ def test_study_resume_mid_batch_and_workers(tmp_path, monkeypatch):
 
 
 def test_invalid_proposals_are_rejections_and_duplicates_counted():
-    cfg = gen3.config()
+    cfg = gen3.config_v3()
     can, why = gen3.canonicalize("MACD", {"fast_source": "close", "slow_source": "close", "fast_period": 10,
                                           "slow_period": 10, "signal_period": 9, "fast_ma_type": "EMA",
                                           "slow_ma_type": "EMA", "signal_ma_type": "EMA"}, cfg)
