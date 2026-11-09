@@ -1,11 +1,16 @@
-# Generatory cech i przyrostowa selekcja (pseudo boost gain) — kontrakt i trwałe zasady
+# Generatory cech i sekwencyjna selekcja (pseudo boost gain) — kontrakt i trwałe zasady
 
-Stan: 2026-11-08. Instrukcja: `TRILEVELOPTTRADER_GENERATORY_I_PSEUDO_BOOST_GAIN_20261108.md`. Config:
-[`configs/feature_generators.json`](../configs/feature_generators.json). Kod: `src/trilevel_v1/featgen/`
-(`ma`, `indicators`, `profiles`, `registry`, `data`, `loss`, `probe`, `search`, `audit_ma`, `report`). Testy:
-`tests/test_featgen_*.py`. Skrypt: `scripts/run_feature_selection.ps1` (bez argumentów). Raporty:
-[`reports/feature_generators_ma_audit.md`](../reports/feature_generators_ma_audit.md),
-[`reports/feature_generators_pilot.md`](../reports/feature_generators_pilot.md).
+Stan: 2026-11-09 (wersja 2.0). Instrukcje: `TRILEVELOPTTRADER_INSTRUKCJA_ZBIORCZA_KOREKTA_GENERATOROW_20261109.md`
+(nadrzędna; zastępuje sprzeczne części) i `TRILEVELOPTTRADER_GENERATORY_I_PSEUDO_BOOST_GAIN_20261108.md`. Config:
+[`configs/feature_generators.json`](../configs/feature_generators.json) (`version` 2.0; dawne ustalenia w sekcji
+`superseded_1.0`). Kod: `src/trilevel_v1/featgen/` (`ma`, `indicators`, `profiles`, `state`, `registry`, `data`,
+`common`, `loss`, `reference`, `probe`, `seqsearch`, `controls`, audyty `audit_ma`, `audit_profiles`,
+`ma_evidence`, raporty `ma_report`, `correction_report`; historyczny eksperyment `experiments/lgbm_pilot_*`).
+Testy: `tests/test_featgen_*.py`. Skrypt: `scripts/run_feature_selection.ps1` (bez argumentów). Raporty:
+[`reports/feature_generators_correction_20261109.md`](../reports/feature_generators_correction_20261109.md) (bieżący),
+[`reports/feature_generators_ma_changes.md`](../reports/feature_generators_ma_changes.md) (każda średnia osobno),
+[`reports/feature_generators_ma_audit.md`](../reports/feature_generators_ma_audit.md) i
+[`reports/feature_generators_pilot.md`](../reports/feature_generators_pilot.md) (historyczne, pilot 2026-11-08).
 
 **Ten dokument jest pamięcią projektu dla kolejnych agentów.** Zasady z §1 obowiązują każdą zmianę generatorów,
 selekcji lub cech poza BASE.
@@ -13,162 +18,161 @@ selekcji lub cech poza BASE.
 ## 1. Zasady trwałe (nie zapominać)
 
 1. **Przyczynowość.** Wartość cechy w minucie t zależy tylko od świec ≤ t (decyzja = `bar_end`). Test prefiksu
-   z przyszłym skokiem, zerem i wartością ujemną jest obowiązkowy dla każdego nowego kernela i generatora. Żadnego
-   globalnego wyboru zależnego od całej serii (np. dawny `GMA_or_SMA` brał minimum całego wejścia).
-2. **Stan.** Każdy generator ma jawny stan; batch, porcje i pojedyncze świece idą **tym samym kodem**
-   i dają bitowo te same wyniki (testy). Live utrzymuje tylko zaakceptowane generatory i ich stan, nie historię
-   świec ani odrzucone mutacje.
-3. **Rozgrzewka ≠ odrzucenie.** Rozróżniamy: (1) okno skończone (bufor, dokładne po lookback), (2) rekurencję
-   z małym stanem (EMA/RMA: dokładna kontynuacja ze stanu), (3) powolne / niejednolite zapominanie inicjalizacji
-   (KAMA, VIDYA, MGD, łańcuchy EMA — mierzone empirycznie), (4) błędy (przyczynowość, przesunięcie,
-   niezainicjalizowana pamięć, zależność od granic partii) — naprawiane i wersjonowane, (5) implementacje wymagające
-   rosnącej historii — niedopuszczalne. Rozgrzewka generatora = suma wzdłuż łańcuchów grafu (§4).
-4. **Wydajność.** Polars do tabel, NumPy do tablic, Numba (nopython, `cache=True`) do pętli; bez pandas w gorącej
-   ścieżce; cechy generowane porcjami i zwalniane; zapisywane tylko zaakceptowane (magazyn cech niezależny od
-   targetu, współdzielony przez Oracle'e). GPU tylko po pomiarze całego etapu z transferami (§9).
-5. **Selekcja przyrostowa per Oracle.** Każdy Oracle ma własny baseline (BASE + stan + jego zaakceptowane cechy),
-   własny ranking i własne parametry. Nie ranking korelacji z targetem; liczy się przyrost ponad baseline. Po
-   akceptacji baseline jest odświeżany przed kolejną rundą; gainy z jednej rundy nie są addytywne.
-6. **Brak przecieku.** Probe dla wcześniejszego bloku nie widzi residuali / targetów późniejszych; biny,
-   transformacje i progi tylko z dozwolonej przeszłości; akcje jednej minuty zawsze po tej samej stronie podziału.
-   Target zależy od całej przyszłości do końca okresu — wewnętrzne foldy okresu są **foldami deweloperskimi**
-   (§7.3); jedyny podział bez przecieku etykiet: kalibracja → wiersze pełnego okresu po 2026-08-01.
-7. **Uczciwe statusy.** COMPLETE / PARTIAL / FAILED; status generatora (`REJECTED_WARMUP`, `FAILED_GENERATOR`,
-   `DUPLICATE_OUTPUT`, `DEGENERATE`) to status, nie wynik 0. Gain proxy to nie zysk strategii; pilot to nie
-   pełne wyszukiwanie.
-8. Bez zmian Oracle'a, księgowości, legalności akcji, zakresu danych, dźwigni ≤ 1×; bez handlu i zleceń; problem
-   dostępności cech w 2 s odłożony przez użytkownika (przyczynowość nadal wymagana).
+   z przyszłym skokiem, zerem i wartością ujemną jest obowiązkowy dla każdego kernela i generatora. Żadnego
+   globalnego wyboru zależnego od całej serii (dawny `GMA_or_SMA`).
+2. **Stan od stałego początku.** Każdy generator ma jawny stan (tablice numpy) liczony od **stałego początku
+   akumulacji** = pierwsza minuta zamrożonej siatki (2025-03-22 10:48). Batch, porcje i pojedyncze świece idą tym
+   samym kodem i dają bitowo te same wyniki; stan zapisuje się i wczytuje (`featgen/state.py`), a live kontynuuje
+   zapisany stan — nigdy nie startuje „na zimno”. Live trzyma tylko zaakceptowane generatory i ich stan.
+3. **Pamięć ≠ odrzucenie.** Długa lub nieskończona pamięć matematyczna (EMA, RMA, KAMA, VIDYA, MGD, łańcuchy EMA,
+   VP/RP z długim okresem półtrwania i `all`) jest dopuszczalna, jeśli mały stan wystarcza do dokładnej
+   kontynuacji. Rozgrzewka W(1e-6) jest **informacją** o restarcie bez stanu z krótszej historii, nie regułą
+   dopuszczalności. Błędy (przyczynowość, przesunięcie, niezainicjalizowana pamięć, zależność od granic partii)
+   naprawiamy z nową wersją semantyki; implementacje wymagające rosnącej historii surowych świec — niedopuszczalne.
+4. **VP/RP z pełną semantyką.** Profile akumulują całą przeszłość od początku akumulacji; skończony okres
+   półtrwania osłabia dawne wkłady (nie tnie okna), `all` bez zaniku. Nie skracać definicji arbitralną rozgrzewką;
+   nie używać profilu o innej siatce / zaniku jako stanu innego kandydata bez dowodu.
+5. **Wydajność.** Polars do tabel, NumPy do tablic, Numba (nopython, `cache=True`, `nogil` w kernelach) do pętli;
+   bez pandas w gorącej ścieżce; kandydaci porcjami i zwalniani, równolegle po kandydatach (wątki); zapisywane
+   tylko zaakceptowane cechy (magazyn niezależny od targetu, współdzielony przez Oracle'e). GPU tylko po pomiarze
+   całego etapu z transferami.
+6. **Sekwencyjna selekcja per Oracle (§7).** S = BASE+ = BASE + kolumny stanu referencji + wszystkie cechy
+   zaakceptowane dla tego Oracle'a. Jeden generator naraz, S i referencja zamrożone w jego etapie, wielu kandydatów,
+   akceptacja albo jawne pominięcie, odświeżenie referencji przed następnym generatorem. Nie wyścig rodzin w
+   rundach, nie ranking korelacji, nie ranking względem samego BASE.
+7. **Bez arbitra-modelu.** Żaden eksperymentalny model (LightGBM, Student) nie jest arbitrem selekcji; nie
+   sterujemy akceptacją decyzjami / PnL modelu ani rozrzutem seedów. Referencja jest deterministyczna i jawnie
+   wersjonowana (§7.2).
+8. **Holdout nieczytany.** Zarejestrowany holdout = fold `T` (`final_test`) w `configs/oracle_population.json`:
+   **2026-08-01 … 2026-11-03**. Ten etap czyta wyłącznie tabelę targetów `calibration` (etykiety do 2026-08-01)
+   oraz OHLCV / BASE sprzed 2026-08-01 (`data.dev_end_index`, `load_targets` odmawia innego okresu). Holdout służy
+   ocenie zamrożonego rozwiązania; przed oceną wymagającą go — decyzja użytkownika. Naruszenie pilota 2026-11-08
+   opisane w raporcie korekty §2 (nie usuwać historii, nie przywracać deklaracji „niewidziany”).
+9. **Uczciwe statusy.** COMPLETE techniczny ≠ poprawność metryki ≠ gotowość pełnej kampanii. Statusy kandydatów
+   (`FAILED_GENERATOR`, `DUPLICATE_OUTPUT`, `DEGENERATE`, `NO_SCORABLE_COLUMN`) i etapów (`ACCEPTED`, `SKIPPED`)
+   to statusy, nie wynik 0. Proxy to nie zysk strategii; próba techniczna to nie pełne wyszukiwanie.
+10. Bez zmian Oracle'a, legalności akcji, księgowości, zamrożonych danych, ε, dźwigni ≤ 1×; bez handlu; bez
+    ponownej naprawy płaskich świec; gotowość cech w 2 s odłożona na koniec projektu (przyczynowość nadal wymagana).
 
 ## 2. Dane i wersje
 
-- Siatka minut zakresu zamrożonego `[2025-03-22 10:48, 2026-11-03)` (850 392), świece `market-2_parser2.0_cls2.1`
-  (362 minuty `source_gap` w 112 przerwach, bez napraw), BASE `base-1.0` (11 + 4 kolumny), targety
-  `oracle_action_targets_v1` (50/50 partycji; sha256 każdego pliku i `final_checks.json` sprawdzane przy wczytaniu).
-- Źródło generatorów: `5min_up_down_pred` commit `949acb1`, `features/ta_custom_ma.py` blob
-  `7526fa01a0d0a941a0def9714e29f30c94d18fd0` (zgodny z instrukcją). Repo źródłowe jest tylko czytane.
-- **Luki:** generatory działają na ciągu poprawnych świec: minuta luki ma NaN na wyjściu i nie zmienia stanu
-  (wyjątek źródłowy: RP zanika co minutę). Okna wyrównane do zegara (NaN przez cały czas obecności luki w oknie)
-  traciłyby do ~26% wierszy przy oknie 2000 — odrzucone.
+- Siatka minut `[2025-03-22 10:48, 2026-11-03)` (850 392); ten etap czyta prefiks development `[…, 2026-08-01)` =
+  715 032 minuty (362 minuty `source_gap` w całym zakresie, bez napraw), BASE `base-1.0` (11 + 4 kolumny), targety
+  `oracle_action_targets_v1` partycje `calibration` (sha256 i `final_checks.json` sprawdzane przy wczytaniu).
+- Źródło generatorów: `5min_up_down_pred` commit `949acb1`, `features/ta_custom_ma.py` blob `7526fa01…`,
+  `volume_profile_fixed_range.py` (`vp_fixed_range_v3`), `reaction_profile_fixed_grid.py` (`rp_fixed_grid_v1`).
+  Repo źródłowe jest tylko czytane (kopie do katalogu tymczasowego przy porównaniach).
+- **Luki:** wskaźniki działają na ciągu poprawnych świec (minuta luki: NaN, stan bez zmian). VP jak źródło
+  (aktualizacja tylko dla świec z wolumenem ≠ 0, bez zaniku dla pustych); RP jak źródło zanika co wiersz siatki.
 
-## 3. Średnie (`ma-2.0`, `featgen/ma.py`)
+## 3. Średnie (`ma-2.1`, `featgen/ma.py`)
 
-- 25 rodzajów: SMA, EMA, WMA, KAMA, TRIMA, DEMA, TEMA, T3, LINREG, HMA, RMA, GMA, MGD, FBA, VIDYA, NW_GAUSS,
-  NW_EPAN, NW_BIW, NW_COS, ALMA, SWMA, SWMA_INV, HAMMING, FWMA, VWMA. Jeden wektor stanu float64 na instancję
-  (bufory pierścieniowe, sumy, wartości rekurencji, liczniki, wagi FIR); `ma_run` = jedna pętla per świeca.
-- **Duplikaty usunięte deterministycznie:** LWMA ≡ WMA, LSMA ≡ LINREG, NWMA_UNIF ≡ SMA (wagi stałe dla u<1),
-  NWMA_TRIA ≡ WMA (wagi 1−lag/p ∝ liniowe), VWMA_PTA ≡ VWMA, CWMA = FIR z jawnymi wagami.
-- **Nieprzeniesione (status, nie wynik):** MAMA (ignoruje period, transformata Hilberta), EHMA / LMA / SHMMA / AHMA
-  (`tindicators` niedostępne, semantyki nie da się zweryfikować).
-- NaN w kernelu: okno skończone — NaN wchodzi do okna (wyjście NaN do jego wyjścia); rekurencje — NaN pomijany.
-  Sumy bieżące odbudowywane dokładnie przy każdym zawinięciu pierścienia (co p kroków): dryf ograniczony, sumy
-  wracają po NaN. Domeny: GMA i MGD tylko dla wejść > 0 (naruszenie = NaN), dlatego na wejściach ze znakiem
-  (linia MACD, %K) są wyłączone.
-- Zgodność z TA-Lib (referencja testowa, TA-Lib 0.8.3 w `.venv`, poza ścieżką produkcyjną): SMA, EMA, WMA, KAMA,
-  DEMA, TEMA, T3 (vfactor 0,7), LINEARREG ≤ 1e-12 względnie, te same indeksy pierwszej wartości; TRIMA nieparzysta:
-  TA-Lib dryfuje ~1e-11 (jego sumy bieżące), nasz kernel = dokładna konwolucja (~1e-16).
-- Wyniki audytu, poprawki źródła i koszty: [raport MA](../reports/feature_generators_ma_audit.md).
+Każda funkcja źródła rozliczona osobno w [raporcie zmian średnich](../reports/feature_generators_ma_changes.md)
+(identyfikacja, stara definicja, problem, zmiana, kategoria, skutek liczbowy, historia, stan live, dowody, status).
+Skrót: 25 rodzajów; duplikaty LWMA ≡ WMA, LSMA ≡ LINREG, NWMA_UNIF ≡ SMA, NWMA_TRIA ≡ WMA, VWMA_PTA/VWMAv1 ≡ VWMA;
+nieprzeniesione (niezweryfikowane, nie: wadliwe) MAMA, EHMA, LMA, SHMMA, AHMA. **ma-2.1:** VIDYA liczy k = |CMO
+TA-Lib| (wygładzanie Wildera), jak udokumentowano w źródle (ma-2.0 miała CMO z prostego okna — zmiana definicji);
+rozgrzewka NaN; rekurencja (NaN pomijany). Wyłączenie VIDYA p ≥ 100 z pilota cofnięte. TA-Lib wyłącznie jako
+referencja testowa (`requirements-dev.txt`), nie w gorącej ścieżce.
 
 ## 4. Wskaźniki (`ind-2.0`, `featgen/indicators.py`)
 
-| Rodzina | Wyjścia (jednostka) | Zgodność ze źródłem |
-| --- | --- | --- |
-| MA | `log(close/MA(src))` (log ceny) | nowa rodzina (prosta dystans-do-średniej) |
-| MACD | `hist`, `line`; line = (MA_f − MA_s)/close (ułamek ceny) | **zmieniona skala**: źródło w USD (niestacjonarne); źródło zwracało tylko hist |
-| BB | `z = (MA − close)/std` (odch. std.) | ta sama definicja (std_multi pominięty jak w źródle `PROJ ADJUSTED`) |
-| KC | `z = (MA − close)/ATR` | ta sama definicja |
-| ADX | `adx`, `di_spread`, `di_spread_prev`, `d_plus_di`, `d_minus_di` | bez progu `adx_threshold` (przesunięcie bez znaczenia dla drzew); pierwszy wiersz NaN zamiast 0 |
-| STOCH | `slowK − slowD` | jak źródło; %K = TA-Lib STOCHF (deque, O(1)) |
-| CHAIKIN | `osc/SMA(V, slow)`, jego różnica | **znormalizowany wolumenem**; tylko MA równoważne na przesunięcie (ADL ma dowolny początek) |
+Bez zmian względem pilota (tabela rodzin MA, MACD, BB, KC, ADX, STOCH, CHAIKIN i ich jednostek: patrz
+`indicators.py` docstring). Klucz kandydata zawiera wersje `ind-2.0/ma-2.1`. Domeny rodzajów w config `domains`.
+Rozgrzewka grafu (`registry.Warmup`, suma wzdłuż łańcuchów zależności) jest raportowana per kandydat jako
+`warmup_restart_without_state` — tylko informacja.
 
-Domeny rodzajów (config `domains`): wygładzanie wielkości nieujemnych (wariancja, TR, DM) tylko rodzajami
-zachowującymi nieujemność (bez DEMA/TEMA/T3/LINREG/HMA); sygnał / %D bez GMA/MGD/VWMA. Uwaga ze źródła:
-`get_bollinger_bands_features` / `get_keltner_channel_features` odwołują się do nieistniejących `std_multi` /
-`atr_multi` (KeyError) — u nas brak tego parametru.
+## 5. Profile (`vp-2.1`, `rp-2.1`, `featgen/profiles.py`)
 
-Rozgrzewka grafu (`registry.Warmup`): etap okna skończonego = lookback + 1; etap rekurencyjny = zmierzone W(1e-6)
-z audytu (wejścia cenowe: profil ceny; oscylatory / nieujemne: większy z profili ceny i log-zwrotu), interpolacja
-przez stosunek W/p sąsiednich okresów (większy); brak zbieżności w audycie → ∞ (niedopuszczalny). Złożenie: MACD
-`max(W_f, W_s) + W_sig`, BB `W_ma + W_std`, KC `max(W_ma, 1 + W_atr)`, ADX `1 + max(W_atr, W_+DM, W_−DM) + W_adx + 1`,
-STOCH `n + W_K + W_D`, CHAIKIN `max(W_f, W_s, slow) + 1`, VP/RP `half_life·log2(1e6)`. Dopuszczalne tylko
-generatory z rozgrzewką ≤ burn-in (30 dni = 43 200 minut); wiersze sprzed burn-in nigdy nie są dopasowywane ani oceniane.
+- Matematyka, kolejność aktualizacji i odczytu, siatka ceny, zanik z leniwą skalą i renormalizacją (1e-3), eps
+  i reguły poprawnych świec jak w źródle. Jeden horyzont na generator: `half_life` (świece) albo `None` = `all`.
+- **Porównania ze źródłem (development, 715 032 wiersze, `featgen/audit_profiles.py`)**: wszystkie 4 domyślne
+  horyzonty źródła (VP 1440/10080/43200/all, RP 60/3600/20000/all) — wyjścia na poprawnych świecach i końcowy
+  stan profilu **bitowo** równe źródłu; 12 porcji z zapisem / odczytem stanu na dysku = całość; odczyt punktowy po
+  restarcie = bez przerwy; zapis / odczyt stanu źródła daje ten sam stan co nasz.
+- Zmiany konieczne (osobno): minuta luki → NaN (źródło czytało wartość z nieokreślonego binu); górna granica siatki
+  jest granicą pamięci (VP 200 000 jak źródło, RP 400 000 zamiast 2 000 000 — te same biny i wartości, dopóki
+  ceny < granicy; cena ≥ granicy = błąd, nie przycięcie); rp-2.1 przywraca `min_reaction_strength` i wiersz „poza
+  siatką” źródła.
+- Domena wyszukiwania `half_life` ∈ [30, 200 000] log-jednostajnie + 15% `all` (granica losowania, nie definicji).
+- Pilot 2026-11-08 ograniczył **domenę parametrów** (`half_life ≤ 2160`) i usunął `all` — nie definicję per świeca
+  ani długość historii (profil liczył się od początku danych); oba ograniczenia usunięte.
 
-## 5. Profile (`vp-2.0`, `rp-2.0`, `featgen/profiles.py`)
+## 6. Target i strata (`adv-sq-1.0`, `featgen/loss.py`) — EKSPERYMENTALNA
 
-Matematyka per świeca bez zmian względem `vp_fixed_range_v3` / `rp_fixed_grid_v1` (sprawdzone: wynik bitowo
-identyczny na poprawnych wierszach). Zmiany: jeden horyzont na generator (parametry), brak horyzontu `all` (bez
-zaniku nigdy nie zapomina początku danych), NaN na minucie luki (źródło dawało wartości z binu 0), jawny stan.
-VP: 2·neighbor_bins + 3 kolumny; RP: 7 kolumn. Biny w USD (BTC). Ograniczenie pilota: `half_life ≤ 2160`
-(rozgrzewka ≈ 20 okresów półtrwania musi zmieścić się w burn-in); dłuższe horyzonty źródła wymagają dłuższego
-burn-in.
+- Wiersz decyzyjny: `row_status = 0` i KEEP legalny; target y[i,a] = `target_delta_log` legalnych akcji CLOSE /
+  TO_LONG / TO_SHORT w stanie referencji Oracle'a (log kapitału końcowego), KEEP = 0; nielegalne = maska.
+- Strata Σ (f − y)² po legalnych akcjach: mierzy kwadrat błędu przewagi akcji nad KEEP w jednostkach logarytmu
+  kapitału, bez normalizacji (duże pomyłki ważą kwadratowo); g = 2(f − y), h = 2 (hesjan dokładnie diagonalny, bo
+  strata jest sumą niezależnych składników po akcjach). Związek z decyzją: regret argmax ≤ 2·max błąd przewagi.
+- **Status: wybór agenta z pilota, nie zaakceptowany kontrakt użytkownika.** Nie zamieniać automatycznie na Huber
+  ani wagi minut przełączenia. Alternatywy do uzgodnienia: raport korekty §4.
 
-## 6. Target i strata (`adv-sq-1.0`, `featgen/loss.py`)
+## 7. Metryka i sekwencyjne wyszukiwanie
 
-- Wiersz decyzyjny: `row_status = 0` i KEEP legalny. Target y[i,a] = `target_delta_log` akcji a ∈ {CLOSE, TO_LONG,
-  TO_SHORT}, legalnej i dokładnej, w stanie referencji Oracle'a; KEEP = 0 (referencja zawsze legalna). Nielegalne:
-  maska. Jedna minuta = jeden wektorowy przykład (nie kopie niezależne).
-- Predykcja f[i,a] = przewaga nad KEEP; decyzja â = argmax po legalnych {KEEP: 0, a: f}.
-- Strata Σ w (f − y)², w = 1. Separowalna po akcjach → hesjan **dokładnie diagonalny** (g = 2w(f−y), h = 2w);
-  skalarny krok Newtona per akcja jest dokładny, nie przybliżeniem pełnej macierzy. Pochodne sprawdzone różnicami
-  skończonymi (także zerowe pochodne mieszane).
-- Związek z decyzją: regret(i) = max_a y − y[â] ≤ 2·max_a |f − y| (test), więc błąd przewag ogranicza regret
-  polityki argmax. Skala ekonomiczna zachowana (log kapitału końcowego), duże pomyłki kwadratowo; bez normalizacji
-  i wag. Q różnych stanów / okresów nigdy nie są porównywane (tylko przewagi w jednym stanie).
-- Epsilon: dokładna definicja `relative_log_growth_v2` przez kolumnę `eps_req` (akcja w zbiorze ε ⇔ eps_req ≤ ε);
-  raportowana akceptacja â, bez lokalnego progu różnicy Q.
-- Metryki decyzji (raportowane, nie optymalizowane): średni regret na decyzję (bez sumowania jako wyniku
-  portfela), udział zerowego regretu, akceptacja ε, oraz diagnostyki niezależne od progu KEEP: `switch_auc`
-  (czy max f wyróżnia minuty, w których któraś akcja bije KEEP), `pair_order_acc`, regret na tych minutach.
-- **Ograniczenie stanu:** stan pochodzi ze ścieżki referencyjnej Oracle'a (kontrakt targetów §8): Oracle jest LONG,
-  gdy przyszłość rośnie — stan niesie wiedzę z przyszłości i jest tu tylko warunkiem definiującym wartości akcji
-  (`state_side`, `state_hold_left`, `budget_rate = state_left / pozostałe dni`). Przyrost cechy jest mierzony
-  warunkowo względem tego samego stanu; nie jest to ocena Studenta w jego własnym stanie.
+### 7.1 Rdzeń: residualny histogramowy Newton gain (`stump-hist-1.1`, `featgen/probe.py`)
 
-## 7. Probe i selekcja (`stump-hist-1.0`, `featgen/probe.py`, `featgen/search.py`)
+Raz na etap: referencja F z S (§7.2) → g, h straty w F, zamrożone i współdzielone przez kandydatów. Kandydat:
+kolumna → biny (kwantyle z bloków 1–2, NaN = własny bin z wyuczonym kierunkiem; 64 binów, 32 porównane), jeden
+przebieg buduje G, H [blok, strona, bin, akcja]. Stump: wspólny próg, wektor liści po akcjach, gain
+½Σ_a[G_L²/(H_L+λ) + G_R²/(H_R+λ) − G_P²/(H_P+λ)] (diagonalny hesjan — dokładny dla tej straty), λ = 1, ≥ 2000
+wierszy na stronę, |δ| ≤ 0,01, wagi 1. Ocena: korekta dopasowana na blokach {1,2} → oceniana na 3, {1,2,3} → 4
+(ranking); {1..4} → 5 (potwierdzenie, nie wchodzi do rankingu). Score = −Σ[dL(stump) − dL(stała)] / Σ strata
+referencji ocenianych bloków (dokładna zmiana straty z histogramów). Wariant `global` (stump boczny raportowany).
+Deterministyczny: stała maska, stałe reguły binów, sekwencyjne sumy; wynik niezależny od liczby wątków i
+kolejności kandydatów (test). Każdy wynik wskazuje wersje straty, referencji, S (lista kolumn), maski
+(`mask_hash`) i parametrów probe (checkpoint).
 
-1. **Foldy:** wiersze decyzyjne kalibracji po burn-in, 6 ciągłych bloków; model dla bloku b uczony na blokach < b
-   bez ostatnich 1440 minut przed b (embargo); OOF dla bloków 1..5 (blok 0 tylko uczy). Modele i granice zapisane.
-2. **Runda:** baseline zamrożony, g/h liczone raz i współdzielone przez kandydatów.
-3. **Kandydat:** kolumny całego szeregu (przyczynowe), hash pełnej kolumny (deduplikacja wyjść; nigdy na podstawie
-   końcówki), biny = kwantyle z pierwszego okna dopasowania (bloki 1–2), NaN = własny bin z wyuczonym kierunkiem.
-   Jeden przebieg buduje G, H [blok, strona, bin, akcja].
-4. **Stump:** wspólny próg, wektor liści po akcjach, gain ½Σ_a[G_L²/(H_L+λ) + G_R²/(H_R+λ) − G_P²/(H_P+λ)], λ = 1,
-   min. 2000 wierszy na stronę, |δ| ≤ 0,01 (gain liczony dla obciętego δ). Wariant drugi: osobny stump per strona
-   referencji (najprostsza interakcja warunkowa; to **nie** jest pełne wykrywanie interakcji).
-5. **Ocena chronologiczna:** dopasowanie na blokach {1,2}→ocena 3, {1,2,3}→4, {1..4}→5; zamrożona korekta,
-   dokładna zmiana straty kwadratowej z histogramu bloku ocenianego, **minus** zmiana od samego przesunięcia stałą
-   (informacja ponad korektę biasu). Score = −ΣdL / Σ strata baseline (względnie); gain w oknie dopasowania jest
-   tylko lokalnym proxy.
-6. **Budżet:** równy budżet kolumn na rodzinę (48 / runda): kandydatów = ⌊48 / liczba wyjść⌋ — rodziny
-   wielokolumnowe nie dostają przewagi z liczby wyjść; każda kolumna oceniana osobno, grupa przyjmowana w całości.
-7. **Finaliści:** do 8 najlepszych (≤ 2 na rodzinę) + 2 kandydaci kontrolni z ujemnym proxy (fałszywie ujemne);
-   każdy sprawdzany pełnym modelem (te same foldy OOF, cała grupa wyjść). Akceptacja: poprawa OOF ≥ 0,2% i ≥ 3/5
-   bloków; najlepszy kwalifikujący się → magazyn cech; baseline odświeżany. Brak kwalifikującego → koniec (COMPLETE
-   z powodem).
-8. **Walidacja (raz na przebieg):** modele na wszystkich wierszach dev (BASE + stan vs + zaakceptowane) oceniane na
-   wierszach pełnego okresu 2026-08-01 … 2026-09-15 (etykiety dev kończą się 2026-08-01). Zakres ten był wcześniej
-   pokazywany opisowo (Oracle V1) — to kontrola deweloperska, nie test. 2026-09-15 … 2026-11-03 nieczytane.
+### 7.2 Referencja S — TYMCZASOWA (decyzja użytkownika)
 
-### 7.3 Ograniczenie walidacji wewnętrznej
+`featgen/reference.py`: `hist_gbdt` (`ref-hgb-1.0`) — deterministyczny histogramowy boosting tej samej klasy
+korekt (drzewa głębokości 4, wektor liści, 150 rund, lr 0,1, λ = 1, ≥ 1000 wierszy w liściu, co 2. wiersz,
+biny z bloku 0), chronologiczny OOF po blokach (embargo 1440 min); `zero` (bez modelu) tylko diagnostycznie. To
+propozycja agenta do prób technicznych, **nie** uzgodniony wybór; koszt, ograniczenia i alternatywy: raport
+korekty §4. LightGBM nie jest używany.
 
-Q(t,a) zależy od całej przyszłości do końca okresu (m.in. przez cenę cienia budżetu K), więc żaden skończony gap
-nie usuwa zależności etykiet bloku wcześniejszego od cen bloku późniejszego. Wynik foldów wewnętrznych jest
-wynikiem **deweloperskim**. Bez nadpisywania artefaktów Oracle'a jedyny czysty podział to kalibracja → pełny okres
-po 2026-08-01; targety z krótszymi okresami (osobne Oracle'e na prefiksach) wymagałyby decyzji użytkownika
-(etap Oracle'ów zamknięty).
+### 7.3 Wyszukiwanie (`featgen/seqsearch.py`)
+
+Kolejność rodzin z config `search.order` (techniczna kolejność agenta, nie decyzja użytkownika). Etap generatora:
+referencja raz; faza `random` (n_random losowań z domeny), fazy `refine` (perturbacje najlepszych; plan zależy
+tylko od zapisanych wyników wcześniejszych faz); kandydat = cały generator od początku akumulacji na wierszach
+development, każda kolumna oceniana; duplikaty wyjść (hash bajtów, w kolejności planu) i kolumny zdegenerowane
+bez wyniku; wynik kandydata = najlepsza kolumna. Jednostka akceptacji: jedna kolumna (`unit = column`).
+**Akceptacja TYMCZASOWA**: blok potwierdzenia poprawia stratę ORAZ score > każdego z 20 cyklicznych przesunięć tej
+samej kolumny (kontrola autokorelacji, kalibrowana wyłącznie na development); inaczej `SKIPPED`. Brak
+wymuszania akceptacji z każdej rodziny.
+
+### 7.4 Ograniczenia, których nie wolno zapominać
+
+- Target zna przyszłość do końca okresu (Oracle z definicji): foldy wewnątrz development są deweloperskie.
+- Stan warunkujący pochodzi ze ścieżki referencyjnej Oracle'a (niesie wiedzę z przyszłości) — opis ograniczenia,
+  nie obowiązek trenowania Studenta w jego stanie.
+- Kontrole (raport korekty §5): duplikaty S mogą dostać dodatni score, gdy referencja nie wykorzystała kolumny
+  (niedopasowanie referencji ≠ nowa informacja); wolnozmienne kolumny bez informacji (błądzenia losowe,
+  przesunięcia) dostają dodatni score z powodu zmienności w czasie residuali — stąd null z przesunięć; pojedynczy
+  stump nie wykrywa czystych interakcji (XOR); wybór najlepszej z wielu kolumn daje przewagę selekcji.
 
 ## 8. Checkpoint i wznowienie
 
-Katalog `data/results/featgen/search/<oracle>/<hash configu>/`: `state.json` (wersje danych / kodu / semantyki,
-Oracle, foldy i maski, zaakceptowane, rundy: hash baseline'u, hash planu kandydatów, statusy, koszty, peak RSS),
-`baseline_r*.npz` (F_oof + hash), `models_r*/` (modele foldów), `candidates_r*.json`, `finalists_r*.json`,
-`validation.json`. Zapisy atomowe. Wznowienie: zgodność wersji (inaczej odmowa), ocenione kandydaty tego samego
-baseline'u nie są liczone ponownie, plan rundy deterministyczny (seed 37, (seed, runda, rodzina)). Test:
-`tests/test_featgen_search.py` (przerwany + wznowiony = nieprzerwany). Magazyn cech `data/results/featgen/features/`
-(klucz = hash kanonicznej specyfikacji z wersją semantyki).
+`data/results/featgen/seq/<oracle>/<hash configu>/`: `state.json` (wersje danych / kodu / configu / semantyki /
+maski, zakresy danych przeczytane, etapy: referencja (hash, wersja, wejścia, straty bloków), S, plany faz
+(hash, liczba, done), liczniki statusów, najlepszy kandydat, null, decyzja z powodem; zaakceptowane; koszty;
+peak RSS), `reference_s<i>.npz`, `stage<i>_<rodzina>.json` (rekordy kandydatów). Zapisy atomowe; wznowienie
+odmawia innych wersji, nie liczy ponownie zapisanych kandydatów; test `tests/test_featgen_seqsearch.py`
+(przerwany + wznowiony = nieprzerwany, także przy innej liczbie wątków). Magazyn cech
+`data/results/featgen/features_v2/` (tylko wiersze development; klucz = kanoniczna specyfikacja z wersją
+semantyki). Stan generatora: `featgen/state.py` (npz + nagłówek: format, specyfikacja, klucz, metadane).
 
-## 9. Wydajność i GPU
+## 9. Zastąpione ustalenia pilota 2026-11-08 (historia, nie obowiązuje)
 
-Pomiary: [raport pilota](../reports/feature_generators_pilot.md) i [PERFORMANCE.md](PERFORMANCE.md) §featgen.
-Rekurencje po czasie zostają na CPU (Numba); równoległość — po kandydatach, nie w obrębie szeregu. GPU nie jest
-używane: koszt pilota dominuje generacja O(n) i LightGBM; brak CuPy w głównym `.venv`; nie deklarujemy akceleracji
-GPU.
+- LightGBM jako baseline i arbiter akceptacji (OOF ≥ 0,2% i ≥ 3/5 bloków), finaliści sprawdzani pełnym modelem,
+  rozrzut seedów jako podłoga szumu, metryki decyzji (regret, ε) w selekcji → usunięte z domyślnego przepływu
+  (`featgen/experiments/lgbm_pilot_*`, nieuruchamialne bez otwarcia holdoutu).
+- Walidacja na wierszach pełnego okresu 2026-08-01 … 2026-09-15 → zakres leży w zarejestrowanym holdoucie;
+  zakaz.
+- Rundy z wyścigiem wszystkich rodzin i równym budżetem kolumn → wyszukiwanie sekwencyjne.
+- Odrzucanie generatorów z rozgrzewką > burn-in (`REJECTED_WARMUP`), w tym VIDYA p ≥ 100 i VP/RP `half_life > 2160`,
+  brak `all` → usunięte (§1.3–1.4).
+- Wynik = max(stump globalny, boczny) → wariant `global` (max dwóch wariantów to dodatkowa selekcja).
+- Wyniki pilota (f4_h0: strata ocen −16%, decyzje bez zmian; f4_h120: ranking proxy niepotwierdzony) pozostają
+  wynikami development; nie dowodzą ani braku informacji w cechach, ani gotowości selektora.

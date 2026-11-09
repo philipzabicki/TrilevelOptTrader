@@ -1,0 +1,144 @@
+{
+ "machine": {
+  "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "logical_cpus": 20,
+  "python": "3.14.5",
+  "numpy": "2.5.4",
+  "numba": "0.68.1"
+ },
+ "oracle": "f4_h0",
+ "code_hash": "f212783d15a06ac1",
+ "cold_jit_all_families_s": 0.7897769999981392,
+ "context_io_s": 0.4385353999969084,
+ "reference_hist_gbdt_s": 72.97962159999588,
+ "families": {
+  "MA": {
+   "outputs": 1,
+   "generate_median_s": 0.10612815000058617,
+   "generate_max_s": 0.39571490000525955,
+   "bin_per_column_s": 0.03323459999955958,
+   "hist_per_column_s": 0.006494600005680695,
+   "gain_per_column_s": 0.00030295000033220276,
+   "state_bytes_median": 840,
+   "state_bytes_max": 13304
+  },
+  "MACD": {
+   "outputs": 2,
+   "generate_median_s": 0.2784753500018269,
+   "generate_max_s": 4.3380390999955125,
+   "bin_per_column_s": 0.02581734999694163,
+   "hist_per_column_s": 0.006525500000861939,
+   "gain_per_column_s": 0.00030425000295508653,
+   "state_bytes_median": 2752,
+   "state_bytes_max": 30560
+  },
+  "BB": {
+   "outputs": 1,
+   "generate_median_s": 0.1555759999973816,
+   "generate_max_s": 2.764260199997807,
+   "bin_per_column_s": 0.038217450004594866,
+   "hist_per_column_s": 0.006542850002006162,
+   "gain_per_column_s": 0.00030435000371653587,
+   "state_bytes_median": 1556,
+   "state_bytes_max": 17376
+  },
+  "KC": {
+   "outputs": 1,
+   "generate_median_s": 0.3561305999974138,
+   "generate_max_s": 5.714894300006563,
+   "bin_per_column_s": 0.03775655000208644,
+   "hist_per_column_s": 0.006502500000351574,
+   "gain_per_column_s": 0.00030544999754056334,
+   "state_bytes_median": 2440,
+   "state_bytes_max": 36616
+  },
+  "ADX": {
+   "outputs": 5,
+   "generate_median_s": 0.7668739000000642,
+   "generate_max_s": 4.904684299996006,
+   "bin_per_column_s": 0.024936200003139675,
+   "hist_per_column_s": 0.006318950006971136,
+   "gain_per_column_s": 0.0003027499988093041,
+   "state_bytes_median": 7672,
+   "state_bytes_max": 45568
+  },
+  "STOCH": {
+   "outputs": 1,
+   "generate_median_s": 0.30002245000650873,
+   "generate_max_s": 2.590961399997468,
+   "bin_per_column_s": 0.029545750003308058,
+   "hist_per_column_s": 0.006515250002848916,
+   "gain_per_column_s": 0.00031230000604409724,
+   "state_bytes_median": 4172,
+   "state_bytes_max": 43704
+  },
+  "CHAIKIN": {
+   "outputs": 2,
+   "generate_median_s": 0.19003019999945536,
+   "generate_max_s": 2.923231199994916,
+   "bin_per_column_s": 0.023214200002257712,
+   "hist_per_column_s": 0.0063781000062590465,
+   "gain_per_column_s": 0.00030509999487549067,
+   "state_bytes_median": 5144,
+   "state_bytes_max": 28040
+  },
+  "VP": {
+   "outputs": 7,
+   "generate_median_s": 0.29484770000271965,
+   "generate_max_s": 0.9807813000079477,
+   "bin_per_column_s": 0.039887749997433275,
+   "hist_per_column_s": 0.006936250007129274,
+   "gain_per_column_s": 0.0003045999983442016,
+   "state_bytes_median": 134276,
+   "state_bytes_max": 800008
+  },
+  "RP": {
+   "outputs": 7,
+   "generate_median_s": 1.1313988500041887,
+   "generate_max_s": 2.0051953999936813,
+   "bin_per_column_s": 0.027946450005401857,
+   "hist_per_column_s": 0.007143199996789917,
+   "gain_per_column_s": 0.0002955499949166551,
+   "state_bytes_median": 441936,
+   "state_bytes_max": 3200024
+  }
+ },
+ "candidates_per_s": {
+  "MA_w1": 2.004871687835839,
+  "MA_w8": 7.424407582146222,
+  "BB_w1": 0.9339124283042235,
+  "BB_w8": 5.227072182919124,
+  "VP_w1": 1.1082371059709932,
+  "VP_w8": 6.512107228366726
+ },
+ "live_accepted": {
+  "f4_h0": {
+   "accepted": [
+    "ma_6f9f4806487d6a5a_log_close_over_ma",
+    "macd_8bdce5aa88e50998_line",
+    "bb_7807be617f7dca89_z"
+   ],
+   "update_us_per_candle_all": 155.81160000147065,
+   "state_bytes_total": 18904
+  },
+  "f4_h120": {
+   "accepted": [
+    "ma_b67c9912471452ec_log_close_over_ma",
+    "macd_ffab780e02671c2e_line",
+    "kc_6c78fa09fd6889ed_z",
+    "adx_c24cadd6bf43e23b_di_spread_prev",
+    "rp_26ba8648fa253966_resistance_below"
+   ],
+   "update_us_per_candle_all": 322.47750000533415,
+   "state_bytes_total": 50592
+  }
+ },
+ "campaign_estimate": {
+  "candidates_per_generator": 296,
+  "generators": 9,
+  "seconds_per_oracle_trial_budget": 1073.8575169965047,
+  "seconds_per_oracle_10k_per_generator": 14746.03695239124,
+  "assumed_rate_candidates_per_s": 6.387862331144024
+ },
+ "peak_rss_gb": 1.401765888
+}

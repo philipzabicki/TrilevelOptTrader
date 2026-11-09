@@ -1,4 +1,8 @@
-"""Resumable search on the real data (small budget): an interrupted run resumed later gives the same candidate
+"""HISTORICAL resume test of the 2026-11-08 pilot search (formerly tests/test_featgen_search.py); not collected
+by pytest any more: the pilot flow validates on holdout rows. The resume contract of the current sequential
+search is tested in tests/test_featgen_seqsearch.py.
+
+Resumable search on the real data (small budget): an interrupted run resumed later gives the same candidate
 records as an uninterrupted run, never re-evaluates a stored candidate, and a changed configuration is refused.
 Skipped when the local Oracle targets / BASE are absent."""
 from __future__ import annotations
@@ -8,7 +12,8 @@ import json
 
 import pytest
 
-from trilevel_v1.featgen import data, registry, search
+from trilevel_v1.featgen import data, registry
+from trilevel_v1.featgen.experiments import lgbm_pilot_search as search
 
 pytestmark = pytest.mark.skipif(not data.TARGETS_MANIFEST.exists() or not (data.BASE_ROOT / "manifest.json").exists(),
                                 reason="local Oracle targets / BASE not available")

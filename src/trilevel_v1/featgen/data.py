@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -33,11 +33,28 @@ def grid_range():
     return s, e, int(c["expected_minutes"])
 
 
-def load_ohlcv() -> dict:
-    """OHLCV on the full minute grid; source gaps / invalid candles -> NaN in every column (no repair)."""
+def dev_end_index() -> int:
+    """Grid index of the end of the development range = calibration end 2026-08-01 (configs/oracle_family.json).
+    Everything at or after it is the registered final-test / holdout range (configs/oracle_population.json fold T,
+    2026-08-01 .. 2026-11-03): generator search, metric work and audits of this stage never read it."""
+    s, _, _ = grid_range()
+    e = datetime.fromisoformat(_cfg("oracle_family.json")["periods"]["calibration"]["end"].replace("Z", "+00:00"))
+    hold = [f for f in _cfg("oracle_population.json")["calendar"]["folds"] if f["role"] == "final_test"]
+    if not hold or datetime.fromisoformat(hold[0]["start"].replace("Z", "+00:00")) != e:
+        raise RuntimeError("calibration end != registered final-test start")
+    return int((e - s).total_seconds() // 60)
+
+
+def load_ohlcv(dev_only: bool = True) -> dict:
+    """OHLCV on the minute grid; source gaps / invalid candles -> NaN in every column (no repair).
+    dev_only (default): only the development rows [grid start, 2026-08-01) are read; the holdout range is never
+    loaded by this stage (dev_only=False exists for the historical pilot code only)."""
     from trilevel_v1 import base_pipeline as bp
     cfg = _cfg("base_features.json")
     s, e, n = grid_range()
+    if dev_only:
+        n = dev_end_index()
+        e = s + timedelta(minutes=n)
     b = bp.load_bars_range(bp.bar_root(cfg), s, e)
     if b.height != n:
         raise RuntimeError(f"bars: {b.height} rows != {n}")
@@ -52,8 +69,9 @@ def load_ohlcv() -> dict:
     return out
 
 
-def load_base() -> tuple[list[str], np.ndarray, dict]:
-    """BASE base-1.0 core + enabled extensions joined 1:1 on minute_start; nulls -> NaN; float64."""
+def load_base(dev_only: bool = True) -> tuple[list[str], np.ndarray, dict]:
+    """BASE base-1.0 core + enabled extensions joined 1:1 on minute_start; nulls -> NaN; float64.
+    dev_only (default): rows before 2026-08-01 only (see dev_end_index)."""
     man = json.loads((BASE_ROOT / "manifest.json").read_text(encoding="utf-8"))
     chk = json.loads((BASE_ROOT / "checks.json").read_text(encoding="utf-8"))
     if not chk.get("ok"):
@@ -64,8 +82,13 @@ def load_base() -> tuple[list[str], np.ndarray, dict]:
         .select(["minute_start"] + core_cols)
     ext = pl.scan_parquet(str(BASE_ROOT / "ext/date=*/part-0.parquet"), hive_partitioning=False) \
         .select(["minute_start"] + ext_cols)
+    gs, _, n = grid_range()
+    if dev_only:
+        n = dev_end_index()
+        lim = gs + timedelta(minutes=n)
+        core = core.filter(pl.col("minute_start") < lim)
+        ext = ext.filter(pl.col("minute_start") < lim)
     df = core.join(ext, on="minute_start", how="left", validate="1:1").sort("minute_start").collect()
-    _, _, n = grid_range()
     if df.height != n:
         raise RuntimeError(f"BASE rows {df.height} != {n}")
     names = core_cols + ext_cols
@@ -83,9 +106,12 @@ def _sha256(p: Path) -> str:
     return h.hexdigest()
 
 
-def load_targets(period: str, oracle: str, verify_sha=True) -> dict:
+def load_targets(period: str, oracle: str, verify_sha=True, allow_holdout=False) -> dict:
     """One (period, Oracle) target table as arrays. Y[:, a] = target_delta_log of ACTIONS[a] (NaN if the action is
     not legal / has no exact value); KEEP target is 0 by contract. eps_req[:, 0] KEEP, 1.. ACTIONS."""
+    if period != "calibration" and not allow_holdout:
+        raise RuntimeError(f"targets of period {period!r} contain the registered holdout (2026-08-01 ..): this stage "
+                           "reads only the calibration (development) table")
     man = json.loads(TARGETS_MANIFEST.read_text(encoding="utf-8"))
     chk = json.loads(TARGETS_CHECKS.read_text(encoding="utf-8"))
     part = man["periods"][period]["partitions"][oracle]

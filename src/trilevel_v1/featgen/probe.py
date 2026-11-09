@@ -35,7 +35,7 @@ def make_edges(x_fit: np.ndarray, bins: int) -> np.ndarray:
     return e
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def bin_codes(x, edges, out):
     nb = edges.shape[0] + 1          # finite bins; code nb = missing
     for i in range(x.shape[0]):
@@ -53,7 +53,7 @@ def bin_codes(x, edges, out):
         out[i] = lo
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def build_hist(codes, g, h, block, stratum, nblocks, nb):
     na = g.shape[1]
     G = np.zeros((nblocks, NS, nb + 1, na))
@@ -82,7 +82,7 @@ def _leaf(G, H, lam, max_delta):
     return d, -(G * d + 0.5 * (H + lam) * d * d)       # objective reduction of the regularised quadratic
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def fit_stump(G, H, C, lam, min_rows, max_delta):
     """G, H [bins+1, A], C [bins+1] (last bin = missing). Returns (gain, thr, miss_left, dL[A], dR[A], dP[A]).
     thr = last finite bin of the left side; gain <= 0 / thr = -1 when no admissible split."""
@@ -149,7 +149,7 @@ def fit_stump(G, H, C, lam, min_rows, max_delta):
     return best, bthr, bmiss, dLb, dRb, dP
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def eval_correction(G, H, thr, miss_left, dL, dR, dP):
     """Exact change of the squared loss on a block (its histogram) for the stump and for the constant shift."""
     nbm = G.shape[0]
@@ -167,8 +167,15 @@ def eval_correction(G, H, thr, miss_left, dL, dR, dP):
 
 
 def score_column(x, g, h, block, stratum, base_loss_blocks, pcfg) -> dict:
-    """Chronological probe score of one candidate column (see module doc)."""
-    evals = pcfg["evaluations"]
+    """Chronological probe score of one candidate column (see module doc).
+
+    pcfg["evaluations"]: (fit blocks, eval block) pairs used for RANKING (selection score);
+    pcfg.get("confirm"): optional (fit blocks, eval block) pairs evaluated the same way but never used for ranking
+    (acceptance check of the chosen candidate); pcfg.get("score_variant", "max"): "global" = global stump only,
+    "max" = the larger of global / side-stratified (pilot behaviour, a selection over two variants).
+    Bin edges come from the first fit window of the RANKING evaluations (allowed past for every later block)."""
+    evals = [(list(f), int(e), "select") for f, e in pcfg["evaluations"]] +             [(list(f), int(e), "confirm") for f, e in pcfg.get("confirm", [])]
+    variant = pcfg.get("score_variant", "max")
     nblocks = int(block.max()) + 1
     fit0 = np.isin(block, evals[0][0])
     edges = make_edges(x[fit0], int(pcfg["bins"]))
@@ -179,42 +186,47 @@ def score_column(x, g, h, block, stratum, base_loss_blocks, pcfg) -> dict:
     lam, mr, md = float(pcfg["lambda"]), float(pcfg["min_rows_leaf"]), float(pcfg["max_delta"])
     res = {"edges": int(edges.shape[0]), "missing_share_fit": float(np.mean(codes[fit0] == nb)) if fit0.any() else None,
            "evals": []}
-    tot = {"global": 0.0, "strat": 0.0}
-    improved = {"global": 0, "strat": 0}
-    base = 0.0
-    for fit_blocks, ev in evals:
+    acc = {r: {"global": 0.0, "strat": 0.0, "base": 0.0, "ig": 0, "is": 0} for r in ("select", "confirm")}
+    for fit_blocks, ev, role in evals:
         fb = np.array(fit_blocks)
         Gf = Gb[fb].sum(axis=0)
         Hf = Hb[fb].sum(axis=0)
         Cf = Cb[fb].sum(axis=0)
-        # global stump
         gain, thr, ml, dL, dR, dP = fit_stump(Gf.sum(axis=0), Hf.sum(axis=0), Cf.sum(axis=0), lam, mr, md)
         if thr >= 0:
             ds, dc = eval_correction(Gb[ev].sum(axis=0), Hb[ev].sum(axis=0), thr, ml, dL, dR, dP)
             sg = ds - dc
         else:
             sg = 0.0
-        # side-stratified stumps (second stage: conditional on the reference side)
         gs = 0.0
         ss = 0.0
-        for s in range(NS):
-            g2, t2, m2, l2, r2, p2 = fit_stump(Gf[s], Hf[s], Cf[s], lam, mr, md)
+        for s_ in range(NS):
+            g2, t2, m2, l2, r2, p2 = fit_stump(Gf[s_], Hf[s_], Cf[s_], lam, mr, md)
             if t2 >= 0:
                 gs += g2
-                d2, c2 = eval_correction(Gb[ev, s], Hb[ev, s], t2, m2, l2, r2, p2)
+                d2, c2 = eval_correction(Gb[ev, s_], Hb[ev, s_], t2, m2, l2, r2, p2)
                 ss += d2 - c2
-        base += base_loss_blocks[ev]
-        tot["global"] += sg
-        tot["strat"] += ss
-        improved["global"] += int(sg < 0)
-        improved["strat"] += int(ss < 0)
-        res["evals"].append({"fit": list(fit_blocks), "eval": ev, "fit_gain": float(gain), "thr_bin": int(thr),
-                             "miss_left": bool(ml), "dloss": float(sg), "fit_gain_strat": float(gs),
-                             "dloss_strat": float(ss)})
-    res["score_global"] = float(-tot["global"] / base)
-    res["score_strat"] = float(-tot["strat"] / base)
-    res["improved_global"] = improved["global"]
-    res["improved_strat"] = improved["strat"]
-    res["score"] = max(res["score_global"], res["score_strat"])
-    res["variant"] = "global" if res["score_global"] >= res["score_strat"] else "strat"
+        a = acc[role]
+        a["base"] += base_loss_blocks[ev]
+        a["global"] += sg
+        a["strat"] += ss
+        a["ig"] += int(sg < 0)
+        a["is"] += int(ss < 0)
+        res["evals"].append({"role": role, "fit": list(fit_blocks), "eval": ev, "fit_gain": float(gain),
+                             "thr_bin": int(thr), "miss_left": bool(ml), "dloss": float(sg),
+                             "fit_gain_strat": float(gs), "dloss_strat": float(ss)})
+    for role, pre in (("select", ""), ("confirm", "confirm_")):
+        a = acc[role]
+        if a["base"] <= 0:
+            continue
+        res[pre + "score_global"] = float(-a["global"] / a["base"])
+        res[pre + "score_strat"] = float(-a["strat"] / a["base"])
+        res[pre + "improved_global"] = a["ig"]
+        res[pre + "improved_strat"] = a["is"]
+        if variant == "global":
+            res[pre + "score"] = res[pre + "score_global"]
+            res[pre + "variant"] = "global"
+        else:
+            res[pre + "score"] = max(res[pre + "score_global"], res[pre + "score_strat"])
+            res[pre + "variant"] = "global" if res[pre + "score_global"] >= res[pre + "score_strat"] else "strat"
     return res

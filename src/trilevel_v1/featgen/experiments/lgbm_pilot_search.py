@@ -1,4 +1,8 @@
-"""Incremental pseudo-boost-gain selection per Oracle (contract §7-§8), resumable.
+"""HISTORICAL (pilot 2026-11-08, commit 537b0b6) — not the default flow (instruction 2026-11-09): LightGBM
+was the baseline / arbiter without agreement and `validate` read 2026-08-01 .. 2026-09-15, inside the registered
+holdout. Kept for provenance; it no longer runs end to end (data.load_targets refuses the full period).
+
+Incremental pseudo-boost-gain selection per Oracle (contract §7-§8), resumable.
 
 Per Oracle (own selection, own baseline, own checkpoint directory):
   context   calibration table (dev, labels end 2026-08-01) on the minute grid; decision rows after the burn-in split
@@ -35,9 +39,9 @@ import polars as pl
 
 from hlhist.io import atomic_write_json, atomic_write_parquet
 
-from . import data, loss, probe, registry
+from .. import data, loss, probe, registry
 
-FEATGEN_DIR = Path(__file__).resolve().parent
+FEATGEN_DIR = Path(__file__).resolve().parents[1]
 
 
 # ------------------------------------------------------------------------------------------------ utilities

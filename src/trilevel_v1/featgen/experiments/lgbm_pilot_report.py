@@ -1,4 +1,6 @@
-"""Reports of the generator stage: reports/feature_generators_ma_audit.md and reports/feature_generators_pilot.md
+"""HISTORICAL report generator of the 2026-11-08 pilot (reports/feature_generators_pilot.md); not run by default.
+
+Reports of the generator stage: reports/feature_generators_ma_audit.md and reports/feature_generators_pilot.md
 (from data/results/featgen/ma_audit.json and the search checkpoints; live cost of the accepted generators measured
 here: per-candle update through the same `run` code, state bytes)."""
 from __future__ import annotations
@@ -12,7 +14,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import data, ma, registry, search
+from .. import data, ma, registry
+from . import lgbm_pilot_search as search
 
 REPORTS = data.ROOT / "reports"
 

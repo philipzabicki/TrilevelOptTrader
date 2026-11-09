@@ -1,3 +1,5 @@
+> **HISTORYCZNY (pilot 2026-11-08).** Zastąpiony instrukcją 2026-11-09: LightGBM jako arbiter i ocena decyzji nie były uzgodnione, a walidacja 2026-08-01 … 2026-09-15 leży w zarejestrowanym holdoucie. Bieżący stan: [feature_generators_correction_20261109.md](feature_generators_correction_20261109.md).
+
 # Generatory cech — pilot selekcji pseudo boost gain
 
 Stan: 2026-11-09 00:11. Commit kodu: `4052ee8` (+ zmiany tego etapu, patrz git log). Config `configs/feature_generators.json` (hash `52ded72b1d55b0c1`). Kontrakt: [docs/feature_generators_contract.md](../docs/feature_generators_contract.md). Uruchomienie: `scripts/run_feature_selection.ps1` (bez argumentów).

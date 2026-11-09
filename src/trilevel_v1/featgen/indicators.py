@@ -74,7 +74,7 @@ class Stage:
 
 
 # ------------------------------------------------------------------------------------------------ kernels
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _true_range_dm(st, h, l, c, tr, up, dn):
     """st = [prev_high, prev_low, prev_close] (NaN at start). TA-Lib TRANGE / Wilder DM; NaN after a gap."""
     for i in range(h.shape[0]):
@@ -98,7 +98,7 @@ def _true_range_dm(st, h, l, c, tr, up, dn):
         st[0], st[1], st[2] = hi, lo, cl
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _rolling_hl(st, p, h, l, out_hh, out_ll):
     """Highest high / lowest low over the last p minutes (incl. current) with monotonic deques.
     st = [t, last_nan_t, max_head, max_len, min_head, min_len] + H ring[p] + L ring[p] + max dq[p] + min dq[p]."""
@@ -150,7 +150,7 @@ def _rolling_hl_state(p):
     return st
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _adl(st, h, l, c, v, out):
     """TA-Lib AD accumulation; st = [adl]. A gap (NaN) adds nothing and outputs NaN."""
     for i in range(h.shape[0]):

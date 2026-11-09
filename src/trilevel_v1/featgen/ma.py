@@ -5,9 +5,9 @@ state vector, so equal inputs give bit-identical outputs for any chunking (teste
 continuation needs (ring buffers, running sums, recursion values, warm-up counters, FIR weights).
 
 Missing values (NaN) — two rules, fixed for the semantics version:
-  * finite windows (SMA, WMA, LINREG, TRIMA, HMA, GMA, VWMA, FIR kernels, KAMA/VIDYA windows): a NaN enters the
+  * finite windows (SMA, WMA, LINREG, TRIMA, HMA, GMA, VWMA, FIR kernels, KAMA window): a NaN enters the
     window like any minute (time stays aligned); the output is NaN while a NaN is inside the window;
-  * pure recursions (EMA chains, RMA, MGD, FBA): a NaN input is skipped (output NaN, state unchanged).
+  * pure recursions (EMA chains, RMA, MGD, FBA, VIDYA): a NaN input is skipped (output NaN, state unchanged).
 Running sums exclude NaNs and are rebuilt exactly from the ring buffer each time the ring wraps (every `p` steps),
 which bounds the floating-point drift and restores the sums after a NaN has left the window.
 
@@ -25,7 +25,7 @@ import math
 import numpy as np
 from numba import njit
 
-SEMANTICS = "ma-2.0"
+SEMANTICS = "ma-2.1"   # 2.1: VIDYA k = |TA-Lib CMO| (Wilder) as documented in the source; 2.0 used a window CMO
 
 # kind ids (stable: they appear in checkpoints and parameter hashes)
 SMA, EMA, WMA, KAMA, TRIMA, DEMA, TEMA, T3, LINREG, HMA, RMA, GMA, MGD, FBA, VIDYA = range(15)
@@ -99,8 +99,10 @@ def state_size(kind, p):
         return H + 9
     if kind == T3:
         return H + 18
-    if kind == KAMA or kind == VIDYA:
+    if kind == KAMA:
         return H + _ring_size(p + 1) + 4
+    if kind == VIDYA:
+        return H + 5                # valid count, previous input, Wilder gain, Wilder loss, value
     if kind == TRIMA:
         n1, n2 = _trima_n(p)
         return H + _sum_size(n1) + _sum_size(n2)
@@ -197,6 +199,8 @@ def new_state(kind: int, p: int) -> np.ndarray:
         raise ValueError("FBA needs period >= 2 (no Fibonacci period <= 1)")
     if kind == HMA and p < 4:
         raise ValueError("HMA needs period >= 4 (half >= 2, sqrt >= 2)")
+    if kind == VIDYA and p < 2:
+        raise ValueError("VIDYA needs period >= 2 (TA-Lib CMO period >= 2)")
     return ma_init(kind, p)
 
 
@@ -318,6 +322,8 @@ def _fir_step(st, p, x):
 def _kama_vidya_step(st, kind, p, x):
     """KAMA (TA-Lib: ER over p, fast 2, slow 30, first value seeded with the previous input) and VIDYA
     (alpha = 2/(p+1) scaled by |CMO| over the last p differences, simple-window CMO, seeded like KAMA).
+    The VIDYA branch is the HISTORICAL ma-2.0 definition (window CMO): no longer dispatched by ma_run (ma-2.1 uses
+    _vidya_step); kept only to quantify the 2.0 -> 2.1 change in the MA change report.
     Window of p+1 inputs; while a NaN is inside the window the output is NaN and the recursion is frozen."""
     o = H
     q = p + 1
@@ -390,8 +396,60 @@ def _kama_vidya_step(st, kind, p, x):
     return st[v]
 
 
-# ------------------------------------------------------------------------------------------------ dispatcher
 @njit(cache=True)
+def _vidya_step(st, p, x):
+    """VIDYA of the source (features/ta_custom_ma.py VIDYA(close, k, period) with k = talib.CMO(close, period), the
+    call documented in the source): alpha = 2/(p+1); value at the p-th valid input = that input (source seed
+    VIDYA[p-1] = close[p-1]); afterwards v = alpha*k*x + (1 - alpha*k)*v with k = |CMO| / 100, CMO = TA-Lib CMO
+    (sum of the first p gains / losses divided by p, then Wilder smoothing g = (g*(p-1) + gain)/p, CMO =
+    100*(g-l)/(g+l), 0 when |g+l| < 1e-8). Pure recursion: a NaN input is skipped (state unchanged)."""
+    if x != x:
+        return NAN
+    o = H
+    c = st[o]
+    if c == 0.0:
+        st[o + 1] = x
+        st[o] = 1.0
+        if p == 1:
+            st[o + 4] = x
+            return x
+        return NAN
+    d = x - st[o + 1]
+    st[o + 1] = x
+    if c <= p:                      # first p differences: plain sums
+        if d < 0.0:
+            st[o + 3] -= d
+        else:
+            st[o + 2] += d
+        if c == p:
+            st[o + 3] /= p
+            st[o + 2] /= p
+    else:                           # Wilder smoothing (TA-Lib order of operations)
+        st[o + 3] *= (p - 1)
+        st[o + 2] *= (p - 1)
+        if d < 0.0:
+            st[o + 3] -= d
+        else:
+            st[o + 2] += d
+        st[o + 3] /= p
+        st[o + 2] /= p
+    st[o] = c + 1.0
+    if c + 1.0 == p:                # source seed
+        st[o + 4] = x
+        return x
+    if c + 1.0 < p:
+        return NAN
+    g = st[o + 2]
+    l_ = st[o + 3]
+    t = g + l_
+    cmo = 100.0 * ((g - l_) / t) if not (t > -TA_EPS and t < TA_EPS) else 0.0
+    a = 2.0 / (p + 1.0) * (abs(cmo) / 100.0)
+    st[o + 4] = a * x + (1.0 - a) * st[o + 4]
+    return st[o + 4]
+
+
+# ------------------------------------------------------------------------------------------------ dispatcher
+@njit(cache=True, nogil=True)
 def ma_run(st, x, v, out):
     """Process x (and volume v for VWMA; ignored otherwise) from state st; writes out; mutates st."""
     kind = int(st[0])
@@ -483,8 +541,10 @@ def ma_run(st, x, v, out):
                 a_, b_ = b_, a_ + b_
             if ok and xi == xi:
                 y = acc / nf
-        elif kind == KAMA or kind == VIDYA:
+        elif kind == KAMA:
             y = _kama_vidya_step(st, kind, p, xi)
+        elif kind == VIDYA:
+            y = _vidya_step(st, p, xi)
         elif kind == VWMA:
             vi = v[i]
             cv = xi * vi if (xi == xi and vi == vi and vi >= 0.0) else NAN
@@ -530,8 +590,10 @@ def first_valid_index_formula(kind, p):
         return n1 + n2 - 2
     if kind == HMA:
         return p - 1 + int(math.floor(math.sqrt(p))) - 1
-    if kind == KAMA or kind == VIDYA:
+    if kind == KAMA:
         return p
+    if kind == VIDYA:
+        return p - 1
     if kind == MGD:
         return p - 1
     if kind == FBA:

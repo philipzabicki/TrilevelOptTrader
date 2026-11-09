@@ -143,22 +143,22 @@ Kontrakt: [docs/base_features_contract.md](docs/base_features_contract.md) (`con
 - Jedna implementacja wzorów: kernel `_candle_kernel` (Numba) dla batch i `BaseState.update_closed_candle`; kalendarz z czasu decyzji (`calendar`). Nie twórz drugiej definicji cech dla live lub historii.
 - Świeca live = agregacja publicznego `trades` (ten sam zbiór transakcji co świece historyczne); kanał `candle` tylko do porównań (OHLC API pomija likwidacje). Zatwierdzonej minuty nie nadpisuje się; późne dane = zalogowana korekta.
 
-## Generatory cech i selekcja pseudo boost gain (2026-11-08)
+## Generatory cech i sekwencyjna selekcja pseudo boost gain (2026-11-09; zastępuje ustalenia z 2026-11-08)
 
 Kontrakt i **trwałe zasady**: [docs/feature_generators_contract.md](docs/feature_generators_contract.md)
-(`configs/feature_generators.json`, kod `src/trilevel_v1/featgen/`, start `scripts/run_feature_selection.ps1` bez
-argumentów, raporty `reports/feature_generators_ma_audit.md`, `reports/feature_generators_pilot.md`).
+(`configs/feature_generators.json` v2.0, kod `src/trilevel_v1/featgen/`, start `scripts/run_feature_selection.ps1` bez
+argumentów, raporty `reports/feature_generators_correction_20261109.md`, `reports/feature_generators_ma_changes.md`).
 
-- Każdy generator: przyczynowy (test prefiksu z przyszłym skokiem / zerem / ujemną), jawny stan, batch = porcje =
-  pojedyncze świece tym samym kodem (bitowo); luka = NaN bez zmiany stanu; rozgrzewka liczona po całym grafie
-  (zmierzone W z audytu MA), generator z rozgrzewką > burn-in jest niedopuszczalny (status, nie zero).
-- Rekurencyjna pamięć (EMA/RMA/KAMA/MGD/VIDYA/FBA) nie jest powodem odrzucenia — mierz zapominanie; błędy
-  przyczynowości, przesunięcia, niezainicjalizowanej pamięci i zależności od partii naprawiaj z nową wersją semantyki.
-- Wydajność: Numba/NumPy/Polars, bez pandas; kandydaci porcjami i zwalniani; zapis tylko zaakceptowanych cech
-  (magazyn niezależny od targetu); live trzyma tylko zaakceptowane generatory i ich stan.
-- Selekcja przyrostowa per Oracle: OOF baseline (BASE + stan referencji + zaakceptowane), g/h raz na rundę, probe
-  histogramowy z oceną zamrożonej korekty na późniejszym bloku, finaliści pełnym modelem, odświeżenie baseline'u po
-  akceptacji; brak rankingów korelacji; gainy jednej rundy nieaddytywne.
-- Target zna przyszłość do końca okresu: foldy wewnątrz okresu są deweloperskie; jedyny czysty podział to kalibracja
-  → pełny okres po 2026-08-01 (raz na przebieg). Proxy/OOF to nie zysk strategii; pilot to nie pełne wyszukiwanie.
+- Każdy generator: przyczynowy (test prefiksu), jawny stan od **stałego początku akumulacji** (pierwsza minuta siatki),
+  batch = porcje = pojedyncze świece bitowo, zapis/odczyt stanu (`featgen/state.py`), live kontynuuje stan. Długa
+  pamięć (EMA/KAMA/VIDYA/VP/RP `all`…) nie jest powodem odrzucenia; rozgrzewka to informacja o restarcie bez stanu.
+- VP/RP z pełną semantyką źródła (długie half-life i `all`, bitowo jak źródło); bez arbitralnych limitów okna.
+- Selekcja per Oracle **sekwencyjna**: S = BASE + stan referencji + zaakceptowane; jeden generator naraz przy
+  zamrożonym S i referencji, wielu kandydatów, akceptacja albo pominięcie, odświeżenie referencji. Bez LightGBM
+  jako arbitra, bez sterowania decyzjami/PnL modelu i rozrzutem seedów (pilot LGBM tylko w `featgen/experiments/`).
+- Referencja BASE+, strata ocen, agregacja grup, reguła akceptacji i kolejność generatorów są **tymczasowe** do
+  decyzji użytkownika; nie uruchamiać pełnej kampanii na nieuzgodnionej metryce.
+- Holdout = fold `T` `configs/oracle_population.json` (2026-08-01 … 2026-11-03): ten etap czyta tylko tabelę
+  `calibration` i dane < 2026-08-01 (blokada w `featgen/data.py`). Pilot 2026-11-08 odczytał 2026-08-01 … 2026-09-15
+  (opis w raporcie korekty) — przed oceną wymagającą holdoutu decyzja użytkownika.
 - Studenci, wybór docelowych (f, h_min, ε), progi wykonania i handel nadal wymagają osobnej decyzji użytkownika.

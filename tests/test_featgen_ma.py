@@ -1,4 +1,4 @@
-"""Stateful MA kernels (featgen.ma, semantics ma-2.0): causality, batch = chunks = per-step with state handoff,
+"""Stateful MA kernels (featgen.ma, semantics ma-2.1): causality, batch = chunks = per-step with state handoff,
 state round trip, NaN windows / skipped recursions, domains, drift, warm-up index, constants, TA-Lib parity.
 Tolerances fixed before the comparisons: identical code paths must be bit-identical; independent references
 (TA-Lib, numpy convolution) rel <= 1e-12 (TA-Lib odd TRIMA: its own running-sum drift, rel <= 1e-9)."""
@@ -86,7 +86,7 @@ def test_nan_recovery(kind):
     assert np.isnan(out[300])
     assert np.isfinite(out[300 + p + 40:]).all()          # recovers once the gap has left every window
     clean = _run(kind, p, np.r_[x[:300], x[301:]], np.r_[v[:300], v[301:]])
-    if kind in (ma.EMA, ma.RMA, ma.DEMA, ma.TEMA, ma.T3, ma.MGD, ma.FBA):
+    if kind in (ma.EMA, ma.RMA, ma.DEMA, ma.TEMA, ma.T3, ma.MGD, ma.FBA, ma.VIDYA):
         # pure recursions skip the missing minute: identical to the series without it
         assert _eq(np.r_[out[:300], out[301:]], clean)
     else:
@@ -173,7 +173,7 @@ def test_fir_against_convolution(kind, p):
 
 
 def test_invalid_parameters_raise():
-    for kind, p in ((ma.SMA, 0), (ma.LINREG, 1), (ma.FBA, 1), (ma.HMA, 3)):
+    for kind, p in ((ma.SMA, 0), (ma.LINREG, 1), (ma.FBA, 1), (ma.HMA, 3), (ma.VIDYA, 1)):
         with pytest.raises(ValueError):
             ma.new_state(kind, p)
     with pytest.raises(ValueError):
@@ -209,3 +209,37 @@ def test_talib_parity(p):
 def test_hma_lookback_formula_edges():
     for p in (4, 8, 9, 15, 16, 17, 100):
         assert ma.first_valid_index_formula(ma.HMA, p) == p + int(math.floor(math.sqrt(p))) - 2
+
+
+def _source_vidya(close, k, period):
+    """features/ta_custom_ma.py VIDYA of the source (commit 949acb1), verbatim loop, with the documented
+    k = talib.CMO(close, period); warm-up slots that the source left uninitialised are NaN here."""
+    alpha = 2 / (period + 1)
+    k = np.abs(k) / 100
+    out = np.full_like(close, np.nan)
+    out[period - 1] = close[period - 1]
+    for i in range(period, len(close)):
+        out[i] = alpha * k[i] * close[i] + (1 - alpha * k[i]) * out[i - 1]
+    return out
+
+
+@pytest.mark.parametrize("p", (2, 3, 7, 30, 200))
+def test_vidya_matches_source_with_talib_cmo(p):
+    x, _ = _series(5000)
+    a = ma.ma_batch(ma.VIDYA, p, x)[0]
+    b = _source_vidya(x, talib.CMO(x, p), p)
+    assert _eq(np.isnan(a), np.isnan(b))
+    m = ~np.isnan(b)
+    assert np.max(np.abs(a[m] - b[m]) / np.abs(b[m])) <= 1e-12
+
+
+def test_vwma_volume_rules():
+    x, _ = _series(200)
+    v = np.ones(200)
+    v[50:60] = 0.0                                  # zero volume over a whole window of 5 -> NaN (0/0)
+    out = ma.ma_batch(ma.VWMA, 5, x, v)[0]
+    assert np.isnan(out[54:60]).all() and np.isfinite(out[60:]).all() and np.isfinite(out[50:54]).all()
+    v2 = np.ones(200)
+    v2[100] = -1.0                                  # negative volume = invalid input: NaN inside the window
+    out2 = ma.ma_batch(ma.VWMA, 5, x, v2)[0]
+    assert np.isnan(out2[100:105]).all() and np.isfinite(out2[105:]).all()

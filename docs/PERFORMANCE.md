@@ -339,7 +339,7 @@ GPU nie użyte i nie mierzone: obliczenia to ~0,1 s kernela + ~3 s budowy ramek/
 I/O; transfer i inicjalizacja CUDA nie skróciłyby zadania. Polars GPU nadal niedostępny (§1). Pandas nie występuje
 w nowych modułach (`base_*.py`).
 
-## 14. Generatory cech i selekcja pseudo boost gain (2026-11-08, `featgen`)
+## 14. Generatory cech i selekcja pseudo boost gain (2026-11-08, `featgen`) — HISTORYCZNE, patrz §15
 
 Kod `src/trilevel_v1/featgen/` (commit `537b0b6`), kontrakt [feature_generators_contract.md](feature_generators_contract.md),
 raporty [audyt MA](../reports/feature_generators_ma_audit.md) i [pilot](../reports/feature_generators_pilot.md),
@@ -362,3 +362,21 @@ LightGBM / Numba to następny krok przy większym budżecie, niezmierzony). Okna
 dryfu; alternatywa FFT nie daje stanu dla live). GPU nie użyte i nie mierzone: koszt dominuje generacja O(n) z
 zależnością czasową i LightGBM CPU; CuPy jest tylko w osobnym venv (§1). Pandas nie występuje w `featgen`
 (test `tests/test_perf_policy.py`). Cechy przechowywane w float64 (float32 wyjścia: błąd ≤ 6e-8 wzgl., niewdrożone).
+
+## 15. Sekwencyjne wyszukiwanie generatorów (2026-11-09, `featgen` v2.0)
+
+Kod `featgen/seqsearch.py`, `reference.py`, `probe.py`; benchmark `benchmarks/featgen_seq_bench.py` →
+`benchmarks/results/featgen_seq_bench.json` (i7-13650HX, 20 wątków logicznych, Python 3.14, NumPy 2.5, Numba 0.68),
+dane development (715 032 minuty, Oracle f4_h0). Wyniki szczegółowe: raport korekty §7.
+
+- Backend: CPU. Kernele generatorów, binning, histogramy i stump w Numba (`nogil`), równoległość po kandydatach
+  (ThreadPool, 8 wątków); referencja `hist_gbdt` w Numba `prange` po kolumnach (deterministyczna, bitowo ta sama
+  dla 1 i N wątków — test). GPU nieużywane i nieweryfikowane: rekurencje po czasie, histogramy ograniczone pamięcią.
+- Zimny start (import + cache JIT wszystkich rodzin) 0,8 s; kontekst I/O 0,4 s; referencja 73 s na etap.
+- Kandydat (generacja od początku + wszystkie kolumny): 1 wątek 0,9–2,0 kand./s, 8 wątków 5,2–7,4 kand./s
+  (speedup ~3,7–5,9×). Na kolumnę: biny 23–40 ms (kwantyle okna dopasowania), histogram ~6,5 ms, gain 0,3 ms —
+  generator dominuje (0,1–1,1 s mediana, do 5,7 s dla FIR p≈2000).
+- Próba techniczna: 2 664 kandydatów / Oracle w ~24,5 min (w tym 9 referencji ~12,5 min), peak RSS 1,8 GB.
+  Szacunek: 10 000 kandydatów × 9 generatorów ≈ 4,1 h / Oracle.
+- Live zaakceptowanego zestawu (pętla Python per świeca): 156 µs (3 generatory, 19 KB stanu) / 323 µs
+  (5 generatorów, 51 KB stanu).

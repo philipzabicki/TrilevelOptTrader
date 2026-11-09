@@ -1,5 +1,10 @@
 """Generator specs (contract §4-§5): parameter domains, sampling, canonical keys, outputs, graph warm-up, state.
 
+Every generator is defined from the FIXED accumulation anchor (first minute of the frozen range) with persistent
+state (featgen/state.py); its warm-up is INFORMATION about a restart without state (how much history a cold start
+needs to agree with the anchored state within 1e-6), never an admissibility rule (contract §2, instruction
+2026-11-09: slow forgetting / infinite memory with a small exact state is allowed).
+
 Warm-up of a generator = conservative sum along every dependency chain of its stages; a stage's warm-up is its
 measured W(1e-6) from the MA audit (data/results/featgen/ma_audit.json; finite windows: lookback + 1, recursive
 kinds: the measured ratio W/p at the nearest audited periods, taking the larger neighbour), VP / RP: the age after
@@ -15,14 +20,15 @@ import numpy as np
 
 from . import data, indicators, ma, profiles
 
-SEMANTICS = {"MA": indicators.SEMANTICS, "MACD": indicators.SEMANTICS, "BB": indicators.SEMANTICS,
-             "KC": indicators.SEMANTICS, "ADX": indicators.SEMANTICS, "STOCH": indicators.SEMANTICS,
-             "CHAIKIN": indicators.SEMANTICS, "VP": profiles.VP_SEMANTICS, "RP": profiles.RP_SEMANTICS}
+_IND = f"{indicators.SEMANTICS}/{ma.SEMANTICS}"      # composite indicators depend on the MA kernel version too
+SEMANTICS = {"MA": _IND, "MACD": _IND, "BB": _IND, "KC": _IND, "ADX": _IND, "STOCH": _IND, "CHAIKIN": _IND,
+             "VP": profiles.VP_SEMANTICS, "RP": profiles.RP_SEMANTICS}
 INT_PARAMS = {"ma_period", "fast_period", "slow_period", "signal_period", "std_ma_period", "atr_period",
               "posDM_period", "negDM_period", "adx_period", "fastK_period", "slowK_period", "slowD_period",
               "step", "half_life", "local_window", "neighbor_bins_int"}
 LOG_PARAMS = INT_PARAMS - {"local_window"} | {"bin_size"}
-MIN_PERIOD = {"HMA": 4, "LINREG": 2, "FBA": 2}
+MIN_PERIOD = {"HMA": 4, "LINREG": 2, "FBA": 2, "VIDYA": 2}
+FAMILY_META_KEYS = {"half_life_all_share"}     # sampling controls, not generator parameters
 
 
 def config() -> dict:
@@ -51,6 +57,8 @@ def sample(family: str, rng: np.random.Generator, cfg=None) -> dict:
     while True:
         p = {}
         for k, v in spec.items():
+            if k in FAMILY_META_KEYS:
+                continue
             if isinstance(v, str):
                 p[k] = str(rng.choice(dom[v]))
             elif isinstance(v[0], int) and isinstance(v[1], int):
@@ -66,6 +74,8 @@ def sample(family: str, rng: np.random.Generator, cfg=None) -> dict:
                     p[k] = float(round(math.exp(rng.uniform(math.log(lo), math.log(hi))), 4))
                 else:
                     p[k] = float(round(rng.uniform(lo, hi), 4))
+        if "half_life" in p and rng.random() < float(spec.get("half_life_all_share", 0.0)):
+            p["half_life"] = None                       # source horizon `all` (no decay)
         for tk, pk in _ma_param_pairs(family):
             if p[tk] in MIN_PERIOD and p[pk] < MIN_PERIOD[p[tk]]:
                 p[pk] = MIN_PERIOD[p[tk]]
@@ -75,6 +85,55 @@ def sample(family: str, rng: np.random.Generator, cfg=None) -> dict:
         if family == "STOCH" and p["slowK_period"] == 1:
             p["slowK_ma_type"] = "SMA"          # unused: raw fast K (canonical form)
         return p
+
+
+def _fix(family, p):
+    for tk, pk in _ma_param_pairs(family):
+        if p[tk] in MIN_PERIOD and p[pk] < MIN_PERIOD[p[tk]]:
+            p[pk] = MIN_PERIOD[p[tk]]
+    if family == "STOCH" and p["slowK_period"] == 1:
+        p["slowK_ma_type"] = "SMA"
+    return p
+
+
+def mutate(family: str, params: dict, rng: np.random.Generator, cfg=None, sigma=0.35, p_cat=0.15) -> dict:
+    """Local perturbation for the refinement phase: periods / half-lives / log params multiplied by
+    exp(N(0, sigma)) (rounded, clipped to the domain), linear numbers moved by N(0, sigma * range / 4),
+    categoricals (and the half_life None <-> number switch) re-drawn with probability p_cat. Domain rules as sample()."""
+    cfg = cfg or config()
+    dom = cfg["domains"]
+    spec = dom["families"][family]
+    for _ in range(50):
+        p = dict(params)
+        for k, v in spec.items():
+            if k in FAMILY_META_KEYS:
+                continue
+            if isinstance(v, str):
+                if rng.random() < p_cat:
+                    p[k] = str(rng.choice(dom[v]))
+                continue
+            lo, hi = v
+            if k == "half_life" and (p[k] is None or rng.random() < p_cat * float(spec.get("half_life_all_share", 0.0))):
+                if p[k] is None:
+                    if rng.random() < p_cat:
+                        p[k] = int(round(math.exp(rng.uniform(math.log(lo), math.log(hi)))))
+                    continue
+                p[k] = None
+                continue
+            cur = float(p[k])
+            if k in LOG_PARAMS and lo > 0:
+                new = cur * math.exp(rng.normal(0.0, sigma))
+            else:
+                new = cur + rng.normal(0.0, sigma * (float(hi) - float(lo)) / 4.0)
+            if isinstance(lo, int) and isinstance(hi, int):
+                p[k] = int(min(max(int(round(new)), lo), hi))
+            else:
+                p[k] = float(round(min(max(new, float(lo)), float(hi)), 4))
+        p = _fix(family, p)
+        if family == "MACD" and (p["fast_source"], p["fast_ma_type"], p["fast_period"]) ==                 (p["slow_source"], p["slow_ma_type"], p["slow_period"]):
+            continue
+        return p
+    return dict(params)
 
 
 def canonical(family: str, params: dict) -> dict:
@@ -177,7 +236,7 @@ class Warmup:
             return max(s(p["fast_ma_type"], p["fast_period"], "signed"), s(p["slow_ma_type"], p["slow_period"], "signed"),
                        s("SMA", p["slow_period"])) + 1
         if family in ("VP", "RP"):
-            return float(p["half_life"]) * math.log2(1.0 / self.tol)
+            return math.inf if p["half_life"] is None else float(p["half_life"]) * math.log2(1.0 / self.tol)
         raise KeyError(family)
 
 
