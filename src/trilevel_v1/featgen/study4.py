@@ -39,8 +39,11 @@ def n_valid(rec) -> int:
 
 def run_study(case, evaluator, family: str, method: str, seed: int, budget: int, path: Path, cfg: dict,
               stop_after_variants: int | None = None, log=print, confirm_at=(), save_every_s: float = 5.0,
-              deadline: float | None = None) -> dict:
-    """`deadline` (time.time() epoch): after it no new batch is proposed and no new evaluation starts; finished
+              deadline: float | None = None, max_proposal_factor: float | None = None,
+              progress: dict | None = None) -> dict:
+    """`max_proposal_factor` (campaign rule: 20): when the proposals made reach factor x budget before the budget of
+    unique valid evaluations is reached, the study stops with status STALLED (diagnosis; never a score, never a larger
+    number of attempts). `deadline` (time.time() epoch): after it no new batch is proposed and no new evaluation starts; finished
     variants / configurations are checkpointed, status PARTIAL_TIME_LIMIT (resumable by a later explicit run;
     never resumed automatically), confirmations not yet computed are skipped (recorded in `confirm_skipped`)."""
     path = Path(path)
@@ -85,6 +88,8 @@ def run_study(case, evaluator, family: str, method: str, seed: int, budget: int,
             pending = (b, props)
         rec.setdefault("replay_s", 0.0)
         rec["replay_s"] += time.perf_counter() - t0
+    if progress is not None:                                 # live counter for the campaign status (read-only use)
+        progress["n_valid"] = n_valid(rec)
     stopped = False
     time_limit = False
     n_sess = [0]                                             # variants finished in this session (interruption test)
@@ -94,6 +99,13 @@ def run_study(case, evaluator, family: str, method: str, seed: int, budget: int,
         if deadline is not None and time.time() >= deadline:
             stopped = time_limit = True
             break
+        n_prop = sum(len(x["proposals"]) for x in rec["batches"])
+        if pending is None and max_proposal_factor is not None and n_prop >= max_proposal_factor * budget:
+            rec["status"] = "STALLED"
+            rec["stalled"] = {"proposals": n_prop, "n_valid": n_valid(rec), "budget": int(budget),
+                              "factor": max_proposal_factor}
+            save(force=True)
+            return rec
         if pending is None:
             t0 = time.perf_counter()
             props = m.propose()
@@ -142,6 +154,9 @@ def run_study(case, evaluator, family: str, method: str, seed: int, budget: int,
                 c.update(order=order[k], batch=b["b"], t_done=now())
                 rec["evals"][k] = c
                 rec["partial"].pop(k, None)
+                if progress is not None:
+                    progress["n_valid"] = progress.get("n_valid", 0) + (1 if c.get("score_v4") is not None else 0)
+                    progress["n_done_session"] = progress.get("n_done_session", 0) + 1
                 save()
             left = None if stop_after_variants is None else stop_after_variants - n_sess[0]
             if left is not None and left <= 0:

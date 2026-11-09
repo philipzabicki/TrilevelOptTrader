@@ -175,10 +175,26 @@ start `scripts/run_feature_selection.ps1` bez argumentów; raporty [reports/feat
   `comparison_v4.reduced_plan` (`compare4 --reduced`, 3 study równolegle) uruchamiać dopiero po decyzji. Stan i
   pomiary wydajności: `reports/feature_generators_v4_status_20261109.md` (GPU zmierzone: bez zysku, sumy
   niepowtarzalne).
-- Sekwencyjny fit (`featgen/search4.py`) i kampania 25 Oracle'i — **nie uruchamiać** bez decyzji użytkownika.
+- Sekwencyjny fit (`featgen/search4.py`) w kampanii 25 Oracle'i — **upoważniony 2026-11-09**, sekcja poniżej
+  (historycznie: wcześniej wymagał decyzji użytkownika).
 - Holdout = **2026-08-01 … teraz**: nie czytać, nie przesuwać, nie zmieniać nazwy. Etap czyta tylko `calibration` i
   dane < 2026-08-01 (blokada w `featgen/data.py`). Wyniki z odczytem holdoutu (pilot 2026-11-08) nie obowiązują.
 - Studenci, wybór docelowych (f, h_min, ε), progi wykonania i handel nadal wymagają osobnej decyzji użytkownika.
+
+## Kampania zestawów cech per Oracle (2026-11-09) — upoważniona
+
+Kontrakt §25 ([docs/feature_generators_contract.md](docs/feature_generators_contract.md)); config `fit_v4.campaign`;
+kod `featgen/campaign4.py` (+ `search4`/`study4`); wynik `data/results/featgen/v4/campaigns/<campaign_id>/`.
+
+- Kampania 24 Oracle'i rejestru targetów + kontrola `f0_h0` (BASE, bez wyszukiwania) jest **upoważniona**: wielogodzinne
+  obliczenia, wznawianie po przerwach, commit/push kodu, configu, specyfikacji i małych raportów. Nie pytać ponownie.
+- **Budżety konkretne i stałe** (unikalne poprawne oceny): RP 170, VP 320, ADX 630, MACD 1000, CHAIKIN 1180, KC 1200,
+  BB 1200, STOCH 1290, MA 1460. Bez zmian zależnie od wyników, bez wcześniejszego końca, bez nowych seedów/rund.
+- **Sampler wybrany: TPE** (nastawy bez zmian). Nie wracać do porównań samplerów.
+- **Zasoby dobierane dla najkrótszego czasu całego zadania** (CPU/GPU/RAM), nie według historycznych 8 workerów; zasoby
+  zapisywane osobno od planu i nie zmieniają propozycji ani wyników. Szybsza arytmetyka (`hist-f32`) tylko z weryfikacją
+  zwycięzcy etapu w `cpu-f64` i decyzją na float64.
+- Nie edytować modułów score v4 pod działającą kampanią (hash w planie); zmiana = nowy plan/campaign_id.
 
 ## Wykonanie v4: precyzja, sprzęt, krótkie porównania (2026-11-09)
 
@@ -195,8 +211,9 @@ config `execution_precision`, `comparison_v4.short_test`; pomiar `featgen/prec4.
   (histogram GPU zmierzony: wolniejszy w przepustowości, nieużywany).
 - Małe porównanie ma zapisany zakres i limit czasu **przed startem** (`plan.json`), sterownik zatrzymuje się po limicie
   (checkpoint, bez automatycznego wznawiania i bez rozszerzania na inne generatory/Oracle'e/seedy/budżety/BASE+).
-  `compare4` bez argumentów nic nie uruchamia; `--short` = jedyny tryb rutynowy; kroki `optional` planu reduced tylko
-  jawnie (`--include-optional` / `--step N`); plan reduced i pełny wymagają decyzji użytkownika.
+  `compare4` bez argumentów nic nie uruchamia; `--short` = jedyny tryb rutynowy porównań; kroki `optional` planu
+  reduced tylko jawnie (`--include-optional` / `--step N`); plan reduced i pełne porównanie wymagają decyzji
+  użytkownika (to nie dotyczy upoważnionej kampanii zestawów cech).
 
 ## Generatory cech v3 (2026-11-09) — HISTORYCZNE w części akceptacji / kolejności / optymalizatora
 

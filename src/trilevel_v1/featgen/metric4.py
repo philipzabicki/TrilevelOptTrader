@@ -810,10 +810,12 @@ class StageMetric4(metric3.StageMetric):
         e = self.precision
         return e if self.feature_dtype == "float64" else f"{e}+zf32"
 
-    def _corr_fast(self, s, Kz):
+    def _corr_fast(self, s, Kz, exact: bool = False):
+        """exact=True: the float64 reference path (correction_fast2 on the float64 control states) whatever the
+        working precision of this object - read-only, safe next to running working-precision evaluations."""
         c = self.cc
         CV = s["CV"]
-        if "states_p" in s:
+        if "states_p" in s and not exact:
             D, cols, rep = correction_fast2p(s["Kx"], Kz, s["nc"], s["F0"], self.y[CV], self.m[CV], self.w[CV],
                                              int(c["trees"]), int(c["depth"]), self.nb, float(c["lambda"]),
                                              float(c["learning_rate"]), float(c["min_rows_leaf"]),
@@ -833,7 +835,8 @@ class StageMetric4(metric3.StageMetric):
                                int(c["depth"]), self.nb, float(c["lambda"]), float(c["learning_rate"]),
                                float(c["min_rows_leaf"]), float(c["max_delta"]), *s["trace"])
 
-    def evaluate_fast(self, Z: np.ndarray, z_names, roles=RANKING, shift: int = 0, fast: bool = True) -> dict:
+    def evaluate_fast(self, Z: np.ndarray, z_names, roles=RANKING, shift: int = 0, fast: bool = True,
+                      exact: bool = False) -> dict:
         """= metric3.StageMetric.evaluate (same fields, same values bitwise) with the exact fast correction."""
         t0 = time.perf_counter()
         res = {"schemes": {}, "z_columns": len(z_names), "shift": int(shift)}
@@ -864,7 +867,7 @@ class StageMetric4(metric3.StageMetric):
             if keep:
                 Kz = np.ascontiguousarray(Kz_all[:, keep])
                 if fast:
-                    D, cols, nrep = self._corr_fast(s, Kz)
+                    D, cols, nrep = self._corr_fast(s, Kz, exact=exact)
                     rep += int(nrep)
                 else:
                     D, cols = self._corr(s, Kz)
@@ -905,9 +908,12 @@ class StageMetric4(metric3.StageMetric):
             return 0
         return (self.confirm_shifts if confirm else self.shifts)[v - 1]
 
-    def variant(self, Z, z_names, v: int, confirm: bool = False) -> dict:
+    def variant(self, Z, z_names, v: int, confirm: bool = False, exact: bool = False) -> dict:
+        """exact=True: cpu-f64 reference arithmetic (verification of a winner of a working-precision run)."""
         roles = ("confirm",) if confirm else RANKING
-        r = self.evaluate_fast(Z, z_names, roles=roles, shift=self.variant_shift(v, confirm))
+        if exact and Z.dtype != np.float64:
+            raise ValueError("float64 verification needs float64 feature columns")
+        r = self.evaluate_fast(Z, z_names, roles=roles, shift=self.variant_shift(v, confirm), exact=exact)
         return {"v": v, "shift": r["shift"], "score": r["score"], "status": r["status"], "seconds": r["seconds"],
                 "trees_replayed": r["trees_replayed"], "L_control": r["L_control"], "L_candidate": r["L_candidate"],
                 "blocks": {k: x["score_block"] for k, x in r["schemes"].items()},

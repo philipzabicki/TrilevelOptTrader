@@ -109,22 +109,28 @@ class Case:
 class Evaluator:
     """Parallel v4 evaluation of batches of configurations on one case (threads, `workers` = the only pool)."""
 
-    def __init__(self, case: Case, workers: int = 8, inflight: int | None = None):
+    def __init__(self, case: Case, workers: int = 8, inflight: int | None = None, pool=None, gate=None):
+        """pool: shared ThreadPoolExecutor (campaign: one pool for every active Oracle; then `workers` = its size and
+        the pool is not shut down here); gate: shared threading.Semaphore bounding the configurations open at once
+        over all evaluators (global bound of the candidate matrices in RAM)."""
         self.case = case
         self.workers = int(workers)
         self.inflight = int(inflight or 2 * self.workers)     # configurations admitted at once (bounds RAM of Z)
+        self.pool = pool
+        self.gate = gate
         self._lock = threading.Lock()
 
-    def _gen(self, fam, params):
+    def _gen(self, fam, params, exact: bool = False):
         t0 = time.perf_counter()
         g = gen3.make(fam, params)
         Z = g.run(self.case.ctx.cols)
-        if self.case.sm.feature_dtype != "float64":           # working copy only (states / BASE untouched)
+        if self.case.sm.feature_dtype != "float64" and not exact:           # working copy only (states / BASE untouched)
             Z = Z.astype(self.case.sm.feature_dtype)
         return Z, gen3.column_names(fam, params), time.perf_counter() - t0, int(g.state_bytes())
 
     def run(self, items: list[dict], on_variant=None, on_config=None, stop_after_variants: int | None = None,
-            confirm: bool = False, Zcache: dict | None = None, deadline: float | None = None) -> dict:
+            confirm: bool = False, Zcache: dict | None = None, deadline: float | None = None,
+            exact: bool = False) -> dict:
         """items: {key, family, params, done: {v: variant record} (optional)}. Returns {key: record} with s0..s3,
         score_v4, timings (gen_s, variant_s, work_s = gen + variants, latency_s = first start .. last end),
         and batch stats (wall_s, busy_s, idle worker-seconds). on_variant(key, v, rec) is called (under a lock) after
@@ -143,14 +149,17 @@ class Evaluator:
                 state["time_limit"] = True
             return state["stop"]
         futs = []
-        ex = ThreadPoolExecutor(max_workers=self.workers)
+        ex = self.pool if self.pool is not None else ThreadPoolExecutor(max_workers=self.workers)
         sem = threading.Semaphore(self.inflight)
+        gate = self.gate
         released = set()
 
         def release(key):
             if key not in released:
                 released.add(key)
                 sem.release()
+                if gate is not None:
+                    gate.release()
 
         def variant_task(it, v, Z, names):
             if over_time():
@@ -158,7 +167,7 @@ class Evaluator:
                     release(it["key"])
                 return
             t0 = time.perf_counter()
-            r = sm.variant(Z, names, v, confirm=confirm)
+            r = sm.variant(Z, names, v, confirm=confirm, exact=exact)
             t1 = time.perf_counter()
             with self._lock:
                 rec = out[it["key"]]
@@ -191,7 +200,7 @@ class Evaluator:
                     gs, sb = 0.0, None
                     rec["z_cache_hit"] = True
                 else:
-                    Z, names, gs, sb = self._gen(it["family"], it["params"])
+                    Z, names, gs, sb = self._gen(it["family"], it["params"], exact=exact)
             except Exception as e:                           # a generator error is a status, never a score
                 with self._lock:
                     rec.update(status="FAILED_GENERATOR", error=f"{type(e).__name__}: {e}", score_v4=None,
@@ -233,6 +242,13 @@ class Evaluator:
                         break
                 if over_time():
                     break
+                if gate is not None:                         # global bound over every evaluator of the pool
+                    while not gate.acquire(timeout=0.05):
+                        if over_time():
+                            break
+                    if over_time():
+                        sem.release()
+                        break
                 gfuts.append(ex.submit(gen_task, it))
             wait(gfuts)
             for f in gfuts:
@@ -245,7 +261,8 @@ class Evaluator:
             for f in futs:
                 f.result()
         finally:
-            ex.shutdown(wait=True)
+            if self.pool is None:
+                ex.shutdown(wait=True)
         wall = time.perf_counter() - t_batch
         stats.update(wall_s=wall, workers=self.workers, inflight=self.inflight, idle_worker_s=max(0.0, self.workers * wall - stats["busy_s"]),
                      stopped=state["stop"], time_limit=state["time_limit"], configs=len(items))

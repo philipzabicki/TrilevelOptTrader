@@ -415,7 +415,7 @@ różnych wersji metryki nie są porównywalne jako dowód przewagi metody.
   niejednoznaczna); bez ogłaszania przewagi z pojedynczego seeda; bez nowych klas optymalizatorów przed rzetelnym
   porównaniem tych trzech.
 
-## 23. Sekwencyjny fit v4 (`featgen/search4.py`, config `fit_v4`) — plan, nieuruchamiany jako kampania
+## 23. Sekwencyjny fit v4 (`featgen/search4.py`, config `fit_v4`) — wykonywany w kampanii §25
 
     dla konkretnego Oracle:
         S = BASE
@@ -426,8 +426,9 @@ różnych wersji metryki nie są porównywalne jako dowód przewagi metody.
             przyjęcie (score_v4 > 0 i potwierdzenie > 0) -> S += cały zestaw; pominięcie -> S bez zmian
 
 Każdy generator zaczyna nowe wyszukiwanie z własną historią; nic nie przechodzi między generatorami ani Oracle'ami;
-ocena bieżącego generatora nie zmienia S do końca etapu. Pełnej kampanii 25 Oracle'i nie uruchamiać bez decyzji
-użytkownika; wcześniejszych fitów z odczytem holdoutu nie używać do wyboru parametrów.
+ocena bieżącego generatora nie zmienia S do końca etapu. Wcześniejszych fitów z odczytem holdoutu ani starych
+przebiegów porównawczych na BASE nie używać jako etapów ani do wyboru parametrów. (Historycznie, do 2026-11-09:
+kampania wymagała decyzji użytkownika — decyzja zapadła, §25.)
 
 ## 24. Ograniczenia v4 (nie zapominać)
 
@@ -435,7 +436,8 @@ użytkownika; wcześniejszych fitów z odczytem holdoutu nie używać do wyboru 
   kontrola przypadkowej zgodności czasowej, nie kalibracja tła; wybór maksimum z setek konfiguracji nadal zawyża
   wynik, stąd potwierdzenie z innymi przesunięciami.
 - Porównanie metod: 2 Oracle'e, 3 seedy, budżety ≤ 512 (wybrane 1024); nie dowód globalnego optimum.
-- GPU: brak implementacji i pomiaru; ścieżka CPU (Numba, wątki) jest jedyną wspieraną.
+- GPU: zmierzony tylko histogram drzewa korekty (niższa przepustowość niż współbieżne CPU); ścieżka CPU (Numba, wątki)
+  jest jedyną wspieraną w kampanii §25.
 - Studenci, wybór docelowych (f, h_min, ε), progi wykonania i handel nadal wymagają osobnej decyzji użytkownika.
 - **Stan 2026-11-09 (decyzja użytkownika):** pełne porównanie §22 wstrzymane po 9 pełnych study (f4_h0, seed 37: MA,
   MACD, BB × 3 metody) i jednym przerwanym (KC losowe 368/512, wznawialne); bez rozszerzeń do 1024 i bez BASE+.
@@ -443,3 +445,35 @@ użytkownika; wcześniejszych fitów z odczytem holdoutu nie używać do wyboru 
   przypadku równolegle 3 × 5 wątków; opcjonalnie f4_h120 seed 37) — **nie uruchamiać bez decyzji użytkownika**
   (`compare4 --reduced`). Stany i gradienty kontroli trzymane w RAM (dokładne odtwarzanie drzew) są częścią szybkiej
   ścieżki §19. Raport: `reports/feature_generators_v4_status_20261109.md`.
+
+## 25. Kampania zestawów cech per Oracle (2026-11-09, `featgen/campaign4.py`, config `fit_v4.campaign`) — UPOWAŻNIONA
+
+Instrukcja `TRILEVELOPTTRADER_KAMPANIA_ZESTAWY_CECH_PER_ORACLE_20261109.md` (zastępuje wcześniejszy zakaz uruchomienia).
+
+- Oracle'e: 24 pary rejestru targetów (`data/results/oracle_v1/family/registry.json` = partycje calibration
+  `final_manifest.json`) — pełny sekwencyjny fit §23; `f0_h0` — kontrola (K = 0, zero legalnych akcji poza KEEP,
+  sprawdzane): zestaw BASE bez wyszukiwania, status `CONTROL_FLAT_BASE`. Nie używać 9-elementowej populacji
+  `oracle_population.json` jako listy; bez mnożenia przez ε i okresy.
+- Kolejność RP → VP → ADX → MACD → CHAIKIN → KC → BB → STOCH → MA; **stałe budżety unikalnych poprawnych ocen**
+  RP 170, VP 320, ADX 630, MACD 1000, CHAIKIN 1180, KC 1200, BB 1200, STOCH 1290, MA 1460 (8450 / Oracle, 202 800
+  razem). Bez zmian zależnie od wyniku, bez wcześniejszego końca; duplikaty kanoniczne i odrzucone / nieudane
+  propozycje nie zużywają budżetu (raportowane osobno); 20 × budżet propozycji bez osiągnięcia budżetu → `STALLED`
+  (diagnostyka, nie score). Kontrolna strata zerowa → `NOT_APPLICABLE_CONTROL_LOSS_ZERO`.
+- TPE (Optuna 5.0.0, 32 startowe, partie 8, multivariate / group / constant_liar) — bez porównań samplerów. Ziarno
+  etapu = sha256(JSON [37, oracle, etap, generator]); wyniki partii przekazywane w kolejności propozycji.
+- Wykonanie: wyszukiwanie w `hist-f32`; zwycięzca etapu (ranking + potwierdzenie, s0..s3, score_v4) przeliczany
+  w `cpu-f64` przez ścieżkę tylko-do-odczytu tego samego przypadku (`StageMetric4.variant(..., exact=True)`);
+  tolerancja `1e-5 + 1e-3·|ref|`; **decyzja na wartościach float64**; przekroczenie → etap raz od nowa w `cpu-f64`
+  z pełnym budżetem i własnym zakresem. Historia TPE i weryfikacja zapisywane osobno.
+- Plan niezmienny `plan.json` (campaign_id = hash planu, w tym hash modułów score v4 `common.V4_SCORE_MODULES`);
+  zasoby (`resources.json`: wątki puli, aktywne Oracle'e, globalny limit otwartych konfiguracji, równoległe
+  przygotowania) nie są częścią definicji. Jedna pula wątków dla wszystkich aktywnych Oracle'i, wspólne OHLCV/BASE
+  tylko do odczytu, przygotowanie etapu (F0, `prange`) pod semaforem z ograniczoną liczbą wątków Numba.
+- Wynik per Oracle (`data/results/featgen/v4/campaigns/<id>/oracles/<oracle>/`): `selected_features.json`,
+  `stages.csv`, `features_development.parquet` (BASE + wszystkie przyjęte kolumny, klucz row/minute_start, NaN
+  bez wypełniania, bez kontekstu Oracle'a i targetów), `generators_state/` (gen3.save_state po ostatniej minucie
+  development), `verification.json` (schemat, czas, odtworzenie kolumn, stany końcowe, kontynuacja na odcinku
+  wewnątrz development ze stanem zapisanym przed odcinkiem, brak odczytu holdoutu); `shared/` BASE i jego stan na
+  końcu development; `manifest.json` 25 Oracle'i z sha256. Małe specyfikacje kopiowane do `reports/featgen_v4_campaign/`.
+- Zestawy nie mają potwierdzonej wartości tradingowej ani globalnego optimum; Studenci, (f, h_min, ε) docelowe i
+  handel wymagają osobnej decyzji.

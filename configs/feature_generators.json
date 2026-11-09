@@ -842,7 +842,7 @@
   }
  },
  "fit_v4": {
-  "status": "PLAN (order and budgets measured; working methods set from the short comparison 2026-11-09; not run - the campaign needs a user decision)",
+  "status": "CAMPAIGN AUTHORISED 2026-11-09 (instruction TRILEVELOPTTRADER_KAMPANIA_ZESTAWY_CECH_PER_ORACLE_20261109.md): fixed budgets below (campaign), TPE, 24 Oracles + f0 control; driver featgen/campaign4.py",
   "order": [
    "RP",
    "VP",
@@ -924,6 +924,44 @@
    "RP": "unresolved: time limit at 229 / 234 / 245 valid evaluations; at the common 229 TPE 0.08085, random_refine 0.07996, GA 0.07733; no confirmation (limit); existing working method TPE kept",
    "MACD, BB": "no new measurement; earlier float64 runs (one study at a time, 8 workers) show TPE ahead at 256 - information only; TPE as working setting",
    "KC, STOCH, CHAIKIN, VP": "NOT compared directly; TPE as working setting (existing default), not a measured winner"
+  },
+  "campaign": {
+   "instruction": "TRILEVELOPTTRADER_KAMPANIA_ZESTAWY_CECH_PER_ORACLE_20261109.md",
+   "order": [
+    "RP",
+    "VP",
+    "ADX",
+    "MACD",
+    "CHAIKIN",
+    "KC",
+    "BB",
+    "STOCH",
+    "MA"
+   ],
+   "budgets": {
+    "RP": 170,
+    "VP": 320,
+    "ADX": 630,
+    "MACD": 1000,
+    "CHAIKIN": 1180,
+    "KC": 1200,
+    "BB": 1200,
+    "STOCH": 1290,
+    "MA": 1460
+   },
+   "budgets_rule": "fixed numbers of unique valid evaluated configurations per generator and Oracle (about 5 minutes of search per generator from the measured costs; proportions only). Not changed by observed results; duplicates and rejected / failed proposals do not consume the budget (reported apart); zero / negative scores count",
+   "method": "tpe",
+   "max_proposal_factor": 20,
+   "precision": "hist-f32",
+   "precision_rule": "search in hist-f32 (float32 gradients / histograms, float64 gains / leaves / loss / score); winner of every stage re-evaluated in cpu-f64 (ranking + confirmation, s0..s3, score_v4; tolerance 1e-5 + 1e-3 |ref|); decision on the float64 values; outside the tolerance -> the stage once again in cpu-f64 with its full budget",
+   "root": "data/results/featgen/v4/campaigns",
+   "resources": {
+    "workers": 20,
+    "active_oracles": 8,
+    "gate_open_configs": 64,
+    "parallel_prep": 2,
+    "note": "execution settings only (not part of the plan); chosen by the measurement at the campaign start (resources.json)"
+   }
   }
  },
  "execution_precision": {

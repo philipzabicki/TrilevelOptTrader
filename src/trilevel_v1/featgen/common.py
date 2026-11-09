@@ -22,6 +22,22 @@ COMPUTE_MODULES = ("common.py", "data.py", "indicators.py", "loss.py", "ma.py", 
                    "reference.py", "registry.py", "seqsearch.py", "state.py")
 
 
+# v4 campaign: modules that determine proposals, generated columns, scores and decisions ("score" part) and modules that
+# only schedule / checkpoint / export ("execution" part; a change there never changes a score or a proposal)
+V4_SCORE_MODULES = ("common.py", "data.py", "indicators.py", "loss.py", "ma.py", "profiles.py", "reference.py",
+                    "registry.py", "state.py", "gen3.py", "metric3.py", "metric4.py", "opt4.py", "tpe3.py",
+                    "study4.py", "search4.py")
+V4_EXEC_MODULES = ("eval4.py", "campaign4.py")
+
+
+def module_hash(modules) -> str:
+    h = hashlib.sha1()
+    for p in sorted(FEATGEN_DIR / m for m in modules):
+        h.update(p.name.encode())
+        h.update(p.read_bytes().replace(bytes([13, 10]), bytes([10])))
+    return h.hexdigest()[:16]
+
+
 def code_hash() -> str:
     h = hashlib.sha1()
     for p in sorted(FEATGEN_DIR / m for m in COMPUTE_MODULES):
@@ -73,15 +89,29 @@ class Timers(dict):
             self[k] = self.get(k, 0.0) + dt
 
 
+class SharedDev:
+    """Development OHLCV and BASE (rows before 2026-08-01 only), read once; arrays are made read-only so that the
+    Oracles / generators sharing them cannot modify them."""
+
+    def __init__(self):
+        self.ohlcv = data.load_ohlcv(dev_only=True)
+        self.base_names, self.base_x, self.bmeta = data.load_base(dev_only=True)
+        for a in list(self.ohlcv.values()) + [self.base_x]:
+            a.setflags(write=False)
+
+
 class DevContext:
     """Development arrays of one Oracle: OHLCV / BASE (dev rows), calibration targets, fixed blocks and mask."""
 
-    def __init__(self, oracle: str, cfg: dict):
+    def __init__(self, oracle: str, cfg: dict, shared: "SharedDev | None" = None):
+        """shared: development OHLCV / BASE loaded once per process (campaign: one read-only copy for every Oracle)."""
         self.cfg = cfg
         self.oracle = oracle
         d = cfg["data"]
-        self.ohlcv = data.load_ohlcv(dev_only=True)
-        self.base_names, self.base_x, bmeta = data.load_base(dev_only=True)
+        if shared is None:
+            shared = SharedDev()
+        self.ohlcv = shared.ohlcv
+        self.base_names, self.base_x, bmeta = shared.base_names, shared.base_x, shared.bmeta
         if not np.array_equal(bmeta["minute_start_ns"], self.ohlcv["minute_start_ns"]):
             raise RuntimeError("BASE grid != OHLCV grid")
         self.base_meta = {k: v for k, v in bmeta.items() if k != "minute_start_ns"}
