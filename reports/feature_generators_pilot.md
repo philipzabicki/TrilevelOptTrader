@@ -1,4 +1,4 @@
-> **HISTORYCZNY (pilot 2026-11-08).** Zastąpiony instrukcją 2026-11-09: LightGBM jako arbiter i ocena decyzji nie były uzgodnione, a walidacja 2026-08-01 … 2026-09-15 leży w zarejestrowanym holdoucie. Bieżący stan: [feature_generators_correction_20261109.md](feature_generators_correction_20261109.md).
+> **HISTORYCZNY (pilot 2026-11-08).** Zastąpiony instrukcją 2026-11-09: LightGBM jako arbiter i ocena decyzji nie były uzgodnione, a walidacja 2026-08-01 … 2026-09-15 leży w zarejestrowanym holdoucie. Bieżący stan: [feature_generators_correction_20261109.md](feature_generators_correction_20261109.md). Faktyczna konfiguracja tego pilota per generator i runda (lista losowa, liczności, finaliści, przyjęte grupy) oraz próby sekwencyjnej: [feature_generators_pilot_configuration.md](feature_generators_pilot_configuration.md). Wybór tego pilota korzystał z holdoutu, więc nie jest obowiązujący i wymaga powtórzenia fitów/selekcji wyłącznie na development (nie uruchomiono).
 
 # Generatory cech — pilot selekcji pseudo boost gain
 

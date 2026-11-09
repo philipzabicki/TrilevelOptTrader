@@ -35,3 +35,4 @@ Step "seqsearch" @("-m", "trilevel_v1.featgen.seqsearch")
 if ($Controls -or -not (Test-Path "$res\controls_f4_h0.json")) { Step "controls" @("-m", "trilevel_v1.featgen.controls") }
 Step "ma_report" @("-m", "trilevel_v1.featgen.ma_report")
 Step "correction_report" @("-m", "trilevel_v1.featgen.correction_report")
+Step "pilot_inventory" @("-m", "trilevel_v1.featgen.pilot_inventory")

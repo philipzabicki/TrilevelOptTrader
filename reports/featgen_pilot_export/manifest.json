@@ -1,0 +1,3633 @@
+{
+ "generated": "2026-11-09T01:46:03+00:00",
+ "code_hash_now": "f212783d15a06ac1",
+ "config_hash_now": "204ce9ed5147ea50",
+ "seq_trial_20261109": {
+  "f4_h0": {
+   "dir": "data/results/featgen/seq/f4_h0/204ce9ed5147ea50",
+   "status": "COMPLETE",
+   "versions": {
+    "targets_dev_sha256": "cac0bb033ba75df1b4f9f411751a3b0e2285586c12f8b1b65609f7e76dacc16a",
+    "targets_schema": "oracle_action_targets_v1",
+    "epsilon_semantics": "relative_log_growth_v2",
+    "base": "base-1.0",
+    "base_code_id": "2ecefe76dc1a52ea",
+    "bars": "market-2_parser2.0_cls2.1",
+    "featgen_code": "f212783d15a06ac1",
+    "config": "204ce9ed5147ea50",
+    "semantics": {
+     "ma": "ma-2.1",
+     "indicators": "ind-2.0",
+     "vp": "vp-2.1",
+     "rp": "rp-2.1",
+     "loss": "adv-sq-1.0",
+     "probe": "stump-hist-1.1",
+     "reference": "ref-hgb-1.0"
+    },
+    "K_dev": 1986,
+    "h_min": 0,
+    "dev_rows": 715032,
+    "mask_hash": "5d4d759788dad12b"
+   },
+   "same_code_and_config_as_now": true,
+   "created": "2026-11-09 00:16:27 UTC",
+   "updated": "2026-11-09 00:40:57 UTC",
+   "wall_s_session": 1469.5896483999968,
+   "costs": {
+    "io_context": 0.45,
+    "reference": 774.544,
+    "generate": 2508.862,
+    "probe": 666.118,
+    "null": 14.516
+   },
+   "candidates_evaluated": 2664,
+   "data_ranges_read": {
+    "ohlcv_base_rows": [
+     0,
+     715032
+    ],
+    "targets": "calibration",
+    "holdout_read": false
+   },
+   "mask": {
+    "block_edges": [
+     43200,
+     155172,
+     267144,
+     379116,
+     491088,
+     603060,
+     715032
+    ],
+    "burn_in": 43200,
+    "embargo": 1440,
+    "rows_per_block": [
+     109732,
+     109976,
+     110066,
+     110077,
+     110076,
+     110070
+    ],
+    "mask_hash": "5d4d759788dad12b",
+    "dev_rows": 715032
+   },
+   "peak_rss_gb": 1.782,
+   "accepted": [
+    {
+     "stage": 0,
+     "family": "MA",
+     "key": "6f9f4806487d6a5a",
+     "params": {
+      "ma_type": "KAMA",
+      "ma_period": 367,
+      "source": "low"
+     },
+     "column": "ma_6f9f4806487d6a5a_log_close_over_ma",
+     "output": "log_close_over_ma",
+     "score": 0.06358989088901579,
+     "confirm_score": 0.06893147473664527,
+     "null_max": 0.00013116291979137502,
+     "reference_hash": "4ce2f0a34e86d909"
+    },
+    {
+     "stage": 1,
+     "family": "MACD",
+     "key": "8bdce5aa88e50998",
+     "params": {
+      "fast_source": "low",
+      "slow_source": "high",
+      "fast_period": 557,
+      "slow_period": 134,
+      "signal_period": 529,
+      "fast_ma_type": "KAMA",
+      "slow_ma_type": "ALMA",
+      "signal_ma_type": "SMA"
+     },
+     "column": "macd_8bdce5aa88e50998_line",
+     "output": "line",
+     "score": 0.009618790780731709,
+     "confirm_score": 0.004926861492739072,
+     "null_max": 0.0008335907274521073,
+     "reference_hash": "5d6e3d7478c5d4bd"
+    },
+    {
+     "stage": 2,
+     "family": "BB",
+     "key": "7807be617f7dca89",
+     "params": {
+      "ma_type": "LINREG",
+      "ma_period": 559,
+      "ma_source": "low",
+      "std_ma_type": "NW_COS",
+      "std_ma_period": 16,
+      "std_source": "ohlc4"
+     },
+     "column": "bb_7807be617f7dca89_z",
+     "output": "z",
+     "score": 0.004285721761365792,
+     "confirm_score": 0.000978628412829186,
+     "null_max": 0.00043786814005486094,
+     "reference_hash": "3a89a74017b0dc02"
+    }
+   ],
+   "stages": [
+    {
+     "stage": 0,
+     "family": "MA",
+     "status": "ACCEPTED",
+     "reason": "confirmation block improves and score > every circular-shift null",
+     "reference_hash": "4ce2f0a34e86d909",
+     "reference_seconds": 74.47827900000266,
+     "base_plus_before": [],
+     "base_plus_after": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma"
+     ],
+     "plans": {
+      "random": {
+       "hash": "402158793aa03ba5",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "588b791f7bcc4142",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "842cd898846da109",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 202,
+       "rejected_duplicate_key": 2,
+       "planned": 200,
+       "hash": "402158793aa03ba5"
+      },
+      "refine1": {
+       "draws": 49,
+       "rejected_duplicate_key": 1,
+       "planned": 48,
+       "parents": 8,
+       "hash": "588b791f7bcc4142"
+      },
+      "refine2": {
+       "draws": 49,
+       "rejected_duplicate_key": 1,
+       "planned": 48,
+       "parents": 8,
+       "hash": "842cd898846da109"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "OK": 296
+     },
+     "column_status": {
+      "OK": 296
+     },
+     "columns_total": 296,
+     "outputs_per_config": [
+      1
+     ],
+     "gen_s_sum": 83.1,
+     "probe_s_sum": 27.4,
+     "wall_s_approx": 112.1,
+     "t_end": "2026-11-09 00:18:19 UTC",
+     "best": {
+      "key": "6f9f4806487d6a5a",
+      "family": "MA",
+      "params": {
+       "ma_type": "KAMA",
+       "ma_period": 367,
+       "source": "low"
+      },
+      "score": 0.06358989088901579,
+      "confirm_score": 0.06893147473664527,
+      "best_column": "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "best_output": "log_close_over_ma",
+      "phase": "refine2"
+     },
+     "null_max": 0.00013116291979137502,
+     "param_range": "ma_type: 25/25 wartości; ma_period: 2…1991; source: 8/8 wartości"
+    },
+    {
+     "stage": 1,
+     "family": "MACD",
+     "status": "ACCEPTED",
+     "reason": "confirmation block improves and score > every circular-shift null",
+     "reference_hash": "5d6e3d7478c5d4bd",
+     "reference_seconds": 78.44804849999491,
+     "base_plus_before": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma"
+     ],
+     "base_plus_after": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "macd_8bdce5aa88e50998_line"
+     ],
+     "plans": {
+      "random": {
+       "hash": "7fd205d8ed9d4675",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "04f42994ff407bb8",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "62b285cc7c6e24ea",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "7fd205d8ed9d4675"
+      },
+      "refine1": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "04f42994ff407bb8"
+      },
+      "refine2": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "62b285cc7c6e24ea"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "OK": 296
+     },
+     "column_status": {
+      "DUPLICATE_OUTPUT": 1,
+      "OK": 591
+     },
+     "columns_total": 592,
+     "outputs_per_config": [
+      2
+     ],
+     "gen_s_sum": 255.1,
+     "probe_s_sum": 41.2,
+     "wall_s_approx": 151.6,
+     "t_end": "2026-11-09 00:20:51 UTC",
+     "best": {
+      "key": "8bdce5aa88e50998",
+      "family": "MACD",
+      "params": {
+       "fast_source": "low",
+       "slow_source": "high",
+       "fast_period": 557,
+       "slow_period": 134,
+       "signal_period": 529,
+       "fast_ma_type": "KAMA",
+       "slow_ma_type": "ALMA",
+       "signal_ma_type": "SMA"
+      },
+      "score": 0.009618790780731709,
+      "confirm_score": 0.004926861492739072,
+      "best_column": "macd_8bdce5aa88e50998_line",
+      "best_output": "line",
+      "phase": "refine2"
+     },
+     "null_max": 0.0008335907274521073,
+     "param_range": "fast_source: 8/8 wartości; slow_source: 8/8 wartości; fast_period: 2…1000; slow_period: 2…1974; signal_period: 2…2000; fast_ma_type: 24/25 wartości; slow_ma_type: 25/25 wartości; signal_ma_type: 22/22 wartości"
+    },
+    {
+     "stage": 2,
+     "family": "BB",
+     "status": "ACCEPTED",
+     "reason": "confirmation block improves and score > every circular-shift null",
+     "reference_hash": "3a89a74017b0dc02",
+     "reference_seconds": 79.04883240000345,
+     "base_plus_before": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "macd_8bdce5aa88e50998_line"
+     ],
+     "base_plus_after": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "macd_8bdce5aa88e50998_line",
+      "bb_7807be617f7dca89_z"
+     ],
+     "plans": {
+      "random": {
+       "hash": "1a6f7cff94755ea9",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "f9f34e3b18b4e20a",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "eef852df837c02ee",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "1a6f7cff94755ea9"
+      },
+      "refine1": {
+       "draws": 49,
+       "rejected_duplicate_key": 1,
+       "planned": 48,
+       "parents": 8,
+       "hash": "f9f34e3b18b4e20a"
+      },
+      "refine2": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "eef852df837c02ee"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "NO_SCORABLE_COLUMN": 2,
+      "OK": 294
+     },
+     "column_status": {
+      "DEGENERATE": 2,
+      "OK": 294
+     },
+     "columns_total": 296,
+     "outputs_per_config": [
+      1
+     ],
+     "gen_s_sum": 134.5,
+     "probe_s_sum": 25.8,
+     "wall_s_approx": 129.1,
+     "t_end": "2026-11-09 00:23:00 UTC",
+     "best": {
+      "key": "7807be617f7dca89",
+      "family": "BB",
+      "params": {
+       "ma_type": "LINREG",
+       "ma_period": 559,
+       "ma_source": "low",
+       "std_ma_type": "NW_COS",
+       "std_ma_period": 16,
+       "std_source": "ohlc4"
+      },
+      "score": 0.004285721761365792,
+      "confirm_score": 0.000978628412829186,
+      "best_column": "bb_7807be617f7dca89_z",
+      "best_output": "z",
+      "phase": "refine2"
+     },
+     "null_max": 0.00043786814005486094,
+     "param_range": "ma_type: 25/25 wartości; ma_period: 2…1930; ma_source: 8/8 wartości; std_ma_type: 17/17 wartości; std_ma_period: 2…2000; std_source: 8/8 wartości"
+    },
+    {
+     "stage": 3,
+     "family": "KC",
+     "status": "SKIPPED",
+     "reason": "confirmation block does not improve (confirm_score -0.0007881835195191452)",
+     "reference_hash": "1408c54d457da6be",
+     "reference_seconds": 99.99339730000065,
+     "base_plus_before": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "macd_8bdce5aa88e50998_line",
+      "bb_7807be617f7dca89_z"
+     ],
+     "base_plus_after": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "macd_8bdce5aa88e50998_line",
+      "bb_7807be617f7dca89_z"
+     ],
+     "plans": {
+      "random": {
+       "hash": "a6a2fc43ccad7c07",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "d47921b00aaf854f",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "e551a4c9887b9ad9",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "a6a2fc43ccad7c07"
+      },
+      "refine1": {
+       "draws": 49,
+       "rejected_duplicate_key": 1,
+       "planned": 48,
+       "parents": 8,
+       "hash": "d47921b00aaf854f"
+      },
+      "refine2": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "e551a4c9887b9ad9"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "NO_SCORABLE_COLUMN": 2,
+      "OK": 294
+     },
+     "column_status": {
+      "DEGENERATE": 2,
+      "OK": 294
+     },
+     "columns_total": 296,
+     "outputs_per_config": [
+      1
+     ],
+     "gen_s_sum": 302.9,
+     "probe_s_sum": 25.3,
+     "wall_s_approx": 183.6,
+     "t_end": "2026-11-09 00:26:04 UTC",
+     "best": {
+      "key": "01a0ac57a665cd02",
+      "family": "KC",
+      "params": {
+       "ma_type": "NW_GAUSS",
+       "ma_period": 1801,
+       "atr_ma_type": "SWMA_INV",
+       "atr_period": 55,
+       "source": "high"
+      },
+      "score": 0.002153919563905383,
+      "confirm_score": -0.0007881835195191452,
+      "best_column": "kc_01a0ac57a665cd02_z",
+      "best_output": "z",
+      "phase": "refine1"
+     },
+     "null_max": 0.00065604427647061,
+     "param_range": "ma_type: 25/25 wartości; ma_period: 2…2000; atr_ma_type: 17/17 wartości; atr_period: 2…1966; source: 8/8 wartości"
+    },
+    {
+     "stage": 4,
+     "family": "ADX",
+     "status": "SKIPPED",
+     "reason": "confirmation block does not improve (confirm_score -0.0016015238668325904); score 0.0198 <= null max 0.0233",
+     "reference_hash": "1408c54d457da6be",
+     "reference_seconds": 87.98544190000393,
+     "base_plus_before": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "macd_8bdce5aa88e50998_line",
+      "bb_7807be617f7dca89_z"
+     ],
+     "base_plus_after": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "macd_8bdce5aa88e50998_line",
+      "bb_7807be617f7dca89_z"
+     ],
+     "plans": {
+      "random": {
+       "hash": "d73901a047ccc8cd",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "d3129a7708ac797d",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "0b0b36b11c4f54b9",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "d73901a047ccc8cd"
+      },
+      "refine1": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "d3129a7708ac797d"
+      },
+      "refine2": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "0b0b36b11c4f54b9"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "OK": 296
+     },
+     "column_status": {
+      "DEGENERATE": 4,
+      "DUPLICATE_OUTPUT": 3,
+      "OK": 1473
+     },
+     "columns_total": 1480,
+     "outputs_per_config": [
+      5
+     ],
+     "gen_s_sum": 563.4,
+     "probe_s_sum": 130.4,
+     "wall_s_approx": 229.4,
+     "t_end": "2026-11-09 00:29:53 UTC",
+     "best": {
+      "key": "3dddf9a76debb590",
+      "family": "ADX",
+      "params": {
+       "atr_period": 8,
+       "posDM_period": 17,
+       "negDM_period": 28,
+       "adx_period": 447,
+       "ma_type_atr": "NW_EPAN",
+       "ma_type_posDM": "FBA",
+       "ma_type_negDM": "NW_EPAN",
+       "ma_type_adx": "VIDYA"
+      },
+      "score": 0.019772770156975084,
+      "confirm_score": -0.0016015238668325904,
+      "best_column": "adx_3dddf9a76debb590_adx",
+      "best_output": "adx",
+      "phase": "refine2"
+     },
+     "null_max": 0.02333780277590639,
+     "param_range": "atr_period: 2…2000; posDM_period: 2…2000; negDM_period: 2…2000; adx_period: 2…2000; ma_type_atr: 17/17 wartości; ma_type_posDM: 17/17 wartości; ma_type_negDM: 17/17 wartości; ma_type_adx: 17/17 wartości"
+    },
+    {
+     "stage": 5,
+     "family": "STOCH",
+     "status": "SKIPPED",
+     "reason": "confirmation block does not improve (confirm_score -0.0029521584621312186)",
+     "reference_hash": "1408c54d457da6be",
+     "reference_seconds": 88.41861459999927,
+     "base_plus_before": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "macd_8bdce5aa88e50998_line",
+      "bb_7807be617f7dca89_z"
+     ],
+     "base_plus_after": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "macd_8bdce5aa88e50998_line",
+      "bb_7807be617f7dca89_z"
+     ],
+     "plans": {
+      "random": {
+       "hash": "943f1a83f7fe88a7",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "5c1d92e9e31cad7b",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "3c4e88aff8c0fa60",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "943f1a83f7fe88a7"
+      },
+      "refine1": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "5c1d92e9e31cad7b"
+      },
+      "refine2": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "3c4e88aff8c0fa60"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "NO_SCORABLE_COLUMN": 1,
+      "OK": 295
+     },
+     "column_status": {
+      "DEGENERATE": 1,
+      "OK": 295
+     },
+     "columns_total": 296,
+     "outputs_per_config": [
+      1
+     ],
+     "gen_s_sum": 246.1,
+     "probe_s_sum": 23.7,
+     "wall_s_approx": 157.5,
+     "t_end": "2026-11-09 00:32:31 UTC",
+     "best": {
+      "key": "d68f0428a59d2819",
+      "family": "STOCH",
+      "params": {
+       "fastK_period": 6,
+       "slowK_period": 728,
+       "slowD_period": 320,
+       "slowK_ma_type": "ALMA",
+       "slowD_ma_type": "T3"
+      },
+      "score": 0.004393926576063882,
+      "confirm_score": -0.0029521584621312186,
+      "best_column": "stoch_d68f0428a59d2819_kd",
+      "best_output": "kd",
+      "phase": "random"
+     },
+     "null_max": 0.0007917725575137636,
+     "param_range": "fastK_period: 2…1000; slowK_period: 1…1953; slowD_period: 2…2000; slowK_ma_type: 17/17 wartości; slowD_ma_type: 22/22 wartości"
+    },
+    {
+     "stage": 6,
+     "family": "CHAIKIN",
+     "status": "SKIPPED",
+     "reason": "confirmation block does not improve (confirm_score -0.0019182523626618065); score 0.0165 <= null max 0.0278",
+     "reference_hash": "1408c54d457da6be",
+     "reference_seconds": 89.46213739999803,
+     "base_plus_before": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "macd_8bdce5aa88e50998_line",
+      "bb_7807be617f7dca89_z"
+     ],
+     "base_plus_after": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "macd_8bdce5aa88e50998_line",
+      "bb_7807be617f7dca89_z"
+     ],
+     "plans": {
+      "random": {
+       "hash": "1d482ceaa07e89ec",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "170c3a6e2e68e763",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "ddd4032e1d1025d1",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "1d482ceaa07e89ec"
+      },
+      "refine1": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "170c3a6e2e68e763"
+      },
+      "refine2": {
+       "draws": 49,
+       "rejected_duplicate_key": 1,
+       "planned": 48,
+       "parents": 8,
+       "hash": "ddd4032e1d1025d1"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "OK": 296
+     },
+     "column_status": {
+      "OK": 592
+     },
+     "columns_total": 592,
+     "outputs_per_config": [
+      2
+     ],
+     "gen_s_sum": 184.8,
+     "probe_s_sum": 52.4,
+     "wall_s_approx": 156.4,
+     "t_end": "2026-11-09 00:35:07 UTC",
+     "best": {
+      "key": "f52e1b60c770ed30",
+      "family": "CHAIKIN",
+      "params": {
+       "fast_period": 117,
+       "slow_period": 1663,
+       "fast_ma_type": "EMA",
+       "slow_ma_type": "VIDYA"
+      },
+      "score": 0.01654598452037793,
+      "confirm_score": -0.0019182523626618065,
+      "best_column": "chaikin_f52e1b60c770ed30_osc_rel",
+      "best_output": "osc_rel",
+      "phase": "refine2"
+     },
+     "null_max": 0.027759462134319533,
+     "param_range": "fast_period: 2…1000; slow_period: 2…2000; fast_ma_type: 22/22 wartości; slow_ma_type: 22/22 wartości"
+    },
+    {
+     "stage": 7,
+     "family": "VP",
+     "status": "SKIPPED",
+     "reason": "score 0.00501 <= null max 0.00598",
+     "reference_hash": "1408c54d457da6be",
+     "reference_seconds": 87.09562530000403,
+     "base_plus_before": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "macd_8bdce5aa88e50998_line",
+      "bb_7807be617f7dca89_z"
+     ],
+     "base_plus_after": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "macd_8bdce5aa88e50998_line",
+      "bb_7807be617f7dca89_z"
+     ],
+     "plans": {
+      "random": {
+       "hash": "6c788d276ab017b8",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "3f1bbe218a46d39e",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "c170088a2d8303dd",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "6c788d276ab017b8"
+      },
+      "refine1": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "3f1bbe218a46d39e"
+      },
+      "refine2": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "c170088a2d8303dd"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "OK": 296
+     },
+     "column_status": {
+      "OK": 2058
+     },
+     "columns_total": 2058,
+     "outputs_per_config": [
+      5,
+      7,
+      9
+     ],
+     "gen_s_sum": 96.4,
+     "probe_s_sum": 192.4,
+     "wall_s_approx": 139.7,
+     "t_end": "2026-11-09 00:37:27 UTC",
+     "best": {
+      "key": "53834681d8e3874c",
+      "family": "VP",
+      "params": {
+       "step": 400,
+       "half_life": null,
+       "local_window": 2,
+       "neighbor_bins": 2,
+       "sigma_divisor": 2.0,
+       "min_sigma": 9.5552
+      },
+      "score": 0.00500655699986152,
+      "confirm_score": 0.00021916343935637255,
+      "best_column": "vp_53834681d8e3874c_share_local",
+      "best_output": "share_local",
+      "phase": "refine2"
+     },
+     "null_max": 0.005983090300432147,
+     "param_range": "step: 1…400; half_life: 30…196990 (+58× all); local_window: 1…8; neighbor_bins: 1…3; sigma_divisor: 2…8; min_sigma: 0.5082…10"
+    },
+    {
+     "stage": 8,
+     "family": "RP",
+     "status": "SKIPPED",
+     "reason": "confirmation block does not improve (confirm_score -0.0036857075027873203); score 0.0246 <= null max 0.0298",
+     "reference_hash": "1408c54d457da6be",
+     "reference_seconds": 86.63999630000035,
+     "base_plus_before": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "macd_8bdce5aa88e50998_line",
+      "bb_7807be617f7dca89_z"
+     ],
+     "base_plus_after": [
+      "ma_6f9f4806487d6a5a_log_close_over_ma",
+      "macd_8bdce5aa88e50998_line",
+      "bb_7807be617f7dca89_z"
+     ],
+     "plans": {
+      "random": {
+       "hash": "1b89a2ab24772c6a",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "c56f59708d33b7e2",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "4ee17f7aa1e67177",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "1b89a2ab24772c6a"
+      },
+      "refine1": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "c56f59708d33b7e2"
+      },
+      "refine2": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "4ee17f7aa1e67177"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "OK": 296
+     },
+     "column_status": {
+      "OK": 2072
+     },
+     "columns_total": 2072,
+     "outputs_per_config": [
+      7
+     ],
+     "gen_s_sum": 642.5,
+     "probe_s_sum": 147.4,
+     "wall_s_approx": 207.8,
+     "t_end": "2026-11-09 00:40:55 UTC",
+     "best": {
+      "key": "6d901317e96ece3d",
+      "family": "RP",
+      "params": {
+       "bin_size": 193,
+       "half_life": null,
+       "local_window": 128,
+       "neighbor_bins": 1.3953
+      },
+      "score": 0.024610961124552834,
+      "confirm_score": -0.0036857075027873203,
+      "best_column": "rp_6d901317e96ece3d_resistance_center_dist",
+      "best_output": "resistance_center_dist",
+      "phase": "refine2"
+     },
+     "null_max": 0.029835446046045037,
+     "param_range": "bin_size: 1…200; half_life: 32…200000 (+79× all); local_window: 5…128; neighbor_bins: 0…6"
+    }
+   ]
+  },
+  "f4_h120": {
+   "dir": "data/results/featgen/seq/f4_h120/204ce9ed5147ea50",
+   "status": "COMPLETE",
+   "versions": {
+    "targets_dev_sha256": "ed212cb9615013db7754689008d45a870b2e290b2ea633979cf1e65ec8f7570f",
+    "targets_schema": "oracle_action_targets_v1",
+    "epsilon_semantics": "relative_log_growth_v2",
+    "base": "base-1.0",
+    "base_code_id": "2ecefe76dc1a52ea",
+    "bars": "market-2_parser2.0_cls2.1",
+    "featgen_code": "f212783d15a06ac1",
+    "config": "204ce9ed5147ea50",
+    "semantics": {
+     "ma": "ma-2.1",
+     "indicators": "ind-2.0",
+     "vp": "vp-2.1",
+     "rp": "rp-2.1",
+     "loss": "adv-sq-1.0",
+     "probe": "stump-hist-1.1",
+     "reference": "ref-hgb-1.0"
+    },
+    "K_dev": 1986,
+    "h_min": 120,
+    "dev_rows": 715032,
+    "mask_hash": "e3d9a0919e4e9c64"
+   },
+   "same_code_and_config_as_now": true,
+   "created": "2026-11-09 00:40:57 UTC",
+   "updated": "2026-11-09 01:04:58 UTC",
+   "wall_s_session": 1441.4770102000039,
+   "costs": {
+    "io_context": 0.823,
+    "reference": 743.696,
+    "generate": 2432.945,
+    "probe": 652.807,
+    "null": 15.966
+   },
+   "candidates_evaluated": 2664,
+   "data_ranges_read": {
+    "ohlcv_base_rows": [
+     0,
+     715032
+    ],
+    "targets": "calibration",
+    "holdout_read": false
+   },
+   "mask": {
+    "block_edges": [
+     43200,
+     155172,
+     267144,
+     379116,
+     491088,
+     603060,
+     715032
+    ],
+    "burn_in": 43200,
+    "embargo": 1440,
+    "rows_per_block": [
+     109732,
+     109976,
+     110066,
+     110077,
+     110076,
+     110070
+    ],
+    "mask_hash": "e3d9a0919e4e9c64",
+    "dev_rows": 715032
+   },
+   "peak_rss_gb": 1.762,
+   "accepted": [
+    {
+     "stage": 0,
+     "family": "MA",
+     "key": "b67c9912471452ec",
+     "params": {
+      "ma_type": "DEMA",
+      "ma_period": 97,
+      "source": "high"
+     },
+     "column": "ma_b67c9912471452ec_log_close_over_ma",
+     "output": "log_close_over_ma",
+     "score": 0.019274394276116165,
+     "confirm_score": 0.00247604490038446,
+     "null_max": 0.002280891677464864,
+     "reference_hash": "bf7967a7e33f060f"
+    },
+    {
+     "stage": 1,
+     "family": "MACD",
+     "key": "ffab780e02671c2e",
+     "params": {
+      "fast_source": "hl2",
+      "slow_source": "hlcc4",
+      "fast_period": 10,
+      "slow_period": 332,
+      "signal_period": 1213,
+      "fast_ma_type": "MGD",
+      "slow_ma_type": "VIDYA",
+      "signal_ma_type": "DEMA"
+     },
+     "column": "macd_ffab780e02671c2e_line",
+     "output": "line",
+     "score": 0.021724165588630773,
+     "confirm_score": 0.0046605947387313275,
+     "null_max": 0.012412276258582013,
+     "reference_hash": "1de82cd947388bc2"
+    },
+    {
+     "stage": 3,
+     "family": "KC",
+     "key": "6c78fa09fd6889ed",
+     "params": {
+      "ma_type": "HAMMING",
+      "ma_period": 2,
+      "atr_ma_type": "VIDYA",
+      "atr_period": 1135,
+      "source": "high"
+     },
+     "column": "kc_6c78fa09fd6889ed_z",
+     "output": "z",
+     "score": 0.011557953042098402,
+     "confirm_score": 0.007580915082830409,
+     "null_max": 0.0043985772678541875,
+     "reference_hash": "ac21b5e215c9feb8"
+    },
+    {
+     "stage": 4,
+     "family": "ADX",
+     "key": "c24cadd6bf43e23b",
+     "params": {
+      "atr_period": 7,
+      "posDM_period": 1291,
+      "negDM_period": 421,
+      "adx_period": 179,
+      "ma_type_atr": "RMA",
+      "ma_type_posDM": "VIDYA",
+      "ma_type_negDM": "SMA",
+      "ma_type_adx": "SMA"
+     },
+     "column": "adx_c24cadd6bf43e23b_di_spread_prev",
+     "output": "di_spread_prev",
+     "score": 0.042320147565782965,
+     "confirm_score": 0.01766721150533368,
+     "null_max": 0.027104824546751165,
+     "reference_hash": "42ab9e0fa6f9e727"
+    },
+    {
+     "stage": 8,
+     "family": "RP",
+     "key": "26ba8648fa253966",
+     "params": {
+      "bin_size": 142,
+      "half_life": 90495,
+      "local_window": 128,
+      "neighbor_bins": 0.737
+     },
+     "column": "rp_26ba8648fa253966_resistance_below",
+     "output": "resistance_below",
+     "score": 0.05541167619225172,
+     "confirm_score": 0.016499214439471277,
+     "null_max": 0.024003029313556044,
+     "reference_hash": "c106b91956183148"
+    }
+   ],
+   "stages": [
+    {
+     "stage": 0,
+     "family": "MA",
+     "status": "ACCEPTED",
+     "reason": "confirmation block improves and score > every circular-shift null",
+     "reference_hash": "bf7967a7e33f060f",
+     "reference_seconds": 74.05794660000538,
+     "base_plus_before": [],
+     "base_plus_after": [
+      "ma_b67c9912471452ec_log_close_over_ma"
+     ],
+     "plans": {
+      "random": {
+       "hash": "402158793aa03ba5",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "36b5f83a6a80eabc",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "17d3998ea8700eb5",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 202,
+       "rejected_duplicate_key": 2,
+       "planned": 200,
+       "hash": "402158793aa03ba5"
+      },
+      "refine1": {
+       "draws": 51,
+       "rejected_duplicate_key": 3,
+       "planned": 48,
+       "parents": 8,
+       "hash": "36b5f83a6a80eabc"
+      },
+      "refine2": {
+       "draws": 51,
+       "rejected_duplicate_key": 3,
+       "planned": 48,
+       "parents": 8,
+       "hash": "17d3998ea8700eb5"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "OK": 296
+     },
+     "column_status": {
+      "OK": 296
+     },
+     "columns_total": 296,
+     "outputs_per_config": [
+      1
+     ],
+     "gen_s_sum": 73.2,
+     "probe_s_sum": 27.2,
+     "wall_s_approx": 108.3,
+     "t_end": "2026-11-09 00:42:46 UTC",
+     "best": {
+      "key": "b67c9912471452ec",
+      "family": "MA",
+      "params": {
+       "ma_type": "DEMA",
+       "ma_period": 97,
+       "source": "high"
+      },
+      "score": 0.019274394276116165,
+      "confirm_score": 0.00247604490038446,
+      "best_column": "ma_b67c9912471452ec_log_close_over_ma",
+      "best_output": "log_close_over_ma",
+      "phase": "refine2"
+     },
+     "null_max": 0.002280891677464864,
+     "param_range": "ma_type: 25/25 wartości; ma_period: 2…1931; source: 8/8 wartości"
+    },
+    {
+     "stage": 1,
+     "family": "MACD",
+     "status": "ACCEPTED",
+     "reason": "confirmation block improves and score > every circular-shift null",
+     "reference_hash": "1de82cd947388bc2",
+     "reference_seconds": 79.26146369999333,
+     "base_plus_before": [
+      "ma_b67c9912471452ec_log_close_over_ma"
+     ],
+     "base_plus_after": [
+      "ma_b67c9912471452ec_log_close_over_ma",
+      "macd_ffab780e02671c2e_line"
+     ],
+     "plans": {
+      "random": {
+       "hash": "7fd205d8ed9d4675",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "8ef98681f4b96173",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "2ee7dd307b8fa4ca",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "7fd205d8ed9d4675"
+      },
+      "refine1": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "8ef98681f4b96173"
+      },
+      "refine2": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "2ee7dd307b8fa4ca"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "OK": 296
+     },
+     "column_status": {
+      "OK": 592
+     },
+     "columns_total": 592,
+     "outputs_per_config": [
+      2
+     ],
+     "gen_s_sum": 265.0,
+     "probe_s_sum": 41.9,
+     "wall_s_approx": 153.4,
+     "t_end": "2026-11-09 00:45:19 UTC",
+     "best": {
+      "key": "ffab780e02671c2e",
+      "family": "MACD",
+      "params": {
+       "fast_source": "hl2",
+       "slow_source": "hlcc4",
+       "fast_period": 10,
+       "slow_period": 332,
+       "signal_period": 1213,
+       "fast_ma_type": "MGD",
+       "slow_ma_type": "VIDYA",
+       "signal_ma_type": "DEMA"
+      },
+      "score": 0.021724165588630773,
+      "confirm_score": 0.0046605947387313275,
+      "best_column": "macd_ffab780e02671c2e_line",
+      "best_output": "line",
+      "phase": "refine2"
+     },
+     "null_max": 0.012412276258582013,
+     "param_range": "fast_source: 8/8 wartości; slow_source: 8/8 wartości; fast_period: 2…1000; slow_period: 2…1974; signal_period: 2…2000; fast_ma_type: 24/25 wartości; slow_ma_type: 25/25 wartości; signal_ma_type: 22/22 wartości"
+    },
+    {
+     "stage": 2,
+     "family": "BB",
+     "status": "SKIPPED",
+     "reason": "confirmation block does not improve (confirm_score -0.01906359023166342)",
+     "reference_hash": "ac21b5e215c9feb8",
+     "reference_seconds": 77.48279619999812,
+     "base_plus_before": [
+      "ma_b67c9912471452ec_log_close_over_ma",
+      "macd_ffab780e02671c2e_line"
+     ],
+     "base_plus_after": [
+      "ma_b67c9912471452ec_log_close_over_ma",
+      "macd_ffab780e02671c2e_line"
+     ],
+     "plans": {
+      "random": {
+       "hash": "1a6f7cff94755ea9",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "ff1aa94e84871ae8",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "9e0b8402500d953a",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "1a6f7cff94755ea9"
+      },
+      "refine1": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "ff1aa94e84871ae8"
+      },
+      "refine2": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "9e0b8402500d953a"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "NO_SCORABLE_COLUMN": 2,
+      "OK": 294
+     },
+     "column_status": {
+      "DEGENERATE": 2,
+      "OK": 294
+     },
+     "columns_total": 296,
+     "outputs_per_config": [
+      1
+     ],
+     "gen_s_sum": 175.2,
+     "probe_s_sum": 24.0,
+     "wall_s_approx": 134.8,
+     "t_end": "2026-11-09 00:47:34 UTC",
+     "best": {
+      "key": "86b6b1cebb0a72c0",
+      "family": "BB",
+      "params": {
+       "ma_type": "SWMA_INV",
+       "ma_period": 559,
+       "ma_source": "ohlc4",
+       "std_ma_type": "VIDYA",
+       "std_ma_period": 770,
+       "std_source": "ohlc4"
+      },
+      "score": 0.008295095812150639,
+      "confirm_score": -0.01906359023166342,
+      "best_column": "bb_86b6b1cebb0a72c0_z",
+      "best_output": "z",
+      "phase": "refine2"
+     },
+     "null_max": 0.004188514887011128,
+     "param_range": "ma_type: 25/25 wartości; ma_period: 2…1930; ma_source: 8/8 wartości; std_ma_type: 17/17 wartości; std_ma_period: 2…2000; std_source: 8/8 wartości"
+    },
+    {
+     "stage": 3,
+     "family": "KC",
+     "status": "ACCEPTED",
+     "reason": "confirmation block improves and score > every circular-shift null",
+     "reference_hash": "ac21b5e215c9feb8",
+     "reference_seconds": 78.99110679999285,
+     "base_plus_before": [
+      "ma_b67c9912471452ec_log_close_over_ma",
+      "macd_ffab780e02671c2e_line"
+     ],
+     "base_plus_after": [
+      "ma_b67c9912471452ec_log_close_over_ma",
+      "macd_ffab780e02671c2e_line",
+      "kc_6c78fa09fd6889ed_z"
+     ],
+     "plans": {
+      "random": {
+       "hash": "a6a2fc43ccad7c07",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "209da2a89d66887c",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "62507e83853a1a77",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "a6a2fc43ccad7c07"
+      },
+      "refine1": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "209da2a89d66887c"
+      },
+      "refine2": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "62507e83853a1a77"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "NO_SCORABLE_COLUMN": 2,
+      "OK": 294
+     },
+     "column_status": {
+      "DEGENERATE": 2,
+      "OK": 294
+     },
+     "columns_total": 296,
+     "outputs_per_config": [
+      1
+     ],
+     "gen_s_sum": 172.2,
+     "probe_s_sum": 25.0,
+     "wall_s_approx": 143.3,
+     "t_end": "2026-11-09 00:49:57 UTC",
+     "best": {
+      "key": "6c78fa09fd6889ed",
+      "family": "KC",
+      "params": {
+       "ma_type": "HAMMING",
+       "ma_period": 2,
+       "atr_ma_type": "VIDYA",
+       "atr_period": 1135,
+       "source": "high"
+      },
+      "score": 0.011557953042098402,
+      "confirm_score": 0.007580915082830409,
+      "best_column": "kc_6c78fa09fd6889ed_z",
+      "best_output": "z",
+      "phase": "refine1"
+     },
+     "null_max": 0.0043985772678541875,
+     "param_range": "ma_type: 25/25 wartości; ma_period: 2…1957; atr_ma_type: 17/17 wartości; atr_period: 2…1966; source: 8/8 wartości"
+    },
+    {
+     "stage": 4,
+     "family": "ADX",
+     "status": "ACCEPTED",
+     "reason": "confirmation block improves and score > every circular-shift null",
+     "reference_hash": "42ab9e0fa6f9e727",
+     "reference_seconds": 87.25429120000626,
+     "base_plus_before": [
+      "ma_b67c9912471452ec_log_close_over_ma",
+      "macd_ffab780e02671c2e_line",
+      "kc_6c78fa09fd6889ed_z"
+     ],
+     "base_plus_after": [
+      "ma_b67c9912471452ec_log_close_over_ma",
+      "macd_ffab780e02671c2e_line",
+      "kc_6c78fa09fd6889ed_z",
+      "adx_c24cadd6bf43e23b_di_spread_prev"
+     ],
+     "plans": {
+      "random": {
+       "hash": "d73901a047ccc8cd",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "13f71f4910bc6166",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "ff3a791e0d2e9001",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "d73901a047ccc8cd"
+      },
+      "refine1": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "13f71f4910bc6166"
+      },
+      "refine2": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "ff3a791e0d2e9001"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "OK": 296
+     },
+     "column_status": {
+      "DEGENERATE": 4,
+      "DUPLICATE_OUTPUT": 1,
+      "OK": 1475
+     },
+     "columns_total": 1480,
+     "outputs_per_config": [
+      5
+     ],
+     "gen_s_sum": 500.6,
+     "probe_s_sum": 115.0,
+     "wall_s_approx": 214.3,
+     "t_end": "2026-11-09 00:53:32 UTC",
+     "best": {
+      "key": "c24cadd6bf43e23b",
+      "family": "ADX",
+      "params": {
+       "atr_period": 7,
+       "posDM_period": 1291,
+       "negDM_period": 421,
+       "adx_period": 179,
+       "ma_type_atr": "RMA",
+       "ma_type_posDM": "VIDYA",
+       "ma_type_negDM": "SMA",
+       "ma_type_adx": "SMA"
+      },
+      "score": 0.042320147565782965,
+      "confirm_score": 0.01766721150533368,
+      "best_column": "adx_c24cadd6bf43e23b_di_spread_prev",
+      "best_output": "di_spread_prev",
+      "phase": "refine2"
+     },
+     "null_max": 0.027104824546751165,
+     "param_range": "atr_period: 2…1956; posDM_period: 2…2000; negDM_period: 2…1931; adx_period: 2…1995; ma_type_atr: 17/17 wartości; ma_type_posDM: 17/17 wartości; ma_type_negDM: 17/17 wartości; ma_type_adx: 17/17 wartości"
+    },
+    {
+     "stage": 5,
+     "family": "STOCH",
+     "status": "SKIPPED",
+     "reason": "confirmation block does not improve (confirm_score -0.0015159078417185652)",
+     "reference_hash": "c106b91956183148",
+     "reference_seconds": 86.18805849998898,
+     "base_plus_before": [
+      "ma_b67c9912471452ec_log_close_over_ma",
+      "macd_ffab780e02671c2e_line",
+      "kc_6c78fa09fd6889ed_z",
+      "adx_c24cadd6bf43e23b_di_spread_prev"
+     ],
+     "base_plus_after": [
+      "ma_b67c9912471452ec_log_close_over_ma",
+      "macd_ffab780e02671c2e_line",
+      "kc_6c78fa09fd6889ed_z",
+      "adx_c24cadd6bf43e23b_di_spread_prev"
+     ],
+     "plans": {
+      "random": {
+       "hash": "943f1a83f7fe88a7",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "03f5a6c803f1e054",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "412981537e329cc4",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "943f1a83f7fe88a7"
+      },
+      "refine1": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "03f5a6c803f1e054"
+      },
+      "refine2": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "412981537e329cc4"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "NO_SCORABLE_COLUMN": 1,
+      "OK": 295
+     },
+     "column_status": {
+      "DEGENERATE": 1,
+      "OK": 295
+     },
+     "columns_total": 296,
+     "outputs_per_config": [
+      1
+     ],
+     "gen_s_sum": 307.6,
+     "probe_s_sum": 20.2,
+     "wall_s_approx": 171.9,
+     "t_end": "2026-11-09 00:56:23 UTC",
+     "best": {
+      "key": "107d6e4177859c20",
+      "family": "STOCH",
+      "params": {
+       "fastK_period": 6,
+       "slowK_period": 424,
+       "slowD_period": 411,
+       "slowK_ma_type": "SWMA",
+       "slowD_ma_type": "RMA"
+      },
+      "score": 0.007058542669497817,
+      "confirm_score": -0.0015159078417185652,
+      "best_column": "stoch_107d6e4177859c20_kd",
+      "best_output": "kd",
+      "phase": "refine1"
+     },
+     "null_max": 0.005645552598448147,
+     "param_range": "fastK_period: 2…987; slowK_period: 1…1953; slowD_period: 2…2000; slowK_ma_type: 17/17 wartości; slowD_ma_type: 22/22 wartości"
+    },
+    {
+     "stage": 6,
+     "family": "CHAIKIN",
+     "status": "SKIPPED",
+     "reason": "score 0.00736 <= null max 0.0225",
+     "reference_hash": "c106b91956183148",
+     "reference_seconds": 85.45980269998836,
+     "base_plus_before": [
+      "ma_b67c9912471452ec_log_close_over_ma",
+      "macd_ffab780e02671c2e_line",
+      "kc_6c78fa09fd6889ed_z",
+      "adx_c24cadd6bf43e23b_di_spread_prev"
+     ],
+     "base_plus_after": [
+      "ma_b67c9912471452ec_log_close_over_ma",
+      "macd_ffab780e02671c2e_line",
+      "kc_6c78fa09fd6889ed_z",
+      "adx_c24cadd6bf43e23b_di_spread_prev"
+     ],
+     "plans": {
+      "random": {
+       "hash": "1d482ceaa07e89ec",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "fb87a9405da073a8",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "9b87b20d218ced6e",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "1d482ceaa07e89ec"
+      },
+      "refine1": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "fb87a9405da073a8"
+      },
+      "refine2": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "9b87b20d218ced6e"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "OK": 296
+     },
+     "column_status": {
+      "OK": 592
+     },
+     "columns_total": 592,
+     "outputs_per_config": [
+      2
+     ],
+     "gen_s_sum": 219.7,
+     "probe_s_sum": 46.7,
+     "wall_s_approx": 158.4,
+     "t_end": "2026-11-09 00:59:02 UTC",
+     "best": {
+      "key": "1e536b0794b8fd8e",
+      "family": "CHAIKIN",
+      "params": {
+       "fast_period": 803,
+       "slow_period": 2000,
+       "fast_ma_type": "VIDYA",
+       "slow_ma_type": "NW_EPAN"
+      },
+      "score": 0.007356705867756299,
+      "confirm_score": 0.006414066323604205,
+      "best_column": "chaikin_1e536b0794b8fd8e_osc_rel",
+      "best_output": "osc_rel",
+      "phase": "refine2"
+     },
+     "null_max": 0.02249360438015429,
+     "param_range": "fast_period: 2…1000; slow_period: 2…2000; fast_ma_type: 22/22 wartości; slow_ma_type: 22/22 wartości"
+    },
+    {
+     "stage": 7,
+     "family": "VP",
+     "status": "SKIPPED",
+     "reason": "confirmation block does not improve (confirm_score -0.0026195987562859175); score 0.0105 <= null max 0.0111",
+     "reference_hash": "c106b91956183148",
+     "reference_seconds": 86.65380099999311,
+     "base_plus_before": [
+      "ma_b67c9912471452ec_log_close_over_ma",
+      "macd_ffab780e02671c2e_line",
+      "kc_6c78fa09fd6889ed_z",
+      "adx_c24cadd6bf43e23b_di_spread_prev"
+     ],
+     "base_plus_after": [
+      "ma_b67c9912471452ec_log_close_over_ma",
+      "macd_ffab780e02671c2e_line",
+      "kc_6c78fa09fd6889ed_z",
+      "adx_c24cadd6bf43e23b_di_spread_prev"
+     ],
+     "plans": {
+      "random": {
+       "hash": "6c788d276ab017b8",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "91eb0ba656a8cf87",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "b41250133fc93aff",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "6c788d276ab017b8"
+      },
+      "refine1": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "91eb0ba656a8cf87"
+      },
+      "refine2": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "b41250133fc93aff"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "OK": 296
+     },
+     "column_status": {
+      "OK": 2178
+     },
+     "columns_total": 2178,
+     "outputs_per_config": [
+      5,
+      7,
+      9
+     ],
+     "gen_s_sum": 96.4,
+     "probe_s_sum": 206.2,
+     "wall_s_approx": 144.9,
+     "t_end": "2026-11-09 01:01:27 UTC",
+     "best": {
+      "key": "507e9416812e7a07",
+      "family": "VP",
+      "params": {
+       "step": 400,
+       "half_life": null,
+       "local_window": 3,
+       "neighbor_bins": 2,
+       "sigma_divisor": 8.0,
+       "min_sigma": 6.2723
+      },
+      "score": 0.010487513542641828,
+      "confirm_score": -0.0026195987562859175,
+      "best_column": "vp_507e9416812e7a07_share_local",
+      "best_output": "share_local",
+      "phase": "refine2"
+     },
+     "null_max": 0.011053021745165944,
+     "param_range": "step: 1…400; half_life: 30…196990 (+65× all); local_window: 1…8; neighbor_bins: 1…3; sigma_divisor: 2.002…8; min_sigma: 0.5…10"
+    },
+    {
+     "stage": 8,
+     "family": "RP",
+     "status": "ACCEPTED",
+     "reason": "confirmation block improves and score > every circular-shift null",
+     "reference_hash": "c106b91956183148",
+     "reference_seconds": 85.36695409999811,
+     "base_plus_before": [
+      "ma_b67c9912471452ec_log_close_over_ma",
+      "macd_ffab780e02671c2e_line",
+      "kc_6c78fa09fd6889ed_z",
+      "adx_c24cadd6bf43e23b_di_spread_prev"
+     ],
+     "base_plus_after": [
+      "ma_b67c9912471452ec_log_close_over_ma",
+      "macd_ffab780e02671c2e_line",
+      "kc_6c78fa09fd6889ed_z",
+      "adx_c24cadd6bf43e23b_di_spread_prev",
+      "rp_26ba8648fa253966_resistance_below"
+     ],
+     "plans": {
+      "random": {
+       "hash": "1b89a2ab24772c6a",
+       "planned": 200,
+       "done": true
+      },
+      "refine1": {
+       "hash": "977437dfb5a250d6",
+       "planned": 48,
+       "done": true
+      },
+      "refine2": {
+       "hash": "489aaff0d6651ec4",
+       "planned": 48,
+       "done": true
+      }
+     },
+     "plan_replay": {
+      "random": {
+       "draws": 200,
+       "rejected_duplicate_key": 0,
+       "planned": 200,
+       "hash": "1b89a2ab24772c6a"
+      },
+      "refine1": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "977437dfb5a250d6"
+      },
+      "refine2": {
+       "draws": 48,
+       "rejected_duplicate_key": 0,
+       "planned": 48,
+       "parents": 8,
+       "hash": "489aaff0d6651ec4"
+      }
+     },
+     "plan_replay_match": true,
+     "phase_counts": {
+      "random": 200,
+      "refine1": 48,
+      "refine2": 48
+     },
+     "proposed": 296,
+     "unique_keys": 296,
+     "evaluated": 296,
+     "status_counts": {
+      "OK": 296
+     },
+     "column_status": {
+      "OK": 2072
+     },
+     "columns_total": 2072,
+     "outputs_per_config": [
+      7
+     ],
+     "gen_s_sum": 623.1,
+     "probe_s_sum": 146.7,
+     "wall_s_approx": 205.8,
+     "t_end": "2026-11-09 01:04:53 UTC",
+     "best": {
+      "key": "26ba8648fa253966",
+      "family": "RP",
+      "params": {
+       "bin_size": 142,
+       "half_life": 90495,
+       "local_window": 128,
+       "neighbor_bins": 0.737
+      },
+      "score": 0.05541167619225172,
+      "confirm_score": 0.016499214439471277,
+      "best_column": "rp_26ba8648fa253966_resistance_below",
+      "best_output": "resistance_below",
+      "phase": "refine2"
+     },
+     "null_max": 0.024003029313556044,
+     "param_range": "bin_size: 1…200; half_life: 32…199532 (+97× all); local_window: 5…128; neighbor_bins: 0…6"
+    }
+   ]
+  }
+ },
+ "lgbm_pilot_20261108": {
+  "f4_h0": {
+   "dir": "data/results/featgen/search/f4_h0/52ded72b1d55b0c1",
+   "status": "COMPLETE",
+   "versions": {
+    "targets_dev_sha256": "cac0bb033ba75df1b4f9f411751a3b0e2285586c12f8b1b65609f7e76dacc16a",
+    "targets_full_sha256": "65e376ae5526e60f5d78c1aeeeae4ea9b551d60c0f2656eda51a2deb34ba4229",
+    "targets_schema": "oracle_action_targets_v1",
+    "epsilon_semantics": "relative_log_growth_v2",
+    "base": "base-1.0",
+    "base_code_id": "2ecefe76dc1a52ea",
+    "bars": "market-2_parser2.0_cls2.1",
+    "featgen_code": "65964e28a8d47f4d",
+    "config": "52ded72b1d55b0c1",
+    "semantics": {
+     "ma": "ma-2.0",
+     "indicators": "ind-2.0",
+     "vp": "vp-2.0",
+     "rp": "rp-2.0",
+     "loss": "adv-sq-1.0",
+     "probe": "stump-hist-1.0"
+    },
+    "K_dev": 1986,
+    "K_full": 2362,
+    "h_min": 0,
+    "G_star_log_dev": 39.11382958325879
+   },
+   "created": "2026-11-08 22:42:51 UTC",
+   "updated": "2026-11-08 23:01:41 UTC",
+   "candidates_evaluated": 783,
+   "costs": {
+    "io_context": 0.637,
+    "generate": 178.125,
+    "probe": 30.638,
+    "model_fit_predict": 235.528,
+    "validation": 5.069
+   },
+   "validation_range": {
+    "period": "full",
+    "start": "2026-08-01T00:00:00Z",
+    "end": "2026-09-15T00:00:00Z",
+    "note": "rows of the full-period table; leak-free w.r.t. every dev label (all end 2026-08-01); used ONCE per pilot for the accepted set, never per candidate; the range 2026-08-01.. was already shown descriptively in earlier stages (configs/oracle_family.json), so it is a development check, not a pristine test"
+   },
+   "rounds": [
+    {
+     "round": 1,
+     "planned": 261,
+     "per_family": {
+      "MA": {
+       "planned": 48,
+       "status": {
+        "OK": 45,
+        "REJECTED_WARMUP": 3
+       },
+       "columns": 45,
+       "column_status": {
+        "OK": 45
+       },
+       "finalists": 2,
+       "controls": 1,
+       "best_proxy": 0.07031866597472401
+      },
+      "MACD": {
+       "planned": 24,
+       "status": {
+        "OK": 24
+       },
+       "columns": 48,
+       "column_status": {
+        "OK": 48
+       },
+       "finalists": 2,
+       "controls": 0,
+       "best_proxy": 0.07536239631783519
+      },
+      "BB": {
+       "planned": 48,
+       "status": {
+        "OK": 45,
+        "REJECTED_WARMUP": 3
+       },
+       "columns": 45,
+       "column_status": {
+        "OK": 45
+       },
+       "finalists": 2,
+       "controls": 0,
+       "best_proxy": 0.07739855028452862
+      },
+      "KC": {
+       "planned": 48,
+       "status": {
+        "OK": 47,
+        "REJECTED_WARMUP": 1
+       },
+       "columns": 47,
+       "column_status": {
+        "OK": 47
+       },
+       "finalists": 1,
+       "controls": 1,
+       "best_proxy": 0.07076502323254863
+      },
+      "ADX": {
+       "planned": 9,
+       "status": {
+        "OK": 8,
+        "REJECTED_WARMUP": 1
+       },
+       "columns": 40,
+       "column_status": {
+        "OK": 40
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.037028797793599286
+      },
+      "STOCH": {
+       "planned": 48,
+       "status": {
+        "OK": 45,
+        "REJECTED_WARMUP": 3
+       },
+       "columns": 45,
+       "column_status": {
+        "OK": 45
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.04899685301153708
+      },
+      "CHAIKIN": {
+       "planned": 24,
+       "status": {
+        "OK": 21,
+        "REJECTED_WARMUP": 3
+       },
+       "columns": 42,
+       "column_status": {
+        "OK": 42
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.012029873374473352
+      },
+      "VP": {
+       "planned": 6,
+       "status": {
+        "OK": 6
+       },
+       "columns": 40,
+       "column_status": {
+        "OK": 40
+       },
+       "finalists": 1,
+       "controls": 0,
+       "best_proxy": 0.08539299040774771
+      },
+      "RP": {
+       "planned": 6,
+       "status": {
+        "OK": 6
+       },
+       "columns": 42,
+       "column_status": {
+        "OK": 42
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.06575276745432918
+      }
+     },
+     "accepted": {
+      "family": "VP",
+      "key": "0d279dbbacb8ef81",
+      "params": {
+       "step": 47,
+       "half_life": 215,
+       "local_window": 8,
+       "neighbor_bins": 3,
+       "sigma_divisor": 2.4729,
+       "min_sigma": 7.6749
+      },
+      "rel_improvement_oof": 0.13318014750911106,
+      "proxy_score": 0.08539299040774771
+     },
+     "finalists": [
+      {
+       "role": "finalist",
+       "family": "VP",
+       "key": "0d279dbbacb8ef81",
+       "proxy_score": 0.08539299040774771,
+       "rel_improvement": 0.13318014750911106,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "BB",
+       "key": "eeb0be6e84c13da6",
+       "proxy_score": 0.07739855028452862,
+       "rel_improvement": 0.09757200130809632,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "BB",
+       "key": "e541d26460b18f7d",
+       "proxy_score": 0.07640299105264867,
+       "rel_improvement": 0.09416969976055592,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "MACD",
+       "key": "52b496281e9fd335",
+       "proxy_score": 0.07536239631783519,
+       "rel_improvement": 0.10279093025372922,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "KC",
+       "key": "e1e89042a4b9c5f7",
+       "proxy_score": 0.07076502323254863,
+       "rel_improvement": 0.0745993696156627,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "MA",
+       "key": "d4713416dceada13",
+       "proxy_score": 0.07031866597472401,
+       "rel_improvement": 0.07646324460214114,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "MACD",
+       "key": "49e2442c4ea9063c",
+       "proxy_score": 0.07005876463105862,
+       "rel_improvement": 0.07136452977661845,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "MA",
+       "key": "c511e83d7991659a",
+       "proxy_score": 0.06955888458190757,
+       "rel_improvement": 0.07371700140757972,
+       "blocks_improved": 5
+      },
+      {
+       "role": "control",
+       "family": "KC",
+       "key": "3e2545649495cb61",
+       "proxy_score": -0.00010761142261970149,
+       "rel_improvement": 0.0027003433277041113,
+       "blocks_improved": 3
+      },
+      {
+       "role": "control",
+       "family": "MA",
+       "key": "230de30f947ec9fd",
+       "proxy_score": -0.0001229014959641771,
+       "rel_improvement": 0.006211062943220744,
+       "blocks_improved": 2
+      }
+     ]
+    },
+    {
+     "round": 2,
+     "planned": 261,
+     "per_family": {
+      "MA": {
+       "planned": 48,
+       "status": {
+        "OK": 48
+       },
+       "columns": 48,
+       "column_status": {
+        "OK": 48
+       },
+       "finalists": 2,
+       "controls": 0,
+       "best_proxy": 0.003832950718976272
+      },
+      "MACD": {
+       "planned": 24,
+       "status": {
+        "OK": 24
+       },
+       "columns": 48,
+       "column_status": {
+        "OK": 48
+       },
+       "finalists": 2,
+       "controls": 0,
+       "best_proxy": 0.002771846654484589
+      },
+      "BB": {
+       "planned": 48,
+       "status": {
+        "OK": 44,
+        "REJECTED_WARMUP": 4
+       },
+       "columns": 44,
+       "column_status": {
+        "DEGENERATE": 2,
+        "OK": 42
+       },
+       "finalists": 0,
+       "controls": 1,
+       "best_proxy": 0.001403597386818925
+      },
+      "KC": {
+       "planned": 48,
+       "status": {
+        "OK": 45,
+        "REJECTED_WARMUP": 3
+       },
+       "columns": 45,
+       "column_status": {
+        "DEGENERATE": 1,
+        "OK": 44
+       },
+       "finalists": 2,
+       "controls": 1,
+       "best_proxy": 0.0015502475203090459
+      },
+      "ADX": {
+       "planned": 9,
+       "status": {
+        "OK": 9
+       },
+       "columns": 45,
+       "column_status": {
+        "OK": 45
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.000649324487188843
+      },
+      "STOCH": {
+       "planned": 48,
+       "status": {
+        "OK": 45,
+        "REJECTED_WARMUP": 3
+       },
+       "columns": 45,
+       "column_status": {
+        "OK": 45
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.0011779295054796185
+      },
+      "CHAIKIN": {
+       "planned": 24,
+       "status": {
+        "OK": 22,
+        "REJECTED_WARMUP": 2
+       },
+       "columns": 44,
+       "column_status": {
+        "OK": 44
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.0003022108245796769
+      },
+      "VP": {
+       "planned": 6,
+       "status": {
+        "OK": 6
+       },
+       "columns": 44,
+       "column_status": {
+        "OK": 44
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.0009008336492779137
+      },
+      "RP": {
+       "planned": 6,
+       "status": {
+        "OK": 6
+       },
+       "columns": 42,
+       "column_status": {
+        "OK": 42
+       },
+       "finalists": 2,
+       "controls": 0,
+       "best_proxy": 0.005834392677515624
+      }
+     },
+     "accepted": {
+      "family": "RP",
+      "key": "31b07b616455aac0",
+      "params": {
+       "bin_size": 48,
+       "half_life": 31,
+       "local_window": 115,
+       "neighbor_bins": 2.7731
+      },
+      "rel_improvement_oof": 0.019231572555354435,
+      "proxy_score": 0.004095961617997105
+     },
+     "finalists": [
+      {
+       "role": "finalist",
+       "family": "RP",
+       "key": "858f1bac5a4b956a",
+       "proxy_score": 0.005834392677515624,
+       "rel_improvement": 0.015034921648348125,
+       "blocks_improved": 4
+      },
+      {
+       "role": "finalist",
+       "family": "RP",
+       "key": "31b07b616455aac0",
+       "proxy_score": 0.004095961617997105,
+       "rel_improvement": 0.019231572555354435,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "MA",
+       "key": "226a49cf61fd0f56",
+       "proxy_score": 0.003832950718976272,
+       "rel_improvement": 0.008072078276920133,
+       "blocks_improved": 4
+      },
+      {
+       "role": "finalist",
+       "family": "MA",
+       "key": "684814d29531e75f",
+       "proxy_score": 0.003283546852951709,
+       "rel_improvement": 0.005420364814222805,
+       "blocks_improved": 4
+      },
+      {
+       "role": "finalist",
+       "family": "MACD",
+       "key": "5cbd5b2da0f35013",
+       "proxy_score": 0.002771846654484589,
+       "rel_improvement": 0.012121425309689142,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "MACD",
+       "key": "ad791b2bd0b25d71",
+       "proxy_score": 0.002486051090288064,
+       "rel_improvement": 0.0037012028287796983,
+       "blocks_improved": 3
+      },
+      {
+       "role": "finalist",
+       "family": "KC",
+       "key": "bcdccbeef33bba01",
+       "proxy_score": 0.0015502475203090459,
+       "rel_improvement": 0.0044816928126466555,
+       "blocks_improved": 4
+      },
+      {
+       "role": "finalist",
+       "family": "KC",
+       "key": "42aae8e3cf5685cc",
+       "proxy_score": 0.0015330535193938898,
+       "rel_improvement": 0.004317181831524085,
+       "blocks_improved": 4
+      },
+      {
+       "role": "control",
+       "family": "BB",
+       "key": "e6648d53b9aaeb67",
+       "proxy_score": -0.004740600355333221,
+       "rel_improvement": -4.195703764341728e-05,
+       "blocks_improved": 3
+      },
+      {
+       "role": "control",
+       "family": "KC",
+       "key": "236b8885077d38ef",
+       "proxy_score": -0.005538898731651747,
+       "rel_improvement": -7.920231226434042e-05,
+       "blocks_improved": 1
+      }
+     ]
+    },
+    {
+     "round": 3,
+     "planned": 261,
+     "per_family": {
+      "MA": {
+       "planned": 48,
+       "status": {
+        "OK": 47,
+        "REJECTED_WARMUP": 1
+       },
+       "columns": 47,
+       "column_status": {
+        "OK": 47
+       },
+       "finalists": 2,
+       "controls": 1,
+       "best_proxy": 0.00048233878286615685
+      },
+      "MACD": {
+       "planned": 24,
+       "status": {
+        "OK": 22,
+        "REJECTED_WARMUP": 2
+       },
+       "columns": 44,
+       "column_status": {
+        "OK": 44
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.00036875702949940123
+      },
+      "BB": {
+       "planned": 48,
+       "status": {
+        "OK": 46,
+        "REJECTED_WARMUP": 2
+       },
+       "columns": 46,
+       "column_status": {
+        "OK": 46
+       },
+       "finalists": 0,
+       "controls": 1,
+       "best_proxy": 0.0002007272584133742
+      },
+      "KC": {
+       "planned": 48,
+       "status": {
+        "OK": 47,
+        "REJECTED_WARMUP": 1
+       },
+       "columns": 47,
+       "column_status": {
+        "DEGENERATE": 1,
+        "OK": 46
+       },
+       "finalists": 2,
+       "controls": 0,
+       "best_proxy": 0.0035060994713739823
+      },
+      "ADX": {
+       "planned": 9,
+       "status": {
+        "OK": 9
+       },
+       "columns": 45,
+       "column_status": {
+        "OK": 45
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 5.015468883395681e-06
+      },
+      "STOCH": {
+       "planned": 48,
+       "status": {
+        "OK": 45,
+        "REJECTED_WARMUP": 3
+       },
+       "columns": 45,
+       "column_status": {
+        "OK": 45
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.00027354760093459247
+      },
+      "CHAIKIN": {
+       "planned": 24,
+       "status": {
+        "OK": 22,
+        "REJECTED_WARMUP": 2
+       },
+       "columns": 44,
+       "column_status": {
+        "OK": 44
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.00012065583633376628
+      },
+      "VP": {
+       "planned": 6,
+       "status": {
+        "OK": 6
+       },
+       "columns": 40,
+       "column_status": {
+        "OK": 40
+       },
+       "finalists": 2,
+       "controls": 0,
+       "best_proxy": 0.0017806932539692248
+      },
+      "RP": {
+       "planned": 6,
+       "status": {
+        "OK": 6
+       },
+       "columns": 42,
+       "column_status": {
+        "OK": 42
+       },
+       "finalists": 2,
+       "controls": 0,
+       "best_proxy": 0.0005703087821098614
+      }
+     },
+     "accepted": {
+      "family": "VP",
+      "key": "fc59edd809201bfb",
+      "params": {
+       "step": 174,
+       "half_life": 354,
+       "local_window": 7,
+       "neighbor_bins": 2,
+       "sigma_divisor": 7.5934,
+       "min_sigma": 1.0952
+      },
+      "rel_improvement_oof": 0.012840092653555811,
+      "proxy_score": 0.0012688228343306176
+     },
+     "finalists": [
+      {
+       "role": "finalist",
+       "family": "KC",
+       "key": "ba30b163024d881f",
+       "proxy_score": 0.0035060994713739823,
+       "rel_improvement": 0.00014303207931216761,
+       "blocks_improved": 3
+      },
+      {
+       "role": "finalist",
+       "family": "VP",
+       "key": "642b4215287cb151",
+       "proxy_score": 0.0017806932539692248,
+       "rel_improvement": 0.004612280722257194,
+       "blocks_improved": 4
+      },
+      {
+       "role": "finalist",
+       "family": "VP",
+       "key": "fc59edd809201bfb",
+       "proxy_score": 0.0012688228343306176,
+       "rel_improvement": 0.012840092653555811,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "KC",
+       "key": "24c5ba58f6afb6b6",
+       "proxy_score": 0.0006390014017372604,
+       "rel_improvement": 0.0031460297124739516,
+       "blocks_improved": 3
+      },
+      {
+       "role": "finalist",
+       "family": "RP",
+       "key": "5d616bc657adb3fd",
+       "proxy_score": 0.0005703087821098614,
+       "rel_improvement": -0.002675113698436524,
+       "blocks_improved": 4
+      },
+      {
+       "role": "finalist",
+       "family": "MA",
+       "key": "267d7c312c3764b0",
+       "proxy_score": 0.00048233878286615685,
+       "rel_improvement": 0.00704260366261942,
+       "blocks_improved": 4
+      },
+      {
+       "role": "finalist",
+       "family": "MA",
+       "key": "f26bbcdc8451ef66",
+       "proxy_score": 0.00043623899704889064,
+       "rel_improvement": 0.007555095744404258,
+       "blocks_improved": 4
+      },
+      {
+       "role": "finalist",
+       "family": "RP",
+       "key": "594a13b79966bd50",
+       "proxy_score": 0.00040428363474919924,
+       "rel_improvement": 0.00275642423120237,
+       "blocks_improved": 3
+      },
+      {
+       "role": "control",
+       "family": "BB",
+       "key": "56887554a870dc48",
+       "proxy_score": -7.992427227350178e-05,
+       "rel_improvement": -0.00013904399282771066,
+       "blocks_improved": 2
+      },
+      {
+       "role": "control",
+       "family": "MA",
+       "key": "99238206d34b778b",
+       "proxy_score": -0.001874547053553554,
+       "rel_improvement": -0.006901677819640153,
+       "blocks_improved": 2
+      }
+     ]
+    }
+   ],
+   "accepted": [
+    {
+     "round": 1,
+     "family": "VP",
+     "key": "0d279dbbacb8ef81",
+     "params": {
+      "step": 47,
+      "half_life": 215,
+      "local_window": 8,
+      "neighbor_bins": 3,
+      "sigma_divisor": 2.4729,
+      "min_sigma": 7.6749
+     }
+    },
+    {
+     "round": 2,
+     "family": "RP",
+     "key": "31b07b616455aac0",
+     "params": {
+      "bin_size": 48,
+      "half_life": 31,
+      "local_window": 115,
+      "neighbor_bins": 2.7731
+     }
+    },
+    {
+     "round": 3,
+     "family": "VP",
+     "key": "fc59edd809201bfb",
+     "params": {
+      "step": 174,
+      "half_life": 354,
+      "local_window": 7,
+      "neighbor_bins": 2,
+      "sigma_divisor": 7.5934,
+      "min_sigma": 1.0952
+     }
+    }
+   ]
+  },
+  "f4_h120": {
+   "dir": "data/results/featgen/search/f4_h120/52ded72b1d55b0c1",
+   "status": "COMPLETE",
+   "versions": {
+    "targets_dev_sha256": "ed212cb9615013db7754689008d45a870b2e290b2ea633979cf1e65ec8f7570f",
+    "targets_full_sha256": "16e7ae23990bc3a50bb7df68a438ea3d0cc689f394c78adcfb0a3bc0cfa74b10",
+    "targets_schema": "oracle_action_targets_v1",
+    "epsilon_semantics": "relative_log_growth_v2",
+    "base": "base-1.0",
+    "base_code_id": "2ecefe76dc1a52ea",
+    "bars": "market-2_parser2.0_cls2.1",
+    "featgen_code": "65964e28a8d47f4d",
+    "config": "52ded72b1d55b0c1",
+    "semantics": {
+     "ma": "ma-2.0",
+     "indicators": "ind-2.0",
+     "vp": "vp-2.0",
+     "rp": "rp-2.0",
+     "loss": "adv-sq-1.0",
+     "probe": "stump-hist-1.0"
+    },
+    "K_dev": 1986,
+    "K_full": 2362,
+    "h_min": 120,
+    "G_star_log_dev": 36.25205293380919
+   },
+   "created": "2026-11-08 23:01:42 UTC",
+   "updated": "2026-11-08 23:10:49 UTC",
+   "candidates_evaluated": 783,
+   "costs": {
+    "io_context": 0.776,
+    "model_fit_predict": 193.871,
+    "generate": 284.147,
+    "probe": 47.603,
+    "validation": 3.018
+   },
+   "validation_range": {
+    "period": "full",
+    "start": "2026-08-01T00:00:00Z",
+    "end": "2026-09-15T00:00:00Z",
+    "note": "rows of the full-period table; leak-free w.r.t. every dev label (all end 2026-08-01); used ONCE per pilot for the accepted set, never per candidate; the range 2026-08-01.. was already shown descriptively in earlier stages (configs/oracle_family.json), so it is a development check, not a pristine test"
+   },
+   "rounds": [
+    {
+     "round": 1,
+     "planned": 261,
+     "per_family": {
+      "MA": {
+       "planned": 48,
+       "status": {
+        "OK": 45,
+        "REJECTED_WARMUP": 3
+       },
+       "columns": 45,
+       "column_status": {
+        "OK": 45
+       },
+       "finalists": 2,
+       "controls": 1,
+       "best_proxy": 0.01834048951571463
+      },
+      "MACD": {
+       "planned": 24,
+       "status": {
+        "OK": 24
+       },
+       "columns": 48,
+       "column_status": {
+        "OK": 48
+       },
+       "finalists": 2,
+       "controls": 0,
+       "best_proxy": 0.017853982101858238
+      },
+      "BB": {
+       "planned": 48,
+       "status": {
+        "OK": 45,
+        "REJECTED_WARMUP": 3
+       },
+       "columns": 45,
+       "column_status": {
+        "OK": 45
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.011689595823061547
+      },
+      "KC": {
+       "planned": 48,
+       "status": {
+        "OK": 47,
+        "REJECTED_WARMUP": 1
+       },
+       "columns": 47,
+       "column_status": {
+        "OK": 47
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.012372519036037291
+      },
+      "ADX": {
+       "planned": 9,
+       "status": {
+        "OK": 8,
+        "REJECTED_WARMUP": 1
+       },
+       "columns": 40,
+       "column_status": {
+        "OK": 40
+       },
+       "finalists": 2,
+       "controls": 0,
+       "best_proxy": 0.01526312673496658
+      },
+      "STOCH": {
+       "planned": 48,
+       "status": {
+        "OK": 45,
+        "REJECTED_WARMUP": 3
+       },
+       "columns": 45,
+       "column_status": {
+        "OK": 45
+       },
+       "finalists": 2,
+       "controls": 1,
+       "best_proxy": 0.01403313691053118
+      },
+      "CHAIKIN": {
+       "planned": 24,
+       "status": {
+        "OK": 21,
+        "REJECTED_WARMUP": 3
+       },
+       "columns": 42,
+       "column_status": {
+        "OK": 42
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.001854856119276454
+      },
+      "VP": {
+       "planned": 6,
+       "status": {
+        "OK": 6
+       },
+       "columns": 40,
+       "column_status": {
+        "OK": 40
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.011469435203895734
+      },
+      "RP": {
+       "planned": 6,
+       "status": {
+        "OK": 6
+       },
+       "columns": 42,
+       "column_status": {
+        "OK": 42
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.008330460599780478
+      }
+     },
+     "accepted": {
+      "family": "STOCH",
+      "key": "e72a729254016ce8",
+      "params": {
+       "fastK_period": 300,
+       "slowK_period": 7,
+       "slowD_period": 41,
+       "slowK_ma_type": "VIDYA",
+       "slowD_ma_type": "EMA"
+      },
+      "rel_improvement_oof": 0.04792860847685386,
+      "proxy_score": 0.012943835330290521
+     },
+     "finalists": [
+      {
+       "role": "finalist",
+       "family": "MA",
+       "key": "41805b7dc6dfa094",
+       "proxy_score": 0.01834048951571463,
+       "rel_improvement": 0.014563808664916349,
+       "blocks_improved": 4
+      },
+      {
+       "role": "finalist",
+       "family": "MACD",
+       "key": "dedaf5eaf11137b7",
+       "proxy_score": 0.017853982101858238,
+       "rel_improvement": 0.027252281853879876,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "MA",
+       "key": "3f2f74dbb6d07470",
+       "proxy_score": 0.017328504956322977,
+       "rel_improvement": 0.020814727958253794,
+       "blocks_improved": 4
+      },
+      {
+       "role": "finalist",
+       "family": "MACD",
+       "key": "4f66172ce6ec2528",
+       "proxy_score": 0.016929263726290004,
+       "rel_improvement": 0.005134262339442665,
+       "blocks_improved": 4
+      },
+      {
+       "role": "finalist",
+       "family": "ADX",
+       "key": "1549d6c4ff536720",
+       "proxy_score": 0.01526312673496658,
+       "rel_improvement": -0.003494763443421597,
+       "blocks_improved": 3
+      },
+      {
+       "role": "finalist",
+       "family": "ADX",
+       "key": "cae1b883e4bf79c0",
+       "proxy_score": 0.014684658645698115,
+       "rel_improvement": 0.011187961410729926,
+       "blocks_improved": 3
+      },
+      {
+       "role": "finalist",
+       "family": "STOCH",
+       "key": "8a8739764be79746",
+       "proxy_score": 0.01403313691053118,
+       "rel_improvement": 0.04282923253929275,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "STOCH",
+       "key": "e72a729254016ce8",
+       "proxy_score": 0.012943835330290521,
+       "rel_improvement": 0.04792860847685386,
+       "blocks_improved": 5
+      },
+      {
+       "role": "control",
+       "family": "MA",
+       "key": "0ee98a43bdf87640",
+       "proxy_score": -0.0006124959793434656,
+       "rel_improvement": 0.015200014135677281,
+       "blocks_improved": 4
+      },
+      {
+       "role": "control",
+       "family": "STOCH",
+       "key": "56723abce312da5d",
+       "proxy_score": -0.0012542150138031716,
+       "rel_improvement": 0.08863993566410955,
+       "blocks_improved": 3
+      }
+     ]
+    },
+    {
+     "round": 2,
+     "planned": 261,
+     "per_family": {
+      "MA": {
+       "planned": 48,
+       "status": {
+        "OK": 48
+       },
+       "columns": 48,
+       "column_status": {
+        "OK": 48
+       },
+       "finalists": 2,
+       "controls": 1,
+       "best_proxy": 0.0061118205870085126
+      },
+      "MACD": {
+       "planned": 24,
+       "status": {
+        "OK": 24
+       },
+       "columns": 48,
+       "column_status": {
+        "OK": 48
+       },
+       "finalists": 2,
+       "controls": 0,
+       "best_proxy": 0.010860583971751466
+      },
+      "BB": {
+       "planned": 48,
+       "status": {
+        "OK": 44,
+        "REJECTED_WARMUP": 4
+       },
+       "columns": 44,
+       "column_status": {
+        "DEGENERATE": 2,
+        "OK": 42
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.0021130796249433483
+      },
+      "KC": {
+       "planned": 48,
+       "status": {
+        "OK": 45,
+        "REJECTED_WARMUP": 3
+       },
+       "columns": 45,
+       "column_status": {
+        "DEGENERATE": 1,
+        "OK": 44
+       },
+       "finalists": 0,
+       "controls": 1,
+       "best_proxy": 0.002992623014847886
+      },
+      "ADX": {
+       "planned": 9,
+       "status": {
+        "OK": 9
+       },
+       "columns": 45,
+       "column_status": {
+        "OK": 45
+       },
+       "finalists": 2,
+       "controls": 0,
+       "best_proxy": 0.026879595605242685
+      },
+      "STOCH": {
+       "planned": 48,
+       "status": {
+        "OK": 45,
+        "REJECTED_WARMUP": 3
+       },
+       "columns": 45,
+       "column_status": {
+        "OK": 45
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.0041355513714195075
+      },
+      "CHAIKIN": {
+       "planned": 24,
+       "status": {
+        "OK": 22,
+        "REJECTED_WARMUP": 2
+       },
+       "columns": 44,
+       "column_status": {
+        "OK": 44
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.0007357518700365396
+      },
+      "VP": {
+       "planned": 6,
+       "status": {
+        "OK": 6
+       },
+       "columns": 44,
+       "column_status": {
+        "OK": 44
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.004364913374355198
+      },
+      "RP": {
+       "planned": 6,
+       "status": {
+        "OK": 6
+       },
+       "columns": 42,
+       "column_status": {
+        "OK": 42
+       },
+       "finalists": 2,
+       "controls": 0,
+       "best_proxy": 0.009574516056654242
+      }
+     },
+     "accepted": {
+      "family": "MACD",
+      "key": "f309e532cf2270f4",
+      "params": {
+       "fast_source": "open",
+       "slow_source": "hlc3",
+       "fast_period": 587,
+       "slow_period": 212,
+       "signal_period": 19,
+       "fast_ma_type": "EMA",
+       "slow_ma_type": "HMA",
+       "signal_ma_type": "T3"
+      },
+      "rel_improvement_oof": 0.08628740669900559,
+      "proxy_score": 0.010014664952251307
+     },
+     "finalists": [
+      {
+       "role": "finalist",
+       "family": "ADX",
+       "key": "c6744f270b5c993f",
+       "proxy_score": 0.026879595605242685,
+       "rel_improvement": -0.01957007065857945,
+       "blocks_improved": 4
+      },
+      {
+       "role": "finalist",
+       "family": "MACD",
+       "key": "4b4c08b7d907a0c6",
+       "proxy_score": 0.010860583971751466,
+       "rel_improvement": 0.08377088275072647,
+       "blocks_improved": 2
+      },
+      {
+       "role": "finalist",
+       "family": "MACD",
+       "key": "f309e532cf2270f4",
+       "proxy_score": 0.010014664952251307,
+       "rel_improvement": 0.08628740669900559,
+       "blocks_improved": 3
+      },
+      {
+       "role": "finalist",
+       "family": "RP",
+       "key": "858f1bac5a4b956a",
+       "proxy_score": 0.009574516056654242,
+       "rel_improvement": 0.011237005654280553,
+       "blocks_improved": 3
+      },
+      {
+       "role": "finalist",
+       "family": "RP",
+       "key": "31b07b616455aac0",
+       "proxy_score": 0.009286478746042591,
+       "rel_improvement": 0.02118958476678946,
+       "blocks_improved": 4
+      },
+      {
+       "role": "finalist",
+       "family": "MA",
+       "key": "ce73490dca36864c",
+       "proxy_score": 0.0061118205870085126,
+       "rel_improvement": 0.061522399000991206,
+       "blocks_improved": 2
+      },
+      {
+       "role": "finalist",
+       "family": "ADX",
+       "key": "e01339b5c9b4cabc",
+       "proxy_score": 0.0056692220495874,
+       "rel_improvement": -0.018258399081866362,
+       "blocks_improved": 3
+      },
+      {
+       "role": "finalist",
+       "family": "MA",
+       "key": "1849c5656bc029a7",
+       "proxy_score": 0.00474504177287501,
+       "rel_improvement": 0.06608869700815125,
+       "blocks_improved": 3
+      },
+      {
+       "role": "control",
+       "family": "MA",
+       "key": "188467d43dfdaa7c",
+       "proxy_score": -0.003445912208290871,
+       "rel_improvement": -0.056960091800557215,
+       "blocks_improved": 1
+      },
+      {
+       "role": "control",
+       "family": "KC",
+       "key": "38d771c522c6cbf6",
+       "proxy_score": -0.005050711225619681,
+       "rel_improvement": -0.037351713118046345,
+       "blocks_improved": 2
+      }
+     ]
+    },
+    {
+     "round": 3,
+     "planned": 261,
+     "per_family": {
+      "MA": {
+       "planned": 48,
+       "status": {
+        "OK": 47,
+        "REJECTED_WARMUP": 1
+       },
+       "columns": 47,
+       "column_status": {
+        "OK": 47
+       },
+       "finalists": 1,
+       "controls": 0,
+       "best_proxy": 0.004535749271099088
+      },
+      "MACD": {
+       "planned": 24,
+       "status": {
+        "OK": 22,
+        "REJECTED_WARMUP": 2
+       },
+       "columns": 44,
+       "column_status": {
+        "OK": 44
+       },
+       "finalists": 2,
+       "controls": 1,
+       "best_proxy": 0.0028688992273347294
+      },
+      "BB": {
+       "planned": 48,
+       "status": {
+        "OK": 46,
+        "REJECTED_WARMUP": 2
+       },
+       "columns": 46,
+       "column_status": {
+        "OK": 46
+       },
+       "finalists": 1,
+       "controls": 0,
+       "best_proxy": 0.0018271830730582006
+      },
+      "KC": {
+       "planned": 48,
+       "status": {
+        "OK": 47,
+        "REJECTED_WARMUP": 1
+       },
+       "columns": 47,
+       "column_status": {
+        "DEGENERATE": 1,
+        "OK": 46
+       },
+       "finalists": 2,
+       "controls": 0,
+       "best_proxy": 0.0018778054520284797
+      },
+      "ADX": {
+       "planned": 9,
+       "status": {
+        "OK": 9
+       },
+       "columns": 45,
+       "column_status": {
+        "OK": 45
+       },
+       "finalists": 1,
+       "controls": 0,
+       "best_proxy": 0.005922190405909345
+      },
+      "STOCH": {
+       "planned": 48,
+       "status": {
+        "OK": 45,
+        "REJECTED_WARMUP": 3
+       },
+       "columns": 45,
+       "column_status": {
+        "OK": 45
+       },
+       "finalists": 1,
+       "controls": 1,
+       "best_proxy": 0.005846650529467656
+      },
+      "CHAIKIN": {
+       "planned": 24,
+       "status": {
+        "OK": 22,
+        "REJECTED_WARMUP": 2
+       },
+       "columns": 44,
+       "column_status": {
+        "OK": 44
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.0004532601122810064
+      },
+      "VP": {
+       "planned": 6,
+       "status": {
+        "OK": 6
+       },
+       "columns": 40,
+       "column_status": {
+        "OK": 40
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.0013706376511962227
+      },
+      "RP": {
+       "planned": 6,
+       "status": {
+        "OK": 6
+       },
+       "columns": 42,
+       "column_status": {
+        "OK": 42
+       },
+       "finalists": 0,
+       "controls": 0,
+       "best_proxy": 0.0012198284961396696
+      }
+     },
+     "accepted": {
+      "family": "ADX",
+      "key": "be1d330945b90d13",
+      "params": {
+       "atr_period": 169,
+       "posDM_period": 6,
+       "negDM_period": 15,
+       "adx_period": 808,
+       "ma_type_atr": "NW_BIW",
+       "ma_type_posDM": "RMA",
+       "ma_type_negDM": "SMA",
+       "ma_type_adx": "NW_COS"
+      },
+      "rel_improvement_oof": 0.02221398290133879,
+      "proxy_score": 0.005922190405909345
+     },
+     "finalists": [
+      {
+       "role": "finalist",
+       "family": "ADX",
+       "key": "be1d330945b90d13",
+       "proxy_score": 0.005922190405909345,
+       "rel_improvement": 0.02221398290133879,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "STOCH",
+       "key": "51697ea0aa8d42d0",
+       "proxy_score": 0.005846650529467656,
+       "rel_improvement": 0.0057722522507537635,
+       "blocks_improved": 3
+      },
+      {
+       "role": "finalist",
+       "family": "MA",
+       "key": "3099cca238ac44b8",
+       "proxy_score": 0.004535749271099088,
+       "rel_improvement": 0.008799711860808995,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "MACD",
+       "key": "ada2ad95ff8e75b0",
+       "proxy_score": 0.0028688992273347294,
+       "rel_improvement": 0.019140775423580836,
+       "blocks_improved": 4
+      },
+      {
+       "role": "finalist",
+       "family": "MACD",
+       "key": "1c4ce2e78cb70c5f",
+       "proxy_score": 0.0027626577094842317,
+       "rel_improvement": 0.010986650835252198,
+       "blocks_improved": 3
+      },
+      {
+       "role": "finalist",
+       "family": "KC",
+       "key": "3730a5b1dc8996b2",
+       "proxy_score": 0.0018778054520284797,
+       "rel_improvement": 0.011321643804161634,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "KC",
+       "key": "2771dd25f6ea3c12",
+       "proxy_score": 0.0018641662168711341,
+       "rel_improvement": 0.011410530961911185,
+       "blocks_improved": 5
+      },
+      {
+       "role": "finalist",
+       "family": "BB",
+       "key": "91af4074b36f49d6",
+       "proxy_score": 0.0018271830730582006,
+       "rel_improvement": 0.0160886881790876,
+       "blocks_improved": 5
+      },
+      {
+       "role": "control",
+       "family": "STOCH",
+       "key": "bc65541153babc48",
+       "proxy_score": -0.000123850290142945,
+       "rel_improvement": 0.0021758347117225682,
+       "blocks_improved": 4
+      },
+      {
+       "role": "control",
+       "family": "MACD",
+       "key": "2347972f2c20aa78",
+       "proxy_score": -0.008917728891074226,
+       "rel_improvement": 0.010492601530449723,
+       "blocks_improved": 4
+      }
+     ]
+    }
+   ],
+   "accepted": [
+    {
+     "round": 1,
+     "family": "STOCH",
+     "key": "e72a729254016ce8",
+     "params": {
+      "fastK_period": 300,
+      "slowK_period": 7,
+      "slowD_period": 41,
+      "slowK_ma_type": "VIDYA",
+      "slowD_ma_type": "EMA"
+     }
+    },
+    {
+     "round": 2,
+     "family": "MACD",
+     "key": "f309e532cf2270f4",
+     "params": {
+      "fast_source": "open",
+      "slow_source": "hlc3",
+      "fast_period": 587,
+      "slow_period": 212,
+      "signal_period": 19,
+      "fast_ma_type": "EMA",
+      "slow_ma_type": "HMA",
+      "signal_ma_type": "T3"
+     }
+    },
+    {
+     "round": 3,
+     "family": "ADX",
+     "key": "be1d330945b90d13",
+     "params": {
+      "atr_period": 169,
+      "posDM_period": 6,
+      "negDM_period": 15,
+      "adx_period": 808,
+      "ma_type_atr": "NW_BIW",
+      "ma_type_posDM": "RMA",
+      "ma_type_negDM": "SMA",
+      "ma_type_adx": "NW_COS"
+     }
+    }
+   ]
+  }
+ },
+ "files": {
+  "seq_trial_f4_h0.csv": {
+   "rows": 2664,
+   "sha256_16": "7220b8cb9e796501"
+  },
+  "seq_trial_f4_h120.csv": {
+   "rows": 2664,
+   "sha256_16": "e73c7aaf631a01d7"
+  },
+  "lgbm_pilot_f4_h0.csv": {
+   "rows": 783,
+   "sha256_16": "614560372e1d69b6"
+  },
+  "lgbm_pilot_f4_h120.csv": {
+   "rows": 783,
+   "sha256_16": "858555157cb35008"
+  }
+ }
+}

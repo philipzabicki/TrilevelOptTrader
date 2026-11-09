@@ -9,6 +9,9 @@ Stan: 2026-11-09 (wersja 2.0). Instrukcje: `TRILEVELOPTTRADER_INSTRUKCJA_ZBIORCZ
 Testy: `tests/test_featgen_*.py`. Skrypt: `scripts/run_feature_selection.ps1` (bez argumentów). Raporty:
 [`reports/feature_generators_correction_20261109.md`](../reports/feature_generators_correction_20261109.md) (bieżący),
 [`reports/feature_generators_ma_changes.md`](../reports/feature_generators_ma_changes.md) (każda średnia osobno),
+[`reports/feature_generators_pilot_configuration.md`](../reports/feature_generators_pilot_configuration.md)
+(faktyczna konfiguracja przebiegów per generator; `featgen/pilot_inventory.py`, eksport
+`reports/featgen_pilot_export/`; budżet liczony w konfiguracjach jednego generatora, nie sumą per Oracle),
 [`reports/feature_generators_ma_audit.md`](../reports/feature_generators_ma_audit.md) i
 [`reports/feature_generators_pilot.md`](../reports/feature_generators_pilot.md) (historyczne, pilot 2026-11-08).
 

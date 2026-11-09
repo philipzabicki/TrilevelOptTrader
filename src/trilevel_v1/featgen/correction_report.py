@@ -39,8 +39,8 @@ def build() -> str:
     ev = _j(R / "ma_evidence.json")
     bench = _j(data.ROOT / "benchmarks/results/featgen_seq_bench.json")
     L = ["# Korekta generatorów i selektora — 2026-11-09", "",
-         f"Instrukcja: `TRILEVELOPTTRADER_INSTRUKCJA_ZBIORCZA_KOREKTA_GENERATOROW_20261109.md`. Kod na commicie bazowym "
-         f"`{_head()}` + zmiany tej korekty; config `{cfg['version']}` (hash `{ch}`), kod featgen `{common.code_hash()}`. "
+         f"Instrukcja: `TRILEVELOPTTRADER_INSTRUKCJA_ZBIORCZA_KOREKTA_GENERATOROW_20261109.md`. Kod korekty: commit "
+         f"`bd77a93` (raport wygenerowany na `{_head()}`); config `{cfg['version']}` (hash `{ch}`), kod featgen `{common.code_hash()}`. "
          "Kontrakt: [docs/feature_generators_contract.md](../docs/feature_generators_contract.md). Średnie każda osobno: "
          "[feature_generators_ma_changes.md](feature_generators_ma_changes.md).", "",
          "## 0. Najpierw prosto", "",
@@ -228,7 +228,10 @@ def build() -> str:
           f"Budżet na generator: {cfg['search']['per_generator']['n_random']} losowań + {cfg['search']['per_generator']['refine_rounds']} "
           f"rundy po {cfg['search']['per_generator']['refine_top']}×{cfg['search']['per_generator']['refine_per_top']} perturbacji; "
           f"wątki {cfg['search']['workers']}; kolejność {cfg['search']['order']} (techniczna, nie decyzja). Próba "
-          "techniczna — nie pełna kampania i nie dowód wyczerpania przestrzeni.", ""]
+          "techniczna — nie pełna kampania i nie dowód wyczerpania przestrzeni. Jednostka budżetu: konfiguracja "
+          "jednego generatora (296 na generator na Oracle; 9 × 296 = 2664 ocen na Oracle). Pełne rozliczenie per "
+          "generator (domena, metoda proponowania, liczności, kolejność, BASE+ przed/po, czas): "
+          "[`feature_generators_pilot_configuration.md`](feature_generators_pilot_configuration.md).", ""]
     for o in cfg["data"]["oracles_trial"]:
         sp = R / "seq" / o / ch / "state.json"
         st = _j(sp)

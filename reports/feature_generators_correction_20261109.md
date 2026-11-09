@@ -1,6 +1,6 @@
 # Korekta generatorów i selektora — 2026-11-09
 
-Instrukcja: `TRILEVELOPTTRADER_INSTRUKCJA_ZBIORCZA_KOREKTA_GENERATOROW_20261109.md`. Kod na commicie bazowym `187efdc` + zmiany tej korekty; config `2.0` (hash `204ce9ed5147ea50`), kod featgen `f212783d15a06ac1`. Kontrakt: [docs/feature_generators_contract.md](../docs/feature_generators_contract.md). Średnie każda osobno: [feature_generators_ma_changes.md](feature_generators_ma_changes.md).
+Instrukcja: `TRILEVELOPTTRADER_INSTRUKCJA_ZBIORCZA_KOREKTA_GENERATOROW_20261109.md`. Kod korekty: commit `bd77a93` (raport wygenerowany na `bd77a93`); config `2.0` (hash `204ce9ed5147ea50`), kod featgen `f212783d15a06ac1`. Kontrakt: [docs/feature_generators_contract.md](../docs/feature_generators_contract.md). Średnie każda osobno: [feature_generators_ma_changes.md](feature_generators_ma_changes.md).
 
 ## 0. Najpierw prosto
 
@@ -128,7 +128,7 @@ Strata referencji / strata predykcji zero, bloki 1–5: hist_gbdt: 0.396, 0.455,
 
 ## 6. Sekwencyjne wyszukiwanie — próby techniczne
 
-Budżet na generator: 200 losowań + 2 rundy po 8×6 perturbacji; wątki 8; kolejność ['MA', 'MACD', 'BB', 'KC', 'ADX', 'STOCH', 'CHAIKIN', 'VP', 'RP'] (techniczna, nie decyzja). Próba techniczna — nie pełna kampania i nie dowód wyczerpania przestrzeni.
+Budżet na generator: 200 losowań + 2 rundy po 8×6 perturbacji; wątki 8; kolejność ['MA', 'MACD', 'BB', 'KC', 'ADX', 'STOCH', 'CHAIKIN', 'VP', 'RP'] (techniczna, nie decyzja). Próba techniczna — nie pełna kampania i nie dowód wyczerpania przestrzeni. Jednostka budżetu: konfiguracja jednego generatora (296 na generator na Oracle; 9 × 296 = 2664 ocen na Oracle). Pełne rozliczenie per generator (domena, metoda proponowania, liczności, kolejność, BASE+ przed/po, czas): [`feature_generators_pilot_configuration.md`](feature_generators_pilot_configuration.md).
 
 ### f4_h0 — status COMPLETE (technical run complete: every planned stage decided; NOT a statement on the correctness of the metric or the readiness of a full campaign)
 
