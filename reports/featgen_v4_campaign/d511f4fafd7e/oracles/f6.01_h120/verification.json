@@ -1,0 +1,52 @@
+{
+ "oracle": "f6.01_h120",
+ "checks": {
+  "schema": true,
+  "rows": true,
+  "unique_names": true,
+  "row_key": true,
+  "time_grid": true,
+  "no_holdout_rows": true,
+  "base_equal": true,
+  "float64": true,
+  "reproduce_columns": true,
+  "final_states": true,
+  "state_continuation": true,
+  "continuation_segment": {
+   "rows": [
+    694872,
+    704952
+   ],
+   "from": "2026-07-18T00:00:00+00:00",
+   "to_exclusive": "2026-07-25T00:00:00+00:00",
+   "state_saved_before_segment": true
+  },
+  "spec_table_sha256": true,
+  "holdout_reads": []
+ },
+ "ok": true,
+ "per_generator": {
+  "77510179c24833d8": {
+   "reproduce": true,
+   "final_state": true,
+   "continuation": true
+  },
+  "f725444d6c24bc6c": {
+   "reproduce": true,
+   "final_state": true,
+   "continuation": true
+  }
+ },
+ "reads": {
+  "calls": 8,
+  "targets_periods": [
+   "calibration"
+  ],
+  "ohlcv_base": [
+   "dev_only"
+  ],
+  "holdout_reads": [],
+  "holdout_read": false
+ },
+ "t": "2026-11-10T14:53:54.266520+00:00"
+}

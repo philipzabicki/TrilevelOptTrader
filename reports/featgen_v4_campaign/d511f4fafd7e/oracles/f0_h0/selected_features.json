@@ -1,0 +1,80 @@
+{
+ "campaign_id": "d511f4fafd7e",
+ "oracle": "f0_h0",
+ "status": "CONTROL_FLAT_BASE",
+ "reason": "f = 0: budget K = 0, the Oracle stays FLAT; no legal non-KEEP action on any of the 715032 calibration rows -> nothing that needs a prediction; no parameter search",
+ "control_check": {
+  "rows": 715032,
+  "legal_non_keep_actions": 0,
+  "K": 0,
+  "ref_action_values": [
+   0
+  ],
+  "targets_sha256": "fa02aa1d5fa31b535b930a99f2e4b3ae989dc144e51374080c5fb1eabe6b00f0"
+ },
+ "base": {
+  "base": "data/results/base/base-1.0",
+  "schema_version": "base-1.0",
+  "code_id": "2ecefe76dc1a52ea",
+  "columns": [
+   "log_return_1m",
+   "candle_body_log_return",
+   "candle_range_relative",
+   "candle_body_pressure",
+   "candle_close_location",
+   "log_volume_btc",
+   "log_volume_change_1m",
+   "signed_candle_streak",
+   "time_of_day_sin",
+   "time_of_day_cos",
+   "day_of_week",
+   "log_trade_count_1m",
+   "taker_imbalance_1m",
+   "last_known_funding_rate",
+   "time_to_next_funding_seconds"
+  ],
+  "rows": [
+   0,
+   715032
+  ],
+  "first_minute": "2025-03-22T10:48:00+00:00",
+  "last_minute": "2026-07-31T23:59:00+00:00",
+  "dev_end_exclusive": "2026-08-01T00:00:00Z",
+  "read_rule": "core + enabled extensions joined on minute_start, minute_start < dev end (data.load_base dev_only=True)",
+  "manifest_sha256": "417821d23b7f8b7f0c47a351972f5793904b792cdd75f96a6854f98f9efa5418",
+  "values_sha1": "d823849247e80310",
+  "state_file": "shared/base_state_dev_end.json",
+  "state_sha256": "8f0ddf4e044eb62871291fda1d44ed4b7a540eaa8b8a1e206c423547bd49e0de"
+ },
+ "generators": [],
+ "skipped": [],
+ "columns": [
+  "log_return_1m",
+  "candle_body_log_return",
+  "candle_range_relative",
+  "candle_body_pressure",
+  "candle_close_location",
+  "log_volume_btc",
+  "log_volume_change_1m",
+  "signed_candle_streak",
+  "time_of_day_sin",
+  "time_of_day_cos",
+  "day_of_week",
+  "log_trade_count_1m",
+  "taker_imbalance_1m",
+  "last_known_funding_rate",
+  "time_to_next_funding_seconds"
+ ],
+ "n_base": 15,
+ "n_added": 0,
+ "n_total": 15,
+ "table": {
+  "kind": "shared BASE (no physical copy)",
+  "path": "data/results/base/base-1.0",
+  "rows": [
+   0,
+   715032
+  ]
+ },
+ "base_state": "shared/base_state_dev_end.json"
+}

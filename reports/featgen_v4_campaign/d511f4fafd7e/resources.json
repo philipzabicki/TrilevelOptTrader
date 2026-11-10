@@ -1,0 +1,95 @@
+{
+ "sessions": [
+  {
+   "processes": 4,
+   "workers_per_process": 5,
+   "active_per_process": 3,
+   "gate_per_process": 24,
+   "prep_per_process": 1,
+   "minutes_limit": null,
+   "total_pool_threads": 20,
+   "total_active_oracles": 12,
+   "qos": {
+    "applied": true,
+    "error": 0,
+    "setting": "ProcessPowerThrottling EXECUTION_SPEED off"
+   },
+   "exec_code_hash": "ba11f53c352c52fd",
+   "score_code_hash": "26e1979af54820a0",
+   "started": "2026-11-10T00:40:46.204026+00:00",
+   "exit_codes": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "ended": "2026-11-10T15:02:07.423975+00:00",
+   "wall_s": 51672.178741931915,
+   "note": "main session: all 24 Oracles; the 8 funl_* failed at once (K null, fixed by amendment A1) and ran in session 2"
+  },
+  {
+   "processes": 2,
+   "workers_per_process": 10,
+   "active_per_process": 4,
+   "gate_per_process": 32,
+   "prep_per_process": 1,
+   "total_pool_threads": 20,
+   "total_active_oracles": 8,
+   "oracles": [
+    "funl_h0",
+    "funl_h5",
+    "funl_h12",
+    "funl_h30",
+    "funl_h60",
+    "funl_h120",
+    "funl_h240",
+    "funl_h480"
+   ],
+   "qos": {
+    "applied": true,
+    "error": 0,
+    "setting": "ProcessPowerThrottling EXECUTION_SPEED off"
+   },
+   "amendment": "A1",
+   "score_code_hash": "f3738623d486952d",
+   "exec_code_hash": "2b9b05afc314adb3",
+   "started": "2026-11-10T12:03:43+00:00",
+   "ended": "2026-11-10T14:48:38+00:00",
+   "wall_s": 9895.0,
+   "exit_codes": [
+    0,
+    0
+   ],
+   "note": "reconstructed from logs/20261110_130343_p*.log and main_session2_funl.log (its resources entry was overwritten by the concurrent end of session 1; repaired 2026-11-10)"
+  },
+  {
+   "processes": 4,
+   "workers_per_process": 5,
+   "active_per_process": 3,
+   "gate_per_process": 24,
+   "prep_per_process": 1,
+   "minutes_limit": null,
+   "total_pool_threads": 20,
+   "total_active_oracles": 12,
+   "qos": {
+    "applied": true,
+    "error": 0,
+    "setting": "ProcessPowerThrottling EXECUTION_SPEED off"
+   },
+   "exec_code_hash": "2b9b05afc314adb3",
+   "score_code_hash": "f3738623d486952d",
+   "started": "2026-11-10T15:02:50.862958+00:00",
+   "amendment": "A1",
+   "exit_codes": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "ended": "2026-11-10T15:03:00.324766+00:00",
+   "wall_s": 1.1181116104125977,
+   "note": "resume check after completion: every Oracle already exported and verified -> nothing computed"
+  }
+ ],
+ "repair": "2026-11-10: concurrent sessions 1 and 2 rewrote this file (read-modify-write); session list rebuilt from the session logs"
+}

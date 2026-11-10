@@ -1,0 +1,10 @@
+oracle,stage,family,status,reason,budget,n_valid,proposals,duplicates,rejected,failed_generator,exec,exec_fallback,valid_all_runs,seed,winner_key,winner_params,s0_told,s1_told,s2_told,s3_told,score_v4_told,confirm_score_v4_told,s0_f64,s1_f64,s2_f64,s3_f64,score_v4_f64,confirm_s0_f64,confirm_s1_f64,confirm_s2_f64,confirm_s3_f64,confirm_score_v4_f64,verify_pass,verify_max_abs_err,near_zero,columns_added,base_plus_columns,stage_s,search_wall_s,prepare_s,propose_s,sessions
+f0_h0,0,RP,NOT_APPLICABLE_CONTROL,f0 control: no legal alternative to KEEP,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+f0_h0,1,VP,NOT_APPLICABLE_CONTROL,f0 control: no legal alternative to KEEP,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+f0_h0,2,ADX,NOT_APPLICABLE_CONTROL,f0 control: no legal alternative to KEEP,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+f0_h0,3,MACD,NOT_APPLICABLE_CONTROL,f0 control: no legal alternative to KEEP,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+f0_h0,4,CHAIKIN,NOT_APPLICABLE_CONTROL,f0 control: no legal alternative to KEEP,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+f0_h0,5,KC,NOT_APPLICABLE_CONTROL,f0 control: no legal alternative to KEEP,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+f0_h0,6,BB,NOT_APPLICABLE_CONTROL,f0 control: no legal alternative to KEEP,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+f0_h0,7,STOCH,NOT_APPLICABLE_CONTROL,f0 control: no legal alternative to KEEP,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+f0_h0,8,MA,NOT_APPLICABLE_CONTROL,f0 control: no legal alternative to KEEP,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,

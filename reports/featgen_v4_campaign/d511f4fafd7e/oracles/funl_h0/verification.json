@@ -1,0 +1,72 @@
+{
+ "oracle": "funl_h0",
+ "checks": {
+  "schema": true,
+  "rows": true,
+  "unique_names": true,
+  "row_key": true,
+  "time_grid": true,
+  "no_holdout_rows": true,
+  "base_equal": true,
+  "float64": true,
+  "reproduce_columns": true,
+  "final_states": true,
+  "state_continuation": true,
+  "continuation_segment": {
+   "rows": [
+    694872,
+    704952
+   ],
+   "from": "2026-07-18T00:00:00+00:00",
+   "to_exclusive": "2026-07-25T00:00:00+00:00",
+   "state_saved_before_segment": true
+  },
+  "spec_table_sha256": true,
+  "holdout_reads": []
+ },
+ "ok": true,
+ "per_generator": {
+  "387c781d867e2071": {
+   "reproduce": true,
+   "final_state": true,
+   "continuation": true
+  },
+  "0f4cc4f222245828": {
+   "reproduce": true,
+   "final_state": true,
+   "continuation": true
+  },
+  "9b943c0773d90185": {
+   "reproduce": true,
+   "final_state": true,
+   "continuation": true
+  },
+  "a4e988c7c608243b": {
+   "reproduce": true,
+   "final_state": true,
+   "continuation": true
+  },
+  "1c78d4132b83aa55": {
+   "reproduce": true,
+   "final_state": true,
+   "continuation": true
+  },
+  "066986a9088ff855": {
+   "reproduce": true,
+   "final_state": true,
+   "continuation": true
+  }
+ },
+ "reads": {
+  "calls": 6,
+  "targets_periods": [
+   "calibration"
+  ],
+  "ohlcv_base": [
+   "dev_only"
+  ],
+  "holdout_reads": [],
+  "holdout_read": false
+ },
+ "t": "2026-11-10T14:48:30.712487+00:00"
+}

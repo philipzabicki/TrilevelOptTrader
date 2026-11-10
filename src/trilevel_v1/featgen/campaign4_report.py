@@ -155,9 +155,12 @@ def report(sha: str, cfg=None) -> Path:
     # ---- time and resources
     L.append("## 3. Czas, wykonanie, zasoby\n")
     main = [s for s in res["sessions"] if s.get("processes")]
-    tw = sum(float(s.get("wall_s") or 0) for s in main)
+    work = [s for s in main if float(s.get("wall_s") or 0) > 60]
+    t0 = min(datetime.fromisoformat(s["started"]) for s in work)
+    t1 = max(datetime.fromisoformat(s["ended"]) for s in work)
+    tw = (t1 - t0).total_seconds()                     # span of the sessions (sessions 1 and 2 overlapped)
     ps = sum(p["seconds"] for p in pauses)
-    L.append(f"Sesje kampanii `{cid}`: {len(main)}; łączny czas ścienny **{tw / 3600:.2f} h**, w tym przerwy systemowe "
+    L.append(f"Sesje kampanii `{cid}`: {len(main)}; od {t0.isoformat()[:19]}Z do {t1.isoformat()[:19]}Z: czas ścienny **{tw / 3600:.2f} h**, w tym przerwy systemowe "
              f"{ps / 3600:.2f} h → czas pracy **{(tw - ps) / 3600:.2f} h**. Czasy etapów w tabeli §1 są pomniejszone o "
              "przerwy.\n")
     for p in pauses:
