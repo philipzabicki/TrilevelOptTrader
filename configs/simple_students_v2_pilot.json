@@ -1,0 +1,90 @@
+{
+ "name": "simple_students_v2_pilot",
+ "version": "1.0",
+ "frozen_at": "2026-11-10",
+ "frozen_before_evaluation_results": true,
+ "instruction": "TRILEVELOPTTRADER_STUDENCI_V2_MTM_PILOT_20261110.md (A: MTM revaluation of the 144 v1 models; B: fresh MTM teacher targets of three Oracles, L2 baseline vs the action-choosing Student pi0; C: at most two bounded rounds of own Student states, conditional)",
+ "doc": "docs/simple_students_v2_contract.md",
+ "new_decisions_of_this_instruction": "soft-target algorithm (§5), the three pilot Oracles, the detailed settings, the median rule for C and the extra B limit (2 h / 32 GB) are NEW execution decisions of the 2026-11-10 v2 instruction, not earlier agreements. Accepted by the user: the direction, no forced closes, PnL first, frozen features, the bounded C trial (2 h / 32 GB / 2 rounds / 10 000 states per Oracle and round).",
+ "terminal_semantics": {
+  "id": "mtm_v2",
+  "rule": "the end of the evaluated range (end of the existing terminal minute L) is a valuation event, not a fill; an open position stays open and is valued at close[L] (the existing mark proxy, the last valid close); PnL_net(T) = realized + unrealized - fees actually paid + funding cash flows to T; no hypothetical exit fee; no close because of the end of a test, fold, file or chunk",
+  "legality": "the opening rule 'h_min must end before T' is removed; h_min binds real closes / reversals only; an action still needs an executable fill in the data",
+  "oracle": "terminal of the Oracle's DP, Q values, relaxed upper bounds, greedy witnesses and pruning all use the mtm_v2 terminal (open states are admissible terminal states whatever their remaining hold)",
+  "historical": "close_v1 (forced terminal close with a fee) remains the semantics of all earlier artefacts; they are not changed in place"
+ },
+ "inputs": {
+  "v1_run": "data/results/students/v1/40994b2729a1",
+  "v1_config": "configs/simple_students_v1.json",
+  "feature_campaign_id": "d511f4fafd7e",
+  "targets_manifest_v1": "data/results/oracle_targets/v1/final_manifest.json",
+  "family_config": "configs/oracle_family.json",
+  "registry": "data/results/oracle_v1/family/registry.json"
+ },
+ "time": {
+  "grid_start": "2025-03-22T10:48:00Z",
+  "warmup_minutes": 43200,
+  "train_start": "2025-04-21T10:48:00Z",
+  "train_end_exclusive": "2026-08-01T00:00:00Z",
+  "eval_start": "2026-08-01T00:00:00Z",
+  "eval_end_exclusive": "2026-11-03T00:00:00Z",
+  "eval_days": 94,
+  "intervals": "UTC, [start, end)",
+  "teacher_period": "calibration (2025-03-22 10:48 .. 2026-08-01, its own optimisation with K_calibration = floor(f * D_cal) of the existing partitions); the Oracle and every extra query see no price at or after 2026-08-01"
+ },
+ "holdout_use": {
+  "period": "2026-08-01T00:00:00Z .. 2026-11-03T00:00:00Z",
+  "status": "USED_FOR_SIMPLE_STUDENT_COMPARISON (v1) + USED_FOR_V2_MTM_PILOT (this run)",
+  "authorised_by": "user, instructions 2026-11-10 (explicit consent: current evaluation and a later final test on the same period)",
+  "later_final_test": "allowed, NOT independent / never-seen"
+ },
+ "stage_a": {
+  "scope": "all 144 saved v1 models (24 Oracles x BASE / BASE+ x ridge / lgbm7 / lgbm15) + the f0 control, no refit; controls FLAT / HOLD_LONG / HOLD_SHORT",
+  "label": "legacy_model_revalued_mtm (model trained on close_v1 targets, evaluated with mtm_v2)",
+  "rule": "same frozen features (generator states continued through 2026-08-01, no reset), same own-account context, mtm_v2 legality and valuation; v1 reference X and Pareto knees stay historical (not mixed with new Y)"
+ },
+ "stage_b": {
+  "oracles": ["f0.5_h0", "f4_h120", "f16_h0"],
+  "oracles_note": "fixed order; spread of constraints (small budget, middle budget + hold, larger budget), not a ranking of the v1 holdout",
+  "arm": "BASEPLUS (frozen BASE + the Oracle's own campaign columns); no BASE arm, Ridge, epsilon grid, extra seeds, HPO or new Oracles",
+  "teacher": {
+   "reference": "exact optimum of (K_calibration, h_min) on the calibration period with the mtm_v2 terminal (oracle_budget.solve_family, float64), booked by the mtm replay",
+   "queries": "every legal non-reference action of every row (oracle_bnb exact search with mtm_v2 relaxed bounds around the new reference), Q_log float64, statuses as oracle_action_targets (never 0 for a gap)",
+   "eval_reference_x": "exact optimum of (K_eval, h_min) on the evaluation period with mtm_v2 (the only computation that reads holdout prices; never a training input)",
+   "search": {"band_down": 8, "band_up": 128, "band_margin_minutes": 64, "max_live_positions": 4096,
+              "retry_max_live_positions": 32768, "chunk_queries": 100000, "search_margin_rel": 1e-10,
+              "tail_slack_rel": 1e-10, "q_log_exact": 1e-09, "replay_rel": 1e-09},
+   "budget": {"wall_seconds": 7200, "ram_gb_process_tree": 32, "scope": "production computation of the new references (calibration + eval X) and teacher targets of B, cumulative over resumes; excludes code / tests and stage A; enforced by a watchdog that terminates the worker tree",
+              "on_limit": "keep complete partitions and checkpoints, status PARTIAL_BUDGET_LIMIT, train / evaluate the complete inputs, skip C"}
+  },
+  "train_rows": "decision rows (row_status 0, KEEP legal) of the new calibration table in [train_start, 2026-08-01) with k_t >= 1 legal non-KEEP actions with an exact value; pi0 additionally requires a complete row (every legal action exact)",
+  "context": ["ctx_is_long", "ctx_is_short", "ctx_hold_left_min", "ctx_budget_rate"],
+  "context_rule": "as v1: from the new Oracle reference in training, from the Student's own account in the replay; no new state features",
+  "l2_baseline": {"model": "LightGBM regression L2, three heads CLOSE / TO_LONG / TO_SHORT, KEEP = 0, weights 1/k_t (v1)",
+                  "num_iterations": 500, "num_leaves": 15, "max_depth": 4, "learning_rate": 0.03,
+                  "min_data_in_leaf": 1000, "lambda_l2": 10.0, "max_bin": 63,
+                  "other": "as configs/simple_students_v1.json models.lgbm.common (CPU, deterministic, force_row_wise, no bagging / feature fraction, seed 37 and derived seeds 37, fixed threads), no early stopping, no HPO",
+                  "policy": "v1 rule: act only on a strictly positive predicted advantage of a legal action with a head"},
+  "pi0": {"model": "one LightGBM with 4 raw outputs (KEEP, CLOSE, TO_LONG, TO_SHORT), custom objective = cost-weighted soft target over the legal actions (students/soft.py)",
+          "g": "g_s,a = A_s,a - min_b A_s,b over the legal actions (A_KEEP = 0)", "u": "u = 1 / mean_train(G) = N / sum(G) (one constant, training only)",
+          "hessian": "diagonal approximation u G p (1 - p); illegal actions grad = hess = 0; rows with G = 0: grad = hess = 0; no Dataset weights",
+          "small_hessians": "LightGBM defaults (min_sum_hessian_in_leaf 1e-3); not tuned",
+          "num_iterations": 375, "num_class": 4, "max_trees": 1500,
+          "trees_note": "375 rounds x 4 classes = 1500 trees = 500 rounds x 3 L2 heads (same numeric tree budget, not the same capacity)",
+          "num_leaves": 15, "max_depth": 4, "learning_rate": 0.03, "min_data_in_leaf": 1000, "lambda_l2": 10.0, "max_bin": 63,
+          "policy": "legal argmax of the raw logits; exact ties KEEP, CLOSE, TO_LONG, TO_SHORT; no threshold, no class balancing, no forced trades, no time stop, no epsilon mask"},
+  "evaluation": "each model fitted once on the whole allowed training range, frozen, standalone replay on the whole evaluation period with mtm_v2: FLAT / 10 000 USDC, K_eval = floor(f * 94), same costs and execution rules, features continued through 2026-08-01",
+  "c_condition": "all three pairs complete and the median of the three paired differences PnL_net(pi0) - PnL_net(L2) strictly > 0 -> C; otherwise C = SKIPPED_NO_PNL_IMPROVEMENT (or SKIPPED_B_PARTIAL when B is PARTIAL_BUDGET_LIMIT)",
+  "c_condition_note": "exploratory resource rule on the allowed evaluation, fixed before the results; not an independent proof"
+ },
+ "stage_c": {
+  "max_oracles": 3, "max_rounds": 2, "max_states_per_oracle_round": 10000, "max_states_total": 60000,
+  "max_action_queries_total": 180000, "wall_seconds": 7200, "ram_gb_process_tree": 32,
+  "selection": {"seed": 37, "uniform_time": 5000, "non_keep_or_small_margin": 2500, "rare_context": 2500,
+                "first_measured_batch": 256},
+  "mixture": "teacher (B) and aggregated own states 50 % / 50 % of the total training weight: u_H = 0.5 N_all / sum_H(G), u_S = 0.5 N_all / sum_S(G)",
+  "rollout": "account FLAT / 10 000 at the start of calibration, forced KEEP during the warm-up month, then the Student alone to 2026-08-01, calendar and K_calibration of the teacher period"
+ },
+ "run": {"root": "data/results/students/v2", "threads": 16,
+         "parallel": "one Oracle at a time in the teacher stage (memory), numba / LightGBM threads fixed per process; stage A in spawn processes"}
+}

@@ -198,7 +198,7 @@ def _Fm(unl, lo, hi, base, bF, rref, B, lam, LF, r, t, cnt, mst, mF, mI):
 
 # ---------------------------------------------------------------- the greedy path (theta)
 @njit(cache=True)
-def _greedy(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lotAmax, unl, lo, hi, base, bF, bO, bOe,
+def _greedy(kind, s0, j0, q0, cb0, r0, t0, L, h, mtm, exe, X, Y, A, Xmax, lotf, lotAmax, unl, lo, hi, base, bF, bO, bOe,
             bnx, bGf, bGw, rref, B, lam, LF, LO, LW, tol_tail, scan_cap, cnt):
     """Value of the greedy continuation (relaxed pointers, exact booking). Returns (lower bound, ok). A
     certified tail (slack <= tol_tail) ends the walk with c * V * (1 - slack). Fails (ok False) outside the
@@ -218,6 +218,8 @@ def _greedy(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lotAm
         if ia >= 0:
             e1 = bOe[ia, s0]
         emin = max(t0, j0 + h)
+        if mtm and emin > L + 1:
+            emin = L + 1                # valuation at the end whatever the remaining hold
         if e1 < emin:
             best = NEG
             e1 = -1
@@ -317,7 +319,7 @@ def _fallback(kind, s0, j0, q0, cb0, t0, L, h, exe, X, Y, A, lotf):
 
 # ---------------------------------------------------------------- live positions
 @njit(cache=True)
-def _spawn(sd, j, c, rr, unl, L, h, Y, A, Xmax, lotf, lo, hi, base, bF, bO, bOe, bO2, rref, B, lam, LF, LO, up,
+def _spawn(sd, j, c, rr, unl, L, h, mtm, Y, A, Xmax, lotf, lo, hi, base, bF, bO, bOe, bO2, rref, B, lam, LF, LO, up,
            theta, forced, ls, lj, lq, lic, lr, lH, lrem, le1, lH2, nl, maxl, cnt, out):
     """Open side sd at fill j from cash c with rr openings left before the opening (legality checked by the
     caller). Returns the new number of live positions (unchanged if pruned / dominated), -1 on overflow.
@@ -338,14 +340,17 @@ def _spawn(sd, j, c, rr, unl, L, h, Y, A, Xmax, lotf, lo, hi, base, bF, bO, bOe,
         e1 = L + 1                      # best exit unknown: the static bound holds to the end
         o2 = ov
     rem = c - q * a
-    f2, _ = _Fv(unl, lo, hi, base, bF, rref, B, lam, LF, rn, j + h, cnt)
+    jh = j + h
+    if jh > L + 1:
+        jh = L + 1                      # mtm: the only exit is the valuation at L + 1 (never reached otherwise)
+    f2, _ = _Fv(unl, lo, hi, base, bF, rref, B, lam, LF, rn, jh, cnt)
     ub = q * a * ov + max(rem, 0.0) * f2
     if not forced and ub * up < theta:
         out[17] += 1
         return nl
     if not forced and f2 > 0.0:
         x0 = (theta / (up * f2) - icpt) / q
-        x1 = Xmax[sd, j + h]
+        x1 = Xmax[sd, jh]
         for k in range(nl):
             if ls[k] == sd and lr[k] >= rn and lj[k] <= j:
                 if lic[k] + lq[k] * x0 >= icpt + q * x0 and lic[k] + lq[k] * x1 >= icpt + q * x1:
@@ -398,7 +403,7 @@ def _can_skip(t, BS, unl, nl, ls, lic, lq, lr, nf, fr, fa, fp, XmaxB, blo, bhi, 
 
 # ---------------------------------------------------------------- one query
 @njit(cache=True)
-def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lotAmax, unl, lo, hi, base, bF, bO,
+def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, mtm, exe, X, Y, A, Xmax, lotf, lotAmax, unl, lo, hi, base, bF, bO,
               bOe, bnx, bGf, bGw, bO2, rref, B, lam, LF, LO, LW, BS, XmaxB, blo, bhi, bbase, WmaxB, OmaxB, margin,
               tol_tail, maxl, scan_cap, track, eva, evs, evp, path_out, out):
     """kind 0: flat with cash cb0, r0 openings left, from fill t0. kind 1: open side s0 at fill j0 from cash
@@ -412,7 +417,7 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
     side index) to path_out, newest first (use with tol_tail = 0)."""
     up = 1.0 + margin
     cnt = np.zeros(1, np.int64)
-    theta, ok = _greedy(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lotAmax, unl, lo, hi, base,
+    theta, ok = _greedy(kind, s0, j0, q0, cb0, r0, t0, L, h, mtm, exe, X, Y, A, Xmax, lotf, lotAmax, unl, lo, hi, base,
                         bF, bO, bOe, bnx, bGf, bGw, rref, B, lam, LF, LO, LW, tol_tail, scan_cap, cnt)
     status = OK
     if not ok:
@@ -497,7 +502,7 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
         k = 0
         while k < nl:
             dead = False
-            if exit_ok and t >= lj[k] + h:
+            if exit_ok and (t >= lj[k] + h or (mtm and t == L + 1)):
                 cp = lic[k] + lq[k] * X[ls[k], t]
                 if t == L + 1:
                     if cp > theta:
@@ -568,8 +573,8 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
                                 if cp > fp[f]:
                                     fp[f] = cp
                                     fpo[f] = xev
-                            if (unl or rr >= 1) and t <= L and t + h <= L + 1:
-                                nl2 = _spawn(1 - ls[k], t, cp, rr, unl, L, h, Y, A, Xmax, lotf, lo, hi, base, bF,
+                            if (unl or rr >= 1) and t <= L and (mtm or t + h <= L + 1):
+                                nl2 = _spawn(1 - ls[k], t, cp, rr, unl, L, h, mtm, Y, A, Xmax, lotf, lo, hi, base, bF,
                                              bO, bOe, bO2, rref, B, lam, LF, LO, up, theta, False, ls, lj, lq, lic,
                                              lr, lH, lrem, le1, lH2, nl, maxl, cnt, out)
                                 if nl2 < 0:
@@ -611,9 +616,9 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
             else:
                 k += 1
         # ---- 2) openings at t (flats active before t, or the forced opening)
-        if t <= L and exe[t] and t + h <= L + 1:
+        if t <= L and exe[t] and (mtm or t + h <= L + 1):
             if forced_c > NEG:
-                nl2 = _spawn(s0, t, forced_c, r0, unl, L, h, Y, A, Xmax, lotf, lo, hi, base, bF, bO, bOe, bO2, rref,
+                nl2 = _spawn(s0, t, forced_c, r0, unl, L, h, mtm, Y, A, Xmax, lotf, lo, hi, base, bF, bO, bOe, bO2, rref,
                              B, lam, LF, LO, up, theta, True, ls, lj, lq, lic, lr, lH, lrem, le1, lH2, nl, maxl, cnt, out)
                 if nl2 < 0:
                     out[2] = OVERFLOW_LIVE
@@ -639,7 +644,7 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
                 if not unl and rr < 1:
                     continue
                 for sd in range(2):
-                    nl2 = _spawn(sd, t, c, rr, unl, L, h, Y, A, Xmax, lotf, lo, hi, base, bF, bO, bOe, bO2, rref,
+                    nl2 = _spawn(sd, t, c, rr, unl, L, h, mtm, Y, A, Xmax, lotf, lo, hi, base, bF, bO, bOe, bO2, rref,
                                  B, lam, LF, LO, up, theta, False, ls, lj, lq, lic, lr, lH, lrem, le1, lH2, nl, maxl,
                                  cnt, out)
                     if nl2 < 0:
@@ -789,7 +794,7 @@ def bnb_query(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
 
 
 @njit(cache=True, parallel=True)
-def bnb_batch(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lotAmax, unl, lo, hi, base, bF, bO, bOe,
+def bnb_batch(kind, s0, j0, q0, cb0, r0, t0, L, h, mtm, exe, X, Y, A, Xmax, lotf, lotAmax, unl, lo, hi, base, bF, bO, bOe,
               bnx, bGf, bGw, bO2, rref, B, lam, LF, LO, LW, BS, XmaxB, blo, bhi, bbase, WmaxB, OmaxB, margin, tol_tail,
               maxl, scan_cap, OUT):
     eva = np.zeros(1, np.int64)
@@ -797,13 +802,13 @@ def bnb_batch(kind, s0, j0, q0, cb0, r0, t0, L, h, exe, X, Y, A, Xmax, lotf, lot
     evp = np.zeros(1, np.int64)
     pth = np.zeros((1, 3), np.int64)
     for i in prange(kind.shape[0]):
-        bnb_query(kind[i], s0[i], j0[i], q0[i], cb0[i], r0[i], t0[i], L, h, exe, X, Y, A, Xmax, lotf, lotAmax, unl,
+        bnb_query(kind[i], s0[i], j0[i], q0[i], cb0[i], r0[i], t0[i], L, h, mtm, exe, X, Y, A, Xmax, lotf, lotAmax, unl,
                   lo, hi, base, bF, bO, bOe, bnx, bGf, bGw, bO2, rref, B, lam, LF, LO, LW, BS, XmaxB, blo, bhi, bbase,
                   WmaxB, OmaxB, margin, tol_tail, maxl, scan_cap, False, eva, evs, evp, pth, OUT[i])
 
 
 def _band_args(rg, b):
-    return (rg.L, rg.h, rg.exe, rg.X, rg.Y, rg.A, rg.Xmax, rg.lotf, rg.lotAmax, b.unl, b.lo, b.hi, b.base, b.F, b.O,
+    return (rg.L, rg.h, bool(getattr(rg, "mtm", False)), rg.exe, rg.X, rg.Y, rg.A, rg.Xmax, rg.lotf, rg.lotAmax, b.unl, b.lo, b.hi, b.base, b.F, b.O,
             b.Oe, b.nxt, b.Gf, b.Gw, b.O2, b.rref, b.B, b.lam, b.LF, b.LO, b.LW, b.BS, b.XmaxB, b.blo, b.bhi, b.bbase,
             b.WmaxB, b.OmaxB)
 

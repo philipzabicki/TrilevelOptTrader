@@ -4,7 +4,10 @@ Written independently of oracle_solver and replay: it enumerates EVERY target se
 each executable open, held until the next one) and books each with its own minute-by-minute loop:
 fills at opens, funding events one by one inside their minute, terminal close at the close of L. The
 execution grid (exe, L) and the fee lookups are recomputed here from plain Python on the raw inputs.
-Cost: 3^m sequences for m executable opens; keep m <= ~10."""
+Cost: 3^m sequences for m executable opens; keep m <= ~10.
+
+terminal="mtm": the position open after the last fill is valued at closes[L] without a fee (no fill), and h_min
+applies to real exits only (an open position at the end may be younger than h_min)."""
 from __future__ import annotations
 
 import itertools
@@ -29,7 +32,7 @@ def grid(t_ns, valid, settle_ns, fee_unc):
 
 
 def book(seq_targets, points, t_ns, opens, closes, settle, L, fee_rate, equity0, sz_decimals=5,
-         slippage_bps=0.0, virtual_fee=0.0):
+         slippage_bps=0.0, virtual_fee=0.0, terminal="close"):
     """Book one target sequence. Returns dict(final, trades=[(entry, exit, side, per_unit_net, q)]) or None
     when an entry would get q == 0 (infeasible). settle: list of (ns, rate, ref_px)."""
     k = slippage_bps / 1e4
@@ -71,13 +74,17 @@ def book(seq_targets, points, t_ns, opens, closes, settle, L, fee_rate, equity0,
                 pay = -pos * q * ref * rate
                 cash += pay
                 acc += pay
+    if pos != 0 and terminal == "mtm":
+        pnl = pos * q * (closes[L] - pe)
+        trades.append((j0, L + 1, pos, (acc + pnl) / q, q))
+        return {"final": cash + pnl, "trades": trades}
     if pos != 0:
         close(closes[L], t_ns[L] + NS_MIN - NS_MS, L + 1)
     return {"final": cash, "trades": trades}
 
 
 def enumerate_paths(t_ns, opens, closes, valid, settle, fee_rate, fee_unc, equity0=10_000.0, min_hold=1,
-                    max_trades=None, sz_decimals=5):
+                    max_trades=None, sz_decimals=5, terminal="close"):
     """Every feasible target sequence under (max_trades, min_hold): list of (sequence, final, trades), plus the
     executable points and L. A trade = one opening (a reversal opens one new trade). min_hold is checked on
     exit index - entry index (minutes on the contiguous grid), the terminal close counting as L + 1."""
@@ -85,12 +92,12 @@ def enumerate_paths(t_ns, opens, closes, valid, settle, fee_rate, fee_unc, equit
     points = [i for i in range(len(t_ns)) if exe[i]]
     out = []
     for seq in itertools.product((0, 1, -1), repeat=len(points)):
-        r = book(seq, points, t_ns, opens, closes, settle, L, fee_rate, equity0, sz_decimals)
+        r = book(seq, points, t_ns, opens, closes, settle, L, fee_rate, equity0, sz_decimals, terminal=terminal)
         if r is None:
             continue
         if max_trades is not None and len(r["trades"]) > max_trades:
             continue
-        if any(e - j < min_hold for (j, e, s, unit, q) in r["trades"]):
+        if any(e - j < min_hold and not (terminal == "mtm" and e == L + 1) for (j, e, s, unit, q) in r["trades"]):
             continue
         out.append((seq, r["final"], r["trades"]))
     return out, points, L

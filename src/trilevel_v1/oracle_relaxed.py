@@ -95,9 +95,11 @@ def _query(tree, M, p, sd, zs, X, Ws):
 # ---------------------------------------------------------------- one time block of one layer (backwards)
 @njit(cache=True)
 def _rblock(t_hi, t_lo, first, L, h, exe, X, A, Z, zl, zsh, zpos, Ws, Gws, F, O, Oe, W, Wr, nxt, Gf, Gw, tl, ts,
-            pen=1.0):
+            pen, mtm):
     """Fill indices t in [t_lo, t_hi) from the top down. Ws / Gws: W and G of the layer below (the arrays of
     this layer itself in the unlimited mode). pen: multiplier of every opening (Lagrangian bound, 1 otherwise).
+    mtm (terminal mtm_v2): the valuation exit L + 1 is open to every opening whatever h (inserted once, at the
+    top), and an opening needs no exit before the end.
     Tie order: wait before opening, long before short; close to
     flat before reversal; earlier exit."""
     Ml = zl.shape[0]
@@ -110,7 +112,7 @@ def _rblock(t_hi, t_lo, first, L, h, exe, X, A, Z, zl, zsh, zpos, Ws, Gws, F, O,
         nxt[L + 2] = -1
     for t in range(t_hi - 1, t_lo - 1, -1):
         e = t + h
-        if e <= L + 1 and (e == L + 1 or exe[e]):
+        if e <= L + 1 and (e == L + 1 or exe[e]) and not (mtm and e == L + 1):
             if Ws[0, e] > 0.0:
                 _add(tl, 1, 0, Ml - 1, e, 0, zl, X, Ws)
             if Ws[1, e] > 0.0:
@@ -119,7 +121,7 @@ def _rblock(t_hi, t_lo, first, L, h, exe, X, A, Z, zl, zsh, zpos, Ws, Gws, F, O,
         O[1, t] = NEG
         Oe[0, t] = -1
         Oe[1, t] = -1
-        if t <= L and exe[t] and t + h <= L + 1:
+        if t <= L and exe[t] and (mtm or t + h <= L + 1):
             b = _query(tl, Ml, zpos[0, t], 0, zl, X, Ws)
             if b >= 0:
                 O[0, t] = pen * (_val(b, Z[0, t], 0, X, Ws) / A[0, t])
@@ -170,10 +172,17 @@ def _rblock(t_hi, t_lo, first, L, h, exe, X, A, Z, zl, zsh, zpos, Ws, Gws, F, O,
             eb = Oe[c, t]
             g = (Z[c, t] + X[c, eb]) / A[c, t] - 1.0
             Gf[t] = max(g, 0.0) + Gws[c, eb]
+        if mtm and t == L + 1:
+            # after W(L + 1) of this iteration is set (the unlimited mode reads its own layer): no opening is
+            # queried at L + 1, so every later t sees the valuation exit
+            if Ws[0, t] > 0.0:
+                _add(tl, 1, 0, Ml - 1, t, 0, zl, X, Ws)
+            if Ws[1, t] > 0.0:
+                _add(ts, 1, 0, Ms - 1, t, 1, zsh, X, Ws)
 
 
 @njit(cache=True, parallel=True)
-def _rwave(P, nblk, B, L, h, exe, X, A, Z, zl, zsh, zpos, Ws0, Gws0, FF, OO, OE, WW, WR, NX, GF, GW, TL, TS):
+def _rwave(P, nblk, B, L, h, exe, X, A, Z, zl, zsh, zpos, Ws0, Gws0, FF, OO, OE, WW, WR, NX, GF, GW, TL, TS, mtm):
     """Layers 1..P of a stack (Ws0/Gws0 = the layer below the stack). Layer i handles block b (from the end)
     at step i + b, after layer i - 1 finished block b one step earlier."""
     for step in range(nblk + P - 1):
@@ -184,10 +193,10 @@ def _rwave(P, nblk, B, L, h, exe, X, A, Z, zl, zsh, zpos, Ws0, Gws0, FF, OO, OE,
                 t_lo = max(1, t_hi - B)
                 if i == 0:
                     _rblock(t_hi, t_lo, b == 0, L, h, exe, X, A, Z, zl, zsh, zpos, Ws0, Gws0, FF[i], OO[i], OE[i],
-                            WW[i], WR[i], NX[i], GF[i], GW[i], TL[i], TS[i])
+                            WW[i], WR[i], NX[i], GF[i], GW[i], TL[i], TS[i], 1.0, mtm)
                 else:
                     _rblock(t_hi, t_lo, b == 0, L, h, exe, X, A, Z, zl, zsh, zpos, WW[i - 1], GW[i - 1], FF[i],
-                            OO[i], OE[i], WW[i], WR[i], NX[i], GF[i], GW[i], TL[i], TS[i])
+                            OO[i], OE[i], WW[i], WR[i], NX[i], GF[i], GW[i], TL[i], TS[i], 1.0, mtm)
 
 
 @njit(cache=True)
@@ -255,6 +264,7 @@ class RGrid:
     Xmax: np.ndarray          # suffix max of X over exit-capable minutes (incl. L + 1), per side
     lotf: float
     lotAmax: float            # lot * max(A): bound of the cash left uninvested by the floor
+    mtm: bool = False         # terminal_semantics mtm_v2 (valuation at L + 1, no exit needed before the end)
 
 
 def rgrid(g, h: int) -> RGrid:
@@ -281,7 +291,7 @@ def rgrid(g, h: int) -> RGrid:
     X = np.where(np.isfinite(g.X), g.X, 0.0)
     return RGrid(L, n, ob_eff(h), g.exe.astype(np.bool_), X, np.where(np.isfinite(g.Y), g.Y, 0.0),
                  np.where(np.isfinite(A), A, 1.0), np.where(np.isfinite(Z), Z, 0.0), zs[0], zs[1], zpos, Xmax,
-                 g.lotf, Amax / g.lotf)
+                 g.lotf, Amax / g.lotf, bool(getattr(g, "mtm", False)))
 
 
 def ob_eff(h: int) -> int:
@@ -435,7 +445,7 @@ def lagrange(rg: "RGrid", lams) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
             FF[0][:] = NEG
             WW[0][:] = NEG
             _rblock(L + 2, 1, True, L, h, rg.exe, rg.X, rg.A, rg.Z, rg.zl, rg.zsh, rg.zpos, WW[0], GW[0], FF[0],
-                    OO[0], OE[0], WW[0], WR[0], NX[0], GF[0], GW[0], TL[0], TS[0], math.exp(-lam))
+                    OO[0], OE[0], WW[0], WR[0], NX[0], GF[0], GW[0], TL[0], TS[0], math.exp(-lam), rg.mtm)
             LF[i] = np.log(np.maximum(FF[0], 0.0))
             LO[i] = np.log(np.maximum(OO[0], 0.0)).T
             LW[i] = np.log(np.maximum(WW[0], 0.0)).T
@@ -508,7 +518,7 @@ def solve_relaxed(rg: "RGrid", K: int | None, r_ref: np.ndarray | None = None, B
         TL = np.full((1, 4 * len(rg.zl)), -1, np.int64)
         TS = np.full((1, 4 * len(rg.zsh)), -1, np.int64)
         _rblock(L + 2, 1, True, L, h, rg.exe, rg.X, rg.A, rg.Z, rg.zl, rg.zsh, rg.zpos, WW[0], GW[0], FF[0], OO[0],
-                OE[0], WW[0], WR[0], NX[0], GF[0], GW[0], TL[0], TS[0], pen)
+                OE[0], WW[0], WR[0], NX[0], GF[0], GW[0], TL[0], TS[0], pen, rg.mtm)
         O2, OE2 = np.full((2, n2), NEG), np.full((2, n2), -1, np.int64)
         _rsecond(L, h, rg.exe, rg.X, rg.A, rg.Z, rg.zl, rg.zsh, rg.zpos, WW[0], OE[0], O2, OE2, TL[0], TS[0])
         st = _Store(np.array([0]), np.array([n2 - 1]))
@@ -540,7 +550,7 @@ def solve_relaxed(rg: "RGrid", K: int | None, r_ref: np.ndarray | None = None, B
         while r < K:
             pe = min(P, K - r)
             _rwave(pe, nblk, blk, L, h, rg.exe, rg.X, rg.A, rg.Z, rg.zl, rg.zsh, rg.zpos, Wlo, Glo, FF, OO, OE, WW,
-                   WR, NX, GF, GW, TL, TS)
+                   WR, NX, GF, GW, TL, TS, rg.mtm)
             _rsecond_stack(pe, L, h, rg.exe, rg.X, rg.A, rg.Z, rg.zl, rg.zsh, rg.zpos, Wlo, WW, OE, O2s, OE2s, TL, TS)
             for i in range(pe):
                 st.keep(r + i + 1, FF[i], OO[i], OE[i], NX[i], GF[i], GW[i], O2s[i])

@@ -471,3 +471,24 @@ LightGBM 4.7.0, SciPy 1.18.1. Komenda: `scripts/run_simple_students.ps1` (= `pyt
   = 0 na wszystkich minutach decyzji każdego wariantu.
 - Ograniczenia: LightGBM `deterministic` daje bitowo ten sam model tylko przy tej samej liczbie wątków (inna liczba →
   predykcje ~1e-18); Ridge (wielowątkowy BLAS w `lstsq`) odtwarza transakcje i equity bitowo, predykcje do ~1e-17.
+
+## 21. Studenci v2 — MTM i pilot (2026-11-10, `students/{revalue,teacher,pilot}.py`, run `107aab04d0db`)
+
+Sprzęt i wersje jak §20 (i7-13650HX, 20 wątków, 64 GB, Numba 0.68.1, LightGBM 4.7.0). Backend: CPU (GPU
+nieużywane; nie badano — solver i B&B to kernele Numba bez portu GPU, a instrukcja wyklucza nowy port).
+Komendy: `scripts/run_students_v2.ps1 -Stage A|B|C|report`.
+
+- `mtm_v2` to flaga w istniejących kernelach (bez nowej ścieżki obliczeń): wycena L + 1 bez opłaty, wstawienie
+  wszystkich linii / wyjścia L + 1 niezależnie od h. `close_v1` zachowuje identyczne wyniki (regresja: 72 testy
+  solvera / targetów / Studentów v1).
+- A: 145 wariantów w 71 s (5 procesów spawn × 3 wątki; kernel decyzji + replay; bez refitu).
+- B, nauczyciel (1 worker × 16 wątków Numba, watchdog 2 s, zegar trwały): referencje kalibracji f0.5 / f4_h120 /
+  f16: 13 / 107 / 430 s (wcześniej f16 2 741 s przy 8 wątkach); relaksacje 15 / 63 / 228 s; zapytania 1,40 mln /
+  0,94 mln / 1,40 mln: 296 / 635 / 1 341 s; szczyt RAM drzewa 9,5 GB (pasmo relaksacji 4,9–6,8 GB). 375
+  przepełnionych zapytań f16 (lista żywych pozycji 4096) ponawianych z 32 768 zajęło resztę limitu (~67 min) bez
+  wyniku → PARTIAL_BUDGET_LIMIT. Porcja pierwszych 100 tys. zapytań f16 jest ~5× wolniejsza od średniej (wczesne
+  wiersze przeszukują cały okres), więc ETA z pierwszej porcji jest zawyżone.
+- B, modele: L2 (3 × 500 drzew) i pi0 (375 × 4 drzew, cel własny w Numba `grad_hess`) ~1 min na Oracle przy 16
+  wątkach LightGBM; predykcja w replayu = skompilowane drzewa (różnica z `Booster.predict(raw_score=True)` = 0).
+- Ograniczenie: retry przepełnień jest jednym wywołaniem bez checkpointu; przy kolejnym użyciu warto go dzielić na
+  porcje z własnym limitem czasu (nie zmieniono pod działającym kluczem nauczyciela).

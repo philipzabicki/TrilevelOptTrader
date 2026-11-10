@@ -1,5 +1,10 @@
 # Prości Studenci v1 — kontrakt (2026-11-10)
 
+> **Historyczne w części końca okresu.** Od instrukcji v2 (2026-11-10) obowiązuje semantyka `mtm_v2` —
+> [docs/simple_students_v2_contract.md](simple_students_v2_contract.md): brak wymuszonego zamknięcia na końcu, brak
+> blokady wejść „wyjście przed końcem”, wycena MTM otwartej pozycji. Wyniki v1 (run `40994b2729a1`) pozostają w
+> semantyce `close_v1` i nie są zmieniane; ich rewaloryzacja MTM to etap A v2 (`legacy_model_revalued_mtm`).
+
 Instrukcja `TRILEVELOPTTRADER_PROSCI_STUDENCI_PARETO_20261110.md`. Config (zamrożony przed wynikami oceny):
 [`configs/simple_students_v1.json`](../configs/simple_students_v1.json). Kod: `src/trilevel_v1/students/`
 (`common`, `models`, `policy`, `pipeline`, `pareto`, `report`, `run`). Testy `tests/test_simple_students.py`. Skrypt

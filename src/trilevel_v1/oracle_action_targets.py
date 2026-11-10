@@ -123,7 +123,8 @@ def legality(g, st: dict, K, h_eff: int) -> np.ndarray:
         r = np.full(n, R_LEGAL, np.uint8)
         q = qty(cash, s)
         r[~(q > 0)] = R_ZERO_QTY
-        r[f + h_eff > L + 1] = R_NO_EXIT
+        if not getattr(g, "mtm", False):          # mtm_v2: an opening may stay open at the valuation end
+            r[f + h_eff > L + 1] = R_NO_EXIT
         if left is not None:
             r[left <= 0] = R_BUDGET
         r[~fill_ok] = R_FILL_NOT_EXECUTABLE

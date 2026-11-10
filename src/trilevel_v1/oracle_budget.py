@@ -54,6 +54,11 @@ class Grid:
     qpos: np.ndarray
     lotf: float
     equity0: float
+    terminal: str = "close_v1"     # terminal_semantics: close_v1 (forced close, fee) | mtm_v2 (valuation)
+
+    @property
+    def mtm(self) -> bool:
+        return self.terminal == "mtm_v2"
 
     @property
     def L(self) -> int:
@@ -68,11 +73,13 @@ class Grid:
         return self.hz.exe
 
 
-def prepare(hz: Horizon, equity0: float = 10_000.0, sz_decimals: int = 5) -> Grid:
+def prepare(hz: Horizon, equity0: float = 10_000.0, sz_decimals: int = 5, terminal: str = "close_v1") -> Grid:
+    """terminal close_v1: historical forced close at the end (fee, an opening needs a legal exit before the end);
+    mtm_v2: the end is a valuation of the open position (no fee, h_min binds real exits only)."""
     if hz.L < 1 or not hz.exe.any():
         raise ValueError("horizon without an executable minute")
     p = OracleParams(equity0=equity0, sz_decimals=sz_decimals)
-    X, Y, pe, fo = _side_arrays(hz, p)
+    X, Y, pe, fo = _side_arrays(hz, p, terminal)
     n, L = hz.n, hz.L
     qmask = np.zeros(n + 1, dtype=bool)
     qmask[:L + 1] = hz.exe[:L + 1]
@@ -84,7 +91,7 @@ def prepare(hz: Horizon, equity0: float = 10_000.0, sz_decimals: int = 5) -> Gri
         qpos[sd, qmask] = np.searchsorted(u, X[sd, qmask])
     if not all(np.all(np.isfinite(u)) for u in xs):
         raise ValueError("non-finite exit values (prices / fees / funding) in the horizon")
-    return Grid(hz, X, Y, pe, fo, xs[0], xs[1], qpos, float(10 ** sz_decimals), equity0)
+    return Grid(hz, X, Y, pe, fo, xs[0], xs[1], qpos, float(10 ** sz_decimals), equity0, terminal)
 
 
 def eff_hold(h_min: int) -> int:
@@ -133,7 +140,7 @@ def _solve_unlimited(g: Grid, h: int, st: Start):
         slope[0], icpt[0], lj[0], lside[0], lcash[0] = st.q, st.cash - st.q * g.Y[sd, st.entry], st.entry, sd, st.cash
         ctr[0] = 1
     _forward(st.t0, L + 2, L, h, g.exe, g.qpos, g.xs_l, g.xs_s, g.X, g.Y, g.pe, g.fo, False, 0.0, g.lotf,
-             tree_l, tree_s, slope, icpt, ntr, lj, lside, lsrc, lcash, ctr, bf_val, bf_n, bf_type, cv, cn, pred)
+             tree_l, tree_s, slope, icpt, ntr, lj, lside, lsrc, lcash, ctr, bf_val, bf_n, bf_type, cv, cn, pred, g.mtm)
     obj = float(bf_val[L + 1])
     if not np.isfinite(obj):
         return obj, _trades([]), None, {"lines_created": int(ctr[0]), "queries": int(ctr[2])}
@@ -162,7 +169,7 @@ def _solve_unlimited(g: Grid, h: int, st: Start):
 # ---------------------------------------------------------------- budget layers (wavefront over layers)
 @njit(cache=True)
 def _block(tb0, tb1, first, t0, L, h, exe, qpos, xs_l, xs_s, X, Y, pe, fo, lotf, lo_bf, lo_cv, bf, cv, rec, rbf,
-           rcv, tree_l, tree_s, slope, icpt, ntr, lj, lside, lsrc, st):
+           rcv, tree_l, tree_s, slope, icpt, ntr, lj, lside, lsrc, st, mtm):
     """Minutes [tb0, tb1) of layer k from layer k-1 (lo_*); the layer state (trees, lines, st = [lines
     created, lines inserted, improved, queries]) persists between blocks. rec: predecessor codes rbf
     (0 lower, 1 carry, 2 close long, 3 close short) and rcv (-1 lower layer, else 2 * entry + source with
@@ -186,7 +193,7 @@ def _block(tb0, tb1, first, t0, L, h, exe, qpos, xs_l, xs_s, X, Y, pe, fo, lotf,
     improved = st[2]
     nq = st[3]
     for t in range(tb0, tb1):
-        while ins < nl and lj[ins] <= t - h:
+        while ins < nl and (lj[ins] <= t - h or (mtm and t == L + 1)):
             if lside[ins] == 0:
                 _lc_add(tree_l, 1, 0, M_l - 1, ins, xs_l, slope, icpt, ntr, lj)
             else:
@@ -228,7 +235,7 @@ def _block(tb0, tb1, first, t0, L, h, exe, qpos, xs_l, xs_s, X, Y, pe, fo, lotf,
             rbf[t] = c
         if c != 0:
             improved = 1
-        if t <= L and exe[t] and t + h <= L + 1:
+        if t <= L and exe[t] and (mtm or t + h <= L + 1):
             for sd in range(2):
                 e_v = lo_bf[t - 1]
                 src = 0
@@ -255,7 +262,7 @@ def _block(tb0, tb1, first, t0, L, h, exe, qpos, xs_l, xs_s, X, Y, pe, fo, lotf,
 
 @njit(cache=True, parallel=True)
 def _wave(P, nblk, B, t0, L, h, exe, qpos, xs_l, xs_s, X, Y, pe, fo, lotf, BF, CV, rec, RBF, RCV,
-          TL, TS, SL, IC, ntr, LJ, LSD, LSR, ST):
+          TL, TS, SL, IC, ntr, LJ, LSD, LSR, ST, mtm):
     """Layers 1..P of the stack (row 0 = the layer below, given). Layer i handles time block b at step
     i + b, after layer i - 1 finished block b in the previous step: the dependencies of the serial
     recursion are kept exactly (a layer reads only lower-layer values of minutes <= the current one)."""
@@ -267,7 +274,7 @@ def _wave(P, nblk, B, t0, L, h, exe, qpos, xs_l, xs_s, X, Y, pe, fo, lotf, BF, C
                 tb1 = min(tb0 + B, L + 2)
                 _block(tb0, tb1, b == 0, t0, L, h, exe, qpos, xs_l, xs_s, X, Y, pe, fo, lotf, BF[i], CV[i],
                        BF[i + 1], CV[i + 1], rec, RBF[i + 1], RCV[i + 1], TL[i], TS[i], SL[i], IC[i], ntr, LJ[i],
-                       LSD[i], LSR[i], ST[i])
+                       LSD[i], LSR[i], ST[i], mtm)
 
 
 @njit(cache=True)
@@ -322,6 +329,8 @@ def _layer0(g: Grid, h: int, st: Start):
     idx = np.arange(e0, L + 2)
     ok = np.r_[g.exe[e0:L + 1], True] if e0 <= L + 1 else np.zeros(0, bool)
     idx = idx[ok]
+    if g.mtm and (len(idx) == 0 or idx[-1] != L + 1):
+        idx = np.r_[idx, L + 1]                 # valuation at the end whatever the remaining hold
     cv[sd, idx] = icpt + st.q * g.X[sd, idx]
     run = np.full(n2, NEG_INF)
     run[idx] = cv[sd, idx]
@@ -371,7 +380,7 @@ def _run_stack(g, h, t0, bufs, BF, CV, P, RBF=None, RCV=None):
         RBF = np.zeros((P + 1, 1), np.int8)
         RCV = np.zeros((P + 1, 2, 1), np.int32)
     _wave(P, nblk, BLOCK, t0, g.L, h, g.exe, g.qpos, g.xs_l, g.xs_s, g.X, g.Y, g.pe, g.fo, g.lotf, BF, CV, rec,
-          RBF, RCV, bufs.TL, bufs.TS, bufs.SL, bufs.IC, bufs.ntr, bufs.LJ, bufs.LSD, bufs.LSR, bufs.ST)
+          RBF, RCV, bufs.TL, bufs.TS, bufs.SL, bufs.IC, bufs.ntr, bufs.LJ, bufs.LSD, bufs.LSR, bufs.ST, g.mtm)
     bufs.queries += int(bufs.ST[:P, 3].sum())
     bufs.lines += int(bufs.ST[:P, 0].sum())
     return bufs.ST[:P, 2].copy()
@@ -604,7 +613,7 @@ def legal_actions(g: Grid, d: Decision, K: int | None, h_min: int) -> list[dict]
             return "fill_not_executable", 0.0
         if K is not None and K - used <= 0:
             return "budget_exhausted", 0.0
-        if f + h > L + 1:
+        if f + h > L + 1 and not g.mtm:
             return "no_legal_exit_before_end", 0.0
         q = qty(g, cash, sd, f)
         if q <= 0:

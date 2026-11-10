@@ -245,3 +245,25 @@ holdoutu (sekcje Rodzina / Targety / Generatory v4 powyżej zostają jako histor
 - Okres 2026-08-01 … 2026-11-03 **odczytany za jawną zgodą użytkownika** do porównania prostych Studentów; późniejszy
   test końcowy na tych danych jest dozwolony, ale nie jest niezależny ani „nigdy nieoglądany” — zawsze tak go opisuj.
 - Nie przechodzić samodzielnie do większych modeli, HPO, nowych Oracle'i, ponownego fitu cech ani handlu live.
+
+## Studenci v2 — wycena MTM i pilot uczenia (2026-11-10) — upoważnione
+
+Kontrakt: [docs/simple_students_v2_contract.md](docs/simple_students_v2_contract.md) (`configs/simple_students_v2_pilot.json`,
+kod `src/trilevel_v1/students/{v2common,revalue,teacher,soft,pilot,report_v2,v2run}.py`, skrypt
+`scripts/run_students_v2.ps1`, raport [reports/simple_students_v2_pilot_20261110.md](reports/simple_students_v2_pilot_20261110.md),
+wyniki `data/results/students/v2/<run_id>/`). Zastępuje sprzeczne zapisy Prostych Studentów v1 (wymuszone zamknięcie
+terminalne, blokada wejść przy końcu, zakaz stanów Studenta w zakresie etapu C).
+
+- **Nigdy nie zamykaj pozycji tylko z powodu końca testu, foldu, pliku lub chunka.** Semantyka `mtm_v2`: koniec
+  zakresu = wycena (close[L], dotychczasowy proxy mark), nie fill; `PnL_net = realized + unrealized − opłaty
+  faktycznie zapłacone + funding`, bez hipotetycznej opłaty wyjścia. h_min wiąże tylko rzeczywiste zamknięcia /
+  odwrócenia; otwarcie nie musi zdążyć z h_min przed końcem. Raportuj otwarcia, rzeczywiste zamknięcia i pozycję
+  otwartą na T osobno. Ten sam terminal w DP Oracle'a, Q, granicach, świadkach i przycinaniu (`terminal="mtm_v2"`
+  w `oracle_budget.prepare` / `replay`); stare artefakty `close_v1` są historyczne i nie zmieniają znaczenia.
+- Główne kryterium = PnL netto na okresie oceny; loss / accuracy / liczba transakcji to diagnostyka.
+- Okres 2026-08-01 … 2026-11-03 użyty ponownie za zgodą użytkownika (v1 i v2); późniejszy test na nim nie jest
+  niezależny — zawsze tak go opisuj. Trening i zapytania Oracle'a kończą przyszłość przed 2026-08-01.
+- Pilot: tylko `f0.5_h0`, `f4_h120`, `f16_h0`, BASE+; nauczyciel B ≤ 2 h / 32 GB łącznie (zegar trwały, watchdog);
+  etap C tylko wg zamrożonej reguły mediany pi0 − L2 > 0 i w limitach (2 rundy, 10 tys. stanów / Oracle / rundę,
+  2 h / 32 GB). Osiągnięty limit nie jest ponownie otwierany. Bez całej rodziny DAgger, większych modeli, HPO,
+  nowych generatorów, ponownego fitu cech i handlu live bez nowej decyzji użytkownika.

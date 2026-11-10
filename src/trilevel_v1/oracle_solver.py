@@ -146,14 +146,17 @@ def _gt(v1, n1, v2, n2):
 @njit(cache=True)
 def _forward(k0, k1, L, h, exe, qpos, xs_l, xs_s, X, Y, pe, fo, edge_on, eps, lotf,
              tree_l, tree_s, slope, icpt, ntr, lj, lside, lsrc, lcash, ctr,
-             bf_val, bf_n, bf_type, cv, cn, pred):
+             bf_val, bf_n, bf_type, cv, cn, pred, mtm):
     """Forward pass over k in [k0, k1). Side index 0 = long, 1 = short. X/Y/pe/qpos are [2, n+1].
-    ctr[0] lines created, ctr[1] lines inserted, ctr[2] queries, ctr[3] segment inserts."""
+    ctr[0] lines created, ctr[1] lines inserted, ctr[2] queries, ctr[3] segment inserts.
+    mtm (terminal_semantics mtm_v2): the period end L + 1 is a valuation event, not a fill: every open line
+    is valued there whatever its age (h_min binds real exits only) and an opening needs no exit before the
+    end; X[:, L + 1] then holds the mark without a fee (_side_arrays)."""
     M_l = xs_l.shape[0]
     M_s = xs_s.shape[0]
     for k in range(k0, k1):
-        # 1) lines whose entry j satisfies k - j >= h become queryable
-        while ctr[1] < ctr[0] and lj[ctr[1]] <= k - h:
+        # 1) lines whose entry j satisfies k - j >= h become queryable (mtm: all lines at the valuation L + 1)
+        while ctr[1] < ctr[0] and (lj[ctr[1]] <= k - h or (mtm and k == L + 1)):
             li = ctr[1]
             sd = lside[li]
             j = lj[li]
@@ -198,7 +201,7 @@ def _forward(k0, k1, L, h, exe, qpos, xs_l, xs_s, X, Y, pe, fo, edge_on, eps, lo
             v, nn, ty = cv[1, k], cn[1, k], 2
         bf_val[k], bf_n[k], bf_type[k] = v, nn, ty
         # 4) entries at the open of k (an exit at e >= k + h <= L + 1 must exist)
-        if k <= L and exe[k] and k + h <= L + 1:
+        if k <= L and exe[k] and (mtm or k + h <= L + 1):
             for sd in range(2):
                 e_v, e_n, src = bf_val[k - 1], bf_n[k - 1], 0
                 o = 1 - sd                       # reversal: cash from closing the opposite side at k
@@ -234,8 +237,16 @@ class Solution:
     detail: dict | None = None    # per trade: solver q, cash before entry, cash after exit (optimisation model)
 
 
-def _side_arrays(hz: Horizon, p: OracleParams):
-    """X, Y, pe, fo (with the optimisation-only virtual fee) for both sides, index 0..L+1."""
+TERMINALS = ("close_v1", "mtm_v2")
+
+
+def _side_arrays(hz: Horizon, p: OracleParams, terminal: str = "close_v1"):
+    """X, Y, pe, fo (with the optimisation-only virtual fee) for both sides, index 0..L+1.
+    terminal close_v1: X[:, L + 1] = forced close at close[L] with the dated fee (historical contract);
+    mtm_v2: X[:, L + 1] = mark-to-market value at close[L] (the existing mark proxy) without any fee or
+    slippage, funding up to the end of minute L (docs/simple_students_v2_contract.md)."""
+    if terminal not in TERMINALS:
+        raise ValueError(f"terminal {terminal!r} not in {TERMINALS}")
     n, L = hz.n, hz.L
     o, c = hz.m.open, hz.m.close
     k = p.slippage_bps / 1e4
@@ -250,8 +261,11 @@ def _side_arrays(hz: Horizon, p: OracleParams):
         Y[sd, ex] = s * pe[sd, ex] + fo[ex] * pe[sd, ex] - s * hz.G[ex + 1]
         px = o[ex] * (1 - k * s)
         X[sd, ex] = s * px - fo[ex] * px - s * hz.G[ex]
-        pxT = c[L] * (1 - k * s)
-        X[sd, L + 1] = s * pxT - fT * pxT - s * hz.G[L + 1]
+        if terminal == "mtm_v2":
+            X[sd, L + 1] = s * c[L] - s * hz.G[L + 1]
+        else:
+            pxT = c[L] * (1 - k * s)
+            X[sd, L + 1] = s * pxT - fT * pxT - s * hz.G[L + 1]
     return X, Y, pe, np.r_[fo, np.nan]
 
 
@@ -288,7 +302,7 @@ def solve(hz: Horizon, p: OracleParams, chunk: int | None = None) -> Solution:
     for k0 in range(1, end, step):
         _forward(k0, min(k0 + step, end), L, p.min_hold, hz.exe, qpos, xs[0], xs[1], X, Y, pe, fo, p.edge_on,
                  p.min_edge, lotf, tree_l, tree_s, slope, icpt, ntr, lj, lside, lsrc, lcash, ctr,
-                 bf_val, bf_n, bf_type, cv, cn, pred)
+                 bf_val, bf_n, bf_type, cv, cn, pred, False)
     trades, lines = _reconstruct(L, bf_type, pred, lj, lside, lsrc)
     sd = (trades["side"] < 0).astype(np.int64)
     detail = {"qty": slope[lines], "cash_before": lcash[lines], "cash_after": cv[sd, trades["exit"]]}

@@ -10,7 +10,14 @@ sequentially. No accounting of its own beyond that; the solver's line algebra is
 Every trade is checked against the execution contract (Horizon.exe / terminal L); a violation raises.
 An entry that would get q == 0 (non-positive or too small equity) is refused, recorded with status
 `entry_refused`, and its exit is dropped (no position, no fee). Fill times: open fills at the minute start,
-the terminal close at the end of minute L (fee looked up 1 ms earlier, as the stage-4 exit)."""
+the terminal close at the end of minute L (fee looked up 1 ms earlier, as the stage-4 exit).
+
+terminal = "mtm_v2" (docs/simple_students_v2_contract.md): the end of minute L is a valuation event, not a fill.
+A trade flagged terminal stays open: no exit fill, no exit fee, no exit time; its funding is booked up to the end
+of minute L as before (settlements strictly inside (entry fill, end of L)), and it is reported as an open
+position (status `open_at_end`, mark = close[L], the existing valuation proxy). equity_final = cash + q * (mark -
+entry price); realised and unrealised price PnL are reported separately. close_v1 (default) is the historical
+forced close, unchanged."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -33,6 +40,7 @@ TRADE_SCHEMA = {"trade_id": pl.Int64, "entry_idx": pl.Int64, "exit_idx": pl.Int6
                 "terminal": pl.Boolean, "exposure_after_fee": pl.Float64, "entry_time_ns": pl.Int64,
                 "exit_time_ns": pl.Int64}
 EVENT_TYPES = ("fill_entry", "fill_exit", "fill_reverse_close", "fill_reverse_open", "fill_terminal_close", "funding")
+MTM_TRADE_EXTRA = {"mark_px": pl.Float64, "unrealized": pl.Float64}
 
 
 @dataclass
@@ -41,6 +49,7 @@ class ReplayResult:
     trades: pl.DataFrame
     path: dict                     # minute arrays (end-of-minute state)
     summary: dict
+    open_position: dict | None = None   # mtm_v2: the position open at the valuation end (None: flat)
 
 
 class _Fees:
@@ -64,9 +73,13 @@ class _Fees:
 
 def replay(hz: Horizon, trades: np.ndarray, equity0: float = 10_000.0, slippage_bps: float = 0.0,
            run_id: str = "", sz_decimals: int = 5, maintenance_margin_rate: float = V1Config.maintenance_margin_rate,
-           check_contract: bool = True, check_virtual_fee: float = 0.0) -> ReplayResult:
+           check_contract: bool = True, check_virtual_fee: float = 0.0, terminal: str = "close_v1") -> ReplayResult:
     """check_virtual_fee > 0 books the solver's optimisation model (fee + kappa on every fill, also in the
     sizing reserve) to verify a virtual-fee Oracle; it is never an economic result."""
+    if terminal not in ("close_v1", "mtm_v2"):
+        raise ValueError(f"terminal {terminal!r}")
+    mtm = terminal == "mtm_v2"
+    open_pos = None
     m = hz.m
     t = m.t_ns
     k = slippage_bps / 1e4
@@ -161,6 +174,25 @@ def replay(hz: Horizon, trades: np.ndarray, equity0: float = 10_000.0, slippage_
                                             np.where(m.ref_after_gap[i0:i1], "proxy_after_gap", "")).tolist()
         fund_sum = float(np.nansum(np.where(priced, pay, np.nan))) if i1 > i0 else 0.0
         # ---- exit
+        if term and mtm:
+            mark = float(m.close[L])
+            unreal = q * (mark - px)
+            qty_end[j:L + 1] = q
+            entry_px_end[j:L + 1] = px
+            open_pos = {"trade_id": tid, "side": s, "qty": q, "entry_idx": j, "entry_time_ns": ts0, "entry_px": px,
+                        "entry_fee": fee_e, "funding_to_mark": fund_sum, "settlements": int(i1 - i0),
+                        "mark_idx": L, "mark_time_ns": ts1, "mark_px": mark, "mark_source": "close[L] (last valid "
+                        "close, the existing valuation proxy)", "unrealized": unreal, "cash_at_mark": acct.collateral,
+                        "equity_at_mark": acct.collateral + unreal}
+            tr_rows.append({"trade_id": tid, "entry_idx": j, "exit_idx": None, "side": s, "status": "open_at_end",
+                            "qty": q, "cash_before": cash_before, "entry_px": px, "exit_px": None,
+                            "entry_fee": fee_e, "exit_fee": None, "funding": fund_sum, "realized": None,
+                            "net": unreal - fee_e + fund_sum, "settlements": int(i1 - i0),
+                            "unpriced": int((~priced).sum()), "terminal": True,
+                            "exposure_after_fee": abs(q) * px / (cash_before - fee_e),
+                            "entry_time_ns": ts0, "exit_time_ns": None, "mark_px": mark, "unrealized": unreal})
+            prev_exit, prev_side = (e, s)
+            continue
         if term:
             px_x = float(m.close[L]) * (1 - k * s)
             fee_x, frx = fees.fee(ts1 - NS_MS, q, px_x)
@@ -187,10 +219,20 @@ def replay(hz: Horizon, trades: np.ndarray, equity0: float = 10_000.0, slippage_
 
     ledger = pl.DataFrame(ev, schema_overrides={"decision_time_ns": pl.Int64, "minute_idx": pl.Int64,
                                                 "event_time_ns": pl.Int64, "side": pl.Int8})
-    trades_df = pl.DataFrame(tr_rows, schema=TRADE_SCHEMA)
+    trades_df = pl.DataFrame(tr_rows, schema=dict(TRADE_SCHEMA, **MTM_TRADE_EXTRA) if mtm else TRADE_SCHEMA)
     path = _path(hz, ledger, qty_end, entry_px_end, equity0, maintenance_margin_rate)
-    summary = _summary(hz, ledger, trades_df, path, equity0, acct.collateral, run_id)
-    return ReplayResult(ledger, trades_df, path, summary)
+    summary = _summary(hz, ledger, trades_df, path, equity0, acct.collateral, run_id,
+                       open_pos["unrealized"] if open_pos else 0.0)
+    if mtm:
+        fills = ledger.filter(pl.col("event_type") != "funding")
+        et = fills["event_type"].cast(pl.String)
+        summary.update(terminal_semantics="mtm_v2", open_at_end=open_pos is not None,
+                       open_position=open_pos, n_openings=int((et == "fill_entry").sum() + (et == "fill_reverse_open").sum()),
+                       n_closes=int((et == "fill_exit").sum() + (et == "fill_reverse_close").sum()),
+                       n_terminal_fills=int((et == "fill_terminal_close").sum()))
+    else:
+        summary["terminal_semantics"] = "close_v1"
+    return ReplayResult(ledger, trades_df, path, summary, open_pos)
 
 
 def _path(hz: Horizon, ledger: pl.DataFrame, qty_end, entry_px_end, equity0, mmr) -> dict:
@@ -223,13 +265,18 @@ def _path(hz: Horizon, ledger: pl.DataFrame, qty_end, entry_px_end, equity0, mmr
 
 
 def _summary(hz, ledger: pl.DataFrame, trades: pl.DataFrame, path: dict, equity0: float, final_cash: float,
-             run_id: str) -> dict:
+             run_id: str, unrealized: float = 0.0) -> dict:
+    """unrealized: value of a position left open at the mtm_v2 valuation end (0 in close_v1): equity_final =
+    final cash + unrealized, price_pnl = realised + unrealised."""
     fills = ledger.filter(pl.col("event_type") != "funding")
     fund = ledger.filter(pl.col("event_type") == "funding")
-    price_pnl = float(fills["realized_pnl_delta"].fill_nan(0.0).sum()) if len(fills) else 0.0
+    realized_pnl = float(fills["realized_pnl_delta"].fill_nan(0.0).sum()) if len(fills) else 0.0
+    price_pnl = realized_pnl + unrealized
+    final_cash = final_cash + unrealized         # equity at the end (cash already holds fees, funding, realised)
     fee_sum = float(fills["fee_amount"].sum()) if len(fills) else 0.0
     fund_sum = float(fund["funding_cashflow"].fill_nan(0.0).sum()) if len(fund) else 0.0
-    filled = trades.filter(pl.col("status") == "filled") if "status" in trades.columns and len(trades) else trades
+    filled = (trades.filter(pl.col("status").is_in(["filled", "open_at_end"])) if "status" in trades.columns
+              and len(trades) else trades)
     n_tr = len(filled)
     turnover = float((fills["qty_before"].abs() + fills["qty_after"].abs()).dot(fills["fill_price"])) if len(fills) \
         else 0.0
@@ -237,7 +284,8 @@ def _summary(hz, ledger: pl.DataFrame, trades: pl.DataFrame, path: dict, equity0
     dd = path["drawdown"]
     s = {"run_id": run_id, "equity0": equity0, "equity_final": final_cash, "net_return": final_cash / equity0 - 1,
          "log_return": float(np.log(final_cash / equity0)) if final_cash > 0 else float("-inf"),
-         "price_pnl": price_pnl, "fees": fee_sum, "funding": fund_sum,
+         "price_pnl": price_pnl, "realized_price_pnl": realized_pnl, "unrealized_price_pnl": unrealized,
+         "fees": fee_sum, "funding": fund_sum,
          "economic_pnl": price_pnl - fee_sum + fund_sum, "n_trades": n_tr, "n_fills": len(fills),
          "n_entries_refused": int((trades["status"] == "entry_refused").sum()) if "status" in trades.columns
          and len(trades) else 0,
