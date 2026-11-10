@@ -438,3 +438,16 @@ Raport: [feature_generators_v4_short_test_20261109.md](../reports/feature_genera
 
 - Precyzje dobieramy osobno dla cech, stanu i metryki; priorytetem jest czas calego zadania. Warianty arytmetyki maja
   wlasny `exec_id` i scope (`StageMetric4.set_exec`).
+
+## 19. Kampania zestawów cech v4 (2026-11-10, `featgen/campaign4.py`, kampania `d511f4fafd7e`)
+
+Raport: [feature_generators_v4_campaign_20261110.md](../reports/feature_generators_v4_campaign_20261110.md); sprzęt jak §17.
+Komenda: `PYTHONPATH=src .venv/Scripts/python.exe -m trilevel_v1.featgen.campaign4 --run`.
+
+| Etap | Backend / równoległość | Pomiar |
+| --- | --- | --- |
+| proces z sesji w tle | Windows EcoQoS (bez opt-out) vs `high_qos()` | RP 0,5 vs 1,7 oceny/s; CPU 48% vs 96-100% (burn Numba 30 s: 2,4x) |
+| kernele `ma`/`profiles`/`reference` | `nogil=True` (bitowo równe wyjścia/stany/F0) | warunek skalowania wątków |
+| wykonanie kampanii | 4 procesy x 5 wątków x 3 Oracle'e (12 aktywnych), wspólne dane tylko do odczytu | RP ~1,9, ADX ~4,6, MACD..MA ~8-11 ocen/s; RAM wolne >= 39 GB |
+| precyzja | hist-f32 (2/8 zwycięzców RP poza tolerancją) vs cpu-f64 | cpu-f64 (oczekiwany czas hist-f32 1,21x) |
+| całość | 202 800 ocen, 216 etapów | 14,36 h ściennie, w tym 7,18 h uśpienia systemu -> 7,17 h pracy |
