@@ -1,0 +1,17 @@
+{
+ "amendments": [
+  {
+   "id": "A1",
+   "date": "2026-11-10",
+   "from_score_code_hash": "26e1979af54820a0",
+   "to_score_code_hash": "f3738623d486952d",
+   "files": [
+    "src/trilevel_v1/featgen/data.py"
+   ],
+   "change": "load_targets: K = None for the unlimited-budget Oracles (funl_*, partition K null) instead of int(None)",
+   "reason": "the 8 funl_* Oracles failed in DevContext before any evaluation (TypeError int(None)); no stage of them existed",
+   "effect": "no proposal, score or decision of any bounded Oracle changes (K is only copied into versions.K_dev); funl_* stages start after the fix",
+   "not_changed": "plan.json, budgets, seeds, metric, generators, precision"
+  }
+ ]
+}

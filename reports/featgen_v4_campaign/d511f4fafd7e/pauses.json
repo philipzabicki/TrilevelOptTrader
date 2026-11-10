@@ -1,0 +1,4 @@
+{"pauses": [{"kind": "system sleep / hibernate (Windows Kernel-Power 42 'Application API' -> resume from hibernate)",
+  "start_utc": "2026-11-10T01:32:04Z", "end_utc": "2026-11-10T08:43:03Z", "seconds": 25859,
+  "effect": "all four processes suspended; one batch per active study shows ~25 880 s; no error, no lost evaluation",
+  "action": "keep-awake process (SetThreadExecutionState ES_SYSTEM_REQUIRED | ES_AWAYMODE_REQUIRED) started 2026-11-10 ~09:50 local for the rest of the run"}]}

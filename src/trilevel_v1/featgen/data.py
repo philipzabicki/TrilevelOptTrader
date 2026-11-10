@@ -149,6 +149,6 @@ def load_targets(period: str, oracle: str, verify_sha=True, allow_holdout=False)
             "eps_req": eps, "state_side": arr("state_side"), "state_hold_left": arr("state_hold_left_min"),
             "state_left": arr("state_left"), "state_used": arr("state_used"),
             "ref_action": df["ref_action"].to_numpy().astype(np.int8),
-            "G_star_log": float(pj["G_star_log"]), "K": int(pj["K"]), "h_min": int(pj["h_min"]), "f": pj["f"],
+            "G_star_log": float(pj["G_star_log"]), "K": None if pj["K"] is None else int(pj["K"]), "h_min": int(pj["h_min"]), "f": pj["f"],
             "label_end_time": pj["label_end_time"], "targets_sha256": part["targets_sha256"],
             "epsilon_semantics": pj["epsilon_semantics"], "schema_version": pj["schema_version"]}

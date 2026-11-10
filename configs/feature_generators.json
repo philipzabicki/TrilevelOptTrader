@@ -962,7 +962,9 @@
     "gate_open_configs": 24,
     "parallel_prep": 1,
     "note": "per process (4 processes x 5 pool threads x 3 Oracles = 20 threads, 12 active Oracles); Windows power throttling (EcoQoS) disabled per process (campaign4.high_qos); chosen by the start measurement, resources.json"
-   }
+   },
+   "campaign_id": "d511f4fafd7e",
+   "campaign_id_note": "the running / finished campaign: resume and reports load its plan.json; a score-code change is accepted only through a recorded amendment (amendments.json)"
   }
  },
  "execution_precision": {

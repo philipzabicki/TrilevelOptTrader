@@ -131,8 +131,35 @@ def campaign_root(cfg, plan) -> Path:
     return data.ROOT / cfg["fit_v4"]["campaign"]["root"] / plan["campaign_id"]
 
 
+def _definition(plan: dict) -> dict:
+    """The fit definition without the code hash and the id (compared when an amended campaign is resumed)."""
+    d = json.loads(json.dumps(plan))
+    d.pop("campaign_id", None)
+    d.get("code", {}).pop("score_code_hash", None)
+    return d
+
+
 def write_plan(cfg) -> tuple[dict, Path]:
+    """New campaign: build + store plan.json. Resumed campaign (config fit_v4.campaign.campaign_id set): load its
+    stored plan; the current definition must be identical, and a different score-code hash must be covered by a
+    recorded amendment (amendments.json: from -> to hash, reason, effect) - the campaign id never changes."""
     plan = build_plan(cfg)
+    cid = cfg["fit_v4"]["campaign"].get("campaign_id")
+    if cid:
+        root = data.ROOT / cfg["fit_v4"]["campaign"]["root"] / cid
+        stored = json.loads((root / "plan.json").read_text())
+        if _definition(stored) != _definition(plan):
+            raise RuntimeError(f"campaign {cid}: the current definition differs from its plan.json: refusing to mix")
+        cur = plan["code"]["score_code_hash"]
+        if cur != stored["code"]["score_code_hash"]:
+            am = _load_json(root / "amendments.json") or {"amendments": []}
+            chain = {stored["code"]["score_code_hash"]}
+            for a in am["amendments"]:
+                if a["from_score_code_hash"] in chain:
+                    chain.add(a["to_score_code_hash"])
+            if cur not in chain:
+                raise RuntimeError(f"campaign {cid}: score code {cur} not covered by a recorded amendment")
+        return stored, root
     root = campaign_root(cfg, plan)
     root.mkdir(parents=True, exist_ok=True)
     p = root / "plan.json"
@@ -143,6 +170,10 @@ def write_plan(cfg) -> tuple[dict, Path]:
     else:
         atomic_write_json(plan, p)
     return plan, root
+
+
+def _load_json(p: Path):
+    return json.loads(Path(p).read_text(encoding="utf-8")) if Path(p).exists() else None
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -460,7 +491,12 @@ class Campaign:
                    score_code_hash=common.module_hash(common.V4_SCORE_MODULES),
                    started=datetime.now(timezone.utc).isoformat())
         if res["score_code_hash"] != self.plan["code"]["score_code_hash"]:
-            raise RuntimeError("score code changed since the plan was written: new plan / campaign needed")
+            am = _load_json(self.root / "amendments.json") or {"amendments": []}
+            ok = [a for a in am["amendments"] if a["to_score_code_hash"] == res["score_code_hash"]]
+            if not ok:
+                raise RuntimeError("score code changed since the plan was written (no recorded amendment): new plan "
+                                   "/ campaign needed")
+            res["amendment"] = ok[-1]["id"]
         return res
 
     def _append_session(self, res):
@@ -597,7 +633,7 @@ class Campaign:
                            "final": final}, pd / f"p{child}.json")
 
     def run_multi(self, procs: int, workers: int, active: int, gate: int, prep: int,
-                  minutes: float | None = None) -> dict:
+                  minutes: float | None = None, oracles: list | None = None) -> dict:
         """`procs` processes (own GIL each: the Python / numpy parts of the evaluation and the TPE asks of different
         Oracles no longer serialise), each `active` Oracle threads on `workers` pool threads; Oracles are taken
         dynamically through atomic claim files. The parent prepares the shared pieces, aggregates the status every
@@ -611,12 +647,17 @@ class Campaign:
         self.ensure_shared()
         self.base_reference()
         self.control()
-        for o in self.plan["oracles_fit"]:                   # stale claims of an earlier session
-            self._release(o)
+        import psutil
+        for o in self.plan["oracles_fit"]:                   # stale claims (dead processes) of an earlier session
+            c = _load_json(self.odir(o) / "claim.json") if (self.odir(o) / "claim.json").exists() else None
+            if c is not None and not psutil.pid_exists(int(c.get("pid", -1))):
+                self._release(o)
         pd = self.root / "progress"
         if pd.exists():
             for f in pd.glob("p*.json"):
-                f.unlink()
+                d = _load_json(f) or {}
+                if not psutil.pid_exists(int(d.get("pid", -1))):
+                    f.unlink()
         ld = self.root / "logs"
         ld.mkdir(exist_ok=True)
         deadline = time.time() + 60 * minutes if minutes else None
@@ -624,10 +665,12 @@ class Campaign:
         kids = []
         stamp = time.strftime("%Y%m%d_%H%M%S")
         for i in range(procs):
-            cmd = [sys.executable, "-m", "trilevel_v1.featgen.campaign4", "--child", str(i), "--workers",
+            cmd = [sys.executable, "-m", "trilevel_v1.featgen.campaign4", "--child", f"{stamp}_{i}", "--workers",
                    str(workers), "--active", str(active), "--gate", str(gate), "--prep", str(prep)]
             if deadline:
                 cmd += ["--deadline", str(deadline)]
+            if oracles:
+                cmd += ["--oracles", ",".join(oracles)]
             fh = open(ld / f"{stamp}_p{i}.log", "w", encoding="utf-8")
             kids.append((subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT, env=env, cwd=str(data.ROOT)), fh))
             time.sleep(2)
@@ -944,7 +987,7 @@ def main(argv=None):
     ap.add_argument("--minutes", type=float, default=None, help="stop starting new work after this many minutes")
     ap.add_argument("--oracles", default=None, help="comma list (default: all 24)")
     ap.add_argument("--procs", type=int, default=None, help="processes (each: --active Oracles on --workers threads)")
-    ap.add_argument("--child", type=int, default=None, help=argparse.SUPPRESS)
+    ap.add_argument("--child", default=None, help=argparse.SUPPRESS)
     ap.add_argument("--deadline", type=float, default=None, help=argparse.SUPPRESS)
     ap.add_argument("--manifest", action="store_true")
     ap.add_argument("--reproduce", default=None, metavar="ORACLE")
@@ -965,7 +1008,8 @@ def main(argv=None):
         return
     if a.child is not None:
         c = Campaign(cfg)
-        c.run(workers=a.workers, active=a.active, gate=a.gate, prep=a.prep, child=a.child, deadline=a.deadline)
+        c.run(workers=a.workers, active=a.active, gate=a.gate, prep=a.prep, child=a.child, deadline=a.deadline,
+              oracles=a.oracles.split(",") if a.oracles else None)
         return
     if a.run:
         r = cfg["fit_v4"]["campaign"]["resources"]
@@ -974,7 +1018,7 @@ def main(argv=None):
         if procs > 1:
             st = c.run_multi(procs, workers=a.workers or r["workers"], active=a.active or r["active_oracles"],
                              gate=a.gate or r["gate_open_configs"], prep=a.prep or r["parallel_prep"],
-                             minutes=a.minutes)
+                             minutes=a.minutes, oracles=a.oracles.split(",") if a.oracles else None)
             print(json.dumps({k: st[k] for k in ("campaign_id", "oracles_complete", "stages_done", "stages_total",
                                                  "valid_evaluations", "budget_total")}, indent=1))
             return
@@ -984,8 +1028,8 @@ def main(argv=None):
         print(json.dumps({k: st[k] for k in ("campaign_id", "oracles_complete", "stages_done", "stages_total",
                                              "valid_evaluations", "budget_total")}, indent=1))
         return
-    plan = build_plan(cfg)
-    sp = campaign_root(cfg, plan) / "status.json"
+    plan, root = write_plan(cfg)
+    sp = root / "status.json"
     print(f"campaign {plan['campaign_id']}: " + (sp.read_text()[:3000] if sp.exists() else "no status yet"))
     print("run / resume: PYTHONPATH=src .venv/Scripts/python.exe -m trilevel_v1.featgen.campaign4 --run")
 
