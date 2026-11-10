@@ -1,6 +1,6 @@
 # Generatory cech v4 — kampania zestawów cech per Oracle (`d511f4fafd7e`)
 
-Instrukcja: `TRILEVELOPTTRADER_KAMPANIA_ZESTAWY_CECH_PER_ORACLE_20261109.md`. Commit raportu: `d909e9c475d6ecba141d4bc4b8d2f611aa6b40c6`. Kontrakt §25, config `fit_v4.campaign`, kod `featgen/campaign4.py`, `search4.py`, `study4.py`.
+Instrukcja: `TRILEVELOPTTRADER_KAMPANIA_ZESTAWY_CECH_PER_ORACLE_20261109.md`. Specyfikacje i linki: commit `d909e9c475d6ecba141d4bc4b8d2f611aa6b40c6`. Kontrakt §25, config `fit_v4.campaign`, kod `featgen/campaign4.py`, `search4.py`, `study4.py`.
 
 ## 1. Wynik: 25 zestawów
 

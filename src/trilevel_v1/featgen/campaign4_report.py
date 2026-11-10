@@ -88,7 +88,7 @@ def report(sha: str, cfg=None) -> Path:
     pauses = (_load(root / "pauses.json") or {}).get("pauses", [])
     L = []
     L.append(f"# Generatory cech v4 — kampania zestawów cech per Oracle (`{cid}`)\n")
-    L.append(f"Instrukcja: `{plan['instruction']}`. Commit raportu: `{sha}`. Kontrakt §25, config `fit_v4.campaign`, "
+    L.append(f"Instrukcja: `{plan['instruction']}`. Specyfikacje i linki: commit `{sha}`. Kontrakt §25, config `fit_v4.campaign`, "
              f"kod `featgen/campaign4.py`, `search4.py`, `study4.py`.\n")
     # ---- summary table
     L.append("## 1. Wynik: 25 zestawów\n")
