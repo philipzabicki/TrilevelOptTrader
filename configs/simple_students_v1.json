@@ -1,0 +1,125 @@
+{
+ "name": "simple_students_v1",
+ "version": "1.0",
+ "frozen_at": "2026-11-10",
+ "frozen_before_evaluation_results": true,
+ "instruction": "TRILEVELOPTTRADER_PROSCI_STUDENCI_PARETO_20261110.md (simple Students, standalone backtest, first Pareto front)",
+ "doc": "docs/simple_students_contract.md",
+ "inputs": {
+  "targets_manifest": "data/results/oracle_targets/v1/final_manifest.json",
+  "targets_checks": "data/results/oracle_targets/v1/final_checks.json",
+  "targets_period": "calibration",
+  "targets_period_note": "own optimisation to 2026-08-01 (labels end 2026-08-01); never a prefix of the full table",
+  "feature_campaign_id": "d511f4fafd7e",
+  "feature_campaign_root": "data/results/featgen/v4/campaigns",
+  "base": "data/results/base/base-1.0",
+  "oracles_rule": "24 fitted Oracles of the campaign manifest (= the frozen registry) + the f0_h0 FLAT control; ids, f, h_min from the manifests; not the 9-element population; no epsilon grid (the target does not depend on epsilon)"
+ },
+ "time": {
+  "grid_start": "2025-03-22T10:48:00Z",
+  "warmup_minutes": 43200,
+  "warmup_source": "configs/feature_generators.json warmup.burn_in_minutes (campaign mask: rows from burn_in on)",
+  "train_start": "2025-04-21T10:48:00Z",
+  "train_end_exclusive": "2026-08-01T00:00:00Z",
+  "eval_start": "2026-08-01T00:00:00Z",
+  "eval_end_exclusive": "2026-11-03T00:00:00Z",
+  "intervals": "UTC, [start, end)",
+  "train_rule": "decision rows of the calibration table (row_status 0, KEEP legal) in [train_start, train_end) with k_t >= 1 legal non-KEEP actions with an exact target; the warmup month feeds the generators and BASE but has zero weight in training; all development blocks of the generator metric may enter training (reuse of training data, not a test)",
+  "eval_rule": "standalone replay of the Student's own account on [eval_start, eval_end): FLAT, 10 000 USDC, K_eval = floor(f * D_eval) by the family rule (D = calendar days of the period), feature states continued from the end of development (no reset, no candle twice)"
+ },
+ "holdout_use": {
+  "period": "2026-08-01T00:00:00Z .. 2026-11-03T00:00:00Z (frozen data end)",
+  "status": "USED_FOR_SIMPLE_STUDENT_COMPARISON",
+  "authorised_by": "user, instruction 2026-11-10 (explicit consent)",
+  "later_final_test": "allowed on the same data, but it is NOT independent / never-seen: this run has looked at it",
+  "unchanged": "training boundary 2026-08-01; generators are not refitted or re-selected; no tuning on this period"
+ },
+ "target": {
+  "y": "target_delta_log(t, a) = Q_log(t, a) - Q_log(t, KEEP) of the calibration table, a in CLOSE, TO_LONG, TO_SHORT (KEEP = 0, no regressor)",
+  "missing": "illegal / not applicable / no exact value -> no row for that head (never 0)",
+  "weight": "1 / k_t per (minute, action) pair, k_t = number of legal non-KEEP actions with an exact target at t; minutes with k_t = 0 are not in the regression",
+  "loss_report": "L = (1/N) sum_t (1/k_t) sum_a (pred - y)^2 over the training minutes (teacher-forced diagnostic only)",
+  "no_transform": "no clipping, winsorising, scaling or shifting; float64"
+ },
+ "context": {
+  "columns": ["ctx_is_long", "ctx_is_short", "ctx_hold_left_min", "ctx_budget_rate"],
+  "ctx_is_long / ctx_is_short": "one-hot direction of the open position (both 0 = flat)",
+  "ctx_hold_left_min": "max(0, entry_idx + h_eff - (t + 1)) minutes until a close becomes legal (targets column state_hold_left_min); 0 when flat",
+  "ctx_budget_rate": "(K - openings used) / remaining_days, remaining_days = max((n_period - t) / 1440, 1/1440) of the account's own period (the metric's budget_rate); budget Oracles only (unlimited: column omitted, nothing to count); f0: no model",
+  "train_source": "state of the Oracle's reference path stored in the calibration table (state_source = oracle_reference)",
+  "replay_source": "the Student's own account only (direction, entry, hold, openings used); never the Oracle reference",
+  "excluded": "trade_id, future / reference action, Q, optimum, eps_req, cash / q, selector outputs, future results",
+  "scope_note": "first attempt trained on the states visited by the teacher; the Student can visit other states (no RL, no DAgger, no alternative account histories)"
+ },
+ "inputs_rule": {
+  "market": "BASE base-1.0 (15 columns) for the BASE arm; BASE + the frozen columns of the Oracle's own selected_features.json for BASE+",
+  "inf": "+-inf -> NaN before fit and predict (both arms, every model); counted",
+  "nan": "LightGBM: native missing handling; Ridge: training median imputation; no bfill / interpolation",
+  "same_rows": "both arms and all three models use the same training minutes, targets, weights and masks of the Oracle"
+ },
+ "models": {
+  "ridge": {
+   "heads": "one regressor per action with training targets",
+   "objective": "(1/N) sum_t w[t,a] (y[t,a] - b - X[t] beta)^2 + lambda * ||beta||^2, intercept unpenalised",
+   "lambda": 0.01,
+   "N": "number of unique training minutes with k_t > 0 (common for the heads)",
+   "library_alpha": "alpha = lambda * N on the sum of weighted squares (weights unchanged)",
+   "preprocessing": "median imputation, then standardisation (mean / population std of the imputed training minutes with k_t > 0, shared by the heads); all-NaN column: imputed 0, status all_nan_train; constant column: scale 1 (no division by zero)",
+   "solver": "scipy.linalg.lstsq (gelsy, QR with pivoting) on the augmented system [sqrt(w) [1, Z]; [0, sqrt(alpha) I]], float64"
+  },
+  "lgbm": {
+   "common": {
+    "objective": "regression",
+    "learning_rate": 0.03,
+    "num_iterations": 500,
+    "min_data_in_leaf": 1000,
+    "lambda_l1": 0.0,
+    "lambda_l2": 10.0,
+    "max_bin": 63,
+    "feature_fraction": 1.0,
+    "bagging_fraction": 1.0,
+    "bagging_freq": 0,
+    "seed": 37,
+    "derived_seeds": {"data_random_seed": 37, "feature_fraction_seed": 37, "bagging_seed": 37, "drop_seed": 37,
+                      "extra_seed": 37, "objective_seed": 37},
+    "deterministic": true,
+    "force_row_wise": true,
+    "histogram_note": "row-wise histograms chosen explicitly (force_row_wise), deterministic = true, fixed thread count per fit",
+    "early_stopping": "none",
+    "verbosity": -1
+   },
+   "lgbm7": {"num_leaves": 7, "max_depth": 3},
+   "lgbm15": {"num_leaves": 15, "max_depth": 4},
+   "missing": "NaN native (use_missing true, zero_as_missing false); bins fitted on training rows only"
+  },
+  "no_head": "an action without training targets gets no head; the policy never selects it (no default 0)",
+  "no_hpo": "no hyper-parameter, tree-count, threshold or model-family tuning; no early stopping; fitted once on the whole training range"
+ },
+ "policy": {
+  "steps": "after the close of t: market features of t and the Student's own state -> legality (fill executable at t + 1, h_min, own remaining K, side, no exit before the end, zero qty) -> predicted advantages of the legal actions with a head (KEEP = 0) -> argmax; fill at the open of t + 1 in the shared accounting (replay.py)",
+  "keep_rule": "KEEP unless the best predicted advantage is strictly > 0; an exact tie with KEEP -> KEEP",
+  "tie_order": ["CLOSE", "TO_LONG", "TO_SHORT"],
+  "tie_note": "among non-KEEP actions with equal predicted advantage the first in tie_order wins",
+  "no_threshold": "no extra threshold, no epsilon mask, no cost subtracted again from the advantage",
+  "terminal": "an open position is closed at the end of minute L (shared contract)",
+  "feature_latency": "the 2-second availability delay is deferred by the user; causality required"
+ },
+ "reference_x": {
+  "definition": "exact optimum of the same (K_eval, h_min) on the evaluation period alone: FLAT, 10 000 USDC at 2026-08-01, same costs and terminal as the Student (oracle_budget.solve_family + replay); not a slice of the full / calibration path",
+  "controls": "FLAT, HOLD_LONG, HOLD_SHORT (entry at the first executable open >= t = 1, terminal close), shown as economic controls; they need not satisfy each Oracle's constraints"
+ },
+ "pareto": {
+  "x": "net return of the period Oracle on the evaluation period (equity_final / 10 000 - 1)",
+  "y": "net return of the standalone Student",
+  "dominance": "a dominates b iff x_a >= x_b and y_a >= y_b with at least one strict",
+  "fronts": "one front per Student model on BASE+ (24 Oracles + the FLAT/f0 point (0, 0)); the same for BASE for comparison; plus one joint front of all finished pipelines with model / arm labels",
+  "knee": "on the front's distinct points: min-max of both axes, endpoints = max-X and max-Y points, knee = the largest perpendicular distance to the segment joining them; ties -> lowest point id; no knee if < 3 distinct points, a zero axis range, or max distance < 0.05 (min-max units)",
+  "min_knee_distance": 0.05,
+  "note": "preliminary preview with simple Students; the knee does not guarantee a positive Y"
+ },
+ "run": {
+  "root": "data/results/students/v1",
+  "parallel": "independent Oracles in spawn processes; one LightGBM / BLAS / Numba thread pool per process; the replay of one variant is sequential in time",
+  "resume": "per-variant result.json written atomically last with the full version key (run_id); only complete matching results are skipped"
+ }
+}

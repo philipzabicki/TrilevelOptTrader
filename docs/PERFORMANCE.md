@@ -451,3 +451,23 @@ Komenda: `PYTHONPATH=src .venv/Scripts/python.exe -m trilevel_v1.featgen.campaig
 | wykonanie kampanii | 4 procesy x 5 wątków x 3 Oracle'e (12 aktywnych), wspólne dane tylko do odczytu | RP ~1,9, ADX ~4,6, MACD..MA ~8-11 ocen/s; RAM wolne >= 39 GB |
 | precyzja | hist-f32 (2/8 zwycięzców RP poza tolerancją) vs cpu-f64 | cpu-f64 (oczekiwany czas hist-f32 1,21x) |
 | całość | 202 800 ocen, 216 etapów | 14,36 h ściennie, w tym 7,18 h uśpienia systemu -> 7,17 h pracy |
+
+## 20. Prości Studenci v1 (2026-11-10, `students/`, run `40994b2729a1`)
+
+Sprzęt: i7-13650HX (20 wątków), 64 GB RAM, Windows 11, Python 3.14.5, NumPy 2.5.4, Polars 2.1.0, Numba 0.68.1,
+LightGBM 4.7.0, SciPy 1.18.1. Komenda: `scripts/run_simple_students.ps1` (= `python -m trilevel_v1.students.run --all
+--procs 4 --threads 5`). Backend: CPU (GPU nieużywane — brak gotowej ścieżki skracającej całe zadanie; nie badano).
+
+- Wybór równoległości: niezależne Oracle'e w 4 procesach spawn × 5 wątków (LightGBM `num_threads`, BLAS/Numba/Polars
+  przez zmienne środowiska przed startem procesów), `high_qos()` w każdym procesie. Replay jednego wariantu sekwencyjny
+  w czasie (kernel Numba). Referencje X: 4 procesy × 5 wątków wavefrontu `solve_family`.
+- Pomiar (jeden przebieg, zimny start JIT w każdym procesie): referencje 25 Oracle'i 5 min 15 s (najdłuższe f97.4
+  314 s, f64 241 s); 144 warianty + f0 w 14 min 30 s (18:36–18:51 UTC; wcześniejszy test techniczny f4_h120 1 proces ×
+  20 wątków: 98 s / 6 wariantów). Per wariant: fit Ridge 0,4–9 s, LightGBM 2–16 s (3 głowy × 500 drzew, 0,2–0,6 mln
+  wierszy), replay 0,1–4,5 s (kernel ~0,2 s; reszta to book `replay.py` i kontrola predykcji `Booster.predict`).
+  Szczyt RSS procesu 2,5–3,8 GB; RAM systemu ≤ ~30%.
+- Drzewa LightGBM skompilowane do tablic węzłów i oceniane w Numba w pętli decyzji (predykcja zależy od własnego
+  stanu, więc wywołanie `Booster.predict` per minuta byłoby ~100× wolniejsze); kontrola: różnica z `Booster.predict`
+  = 0 na wszystkich minutach decyzji każdego wariantu.
+- Ograniczenia: LightGBM `deterministic` daje bitowo ten sam model tylko przy tej samej liczbie wątków (inna liczba →
+  predykcje ~1e-18); Ridge (wielowątkowy BLAS w `lstsq`) odtwarza transakcje i equity bitowo, predykcje do ~1e-17.

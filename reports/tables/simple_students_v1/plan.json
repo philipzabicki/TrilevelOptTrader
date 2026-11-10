@@ -1,0 +1,647 @@
+{
+ "name": "simple_students_v1",
+ "config_sha256": "6bfd0a83dbfc422c6a4f6028298fd6d7d08986f0eabc69351de58eceda4a51a1",
+ "code_hash": "acce993e9e3f3753",
+ "lightgbm": "4.7.0",
+ "data": {
+  "eval_data_hash": "c0fc7013be9e098a",
+  "eval_rows": [
+   715032,
+   850392
+  ],
+  "eval_minutes": 135360,
+  "eval_days": 94,
+  "train_rows": [
+   43200,
+   715032
+  ],
+  "warmup_rows": [
+   0,
+   43200
+  ],
+  "grid_start": "2025-03-22T10:48:00Z",
+  "train_start": "2025-04-21T10:48:00Z",
+  "train_end_exclusive": "2026-08-01T00:00:00Z",
+  "eval_start": "2026-08-01T00:00:00Z",
+  "eval_end_exclusive": "2026-11-03T00:00:00Z",
+  "last_eval_minute": "2026-11-02T23:59:00Z",
+  "targets_manifest_sha256": "c34c8fd84074f27c74a9d11a7856e333bf43b85c82fe0c7db0c57dc3262390fe",
+  "campaign_manifest_sha256": "065e14470029c8f53c35640eb8843650da025859890c7ae723ce49b3f495987c",
+  "base_manifest_sha256": "417821d23b7f8b7f0c47a351972f5793904b792cdd75f96a6854f98f9efa5418"
+ },
+ "oracles": {
+  "f0.25_h0": {
+   "f": 0.25,
+   "h_min": 0,
+   "K_calibration": 124,
+   "K_eval": 23,
+   "G_star_log_calibration": 10.136528206271803,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_f0.25_h0.parquet",
+   "targets_sha256": "e580e0713b74d6e29fd32bb63e514b6f4e1d83fe9d629e5865aa13840e9fa18e",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f0.25_h0/selected_features.json",
+   "features_spec_sha256": "e4772185dbc3dae4c787f53623c85000fc7d38eb43290e8c6955bb1077f89ae4",
+   "n_base": 15,
+   "n_added": 29,
+   "generators": [
+    "RP",
+    "BB"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "f0.5_h0": {
+   "f": 0.5,
+   "h_min": 0,
+   "K_calibration": 248,
+   "K_eval": 47,
+   "G_star_log_calibration": 14.427680086419183,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_f0.5_h0.parquet",
+   "targets_sha256": "161f9eacdaffbe0d41d2aa6468ec034a0b9be4e6fe08457c272b7d17bb112497",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f0.5_h0/selected_features.json",
+   "features_spec_sha256": "9ac19b536eb3a46ebbe610ead62a165f78617bfba95c1c2e0d5783019854d4a9",
+   "n_base": 15,
+   "n_added": 28,
+   "generators": [
+    "RP"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "f0_h0": {
+   "f": 0.0,
+   "h_min": 0,
+   "K_calibration": 0,
+   "K_eval": 0,
+   "G_star_log_calibration": 0.0,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_f0_h0.parquet",
+   "targets_sha256": "fa02aa1d5fa31b535b930a99f2e4b3ae989dc144e51374080c5fb1eabe6b00f0",
+   "feature_status": "CONTROL_FLAT_BASE",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f0_h0/selected_features.json",
+   "features_spec_sha256": "38d66c35eafcf2c7bf0c559b0f8165657825d4d6a0db7c169079f922b73e5f5e",
+   "n_base": 15,
+   "n_added": 0,
+   "generators": [],
+   "role": "control",
+   "base_plus_equals_base": true
+  },
+  "f13.4_h30": {
+   "f": 13.4,
+   "h_min": 30,
+   "K_calibration": 6653,
+   "K_eval": 1259,
+   "G_star_log_calibration": 62.213709387727604,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_f13.4_h30.parquet",
+   "targets_sha256": "91cf1e9b131f91329f349df2d407a03fbf463f04cde94b85c81cea5c7bad693a",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f13.4_h30/selected_features.json",
+   "features_spec_sha256": "73d500a7ba15ddb2ec2e4c87e7e4d7edd31dd04a167184a2057edeb31c148c80",
+   "n_base": 15,
+   "n_added": 31,
+   "generators": [
+    "RP",
+    "MACD",
+    "KC"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "f16_h0": {
+   "f": 16.0,
+   "h_min": 0,
+   "K_calibration": 7944,
+   "K_eval": 1504,
+   "G_star_log_calibration": 71.04354830694342,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_fill\\targets_f16_h0.parquet",
+   "targets_sha256": "c1a78f0f32e7cd33d020aa67cf793a1b84902cc8a71868303c88694b1ee510ab",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f16_h0/selected_features.json",
+   "features_spec_sha256": "b16ed85e87af1654a7d0f074a1f29ccd5c4d2f53a4f1bb5e5357f8d0cf5f27c4",
+   "n_base": 15,
+   "n_added": 65,
+   "generators": [
+    "RP",
+    "VP",
+    "ADX",
+    "MACD",
+    "KC",
+    "STOCH"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "f1_h0": {
+   "f": 1.0,
+   "h_min": 0,
+   "K_calibration": 496,
+   "K_eval": 94,
+   "G_star_log_calibration": 20.298273968483603,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_f1_h0.parquet",
+   "targets_sha256": "e8948d99fb1a738caa5827f1bafbc6b2e3090cdbf3e037492d884bc2c46fa49b",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f1_h0/selected_features.json",
+   "features_spec_sha256": "ee3faaa4f0ba22b2eacb133d06386f692f0efb7826b6be347f373eff24372a42",
+   "n_base": 15,
+   "n_added": 28,
+   "generators": [
+    "RP"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "f1_h30": {
+   "f": 1.0,
+   "h_min": 30,
+   "K_calibration": 496,
+   "K_eval": 94,
+   "G_star_log_calibration": 20.285642087036603,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_f1_h30.parquet",
+   "targets_sha256": "383e31dca9928461c8e4a931fa0d31afd84785a2d8ce2b708a8f809691f8aa58",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f1_h30/selected_features.json",
+   "features_spec_sha256": "b198b3c7db2f54948922b85339609695c83bb0941db52a6bff92d5abb5e340bb",
+   "n_base": 15,
+   "n_added": 29,
+   "generators": [
+    "RP",
+    "MA"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "f2.37_h30": {
+   "f": 2.37,
+   "h_min": 30,
+   "K_calibration": 1176,
+   "K_eval": 222,
+   "G_star_log_calibration": 30.51414857789901,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_f2.37_h30.parquet",
+   "targets_sha256": "8da8e00a8e65c7bfde01bbfd43aea702da430ac2fa41f88200db2e798614a0bf",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f2.37_h30/selected_features.json",
+   "features_spec_sha256": "8be96cef3ec2be1ba097622bf9e385ac52f438c2139ce9f04fd1e04e71c3bd71",
+   "n_base": 15,
+   "n_added": 33,
+   "generators": [
+    "RP",
+    "ADX"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "f2_h0": {
+   "f": 2.0,
+   "h_min": 0,
+   "K_calibration": 993,
+   "K_eval": 188,
+   "G_star_log_calibration": 28.298038223555736,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_f2_h0.parquet",
+   "targets_sha256": "88911f332f87ac16d15c7e0b9ce2ea2688f1e7ca4e18d58967806e14b1097ab7",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f2_h0/selected_features.json",
+   "features_spec_sha256": "4a5bf6758af51028be03e4c89df21a6a1fdbbd5580dedde0aa234b460773b94a",
+   "n_base": 15,
+   "n_added": 29,
+   "generators": [
+    "RP",
+    "KC"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "f32_h0": {
+   "f": 32.0,
+   "h_min": 0,
+   "K_calibration": 15889,
+   "K_eval": 3008,
+   "G_star_log_calibration": 92.01983733344969,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_fill\\targets_f32_h0.parquet",
+   "targets_sha256": "6bf5e896beff5856fd78434012bd0729ab76abd7b96c39a79810c058a60c5cd2",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f32_h0/selected_features.json",
+   "features_spec_sha256": "4c6f535554cdd94024c958d9d06e6571f93065d4b46365c935830188148c629f",
+   "n_base": 15,
+   "n_added": 55,
+   "generators": [
+    "RP",
+    "VP",
+    "ADX",
+    "MACD"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "f4_h0": {
+   "f": 4.0,
+   "h_min": 0,
+   "K_calibration": 1986,
+   "K_eval": 376,
+   "G_star_log_calibration": 39.11382958325879,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_f4_h0.parquet",
+   "targets_sha256": "cac0bb033ba75df1b4f9f411751a3b0e2285586c12f8b1b65609f7e76dacc16a",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f4_h0/selected_features.json",
+   "features_spec_sha256": "93acdc4f97aa18aeead70d530aff906386b287c68fa3042e8f460c5fbdf93a7e",
+   "n_base": 15,
+   "n_added": 32,
+   "generators": [
+    "RP",
+    "CHAIKIN",
+    "KC",
+    "STOCH"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "f4_h120": {
+   "f": 4.0,
+   "h_min": 120,
+   "K_calibration": 1986,
+   "K_eval": 376,
+   "G_star_log_calibration": 36.25205293380919,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_f4_h120.parquet",
+   "targets_sha256": "ed212cb9615013db7754689008d45a870b2e290b2ea633979cf1e65ec8f7570f",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f4_h120/selected_features.json",
+   "features_spec_sha256": "d74da586bcd50febc0215170971efa08a6e81b235191fa0e66acd0996ad3457b",
+   "n_base": 15,
+   "n_added": 42,
+   "generators": [
+    "VP",
+    "ADX",
+    "KC"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "f5.64_h30": {
+   "f": 5.64,
+   "h_min": 30,
+   "K_calibration": 2800,
+   "K_eval": 530,
+   "G_star_log_calibration": 44.83773145247027,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_f5.64_h30.parquet",
+   "targets_sha256": "ae665c4b85b72af567ed4a682ef89a610f095cff9b7bafb9c3ba9bc2ac2618f4",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f5.64_h30/selected_features.json",
+   "features_spec_sha256": "9683162ac7a225bea6c75578c34aea3cbd53e24e0fc3c3afb4ad4e1df2caa2b4",
+   "n_base": 15,
+   "n_added": 61,
+   "generators": [
+    "RP",
+    "VP",
+    "ADX"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "f6.01_h120": {
+   "f": 6.01,
+   "h_min": 120,
+   "K_calibration": 2984,
+   "K_eval": 564,
+   "G_star_log_calibration": 41.136057057832176,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_f6.01_h120.parquet",
+   "targets_sha256": "e6ea7a61faa8cb56f47213820575afd4c1fedde4569a127267d3be5076976b3c",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f6.01_h120/selected_features.json",
+   "features_spec_sha256": "e9a73aa54dd6dfb1dff8b45d8ab56c687d6318b8c9bea045f3cab4c4ea0aa52b",
+   "n_base": 15,
+   "n_added": 33,
+   "generators": [
+    "RP",
+    "ADX"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "f64_h0": {
+   "f": 64.0,
+   "h_min": 0,
+   "K_calibration": 31779,
+   "K_eval": 6016,
+   "G_star_log_calibration": 113.37781051875506,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_fill\\targets_f64_h0.parquet",
+   "targets_sha256": "0ca2724723a853bc48d13e8adef0e616b078c688354630b462d99523beec86f2",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f64_h0/selected_features.json",
+   "features_spec_sha256": "4f7b2561e2e4c66530e3faf560d069d33619ae185e65bcfb14f8fdab0f074231",
+   "n_base": 15,
+   "n_added": 66,
+   "generators": [
+    "RP",
+    "VP",
+    "ADX",
+    "MACD",
+    "BB",
+    "STOCH",
+    "MA"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "f8_h0": {
+   "f": 8.0,
+   "h_min": 0,
+   "K_calibration": 3972,
+   "K_eval": 752,
+   "G_star_log_calibration": 53.260950272888834,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_f8_h0.parquet",
+   "targets_sha256": "e1eaed6cb4c8ee2a30dbb056ce9743a021d84adbada55ef61369f53366db6078",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f8_h0/selected_features.json",
+   "features_spec_sha256": "47fbe29deb4ea5c3c0796c35e029815679711d063a0a50583c36bc2d5f105ee1",
+   "n_base": 15,
+   "n_added": 28,
+   "generators": [
+    "RP"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "f97.4_h0": {
+   "f": 97.4,
+   "h_min": 0,
+   "K_calibration": 48363,
+   "K_eval": 9155,
+   "G_star_log_calibration": 123.59172329275921,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_fill\\targets_f97.4_h0.parquet",
+   "targets_sha256": "ee01ebb4b325acb4e9612e09a488351b4326668b5c2194bed1a67bbd3ee68e17",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/f97.4_h0/selected_features.json",
+   "features_spec_sha256": "a70575516132f0bec917dbc39c60573a743845fbf0ecc47b4d0f833a5a8bb542",
+   "n_base": 15,
+   "n_added": 72,
+   "generators": [
+    "RP",
+    "VP",
+    "ADX",
+    "MACD",
+    "KC"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "funl_h0": {
+   "f": null,
+   "h_min": 0,
+   "K_calibration": null,
+   "K_eval": null,
+   "G_star_log_calibration": 128.0350716932839,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_funl_h0.parquet",
+   "targets_sha256": "71594f4a739801b0852619e337bdba1614e097d0cee5bd309ab7632e76c84611",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/funl_h0/selected_features.json",
+   "features_spec_sha256": "bacf6772a63336201f328cab3d86d232202ab23829d6d5ba37f3153df9dec509",
+   "n_base": 15,
+   "n_added": 65,
+   "generators": [
+    "RP",
+    "VP",
+    "ADX",
+    "MACD",
+    "STOCH",
+    "MA"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "funl_h12": {
+   "f": null,
+   "h_min": 12,
+   "K_calibration": null,
+   "K_eval": null,
+   "G_star_log_calibration": 97.12633104186597,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_funl_h12.parquet",
+   "targets_sha256": "6a309023db0107664ade18b288cfe4d80029c82d40aad5788894db95612fa67e",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/funl_h12/selected_features.json",
+   "features_spec_sha256": "3eb8ac73b36d1296a644d9036e08a480669cc732881387d90d2f5df83a31bf76",
+   "n_base": 15,
+   "n_added": 56,
+   "generators": [
+    "RP",
+    "VP",
+    "ADX",
+    "MACD",
+    "STOCH"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "funl_h120": {
+   "f": null,
+   "h_min": 120,
+   "K_calibration": null,
+   "K_eval": null,
+   "G_star_log_calibration": 43.933783389438894,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_funl_h120.parquet",
+   "targets_sha256": "d131c23c43343a503773d91d47fa0de5789ba87de1b8d979af6cd82292f32af8",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/funl_h120/selected_features.json",
+   "features_spec_sha256": "4407d161f5f9d016cbfa126272d9ad6b2021908d284fcc5aef17b1fff5db3da7",
+   "n_base": 15,
+   "n_added": 21,
+   "generators": [
+    "VP",
+    "STOCH"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "funl_h240": {
+   "f": null,
+   "h_min": 240,
+   "K_calibration": null,
+   "K_eval": null,
+   "G_star_log_calibration": 32.430474210477776,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_funl_h240.parquet",
+   "targets_sha256": "5bd2edb1db5df56cc7607944cbf3898728b7f90a8b30eff6ff7f917088048225",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/funl_h240/selected_features.json",
+   "features_spec_sha256": "965612305c60e5f6b0c3c070afccf2e9b6f478a7386350dd4d2b7e8ae00c1f7a",
+   "n_base": 15,
+   "n_added": 1,
+   "generators": [
+    "KC"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "funl_h30": {
+   "f": null,
+   "h_min": 30,
+   "K_calibration": null,
+   "K_eval": null,
+   "G_star_log_calibration": 74.35837420899811,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_funl_h30.parquet",
+   "targets_sha256": "cbb066eef5d03501e2e4b6f00c7e8289a7c75afe35741e3b2dff978de2a6215e",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/funl_h30/selected_features.json",
+   "features_spec_sha256": "0f7a2ff093ea1482c35ec211cf6d600566951c50564802d7548f83e224ee2f5d",
+   "n_base": 15,
+   "n_added": 71,
+   "generators": [
+    "RP",
+    "VP",
+    "ADX",
+    "MACD"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "funl_h480": {
+   "f": null,
+   "h_min": 480,
+   "K_calibration": null,
+   "K_eval": null,
+   "G_star_log_calibration": 24.015457236489457,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_funl_h480.parquet",
+   "targets_sha256": "39c8abfe96996dd670813189db8e18f7d00024bcd29a7093e139e1bbcc4d567b",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/funl_h480/selected_features.json",
+   "features_spec_sha256": "8dd40105f4b1c06e9af51897476f8868e123d208ee7f8c53cc108b3a856780ff",
+   "n_base": 15,
+   "n_added": 56,
+   "generators": [
+    "RP",
+    "VP"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "funl_h5": {
+   "f": null,
+   "h_min": 5,
+   "K_calibration": null,
+   "K_eval": null,
+   "G_star_log_calibration": 115.14051700802932,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_funl_h5.parquet",
+   "targets_sha256": "52070aeca269f787e1b618ce9495fcd5de1e96a3b4c217ee65938d1b8728f206",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/funl_h5/selected_features.json",
+   "features_spec_sha256": "f085ce889fe069ee0c348325c3c0d89a665adcac3bde33d61bc36476c51e386f",
+   "n_base": 15,
+   "n_added": 8,
+   "generators": [
+    "ADX",
+    "MACD",
+    "BB"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  },
+  "funl_h60": {
+   "f": null,
+   "h_min": 60,
+   "K_calibration": null,
+   "K_eval": null,
+   "G_star_log_calibration": 57.92396645502177,
+   "targets_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\oracle_targets\\v1\\calibration\\92ba48aab3a8c1d7_a66f781559cda44d\\targets_funl_h60.parquet",
+   "targets_sha256": "dd4d12799eeb83b45fb33d84674e87f02782741386a568caac3a4f6e45f1e90a",
+   "feature_status": "FITTED",
+   "features_spec": "data/results/featgen/v4/campaigns/d511f4fafd7e/oracles/funl_h60/selected_features.json",
+   "features_spec_sha256": "00c766762ded3f940ce84bb7a5ffa993d0ddc3eacbbfc6b2abcc6ca4d6fdb067",
+   "n_base": 15,
+   "n_added": 2,
+   "generators": [
+    "MACD"
+   ],
+   "role": "oracle",
+   "base_plus_equals_base": false
+  }
+ },
+ "arms": [
+  "BASE",
+  "BASEPLUS"
+ ],
+ "models": [
+  "ridge",
+  "lgbm7",
+  "lgbm15"
+ ],
+ "variants_planned": 144,
+ "holdout_use": {
+  "period": "2026-08-01T00:00:00Z .. 2026-11-03T00:00:00Z (frozen data end)",
+  "status": "USED_FOR_SIMPLE_STUDENT_COMPARISON",
+  "authorised_by": "user, instruction 2026-11-10 (explicit consent)",
+  "later_final_test": "allowed on the same data, but it is NOT independent / never-seen: this run has looked at it",
+  "unchanged": "training boundary 2026-08-01; generators are not refitted or re-selected; no tuning on this period"
+ },
+ "policy": {
+  "steps": "after the close of t: market features of t and the Student's own state -> legality (fill executable at t + 1, h_min, own remaining K, side, no exit before the end, zero qty) -> predicted advantages of the legal actions with a head (KEEP = 0) -> argmax; fill at the open of t + 1 in the shared accounting (replay.py)",
+  "keep_rule": "KEEP unless the best predicted advantage is strictly > 0; an exact tie with KEEP -> KEEP",
+  "tie_order": [
+   "CLOSE",
+   "TO_LONG",
+   "TO_SHORT"
+  ],
+  "tie_note": "among non-KEEP actions with equal predicted advantage the first in tie_order wins",
+  "no_threshold": "no extra threshold, no epsilon mask, no cost subtracted again from the advantage",
+  "terminal": "an open position is closed at the end of minute L (shared contract)",
+  "feature_latency": "the 2-second availability delay is deferred by the user; causality required"
+ },
+ "pareto": {
+  "x": "net return of the period Oracle on the evaluation period (equity_final / 10 000 - 1)",
+  "y": "net return of the standalone Student",
+  "dominance": "a dominates b iff x_a >= x_b and y_a >= y_b with at least one strict",
+  "fronts": "one front per Student model on BASE+ (24 Oracles + the FLAT/f0 point (0, 0)); the same for BASE for comparison; plus one joint front of all finished pipelines with model / arm labels",
+  "knee": "on the front's distinct points: min-max of both axes, endpoints = max-X and max-Y points, knee = the largest perpendicular distance to the segment joining them; ties -> lowest point id; no knee if < 3 distinct points, a zero axis range, or max distance < 0.05 (min-max units)",
+  "min_knee_distance": 0.05,
+  "note": "preliminary preview with simple Students; the knee does not guarantee a positive Y"
+ },
+ "settings": {
+  "ridge": {
+   "heads": "one regressor per action with training targets",
+   "objective": "(1/N) sum_t w[t,a] (y[t,a] - b - X[t] beta)^2 + lambda * ||beta||^2, intercept unpenalised",
+   "lambda": 0.01,
+   "N": "number of unique training minutes with k_t > 0 (common for the heads)",
+   "library_alpha": "alpha = lambda * N on the sum of weighted squares (weights unchanged)",
+   "preprocessing": "median imputation, then standardisation (mean / population std of the imputed training minutes with k_t > 0, shared by the heads); all-NaN column: imputed 0, status all_nan_train; constant column: scale 1 (no division by zero)",
+   "solver": "scipy.linalg.lstsq (gelsy, QR with pivoting) on the augmented system [sqrt(w) [1, Z]; [0, sqrt(alpha) I]], float64"
+  },
+  "lgbm": {
+   "common": {
+    "objective": "regression",
+    "learning_rate": 0.03,
+    "num_iterations": 500,
+    "min_data_in_leaf": 1000,
+    "lambda_l1": 0.0,
+    "lambda_l2": 10.0,
+    "max_bin": 63,
+    "feature_fraction": 1.0,
+    "bagging_fraction": 1.0,
+    "bagging_freq": 0,
+    "seed": 37,
+    "derived_seeds": {
+     "data_random_seed": 37,
+     "feature_fraction_seed": 37,
+     "bagging_seed": 37,
+     "drop_seed": 37,
+     "extra_seed": 37,
+     "objective_seed": 37
+    },
+    "deterministic": true,
+    "force_row_wise": true,
+    "histogram_note": "row-wise histograms chosen explicitly (force_row_wise), deterministic = true, fixed thread count per fit",
+    "early_stopping": "none",
+    "verbosity": -1
+   },
+   "lgbm7": {
+    "num_leaves": 7,
+    "max_depth": 3
+   },
+   "lgbm15": {
+    "num_leaves": 15,
+    "max_depth": 4
+   },
+   "missing": "NaN native (use_missing true, zero_as_missing false); bins fitted on training rows only"
+  },
+  "no_head": "an action without training targets gets no head; the policy never selects it (no default 0)",
+  "no_hpo": "no hyper-parameter, tree-count, threshold or model-family tuning; no early stopping; fitted once on the whole training range"
+ },
+ "run_id": "40994b2729a1",
+ "created": "2026-11-10T18:29:03.949067+00:00",
+ "frozen_before_evaluation": true
+}

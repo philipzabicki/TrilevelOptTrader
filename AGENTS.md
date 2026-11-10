@@ -224,3 +224,24 @@ Kontrakt §10–§17; config `configs/feature_generators_v3.json`; raporty `repo
 `reports/feature_generators_metric_v3_controls.md`. Zastąpione przez v4: akceptacja p_emp z B = 39, kolejność z VP/RP
 na końcu, TPE jako jedyny optymalizator, równy budżet 128. Obowiązują nadal: metryka (§11–§14), całe zestawy, VP/RP
 cztery horyzonty, holdout.
+
+## Prości Studenci v1 i pierwszy front Pareto (2026-11-10) — upoważnione
+
+Kontrakt: [docs/simple_students_contract.md](docs/simple_students_contract.md) (`configs/simple_students_v1.json`, kod
+`src/trilevel_v1/students/`, skrypt `scripts/run_simple_students.ps1`, raport
+[reports/simple_students_v1_20261110.md](reports/simple_students_v1_20261110.md), wyniki
+`data/results/students/v1/<run_id>/`). W zakresie tego zadania zastępuje wcześniejsze zakazy Studentów i otwierania
+holdoutu (sekcje Rodzina / Targety / Generatory v4 powyżej zostają jako historia pozostałych etapów).
+
+- Student jest **odrębny od metryki generatorów**; generatorów teraz **nie dopasowujemy** ani nie wybieramy ponownie
+  (zamrożone zestawy kampanii `d511f4fafd7e`, stany kontynuowane z końca development, bez resetu 1 sierpnia).
+- Miesięczna rozgrzewka (43 200 minut od 2025-03-22 10:48) liczy cechy, ale **nie trafia do treningu**; trening =
+  **cały pozostały development** do 2026-08-01 (bloki metryki generatorów nie ograniczają treningu), targety tylko z
+  partycji `calibration`.
+- Trzy stałe konfiguracje (Ridge, LightGBM 7 i 15 liści) × BASE / BASE+ własnych cech Oracle'a; bez HPO, progów i
+  early stopping; każdy Oracle ma własne cechy i modele.
+- W replayu kontekst (kierunek, hold, budżet) pochodzi **wyłącznie z własnego konta Studenta**; wspólna księgowość
+  `replay.py`; X = dokładne optimum (K_eval, h_min) na samym okresie oceny.
+- Okres 2026-08-01 … 2026-11-03 **odczytany za jawną zgodą użytkownika** do porównania prostych Studentów; późniejszy
+  test końcowy na tych danych jest dozwolony, ale nie jest niezależny ani „nigdy nieoglądany” — zawsze tak go opisuj.
+- Nie przechodzić samodzielnie do większych modeli, HPO, nowych Oracle'i, ponownego fitu cech ani handlu live.
