@@ -53,7 +53,7 @@ TA_EPS = 1e-8  # TA-Lib TA_IS_ZERO
 
 
 # ------------------------------------------------------------------------------------------------ layout
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _fib_count(p):
     n = 0
     a, b = 1, 2
@@ -63,29 +63,29 @@ def _fib_count(p):
     return n
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _trima_n(p):
     if p % 2 == 1:
         return (p + 1) // 2, (p + 1) // 2
     return p // 2, p // 2 + 1
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _ring_size(p):
     return p + 3                    # pos, filled, nan_count, ring[p]
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _sum_size(p):
     return p + 4                    # ring + S
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _wma_size(p):
     return p + 5                    # ring + S + W
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def state_size(kind, p):
     if kind == SMA or kind == GMA:
         return H + _sum_size(p)
@@ -119,7 +119,7 @@ def state_size(kind, p):
     return H + p + 1 + _ring_size(p)
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _fir_weights(kind, p, w):
     """Weights oldest -> newest (w[p-1] multiplies the current input)."""
     if kind in (NW_GAUSS, NW_EPAN, NW_BIW, NW_COS):
@@ -176,7 +176,7 @@ def _fir_weights(kind, p, w):
             w[j] = (f[j + 1] - lo) / (hi - lo)
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def ma_init(kind, p):
     st = np.zeros(state_size(kind, p))
     st[0] = kind
@@ -205,7 +205,7 @@ def new_state(kind: int, p: int) -> np.ndarray:
 
 
 # ------------------------------------------------------------------------------------------------ blocks
-@njit(cache=True, inline="always")
+@njit(cache=True, nogil=True, inline="always")
 def _ring_push(st, o, p, x):
     """Push x; return (evicted value or 0.0, evicted_is_valid, ring_was_full)."""
     pos = int(st[o])
@@ -227,12 +227,12 @@ def _ring_push(st, o, p, x):
     return (old if old_valid else 0.0), old_valid, full
 
 
-@njit(cache=True, inline="always")
+@njit(cache=True, nogil=True, inline="always")
 def _ring_ready(st, o, p):
     return int(st[o + 1]) == p and st[o + 2] == 0.0
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _sum_step(st, o, p, x):
     """Window sum block; returns S/p (mean) or NaN."""
     old, old_valid, full = _ring_push(st, o, p, x)
@@ -253,7 +253,7 @@ def _sum_step(st, o, p, x):
     return NAN
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _wma_step(st, o, p, x):
     """Linear-weight block (weights 1..p, newest p). Returns (wma, S, W) or NaNs."""
     filled_before = int(st[o + 1])
@@ -284,7 +284,7 @@ def _wma_step(st, o, p, x):
     return NAN, NAN, NAN
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _ema_step(st, o, p, alpha, form, x):
     """[value, count, seed_sum]; seeded by the SMA of the first p valid inputs; NaN input skipped.
     form 0: (x - prev) * alpha + prev (TA-Lib EMA/DEMA/TEMA); form 1: alpha * x + (1 - alpha) * prev (T3, RMA)."""
@@ -305,7 +305,7 @@ def _ema_step(st, o, p, alpha, form, x):
     return st[o]
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _fir_step(st, p, x):
     o = H + p + 1
     _ring_push(st, o, p, x)
@@ -318,7 +318,7 @@ def _fir_step(st, p, x):
     return acc / st[H + p]
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _kama_vidya_step(st, kind, p, x):
     """KAMA (TA-Lib: ER over p, fast 2, slow 30, first value seeded with the previous input) and VIDYA
     (alpha = 2/(p+1) scaled by |CMO| over the last p differences, simple-window CMO, seeded like KAMA).
@@ -396,7 +396,7 @@ def _kama_vidya_step(st, kind, p, x):
     return st[v]
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _vidya_step(st, p, x):
     """VIDYA of the source (features/ta_custom_ma.py VIDYA(close, k, period) with k = talib.CMO(close, period), the
     call documented in the source): alpha = 2/(p+1); value at the p-th valid input = that input (source seed
@@ -572,7 +572,7 @@ def ma_batch(kind: int, p: int, x: np.ndarray, v: np.ndarray | None = None, stat
     return out, st
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def first_valid_index_formula(kind, p):
     """Index of the first output on clean (NaN-free, positive) data from a fresh state."""
     if kind == EMA or kind == RMA or kind == SMA or kind == WMA or kind == LINREG or kind == GMA or kind == VWMA:

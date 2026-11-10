@@ -193,7 +193,10 @@ kod `featgen/campaign4.py` (+ `search4`/`study4`); wynik `data/results/featgen/v
 - **Sampler wybrany: TPE** (nastawy bez zmian). Nie wracać do porównań samplerów.
 - **Zasoby dobierane dla najkrótszego czasu całego zadania** (CPU/GPU/RAM), nie według historycznych 8 workerów; zasoby
   zapisywane osobno od planu i nie zmieniają propozycji ani wyników. Szybsza arytmetyka (`hist-f32`) tylko z weryfikacją
-  zwycięzcy etapu w `cpu-f64` i decyzją na float64.
+  zwycięzcy etapu w `cpu-f64` i decyzją na float64; w kampanii zmierzona jako wolniejsza w całości (powtórki etapów) →
+  kampania w `cpu-f64`.
+- Długie obliczenia uruchamiane z sesji w tle: wyłączyć EcoQoS procesu (`campaign4.high_qos()`), inaczej Windows
+  ogranicza je do rdzeni E (~48% CPU, 2–3× wolniej).
 - Nie edytować modułów score v4 pod działającą kampanią (hash w planie); zmiana = nowy plan/campaign_id.
 
 ## Wykonanie v4: precyzja, sprzęt, krótkie porównania (2026-11-09)

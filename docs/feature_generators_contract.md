@@ -461,10 +461,14 @@ Instrukcja `TRILEVELOPTTRADER_KAMPANIA_ZESTAWY_CECH_PER_ORACLE_20261109.md` (zas
   (diagnostyka, nie score). Kontrolna strata zerowa → `NOT_APPLICABLE_CONTROL_LOSS_ZERO`.
 - TPE (Optuna 5.0.0, 32 startowe, partie 8, multivariate / group / constant_liar) — bez porównań samplerów. Ziarno
   etapu = sha256(JSON [37, oracle, etap, generator]); wyniki partii przekazywane w kolejności propozycji.
-- Wykonanie: wyszukiwanie w `hist-f32`; zwycięzca etapu (ranking + potwierdzenie, s0..s3, score_v4) przeliczany
-  w `cpu-f64` przez ścieżkę tylko-do-odczytu tego samego przypadku (`StageMetric4.variant(..., exact=True)`);
-  tolerancja `1e-5 + 1e-3·|ref|`; **decyzja na wartościach float64**; przekroczenie → etap raz od nowa w `cpu-f64`
-  z pełnym budżetem i własnym zakresem. Historia TPE i weryfikacja zapisywane osobno.
+- Wykonanie: `hist-f32` podłączone do sterownika (zwycięzca etapu przeliczany w `cpu-f64` ścieżką tylko-do-odczytu
+  `StageMetric4.variant(..., exact=True)`, tolerancja `1e-5 + 1e-3·|ref|`, decyzja na float64, przekroczenie → etap
+  raz od nowa w `cpu-f64`) i zmierzone na starcie kampanii: 2 z 8 zwycięzców RP poza tolerancją (przeskoki podziałów
+  przy ujemnych s2 / s3) → oczekiwany czas 1,21 × cpu-f64 (zysk tylko 1,044×). **Kampania liczy w `cpu-f64`**
+  (najkrótszy czas całego zadania; wartości przekazane TPE = wartości decyzji). Ścieżka weryfikacji zostaje dla
+  innych wykonań.
+- Procesy uruchamiane z sesji w tle Windows ogranicza EcoQoS do rdzeni E (~48% CPU): `campaign4.high_qos()` wyłącza
+  throttling mocy procesu (pomiar: 0,5 → 1,7 oceny RP/s).
 - Plan niezmienny `plan.json` (campaign_id = hash planu, w tym hash modułów score v4 `common.V4_SCORE_MODULES`);
   zasoby (`resources.json`: wątki puli, aktywne Oracle'e, globalny limit otwartych konfiguracji, równoległe
   przygotowania) nie są częścią definicji. Jedna pula wątków dla wszystkich aktywnych Oracle'i, wspólne OHLCV/BASE

@@ -952,15 +952,16 @@
    "budgets_rule": "fixed numbers of unique valid evaluated configurations per generator and Oracle (about 5 minutes of search per generator from the measured costs; proportions only). Not changed by observed results; duplicates and rejected / failed proposals do not consume the budget (reported apart); zero / negative scores count",
    "method": "tpe",
    "max_proposal_factor": 20,
-   "precision": "hist-f32",
-   "precision_rule": "search in hist-f32 (float32 gradients / histograms, float64 gains / leaves / loss / score); winner of every stage re-evaluated in cpu-f64 (ranking + confirmation, s0..s3, score_v4; tolerance 1e-5 + 1e-3 |ref|); decision on the float64 values; outside the tolerance -> the stage once again in cpu-f64 with its full budget",
+   "precision": "cpu-f64",
+   "precision_rule": "search in cpu-f64 (the float64 reference arithmetic; told values = decision values). hist-f32 was wired in and measured at the campaign start (plan 303a2a92f47e, 8 RP stages): 2 of 8 winners outside the technical tolerance (|err| 3.6e-4 and 4.8e-5 on negative shifted scores s2 / confirm s3, tree split flips; score_v4 itself within 1e-11) -> each failure repeats the whole stage in cpu-f64; expected time hist-f32 = 1/1.044 + 0.25 = 1.21 x cpu-f64 (break-even at ~4% failures) -> cpu-f64 chosen for the shortest whole-task time. The verification / fallback path stays in search4 for any non-default execution",
    "root": "data/results/featgen/v4/campaigns",
    "resources": {
-    "workers": 20,
-    "active_oracles": 8,
-    "gate_open_configs": 64,
-    "parallel_prep": 2,
-    "note": "execution settings only (not part of the plan); chosen by the measurement at the campaign start (resources.json)"
+    "processes": 4,
+    "workers": 5,
+    "active_oracles": 3,
+    "gate_open_configs": 24,
+    "parallel_prep": 1,
+    "note": "per process (4 processes x 5 pool threads x 3 Oracles = 20 threads, 12 active Oracles); Windows power throttling (EcoQoS) disabled per process (campaign4.high_qos); chosen by the start measurement, resources.json"
    }
   }
  },

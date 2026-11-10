@@ -862,7 +862,7 @@
   "MA": "ind-2.0/ma-2.1"
  },
  "precision": {
-  "search_exec": "hist-f32",
+  "search_exec": "cpu-f64",
   "verification_exec": "cpu-f64",
   "tolerance": "1e-5 + 1e-3 |reference|",
   "fallback": "stage repeated once in cpu-f64 with its full budget and a new history when the winner's verification fails",
@@ -1034,7 +1034,7 @@
    "study4.py",
    "search4.py"
   ],
-  "score_code_hash": "f09dd8bb86fed5da"
+  "score_code_hash": "26e1979af54820a0"
  },
- "campaign_id": "1c8d67f56d16"
+ "campaign_id": "d511f4fafd7e"
 }

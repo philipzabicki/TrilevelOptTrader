@@ -1,0 +1,64 @@
+{
+ "date": "2026-11-10",
+ "work": "stage 0 (RP) of the first 8 Oracles, comparable work in every session",
+ "sessions": [
+  {
+   "id": "A0",
+   "plan": "1c8d67f56d16",
+   "setting": "1 process x 20 threads x 8 Oracles, GIL-holding ma/profiles kernels",
+   "rp_evals_per_s": 0.5,
+   "cpu_pct": 48
+  },
+  {
+   "id": "A",
+   "plan": "303a2a92f47e",
+   "setting": "1 x 20 x 8, nogil kernels",
+   "rp_evals_per_s": 0.5,
+   "cpu_pct": 48
+  },
+  {
+   "id": "B",
+   "plan": "303a2a92f47e",
+   "setting": "4 processes x 5 threads x 2 Oracles",
+   "rp_evals_per_s": 0.5,
+   "cpu_pct": 48
+  },
+  {
+   "id": "burn",
+   "setting": "pure Numba nogil burn 30 s, 20 threads",
+   "finding": "after ~5 s only the 8 E-cores at 100%, P-cores ~30% (EcoQoS of a background-started process); with ProcessPowerThrottling off: 100% on all 20 CPUs, 2.4x work"
+  },
+  {
+   "id": "C",
+   "plan": "303a2a92f47e",
+   "setting": "1 x 20 x 8 + high_qos",
+   "rp_evals_per_s": 1.65,
+   "cpu_pct": 97
+  },
+  {
+   "id": "D",
+   "plan": "303a2a92f47e",
+   "setting": "4 x 5 x 2 + high_qos",
+   "rp_evals_per_s": 1.75,
+   "cpu_pct": 99
+  }
+ ],
+ "precision": {
+  "hist_f32_rp_stages": 8,
+  "verification_failures": 2,
+  "max_abs_err": [
+   0.000356,
+   4.76e-05
+  ],
+  "decision": "cpu-f64"
+ },
+ "chosen": "4 processes x 5 threads x 3 Oracles (12 active), high_qos, cpu-f64",
+ "tpe_ask_cost": {
+  "MA_1460_trials_total_s": 102.6,
+  "STOCH_1290_total_s": 157.5,
+  "per_batch_at_1400_trials_s": [
+   0.97,
+   1.56
+  ]
+ }
+}

@@ -99,12 +99,12 @@ def _level_hist(codes, rows, node_of, n_nodes, g, h, G, Hh, C):
                 Hh[q, j, c, a] += h[i, a]
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _obj(G, H, lam):
     return G * G / (H + lam)
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _best_split(G, Hh, C, nbin_col, lam, min_rows):
     """Best (gain, col, thr, miss_left) over columns for one node; thr = last finite code on the left."""
     k = G.shape[0]
@@ -153,7 +153,7 @@ def _best_split(G, Hh, C, nbin_col, lam, min_rows):
     return best, bc, bt, bm
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _goes_left(code, thr, miss_left):
     if code == 255:
         return miss_left
@@ -194,7 +194,7 @@ def fit_gbdt(codes, nbin_col, y, m, rows, p) -> dict:
     return {"trees": trees, "A": A}
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _route(codes, rows, node_of, col, thr, miss):
     out = np.empty_like(node_of)
     for t in range(rows.shape[0]):
@@ -210,7 +210,7 @@ def _route(codes, rows, node_of, col, thr, miss):
     return out
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _leaf_values(rows, node_of, n_leaf, g, h, lam, lr):
     A = g.shape[1]
     G = np.zeros((n_leaf, A))

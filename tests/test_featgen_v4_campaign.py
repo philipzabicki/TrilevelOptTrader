@@ -218,3 +218,24 @@ def test_shared_pool_and_gate_release_all_slots():
         assert all(x["status"] == "OK" for x in r["records"].values())
     assert all(gate.acquire(timeout=0.1) for _ in range(3))
     pool.shutdown()
+
+
+def test_claims_are_exclusive_and_dead_claims_taken_over(tmp_path):
+    class Stub:
+        odir = lambda self, o: tmp_path / o                                  # noqa: E731
+    s = Stub()
+    claim = campaign4.Campaign._claim.__get__(s)
+    release = campaign4.Campaign._release.__get__(s)
+    assert claim("o1") and claim("o1")                                      # own pid may re-claim
+    (tmp_path / "o2").mkdir()
+    (tmp_path / "o2" / "claim.json").write_text(json.dumps({"pid": 4, "t": "x"}))   # pid 4 = System (alive)
+    assert not claim("o2")
+    (tmp_path / "o2" / "claim.json").write_text(json.dumps({"pid": 2 ** 30, "t": "x"}))   # dead process
+    assert claim("o2")
+    release("o1")
+    assert not (tmp_path / "o1" / "claim.json").exists()
+
+
+def test_high_qos_is_execution_only():
+    r = campaign4.high_qos()
+    assert isinstance(r, dict) and "applied" in r

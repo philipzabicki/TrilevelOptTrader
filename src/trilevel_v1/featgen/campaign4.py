@@ -198,6 +198,31 @@ def _iso(ns: int) -> str:
     return datetime.fromtimestamp(ns / 1e9, tz=timezone.utc).isoformat()
 
 
+def high_qos() -> dict:
+    """Opt the process out of Windows power throttling (EcoQoS / efficiency mode). Measured 2026-11-10: a process
+    started from a background session had its threads confined to the 8 E-cores after ~5 s of load (P-cores ~30%);
+    with EXECUTION_SPEED throttling disabled all 20 logical CPUs run at 100% (2.4x the work of a 30 s Numba burn).
+    Execution only (no effect on any result)."""
+    if os.name != "nt":
+        return {"applied": False, "reason": "not Windows"}
+    import ctypes
+    from ctypes import wintypes
+
+    class _PPTS(ctypes.Structure):
+        _fields_ = [("Version", wintypes.ULONG), ("ControlMask", wintypes.ULONG), ("StateMask", wintypes.ULONG)]
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.GetCurrentProcess.restype = wintypes.HANDLE
+    k.SetProcessInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    k.SetProcessInformation.restype = wintypes.BOOL
+    st = _PPTS(1, 0x1 | 0x4, 0)                       # EXECUTION_SPEED | IGNORE_TIMER_RESOLUTION -> never throttle
+    ok = bool(k.SetProcessInformation(k.GetCurrentProcess(), 4, ctypes.byref(st), ctypes.sizeof(st)))
+    return {"applied": ok, "error": ctypes.get_last_error() if not ok else 0,
+            "setting": "ProcessPowerThrottling EXECUTION_SPEED off"}
+
+
+QOS = {"applied": False, "reason": "not requested"}
+
+
 # ------------------------------------------------------------------------------------------------ campaign
 class Campaign:
     def __init__(self, cfg: dict | None = None, log=None):
@@ -399,21 +424,69 @@ class Campaign:
         return spec
 
     # ---- run
-    def run(self, workers: int, active: int, gate: int, prep: int, minutes: float | None = None,
-            oracles: list | None = None) -> dict:
-        _install_read_spy()
-        res = {"workers": workers, "active_oracles": active, "gate_open_configs": gate, "parallel_prep": prep,
-               "prep_numba_threads": max(1, workers // max(1, prep)), "inflight_per_oracle": 8,
-               "exec_code_hash": common.module_hash(common.V4_EXEC_MODULES),
-               "score_code_hash": common.module_hash(common.V4_SCORE_MODULES),
-               "started": datetime.now(timezone.utc).isoformat(), "minutes_limit": minutes}
+    def _claim(self, o) -> bool:
+        """Atomic claim of an Oracle by one process (O_EXCL file); a claim of a dead process is taken over."""
+        import psutil
+        p = self.odir(o) / "claim.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        for _ in range(2):
+            try:
+                fd = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except FileExistsError:
+                try:
+                    d = json.loads(p.read_text())
+                except Exception:                            # noqa: BLE001 - being written right now
+                    return False
+                if d.get("pid") != os.getpid() and psutil.pid_exists(int(d.get("pid", -1))):
+                    return False
+                try:
+                    p.unlink()
+                except FileNotFoundError:
+                    pass
+                continue
+            with os.fdopen(fd, "w") as fh:
+                fh.write(json.dumps({"pid": os.getpid(), "t": datetime.now(timezone.utc).isoformat()}))
+            return True
+        return False
+
+    def _release(self, o):
+        try:
+            (self.odir(o) / "claim.json").unlink()
+        except FileNotFoundError:
+            pass
+
+    def _session_res(self, **kw):
+        res = dict(kw, qos=QOS, exec_code_hash=common.module_hash(common.V4_EXEC_MODULES),
+                   score_code_hash=common.module_hash(common.V4_SCORE_MODULES),
+                   started=datetime.now(timezone.utc).isoformat())
         if res["score_code_hash"] != self.plan["code"]["score_code_hash"]:
             raise RuntimeError("score code changed since the plan was written: new plan / campaign needed")
+        return res
+
+    def _append_session(self, res):
         rp = self.root / "resources.json"
         hist_r = json.loads(rp.read_text()) if rp.exists() else {"sessions": []}
         hist_r["sessions"].append(res)
         atomic_write_json(hist_r, rp)
-        deadline = time.time() + 60 * minutes if minutes else None
+
+    def _end_session(self, res):
+        rp = self.root / "resources.json"
+        hist_r = json.loads(rp.read_text())
+        hist_r["sessions"][-1] = res
+        atomic_write_json(hist_r, rp)
+
+    def run(self, workers: int, active: int, gate: int, prep: int, minutes: float | None = None,
+            oracles: list | None = None, child: int | None = None, deadline: float | None = None) -> dict:
+        """One process: `active` Oracle threads on one pool of `workers` threads. child = index of a process started
+        by run_multi (then the parent writes status / resources / manifest; this process writes progress/p<i>.json)."""
+        _install_read_spy()
+        res = self._session_res(workers=workers, active_oracles=active, gate_open_configs=gate, parallel_prep=prep,
+                                prep_numba_threads=max(1, workers // max(1, prep)), inflight_per_oracle=8,
+                                minutes_limit=minutes, child=child, pid=os.getpid())
+        if child is None:
+            self._append_session(dict(res, processes=1))
+        if deadline is None and minutes:
+            deadline = time.time() + 60 * minutes
         self.ensure_shared()
         self.base_reference()
         self.control()
@@ -439,17 +512,27 @@ class Campaign:
         def worker():
             while True:
                 with qlock:
-                    if not q or (deadline and time.time() >= deadline):
+                    if deadline and time.time() >= deadline:
                         return
-                    o = q.pop(0)
+                    o = None
+                    while q:
+                        c = q.pop(0)
+                        st_c = self._load_state(c)
+                        if st_c is not None and st_c.get("status") == "COMPLETE" and \
+                                (self.odir(c) / "verification.json").exists():
+                            try:
+                                self.check_exported(c, st_c)
+                                self.oracle_status[c] = "EXPORTED"
+                                continue
+                            except Exception:                # noqa: BLE001 - re-export below
+                                pass
+                        if self._claim(c):
+                            o = c
+                            break
+                    if o is None:
+                        return
                 pr = self.progress.setdefault(o, {})
                 try:
-                    st0 = self._load_state(o)
-                    if st0 is not None and st0.get("status") == "COMPLETE" and \
-                            (self.odir(o) / "verification.json").exists():
-                        self.check_exported(o, st0)
-                        self.oracle_status[o] = "EXPORTED"
-                        continue
                     self.oracle_status[o] = "RUNNING"
                     ctx = common.DevContext(o, self.cfg, shared=self.shared)
                     s4 = search4.Search4(o, self.cfg, self.odir(o), self.plan["order"],
@@ -465,15 +548,18 @@ class Campaign:
                     sessions[o] = time.time() - t0
                     self.oracle_status[o] = st["status"]
                     if st["status"] == "COMPLETE":
+                        pr["phase"] = "export"
                         self.export_oracle(o, st, ctx)
                         self.oracle_status[o] = "EXPORTED"
                         self.log(f"[{o}] EXPORTED: {[a['family'] for a in st['accepted']]}")
                     del ctx
                 except Exception as e:                       # one Oracle never destroys the others
                     self.oracle_status[o] = "ERROR"
-                    self.errors.append({"oracle": o, "t": datetime.now(timezone.utc).isoformat(),
+                    self.errors.append({"oracle": o, "pid": os.getpid(), "t": datetime.now(timezone.utc).isoformat(),
                                         "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc()[-3000:]})
                     self.log(f"[{o}] ERROR {type(e).__name__}: {e}")
+                finally:
+                    self._release(o)
 
         ths = [threading.Thread(target=worker, name=f"oracle{i}", daemon=True) for i in range(active)]
         for t in ths:
@@ -481,23 +567,113 @@ class Campaign:
         hist = []
         while any(t.is_alive() for t in ths):
             try:
-                self.write_status(t_start, hist, res)
+                if child is None:
+                    self.write_status(t_start, hist, res)
+                else:
+                    self.write_progress(child)
             except Exception as e:                           # noqa: BLE001 - status must not stop the work
                 self.log(f"status error {e}")
-            for _ in range(60):
+            for _ in range(20 if child is not None else 60):
                 if not any(t.is_alive() for t in ths):
                     break
                 time.sleep(1)
         pool.shutdown(wait=True)
-        status = self.write_status(t_start, hist, res)
         res["ended"] = datetime.now(timezone.utc).isoformat()
         res["wall_s"] = time.time() - t_start
         res["oracle_session_s"] = sessions
-        hist_r = json.loads(rp.read_text())
-        hist_r["sessions"][-1] = res
-        atomic_write_json(hist_r, rp)
+        if child is not None:
+            self.write_progress(child, final=res)
+            return {}
+        status = self.write_status(t_start, hist, res)
+        self._end_session(dict(res, processes=1))
         self.write_manifest()
         return status
+
+    def write_progress(self, child, final=None):
+        pd = self.root / "progress"
+        pd.mkdir(exist_ok=True)
+        atomic_write_json({"pid": os.getpid(), "t": time.time(), "progress": self.progress,
+                           "oracle_status": self.oracle_status, "errors": self.errors, "reads": reads_summary(),
+                           "final": final}, pd / f"p{child}.json")
+
+    def run_multi(self, procs: int, workers: int, active: int, gate: int, prep: int,
+                  minutes: float | None = None) -> dict:
+        """`procs` processes (own GIL each: the Python / numpy parts of the evaluation and the TPE asks of different
+        Oracles no longer serialise), each `active` Oracle threads on `workers` pool threads; Oracles are taken
+        dynamically through atomic claim files. The parent prepares the shared pieces, aggregates the status every
+        60 s and writes resources / manifest."""
+        import sys
+        _install_read_spy()
+        res = self._session_res(processes=procs, workers_per_process=workers, active_per_process=active,
+                                gate_per_process=gate, prep_per_process=prep, minutes_limit=minutes,
+                                total_pool_threads=procs * workers, total_active_oracles=procs * active)
+        self._append_session(res)
+        self.ensure_shared()
+        self.base_reference()
+        self.control()
+        for o in self.plan["oracles_fit"]:                   # stale claims of an earlier session
+            self._release(o)
+        pd = self.root / "progress"
+        if pd.exists():
+            for f in pd.glob("p*.json"):
+                f.unlink()
+        ld = self.root / "logs"
+        ld.mkdir(exist_ok=True)
+        deadline = time.time() + 60 * minutes if minutes else None
+        env = dict(os.environ, PYTHONPATH=str(data.ROOT / "src"))
+        kids = []
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        for i in range(procs):
+            cmd = [sys.executable, "-m", "trilevel_v1.featgen.campaign4", "--child", str(i), "--workers",
+                   str(workers), "--active", str(active), "--gate", str(gate), "--prep", str(prep)]
+            if deadline:
+                cmd += ["--deadline", str(deadline)]
+            fh = open(ld / f"{stamp}_p{i}.log", "w", encoding="utf-8")
+            kids.append((subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT, env=env, cwd=str(data.ROOT)), fh))
+            time.sleep(2)
+        t_start = time.time()
+        hist = []
+        while True:
+            alive = [k for k, _ in kids if k.poll() is None]
+            self._merge_progress()
+            try:
+                self.write_status(t_start, hist, res)
+            except Exception as e:                           # noqa: BLE001
+                self.log(f"status error {e}")
+            if not alive:
+                break
+            for _ in range(60):
+                if all(k.poll() is not None for k, _ in kids):
+                    break
+                time.sleep(1)
+        for k, fh in kids:
+            fh.close()
+        self._merge_progress()
+        res["exit_codes"] = [k.returncode for k, _ in kids]
+        res["ended"] = datetime.now(timezone.utc).isoformat()
+        res["wall_s"] = time.time() - t_start
+        status = self.write_status(t_start, hist, res)
+        self._end_session(res)
+        self.write_manifest()
+        return status
+
+    def _merge_progress(self):
+        pd = self.root / "progress"
+        reads_bad = []
+        for f in sorted(pd.glob("p*.json")) if pd.exists() else []:
+            try:
+                d = json.loads(f.read_text())
+            except Exception:                                # noqa: BLE001 - replaced while reading
+                continue
+            self.progress.update(d["progress"])
+            self.oracle_status.update(d["oracle_status"])
+            for e in d["errors"]:
+                if e not in self.errors:
+                    self.errors.append(e)
+            reads_bad += d["reads"]["holdout_reads"]
+        if reads_bad:
+            with _READS_LOCK:
+                _READS.extend(x for x in reads_bad if x not in _READS)
 
     # ---- export of one finished Oracle
     def export_oracle(self, o: str, st: dict, ctx) -> dict:
@@ -767,10 +943,15 @@ def main(argv=None):
     ap.add_argument("--prep", type=int, default=None)
     ap.add_argument("--minutes", type=float, default=None, help="stop starting new work after this many minutes")
     ap.add_argument("--oracles", default=None, help="comma list (default: all 24)")
+    ap.add_argument("--procs", type=int, default=None, help="processes (each: --active Oracles on --workers threads)")
+    ap.add_argument("--child", type=int, default=None, help=argparse.SUPPRESS)
+    ap.add_argument("--deadline", type=float, default=None, help=argparse.SUPPRESS)
     ap.add_argument("--manifest", action="store_true")
     ap.add_argument("--reproduce", default=None, metavar="ORACLE")
     ap.add_argument("--out", default=None)
     a = ap.parse_args(argv)
+    global QOS
+    QOS = high_qos()
     cfg = gen3.config()
     if a.reproduce:
         print(json.dumps(Campaign(cfg).reproduce(a.reproduce, Path(a.out) if a.out else None), indent=1))
@@ -782,9 +963,21 @@ def main(argv=None):
     if a.manifest:
         print(json.dumps(Campaign(cfg).write_manifest()["complete"]))
         return
+    if a.child is not None:
+        c = Campaign(cfg)
+        c.run(workers=a.workers, active=a.active, gate=a.gate, prep=a.prep, child=a.child, deadline=a.deadline)
+        return
     if a.run:
         r = cfg["fit_v4"]["campaign"]["resources"]
         c = Campaign(cfg)
+        procs = a.procs or r.get("processes", 1)
+        if procs > 1:
+            st = c.run_multi(procs, workers=a.workers or r["workers"], active=a.active or r["active_oracles"],
+                             gate=a.gate or r["gate_open_configs"], prep=a.prep or r["parallel_prep"],
+                             minutes=a.minutes)
+            print(json.dumps({k: st[k] for k in ("campaign_id", "oracles_complete", "stages_done", "stages_total",
+                                                 "valid_evaluations", "budget_total")}, indent=1))
+            return
         st = c.run(workers=a.workers or r["workers"], active=a.active or r["active_oracles"],
                    gate=a.gate or r["gate_open_configs"], prep=a.prep or r["parallel_prep"], minutes=a.minutes,
                    oracles=a.oracles.split(",") if a.oracles else None)

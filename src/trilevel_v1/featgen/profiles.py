@@ -49,7 +49,7 @@ def _check_grid(cols, names, pmax):
             raise ValueError(f"price {k} >= stored grid bound {pmax}: enlarge price_max (new semantics version)")
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _bin(price, pmin, step, bins):
     idx = int((price - pmin) / step)
     if idx < 0:
@@ -59,7 +59,7 @@ def _bin(price, pmin, step, bins):
     return idx
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _ncdf(x):
     return 0.5 * (1.0 + math.erf(x / _SQRT2))
 
@@ -185,7 +185,7 @@ class VolumeProfile:
         return self.buf.nbytes + self.scale.nbytes
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _rp_strengths(o, h, l, c, eps, wick_power, min_strength):
     if not (np.isfinite(o) and np.isfinite(h) and np.isfinite(l) and np.isfinite(c)):
         return 0.0, 0.0
@@ -205,7 +205,7 @@ def _rp_strengths(o, h, l, c, eps, wick_power, min_strength):
     return ss, rs
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _rp_bin(price, pmin, pmax, bsize, bins):
     if not np.isfinite(price) or price < pmin or price > pmax:
         return -1
@@ -215,7 +215,7 @@ def _rp_bin(price, pmin, pmax, bsize, bins):
     return idx
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _rp_kernel(buf, center, strength, nbf, radius, eps, scale):
     if center < 0 or strength <= 0.0 or not np.isfinite(strength):
         return
