@@ -111,13 +111,14 @@ def fit(X: np.ndarray, g: np.ndarray, G: np.ndarray, legal: np.ndarray, u: np.nd
     return bst, info
 
 
-def compile_multiclass(bst, p: int):
-    """Booster (num_class 4) -> models.Flat with roots [4, rounds] (class = tree index % 4)."""
+def compile_multiclass(bst, p: int, n_class: int = N_CLASS):
+    """Booster (num_class n_class, default 4) -> models.Flat with roots [n_class, rounds] (class = tree index %
+    n_class)."""
     from .models import Flat, KIND_TREE
     d = bst.dump_model()
-    if d.get("num_tree_per_iteration") != N_CLASS:
-        raise ValueError("expected 4 trees per iteration")
-    fl = Flat(KIND_TREE, np.ones(N_CLASS, bool), p)
+    if d.get("num_tree_per_iteration") != n_class:
+        raise ValueError(f"expected {n_class} trees per iteration")
+    fl = Flat(KIND_TREE, np.ones(n_class, bool), p)
     feat, thr, left, right, dleft, mtype, val = [], [], [], [], [], [], []
     mt_code = {"None": 0, "Zero": 1, "NaN": 2}
 
@@ -145,9 +146,9 @@ def compile_multiclass(bst, p: int):
         return i
 
     ti = d["tree_info"]
-    R = np.full((N_CLASS, max(1, -(-len(ti) // N_CLASS))), -1, np.int64)
+    R = np.full((n_class, max(1, -(-len(ti) // n_class))), -1, np.int64)
     for i, t in enumerate(ti):
-        R[i % N_CLASS, i // N_CLASS] = add(t["tree_structure"])
+        R[i % n_class, i // n_class] = add(t["tree_structure"])
     fl.roots = R
     fl.feat = np.array(feat, np.int32)
     fl.thr = np.array(thr, np.float64)
