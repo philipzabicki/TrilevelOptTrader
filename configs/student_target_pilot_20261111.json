@@ -1,0 +1,262 @@
+{
+ "name": "student_target_pilot",
+ "version": "1.0",
+ "frozen_at": "2026-11-11",
+ "frozen_before_evaluation_results": true,
+ "instruction": "TRILEVELOPTTRADER_TARGETY_IMITACJA_PILOT_45MIN_20261111.md (five ways of learning from the Oracle's result: target position, action ranking, next event, delay-cost auxiliary, trajectory optimisation; imitation as the main criterion; 45 min / 32 GiB in total)",
+ "doc": "docs/student_target_pilot_contract.md",
+ "accepted_by_user": "Small frozen matrix of 8 new variants + 2 architecture controls + the saved L2 baseline on f0.5_h0 and f4_h120 (M4 / M5 only f0.5_h0), new small models and losses, bounded M4 queries (<= 8192 attempts), 2700 s wall clock and 32 GiB RAM of the whole process tree. Main criterion: imitation of the existing Oracle (J = 0.5 L_position + 0.5 (1 - F1_TOL5)) on the Student's own replay; PnL reported, never used for selection. The Oracle (full future, ideal continuation, f, h_min, K, reference) is unchanged.",
+ "terminal_semantics": "mtm_v2",
+ "inputs": {
+  "v2_config": "configs/simple_students_v2_pilot.json",
+  "v2_run": "data/results/students/v2/107aab04d0db",
+  "v2_teacher_key": "6216a67952f4dea9",
+  "v2_pilot_key": "27ca85c7b6457beb",
+  "baseline_variant": "{oracle}__BASEPLUS__l2_mtm",
+  "baseline_pnl_expected": {
+   "f0.5_h0": 5298.94,
+   "f4_h120": 2013.73
+  },
+  "v1_config": "configs/simple_students_v1.json",
+  "v1_run": "data/results/students/v1/40994b2729a1",
+  "feature_campaign_id": "d511f4fafd7e",
+  "controls": "data/results/students/v2/107aab04d0db/A/controls/controls.json"
+ },
+ "oracles": [
+  "f0.5_h0",
+  "f4_h120"
+ ],
+ "oracle_meta_expected": {
+  "f0.5_h0": {
+   "K_calibration": 248,
+   "K_eval": 47,
+   "h_min": 0
+  },
+  "f4_h120": {
+   "K_calibration": 1986,
+   "K_eval": 376,
+   "h_min": 120
+  }
+ },
+ "matrix": {
+  "f0.5_h0": [
+   "L2_SAVED",
+   "M1_POSITION",
+   "M2_ACTION_RANK",
+   "M3_NEXT_EVENT",
+   "M4_DELAY_AUX",
+   "M4_CONTROL",
+   "M5_ROLLOUT",
+   "M5_CONTROL"
+  ],
+  "f4_h120": [
+   "L2_SAVED",
+   "M1_POSITION",
+   "M2_ACTION_RANK",
+   "M3_NEXT_EVENT"
+  ],
+  "note": "8 new main variants + 2 architecture controls; no BASE arm, no new seeds, no other Oracles, no HPO"
+ },
+ "time": {
+  "data": "2025-03-22T10:48:00Z .. 2026-11-03T00:00:00Z",
+  "warmup_minutes": 43200,
+  "train_start": "2025-04-21T10:48:00Z",
+  "train_end_exclusive": "2026-08-01T00:00:00Z",
+  "eval_start": "2026-08-01T00:00:00Z",
+  "eval_end_exclusive": "2026-11-03T00:00:00Z",
+  "eval_days": 94,
+  "intervals": "UTC, [start, end)",
+  "reference_training": "ref_calibration_<oracle> of the v2 teacher (optimised on minutes < 2026-08-01 only); never the 'full' prefix",
+  "reference_evaluation": "ref_eval_<oracle> of the v2 teacher (FLAT / 10 000 at 2026-08-01, K_eval, h_min)"
+ },
+ "holdout_use": {
+  "period": "2026-08-01T00:00:00Z .. 2026-11-03T00:00:00Z",
+  "status": "USED_FOR_SIMPLE_STUDENT_COMPARISON (v1) + V2_MTM_PILOT + L2_OWN_STATES_PILOT + STUDENT_TARGET_PILOT (this run)",
+  "rule": "comparison on a viewed period, not an independent test; no labels, no D, no selection on it"
+ },
+ "labels": {
+  "position": "p*_t = side of the reference after its fill at the open of t + 1 (reference_states side at row t + 1); rows t in [warmup, L - 1]",
+  "position_classes": [
+   "FLAT",
+   "LONG",
+   "SHORT"
+  ],
+  "segments": "maximal runs of constant p*_t over the used training rows; w_t = 1 / n_j, then mean 1",
+  "action": "a*_t = reference action at decision t (KEEP / CLOSE / TO_LONG / TO_SHORT), decision rows of the v2 teacher table with >= 2 legal actions; legality and optimality (all legal Q_log <= G* + 1e-9) checked",
+  "action_groups": "every change row one group, every maximal block of KEEP rows between real changes one group; w = 1 / used rows of the group, then mean 1; rows with one legal action excluded",
+  "next_event": "d_t = minutes from decision t to the next reference change decision (0 if the change is decided at t); classes NOW d=0, SOON5 (0,5], SOON15 (5,15], SOON60 (15,60], NONE60; rows whose next 60 minutes lie in the calibration decisions (minute(t) + 60 <= minute(L - 1)); time weights 1 / class count (present classes), mean 1",
+  "next_side": "side after the next event, rows with d <= 60; every future event has equal total mass (1 / its rows), mean 1"
+ },
+ "executor": {
+  "rule": "position policies: target FLAT / LONG / SHORT; own side -> KEEP; FLAT in a position -> CLOSE; other side -> opening / reversal; an illegal requested change -> KEEP with its reason (never replaced by a legal CLOSE). M2: legal argmax of four logits with the L2 context of its own account (policy.run_policy_soft, ties KEEP, CLOSE, TO_LONG, TO_SHORT). Every minute, no grid, no cooldown; fill at the open of t + 1; mtm_v2, no close at the end; booking replay.py",
+  "position_ties": "FLAT, LONG, SHORT"
+ },
+ "models": {
+  "lgbm_common": {
+   "base": "lgbm15 of configs/simple_students_v1.json (force_row_wise, deterministic, seeds 37, max_bin 63, no bagging / feature fraction)",
+   "num_leaves": 15,
+   "max_depth": 4,
+   "learning_rate": 0.03,
+   "min_data_in_leaf": 1000,
+   "lambda_l2": 10.0,
+   "lambda_l1": 0.0,
+   "max_bin": 63,
+   "seed": 37,
+   "early_stopping": "none"
+  },
+  "M1_POSITION": {
+   "input": "market BASE+ only",
+   "objective": "multiclass",
+   "num_class": 3,
+   "num_iterations": 500
+  },
+  "M2_ACTION_RANK": {
+   "input": "market BASE+ + the L2 context (is_long, is_short, hold_left, budget_rate)",
+   "objective": "custom pairwise: mean over legal a != a* of softplus(z_a - z_a*), diagonal hessian",
+   "num_class": 4,
+   "num_iterations": 375
+  },
+  "M3_NEXT_EVENT": {
+   "input": "market BASE+ only",
+   "time": {
+    "num_class": 5,
+    "num_iterations": 200
+   },
+   "side": {
+    "num_class": 3,
+    "num_iterations": 166
+   },
+   "rule": "argmax time = NOW -> argmax side is the requested position, else KEEP"
+  },
+  "M4": {
+   "input": "market BASE+ (median imputation, mean / sd of training rows, constant columns scale 1)",
+   "hidden": 32,
+   "activation": "tanh",
+   "outputs": "3 position logits + 3 transformed delay costs",
+   "dtype": "float64",
+   "init": "Xavier uniform, seed 37 (W1, Wp, Wa in this order), biases 0",
+   "l2_weights": 0.0001,
+   "l2_form": "0.5 * l2 * sum(W^2) over the three weight matrices, no biases",
+   "adam": {
+    "lr": 0.001,
+    "beta1": 0.9,
+    "beta2": 0.999,
+    "eps": 1e-08
+   },
+   "clip_global_norm": 5.0,
+   "epochs": 3,
+   "batch": 4096,
+   "shuffle_seed": 37,
+   "aux_batch": 64,
+   "aux_weight": {
+    "M4_DELAY_AUX": 0.1,
+    "M4_CONTROL": 0.0
+   },
+   "position_loss": "sum_i w_i CE_i / B (M1 weights)",
+   "aux_loss": "per active horizon the weighted mean squared error of u (state weight equalising the time bins present in the sample), averaged over the active horizons",
+   "aux_transform": "b_d = max(quantile_0.9(D_d | D_d > 0), 1e-9), u_d = log1p(D_d / b_d)"
+  },
+  "M5": {
+   "input": "market BASE+ (same preprocessing as M4)",
+   "policy": "linear 3 scores",
+   "control": "multinomial logistic regression, weighted mean CE (M1 weights) + 0.5 * alpha * ||W||^2 (alpha 1e-4, no biases), L-BFGS (scipy), zero start, maxiter 100, gtol 1e-8, float64",
+   "control_note": "sklearn is not installed in the project venv; the deterministic L-BFGS fit replaces the example SGDClassifier",
+   "es": {
+    "generations": 12,
+    "population": 32,
+    "antithetic": true,
+    "seed": 37,
+    "sigma_rel": [
+     0.25,
+     0.25,
+     0.25,
+     0.25,
+     0.25,
+     0.25,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1
+    ],
+    "s0": "max(RMS(theta_control centred), 0.1)",
+    "elite": 8,
+    "update": "centre = 0.5 old + 0.5 mean(elite), then the common class component removed",
+    "centre_evaluated": true,
+    "max_fitness_runs": 416,
+    "tie_break": "J, then L_position, then fewer extra TOL5 events, then the older candidate index",
+    "reserve_seconds": 60
+   },
+   "alpha": 0.0001,
+   "maxiter": 100,
+   "gtol": 1e-08
+  }
+ },
+ "m4_sample": {
+  "oracle": "f0.5_h0",
+  "horizons": [
+   5,
+   15,
+   60
+  ],
+  "bins": 8,
+  "per_bin": 64,
+  "event_quota_per_bin": 32,
+  "event_offsets": [
+   0,
+   -5,
+   -15,
+   -60
+  ],
+  "seed": 37,
+  "eligible": "rows t of the position training range with t + 1 + 60 <= L (all three KEEP periods inside the calibration)",
+  "rule": "8 equal row spans of the eligible range; per span up to 32 unique rows from {t_event + offset} (seeded permutation, stable order), the rest evenly over time from the other eligible rows of the span; never chosen by D",
+  "value": "D_t(d) = G*_log - Q_log(KEEP for d minutes from the reference state at t, then the Oracle's optimum to the end of calibration with the same K, h_min, mtm_v2); query kind 0 / 2 with t0 = t + 1 + d, r0 = K - used",
+  "exact_reference": "if the reference itself places no order in decisions t .. t + d - 1, the constrained optimum equals G* (D = 0 exactly, no query)",
+  "engine": "oracle_bnb.run_queries on oracle_relaxed bounds of all layers 0..K around the reference remaining budget",
+  "band_margin_minutes": 64,
+  "max_live_positions": 4096,
+  "retry_max_live_positions": 32768,
+  "search_margin_rel": 1e-10,
+  "tail_slack_rel": 1e-10,
+  "q_log_exact": 1e-09,
+  "negative_noise_zeroed": 1e-09,
+  "portion_max_queries": 8,
+  "portion_timeout_seconds": 20,
+  "max_attempts_total": 8192,
+  "max_first_attempts": 6144,
+  "max_retry_attempts": 2048,
+  "insufficient": "< 128 states with all active horizons exact or < 5 of 8 bins -> INSUFFICIENT_LABELS"
+ },
+ "metrics": {
+  "grid": "every minute of the period (eval: all rows; M5 fitness: rows from the warm-up end), side after the fills at the open of that minute, Student vs reference",
+  "L_position": "mean over the reference classes present of the share of their minutes where the Student differs",
+  "events": "transitions of the side between consecutive minutes (a reversal is one transition), type (before, after); no terminal close",
+  "matching": "per type, one-to-one, two pointers, earliest feasible match (maximum cardinality for a symmetric window); EXACT tolerance 0, TOL5 <= 5 real minutes",
+  "F1": "both empty -> 1; one empty -> 0",
+  "J": "0.5 * L_position + 0.5 * (1 - F1_TOL5)",
+  "signal_rule": "vs L2_SAVED: J drop >= 0.02 and neither component worse (1e-12); M4 also vs M4_CONTROL, M5 vs M5_CONTROL"
+ },
+ "budget": {
+  "wall_seconds": 2700,
+  "ram_gb_process_tree": 32,
+  "stages": {
+   "prepare": 300,
+   "m123:f0.5_h0": 450,
+   "m123:f4_h120": 450,
+   "m4": 600,
+   "m5": 600,
+   "finish": 300
+  },
+  "m4_query_seconds": 360,
+  "stage_rule": "fixed caps, unused time never moves to another stage; a stopped stage does not block the others",
+  "scope": "production: loading, labels, JIT, fits, queries, replays, metrics, writing; cumulative over resumes, never reopened"
+ },
+ "run": {
+  "root": "data/results/students/target_pilot",
+  "threads": 16,
+  "poll_seconds": 0.5,
+  "max_worker_launches": 10
+ }
+}
