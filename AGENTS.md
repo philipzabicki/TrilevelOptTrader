@@ -267,3 +267,23 @@ terminalne, blokada wejść przy końcu, zakaz stanów Studenta w zakresie etapu
   etap C tylko wg zamrożonej reguły mediany pi0 − L2 > 0 i w limitach (2 rundy, 10 tys. stanów / Oracle / rundę,
   2 h / 32 GB). Osiągnięty limit nie jest ponownie otwierany. Bez całej rodziny DAgger, większych modeli, HPO,
   nowych generatorów, ponownego fitu cech i handlu live bez nowej decyzji użytkownika.
+
+## L2 uczony również na własnych stanach — pilot 30 min (2026-11-11) — upoważnione
+
+Kontrakt: [docs/l2_own_states_contract.md](docs/l2_own_states_contract.md) (`configs/l2_own_states_pilot.json`, kod
+`src/trilevel_v1/students/ownstates.py` + `report_own.py`, skrypt `scripts/run_l2_own_states.ps1`, raport
+[reports/l2_own_states_pilot_20261111.md](reports/l2_own_states_pilot_20261111.md), wyniki
+`data/results/students/l2_own_states/<run_id>/`). Dotyczy tylko tego runu; historia v1 / v2 i zgody na ponowne użycie
+holdoutu bez zmian.
+
+- Własne stany Studenta są **dozwolone w tym pilocie**: jedna runda, `f0.5_h0` i `f4_h120` (BASE+), do 1000 stanów na
+  Oracle'a, wyceny KEEP i wszystkich legalnych działań z rzeczywistego konta Studenta (bez `Q_ref = G*`).
+- **L2 pozostaje L2**: ten sam LightGBM-15, target A = Q_log(a) − Q_log(KEEP), cechy, kontekst i polityka; jedyna
+  zmiana = dodane własne stany z wagami 50 / 50 (w_H = 0,5/k, w_S = 0,5·N_H/N_S/k). Bez HPO, progów, pi0, nowych cech.
+- Stara bramka C v2 (B kompletne i pi0 > L2) **nie obowiązuje** dla tego runu; wyczerpany limit B v2 i brakujące f16
+  nie są otwierane.
+- Limity **trwałe**: 1800 s produkcyjnie i 32 GB drzewa procesów łącznie, 900 s / Oracle (pierwszy nie zabiera czasu
+  drugiemu), 2000 stanów, 6000 prób; zegar kumulowany, nigdy nie otwierany ponownie; zmiana kodu / configu po
+  zamrożeniu planu = nowy run (bez nowego budżetu bez decyzji użytkownika).
+- Priorytet: PnL netto holdoutu w `mtm_v2` (bez wymuszonego zamknięcia na końcu). Holdout ponownie użyty za zgodą —
+  wynik nie jest niezależnym testem. Dalsze rundy, nowe modele i domykanie f16 poza zakresem.

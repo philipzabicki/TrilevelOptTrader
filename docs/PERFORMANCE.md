@@ -492,3 +492,21 @@ Komendy: `scripts/run_students_v2.ps1 -Stage A|B|C|report`.
   wątkach LightGBM; predykcja w replayu = skompilowane drzewa (różnica z `Booster.predict(raw_score=True)` = 0).
 - Ograniczenie: retry przepełnień jest jednym wywołaniem bez checkpointu; przy kolejnym użyciu warto go dzielić na
   porcje z własnym limitem czasu (nie zmieniono pod działającym kluczem nauczyciela).
+
+## 22. L2 na własnych stanach — pilot 30 min (2026-11-11, `students/ownstates.py`, run `fa6a529c82f0`)
+
+Sprzęt i wersje jak §20–21 (i7-13650HX, 20 wątków, 64 GB, Numba 0.68.1, LightGBM 4.7.0). Backend: CPU (Numba
+B&B + LightGBM; GPU nieużywane — brak portu i instrukcja go wyklucza). Komenda: `scripts/run_l2_own_states.ps1 -Run`.
+
+- Produkcja: 668 s z 1800 s, szczyt RAM drzewa procesów 19,9 GB, 1 uruchomienie workera, bez przerwań watchdoga.
+  Wczytanie danych 1,5 s (cache OS; zimny start ~53 s w teście technicznym).
+- f0.5_h0 (K = 248, h = 1): granice relaksacji ze wszystkimi warstwami 0..K (12,0 GB) 26 s; 3000 zapytań ze stanów
+  Studenta 2,9 s (wszystkie dokładne); refit 15 s, kontrola odtworzenia baseline'u 7 s, replay 3 s.
+- f4_h120 (K = 1986, h = 120): pasmo −352 / +32 wokół r_S (16,8 GB) + granice `unlimited` 82 s; zapytania 328 s.
+  Stany Studenta mają ~1985 wolnych otwarć: zapytania z wiążącym budżetem przepełniają listę 4096 żywych pozycji
+  (szybko, ~1–2 s / 16), a retry 32 768 przekracza 60 s (test techniczny). Dokładna redukcja: r0 ≥ maks. liczby
+  otwarć do końca (fill ≤ L co ≥ h) → wartość bez limitu → wyszukiwanie na granicach K = None: 1047 zapytań w
+  ~0,01 s / porcję. Pełne pasmo dla f4_h120 wymagałoby ~91 GB (64 B na warstwę × minutę).
+- Restart workera po zabiciu porcji kosztuje wczytanie + odbudowę granic (≈ 2,5 min dla f4_h120); dlatego retry ma
+  limit jednego timeoutu na Oracle'a. Ograniczenie: dla stanów z wiążącym, dużym nadmiarem budżetu brak tanich
+  dokładnych wycen bez nowego projektu solvera (np. wielu pasm lub pasma po krzywych kontynuacji).
