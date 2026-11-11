@@ -305,3 +305,21 @@ wyniki `data/results/students/target_pilot/<run_id>/`). Dotyczy tylko tego pilot
   Holdout ponownie użyty za zgodą — porównanie na oglądanym okresie, nie niezależny test.
 - Nie rozszerzać zwycięzcy na rodzinę, nie robić kolejnych rund wag / progów, nowego feature-fit ani handlu live bez
   nowej decyzji użytkownika.
+
+## Ostatni test M1 z kolumną budżetu (2026-11-11) — upoważniony, zamyka serię targetów / imitacji
+
+Kontrakt: [docs/student_position_budget_final_contract.md](docs/student_position_budget_final_contract.md)
+(`configs/student_position_budget_final_20261111.json`, kod `src/trilevel_v1/students/pb_final.py` + tryb modelu w
+`tp_exec`, skrypt `scripts/run_student_position_budget_final.ps1`, raport
+[reports/student_position_budget_final_20261111.md](reports/student_position_budget_final_20261111.md), wyniki
+`data/results/students/position_budget_final/<run_id>/`).
+
+- **Nadrzędne ograniczenie:** to był ostatni test serii targetów / imitacji. Seria jest **zamknięta niezależnie od
+  wyniku** — bez kolejnych ablation, wag, progów, HPO, własnych stanów, większych modeli, rozszerzenia na rodzinę ani
+  nowego pilota w tym kierunku bez nowej decyzji użytkownika. Wynik dodatni też nie upoważnia do dalszej kampanii.
+- Zakres: dokładnie dwa fity `M1_POSITION_BUDGET` (M1 + jedna kolumna `ctx_budget_rate` z własnego konta), zapisane
+  M1 / L2 jako kontrole bez ponownego fitu, zero zapytań do Oracle'a.
+- **Korekta użytkownika:** koszt ograniczamy małym zakresem, nie arbitralnym przerwaniem po N minutach — bez
+  globalnych limitów minut, limitów etapów i prób; zegar / limity poprzedniego pilota nie są przenoszone, run
+  `b686c9f350af` nie jest otwierany. Obsługa realnych błędów i atomowe checkpointy zostają.
+- Okres 2026-08-01…2026-11-03 ponownie użyty za zgodą — porównanie na oglądanym okresie, nie niezależny test.

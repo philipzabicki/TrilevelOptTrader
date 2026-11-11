@@ -533,3 +533,20 @@ nieużywane (małe modele; sklearn / torch nie są zainstalowane i nie były doi
   legalność i konto idą sekwencyjnym kernelem Numba (to samo dla fitness M5). M2 wymaga kontekstu własnego konta →
   `policy.run_policy_soft` z drzewami skompilowanymi (zgodność z biblioteką sprawdzona: max |Δ| = 0).
 - Smoke techniczny poza zegarem: 66 s (scratch). Testy: `tests/test_student_target_pilot.py` (23, ≈ 100 s).
+
+## 24. Ostatni test M1 z kolumną budżetu (2026-11-11, `students/pb_final.py`, run `b804298894fa`)
+
+- Commit kodu `e93d599`, config `configs/student_position_budget_final_20261111.json`, komenda
+  `scripts/run_student_position_budget_final.ps1 -Run` (16 wątków LightGBM / Numba, EcoQoS wyłączone). LightGBM 4.7.0,
+  Numba 0.68.1, Polars 2.1.0, NumPy 2.5.4, CPU, Windows 11.
+- Bez limitów minut (decyzja użytkownika). Rzeczywisty czas całego przebiegu: 169,6 s (f0.5_h0 68,9 s, f4_h120 100,0 s),
+  RSS procesu próbkowany po każdym Oracle'u ≤ 2,2 GB. Fit LightGBM 671 831 × 44/58: 13,7 / 21,3 s (pilot M1 bez kolumny:
+  ok. 16 / 19 s łącznie z oceną). Zapytań do Oracle'a: 0.
+- Własny replay z modelem w pętli: jeden kernel Numba `tp_exec._run_core` (use_model), drzewa skompilowane do tablic
+  (`soft.compile_multiclass(n_class=3)`), predykcja per minuta wewnątrz pętli, bez Pythona per minuta. Kalibracja
+  715 032 minut: 12,5 s (1500 drzew) / 23,3 s; ocena 135 360 minut: 2,4 / 4,5 s (z pierwszą kompilacją w pierwszym
+  wywołaniu, cache Numba). Replay sekwencyjny z natury (zależny stan konta); predykcja offline jest tu niedozwolona,
+  bo kolumna budżetu zależy od własnych otwarć.
+- Poprawność: kernel vs `Booster.predict(raw_score)` na wszystkich własnych stanach max |Δ| = 0; zalogowane żądania
+  przez ścieżkę precomputed tego samego wykonawcy → bitowo te same transakcje i log; zapisany M1 przez zrefaktorowany
+  wykonawca → bitowo zapisane transakcje pilota. Wznowienie: 16 s (odczyt, kontrole; bez fitu i replayu).
