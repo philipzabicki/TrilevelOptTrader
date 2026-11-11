@@ -16,3 +16,6 @@ logs/
 *.log
 tmp/
 !tests/data/
+
+# separate PyTorch/CUDA environment of the neural Student campaign (requirements-nn.lock.txt)
+.venv-nn/

@@ -323,3 +323,29 @@ Kontrakt: [docs/student_position_budget_final_contract.md](docs/student_position
   globalnych limitów minut, limitów etapów i prób; zegar / limity poprzedniego pilota nie są przenoszone, run
   `b686c9f350af` nie jest otwierany. Obsługa realnych błędów i atomowe checkpointy zostają.
 - Okres 2026-08-01…2026-11-03 ponownie użyty za zgodą — porównanie na oglądanym okresie, nie niezależny test.
+
+## Mocni Studenci neuronowi f4_h120 (2026-11-11) — upoważnione, osobna kampania
+
+Kontrakt: [docs/neural_students_contract.md](docs/neural_students_contract.md)
+(`configs/neural_students_f4_h120_20261111.json`, kod `src/trilevel_v1/students/neural/`, skrypt
+`scripts/run_neural_students.ps1`, osobne środowisko `.venv-nn` + `requirements-nn.lock.txt`, raport
+[reports/neural_students_f4_h120_20261111.md](reports/neural_students_f4_h120_20261111.md), wyniki
+`data/results/students/neural_f4_h120/<campaign_id>/`).
+
+- Seria targetów / imitacji (`CLOSED_NO_REPAIR`, b686c9f350af, b804298894fa) **pozostaje zamknięta**; ta kampania ma
+  osobne upoważnienie użytkownika i nie wznawia tamtych runów ani zegarów. Tamte ograniczenia (dwa fity, zakaz
+  większych modeli) nie blokują tej kampanii.
+- Dokładny zakres: jeden Oracle **f4_h120**; MLP (L = 1), TCN / GRU / PATCH_TRANSFORMER (L = 64 / 256 / 1024), rozmiary
+  S ≈ 0,5 mln i L ≈ 2 mln, targety T1_POSITION / T2_ADVANTAGE / T3_SOFT_PREFERENCE (τ = 1); skończona siatka 60 fitów
+  selekcyjnych + 36 końcowych (12 par × seedy 37–39) + 4 LightGBM-15. Bez HPO, nowych okien / rodzin / rozmiarów /
+  temperatur, ensemble, DAgger, RL, innych Oracle'i, frontu Pareto i handlu live.
+- Encoder widzi tylko przyczynową historię rynku (zamrożony BASE+ f4_h120); kontekst konta trafia do głowy — w
+  treningu ze stanu referencji, w każdym replayu wyłącznie z własnych wcześniejszych działań Studenta.
+- Oddzielne referencje: selekcja do 2026-06-01 (nowa, K 1742, nowa tabela Q), walidacja 2026-06-01…08-01 (nowa,
+  K 244), calibration i benchmark z v2 (K 1986 / 376). Nigdy prefiks referencji znającej późniejszą przyszłość.
+- Modele końcowe trenowane od zera na całym developmencie (do 2026-08-01) z zamrożoną konfiguracją i numerem
+  checkpointu wybranym w etapie A na walidacji (J, nigdy PnL); wybór zapisany z sha przed benchmarkiem.
+- Benchmark 2026-08-01…11-03 był oglądany — porównanie, nie ślepy holdout; walidacja jest rozwojowa (BASE+ wybrany na
+  developmencie obejmującym czerwiec / lipiec). Zawsze tak opisywać.
+- Brak arbitralnego limitu minut i automatycznego zabijania poprawnego treningu; zakaz dopisywania prób po wynikach.
+  Status końcowy (`COMPLETE_WITH_SIGNAL` / `COMPLETE_NO_SIGNAL` / `TECHNICAL_INCOMPLETE`) nie rozszerza kampanii.
