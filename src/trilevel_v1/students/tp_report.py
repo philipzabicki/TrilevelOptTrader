@@ -60,9 +60,10 @@ def verdict(new: dict, base: dict) -> str:
         return "SMALL_IMPROVEMENT"
     if dJ < 0:
         return "TRADE_OFF"
-    if not lp_ok and not f1_ok:
-        return "WORSE"
-    return "NO_IMPROVEMENT" if (lp_ok or f1_ok) else "WORSE"
+    if dJ == 0 and lp_ok and f1_ok:
+        return "NO_CHANGE"
+    better = new["L_position"] < base["L_position"] - TOL or new["f1_tol5"] > base["f1_tol5"] + TOL
+    return "WORSE_J_TRADE_OFF" if better else "WORSE"
 
 
 def _f(x, nd=4):
@@ -97,7 +98,9 @@ def build(cfg: dict) -> str:
     L.append("## 1. Czy któryś sposób poprawił naśladowanie Oracle'a?")
     L.append("")
     L.append("Zamrożona reguła: SIGNAL = spadek J ≥ 0,02 względem L2_SAVED i żaden składnik (L_position, F1_TOL5) "
-             "nie gorszy; M4 dodatkowo względem M4_CONTROL, M5 względem M5_CONTROL.")
+             "nie gorszy; M4 dodatkowo względem M4_CONTROL, M5 względem M5_CONTROL. SMALL_IMPROVEMENT = mniejszy "
+             "spadek bez pogorszenia składnika; TRADE_OFF = J lepsze kosztem składnika; WORSE_J_TRADE_OFF = J gorsze, "
+             "jeden składnik lepszy; WORSE = J i oba składniki nie lepsze.")
     L.append("")
     L.append("| Oracle | metoda | status | ΔJ vs L2 | werdykt vs L2 | vs własna kontrola |")
     L.append("|---|---|---|---:|---|---|")

@@ -510,3 +510,26 @@ B&B + LightGBM; GPU nieużywane — brak portu i instrukcja go wyklucza). Komend
 - Restart workera po zabiciu porcji kosztuje wczytanie + odbudowę granic (≈ 2,5 min dla f4_h120); dlatego retry ma
   limit jednego timeoutu na Oracle'a. Ograniczenie: dla stanów z wiążącym, dużym nadmiarem budżetu brak tanich
   dokładnych wycen bez nowego projektu solvera (np. wielu pasm lub pasma po krzywych kontynuacji).
+
+## 23. Pilot targetów: imitacja — 45 min (2026-11-11, `students/tp_*.py`, run `b686c9f350af`)
+
+Sprzęt i wersje jak §20–22 (i7-13650HX, 20 wątków, 64 GB, Numba 0.68.1, LightGBM 4.7.0, SciPy 1.18.1, NumPy 2.5.4).
+Backend: CPU — LightGBM (16 wątków, deterministic, force_row_wise), Numba nopython (wykonawca pozycji, metryka
+dopasowań, objective M2, B&B Oracle'a), NumPy/BLAS (sieć M4, polityka liniowa M5), SciPy L-BFGS (kontrola M5). GPU
+nieużywane (małe modele; sklearn / torch nie są zainstalowane i nie były doinstalowywane). Komenda:
+`scripts/run_student_target_pilot.ps1 -Run`, kod z commita `1e96e0b`.
+
+- Produkcja: 214 s z 2700 s, szczyt RAM drzewa procesów 15,6 GB (granice relaksacji M4: 12,0 GB), 1 uruchomienie
+  workera, bez przerwań watchdoga. Etapy: przygotowanie 10,6 s (dane z cache OS, kontrole referencji, L2_SAVED,
+  kontrole stałe), M1–M3 69,8 s (f0.5_h0) i 65,3 s (f4_h120), M4 33,8 s, M5 33,4 s.
+- Fity na 671 831 wierszach × 43 / 57 cech: M1 (1500 drzew) 16–19 s, M2 (1500 drzew, objective Numba wywoływany
+  co iterację) 31–43 s, M3 (1000 + 498 drzew) 11–14 s; replay i metryki < 1 s na wariant.
+- M4: granice wszystkich warstw 0..248 24,8 s; 1536 wartości, z czego 1165 dokładnie z referencji (brak zleceń
+  referencji w oknie KEEP → D = 0 bez zapytania), 371 zapytań B&B w 47 porcjach ≈ 1,7 s (wszystkie EXACT, zero
+  ponowień). Sieć tanh(32), 3 epoki × 165 partii: ~3 s na wariant.
+- M5: kontrola L-BFGS 13,2 s (limit 100 iteracji osiągnięty, zapisane). Pełny przebieg fitness (macierz × wagi na
+  671 831 wierszach, wykonawca Numba, metryki) 0,048 s po rozgrzaniu → 397 przebiegów ≈ 19 s; 12 / 12 generacji.
+- Decyzja wydajnościowa: predykcje polityk pozycji (M1/M3/M4/M5) zależą tylko od rynku → liczone wsadowo, a jedynie
+  legalność i konto idą sekwencyjnym kernelem Numba (to samo dla fitness M5). M2 wymaga kontekstu własnego konta →
+  `policy.run_policy_soft` z drzewami skompilowanymi (zgodność z biblioteką sprawdzona: max |Δ| = 0).
+- Smoke techniczny poza zegarem: 66 s (scratch). Testy: `tests/test_student_target_pilot.py` (23, ≈ 100 s).

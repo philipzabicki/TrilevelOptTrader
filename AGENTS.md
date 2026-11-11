@@ -287,3 +287,21 @@ holdoutu bez zmian.
   zamrożeniu planu = nowy run (bez nowego budżetu bez decyzji użytkownika).
 - Priorytet: PnL netto holdoutu w `mtm_v2` (bez wymuszonego zamknięcia na końcu). Holdout ponownie użyty za zgodą —
   wynik nie jest niezależnym testem. Dalsze rundy, nowe modele i domykanie f16 poza zakresem.
+
+## Pilot targetów: imitacja Oracle'a — 45 min (2026-11-11) — upoważnione
+
+Kontrakt: [docs/student_target_pilot_contract.md](docs/student_target_pilot_contract.md)
+(`configs/student_target_pilot_20261111.json`, kod `src/trilevel_v1/students/tp_{exec,metrics,labels,models,run,report}.py`,
+skrypt `scripts/run_student_target_pilot.ps1`, raport [reports/student_target_pilot_20261111.md](reports/student_target_pilot_20261111.md),
+wyniki `data/results/students/target_pilot/<run_id>/`). Dotyczy tylko tego pilota; pozostałe kontrakty bez zmian.
+
+- **Główne kryterium tego pilota: imitacja** istniejącego Oracle'a na własnym replayu Studenta,
+  `J = 0,5·L_position + 0,5·(1 − F1_TOL5)`; PnL tylko raportowany (nie wybiera konfiguracji, bramek ani checkpointu).
+- Oracle zna całą przyszłość i zakłada idealną kontynuację — to obowiązująca definicja nauczyciela. Bez zmian f, h_min,
+  K, referencji, kosztów, danych, feature-fit, `mtm_v2`, okresów; bez kroczącego Oracle'a, siatki decyzji i nowego ε.
+- Zamrożona macierz: M1 pozycja, M2 ranking akcji, M3 następne zdarzenie (oba Oracle'e), M4 koszt zwlekania + kontrola i
+  M5 trajektoria + kontrola (tylko f0.5_h0), obok zapisanego L2. Wspólny wykonawca (`tp_exec`) i jeden moduł metryk.
+- Limit 2700 s / 32 GiB całego drzewa procesów, kumulowany, nigdy nie otwierany ponownie; etapy ze stałymi limitami.
+  Holdout ponownie użyty za zgodą — porównanie na oglądanym okresie, nie niezależny test.
+- Nie rozszerzać zwycięzcy na rodzinę, nie robić kolejnych rund wag / progów, nowego feature-fit ani handlu live bez
+  nowej decyzji użytkownika.
