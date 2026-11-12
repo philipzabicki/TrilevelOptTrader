@@ -128,7 +128,9 @@ modelu / checkpointu na holdoucie, checkpointy 3/6/12, okna 256/1024, plan 20/83
   MLP W1 / TCN W16 / GRU W16 / TRANSFORMER W16, rozmiar L, 9 foldów (180d / 30d / 30d, `end_anchored`), stopping
   patience 3 / min_delta 0 / max_epochs 15 → 36 fitów (`-Stage1`, `stages.stage1`, `expanding.STAGE_ALLOWED`). Zgoda
   etapu 1 nie otwiera ogólnego `--compare`; etapy 2–4, W32/W64, S, refit, holdout, PnL i rodzina wymagają nowej zgody.
-  Po raporcie etapu 1 stop.
+  Po raporcie etapu 1 stop. **Wynik: etap 1 COMPLETE (36/36, commit kodu `1d97ac8`)** — lider tylko tych czterech
+  konfiguracji GRU W16 L (śr. J 0,7725); raport [reports/student_expanding_stage1_20261112.md](reports/student_expanding_stage1_20261112.md).
+  Nie wznawiać i nie rozszerzać bez nowej zgody.
 - **Profilowanie i kosztorys przed dużym runem**; nie uruchamiać referencji CPU równolegle z treningiem GPU bez
   pomiaru (pętla treningu jest ograniczona wydawaniem kerneli z CPU — raport wydajności).
 - **Stara automatyczna ścieżka zatrzymana**: run `8edf60dd31d5` (`STOPPED.json`), etapy `--first / --compare / --refs

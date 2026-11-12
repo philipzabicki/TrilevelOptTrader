@@ -595,3 +595,22 @@ Backend: CUDA, bf16 autocast forwardu, fused AdamW, walidacja fp32 bez TF32; mac
 gatherem per batch (materializacja N×W×F przy W = 64 = 9,8 GB > VRAM — nie stosowana). Ścieżka CPU (`sync_foreach`)
 testowana na CPU. Ograniczenia: launch-bound pętla małych modeli (MLP, GRU W16) — dalszy zysk wymagałby CUDA graphs /
 compile; kosztorys zakłada brak równoległego CPU.
+
+## 27. Student z rynku — etap 1 porównania expanding: pomiar rzeczywistego obciążenia (2026-11-12)
+
+Raport: [student_expanding_stage1_20261112.md](../reports/student_expanding_stage1_20261112.md) (§9 czas i cache).
+Komenda `scripts\run_student_expanding.ps1 -Stage1`, commit `1d97ac8`, ten sam sprzęt / `.venv-nn` co §26, backend
+`device_fused` (CUDA, bf16 forward, fused AdamW), proces bez innych zadań CPU/GPU, EcoQoS wyłączony (`high_qos`).
+
+| Etap | Kosztorys (profil §26) | Pomiar | Uwagi |
+| --- | --- | --- | --- |
+| 18 referencji foldów (CPU, mtm_v2, K 906…1866 / 120) | ≈ 18 min (9 × 115 s + 9 × 3 s) | 8,2 min | treningowe 22,6…90,7 s (rosną z K i długością), walidacyjne 0,6–0,7 s; przed GPU, nie obok |
+| dane (siatka, cechy dev, audyt) | — | 1,1 min | jednorazowo |
+| przygotowanie 9 foldów (etykiety, preprocessing, H2D) | 9 × 3 s | 0,2 min | |
+| 36 fitów (174 epoki, śr. 4,83 / fit) | 1,11 h przy E = 6 … 2,24 h przy E = 15 (całość) | 42,0 min (trening 40,5, walidacja 1,4, zapisy 0,1) + pełne J treningu 2,7 min | s/epokę zgodne z profilem: pomiar / profil 1,02 (TCN W16 L) … 1,17 (MLP L) |
+| całość (zegar) | 1,1 … 2,2 h | 54,4 min | krócej niż kosztorys głównie przez wczesny stop (najlepsza epoka 1 w 23/36) i szybsze referencje |
+
+Szczyt VRAM ≤ 1,0 GB (GRU W16 L), 0 kroków NaN/inf, 0 OOM. Wniosek wydajnościowy: model kosztorysu przepustowości
+(§26) trafia z błędem ≤ 17 % na epokę; niepewność całości wynika z liczby epok, nie z przepustowości. Czas
+referencji treningowej rośnie szybciej niż liniowo z prefiksem (22,6 s przy K 906 → 90,7 s przy K 1866); stała 115 s w
+`plan_es.REF_TRAIN_S` (wcześniejszy pomiar referencji do 2026-06-01, K 1742) zawyża je w tym runie — zostawiona, dotyczy tylko kosztorysu.
