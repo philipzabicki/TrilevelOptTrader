@@ -140,6 +140,11 @@ modelu / checkpointu na holdoucie, checkpointy 3/6/12, okna 256/1024, plan 20/83
   GRU W16 L (śr. J 0,7724665), GRU W32 L 0,772853; W32 obniża średnie J tylko w TCN; raport
   [reports/student_expanding_stage2_20261112.md](reports/student_expanding_stage2_20261112.md). Nie wznawiać i nie
   rozszerzać bez nowej zgody.
+- **Etap 3 zatwierdzony (2026-11-12, instrukcja `TRILEVELOPTTRADER_STUDENT_STAGE3_EXPANDING_20261112.md`)**: tylko
+  TCN / GRU W64, rozmiar L, te same 9 foldów i stopping → 18 nowych fitów (`-Stage3`, `stages.stage3`,
+  `STAGE_ALLOWED["stage3"]`, wymaga COMPLETE etapów 1 i 2 przez `STAGE_PREREQ`). **Bez wspólnego zestawienia**,
+  rankingu 9 konfiguracji i analizy W16/W32/W64 — podsumowanie całego porównania dopiero na końcu. TRANSFORMER W64 =
+  etap 4 (zablokowany); S, refit, holdout, PnL i rodzina wymagają nowej zgody; po notatce etapu 3 stop.
 - **Profilowanie i kosztorys przed dużym runem**; nie uruchamiać referencji CPU równolegle z treningiem GPU bez
   pomiaru (pętla treningu jest ograniczona wydawaniem kerneli z CPU — raport wydajności).
 - **Stara automatyczna ścieżka zatrzymana**: run `8edf60dd31d5` (`STOPPED.json`), etapy `--first / --compare / --refs

@@ -14,8 +14,12 @@
 #               stage 1 is COMPLETE and stages.stage2 is approved; MLP / W16 are read from stage 1, never retrained;
 #               never starts stage 3) -> <root>/compare/stage2_20261112 (+ comparison_joint.json of 7 configs)
 #   -Stage2Plan  print the validated stage-2 plan (nothing is computed)
+#   -Stage3      ONLY stage 3 (TCN / GRU W64, size L, x the same 9 folds = 18 fits; refused unless stages 1 and 2 are
+#               COMPLETE and stages.stage3 is approved; no joint comparison; TRANSFORMER W64 = stage 4, not runnable;
+#               never starts stage 4) -> <root>/compare/stage3_20261112
+#   -Stage3Plan  print the validated stage-3 plan (nothing is computed)
 # The default never starts a heavy computation. Logs: logs\student_expanding_<stage>.utf8.log (UTF-8, unbuffered).
-param([switch]$OldStatus, [switch]$Tests, [switch]$Profile, [switch]$Plan, [switch]$Compare, [switch]$Stage1, [switch]$Stage1Plan, [switch]$Stage2, [switch]$Stage2Plan, [string]$ProfileId = "",
+param([switch]$OldStatus, [switch]$Tests, [switch]$Profile, [switch]$Plan, [switch]$Compare, [switch]$Stage1, [switch]$Stage1Plan, [switch]$Stage2, [switch]$Stage2Plan, [switch]$Stage3, [switch]$Stage3Plan, [string]$ProfileId = "",
       [int]$Threads = 16)
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
@@ -54,6 +58,8 @@ elseif ($Stage1) { Invoke-Logged "logs\student_expanding_stage1.utf8.log" @("-m"
 elseif ($Stage1Plan) { & $py -m $mod --stage-plan stage1; $code = $LASTEXITCODE }
 elseif ($Stage2) { Invoke-Logged "logs\student_expanding_stage2.utf8.log" @("-m", $mod, "--stage", "stage2", "--threads", "$Threads") }
 elseif ($Stage2Plan) { & $py -m $mod --stage-plan stage2; $code = $LASTEXITCODE }
+elseif ($Stage3) { Invoke-Logged "logs\student_expanding_stage3.utf8.log" @("-m", $mod, "--stage", "stage3", "--threads", "$Threads") }
+elseif ($Stage3Plan) { & $py -m $mod --stage-plan stage3; $code = $LASTEXITCODE }
 elseif ($Compare) { Invoke-Logged "logs\student_expanding_compare.utf8.log" @("-m", $mod, "--compare", "--threads", "$Threads") }
 elseif (-not $Tests) { & $py -m $mod; $code = $LASTEXITCODE }
 $ErrorActionPreference = $prev

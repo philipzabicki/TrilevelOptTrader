@@ -440,11 +440,11 @@ def test_stage1_approval_does_not_open_the_general_compare_or_a_wider_scope():
         EX.run_compare(cfg, 1)
     assert EX.stage_plan(cfg, "stage1", nf)["requires"] is None   # stage 1 never involves (or starts) stage 2
     with pytest.raises(SystemExit):
-        EX.stage_plan(cfg, "stage3", nf)                     # no automatic continuation
+        EX.stage_plan(cfg, "stage4", nf)                     # no automatic continuation
     cfg2 = copy.deepcopy(cfg)
-    cfg2["stages"]["stage3"] = dict(cfg2["stages"]["stage1"], run_label="x")
+    cfg2["stages"]["stage4"] = dict(cfg2["stages"]["stage1"], run_label="x")
     with pytest.raises(SystemExit):
-        EX.stage_plan(cfg2, "stage3", nf)                    # even an "approved" config entry cannot add a stage
+        EX.stage_plan(cfg2, "stage4", nf)                    # even an "approved" config entry cannot add a stage
     cfg3 = copy.deepcopy(cfg)
     cfg3["stages"]["stage2"] = dict(cfg3["stages"]["stage1"], run_label="x", n_fits=36)
     with pytest.raises(SystemExit):
@@ -627,3 +627,122 @@ def test_fold_references_are_shared_by_stages():
     assert not prm & {"stage", "run_label", "W", "L", "spec", "recipe"}
     src = inspect.getsource(EX.run_stage)
     assert 'refdir = run_dir(cfg, "references")' in src
+
+
+# 17 ------------------------------------------------------------------------------------------- stage 3 scope
+def test_stage3_plan_has_exactly_tcn_and_gru_w64_on_the_stage1_folds():
+    from trilevel_v1.students.market_only import expanding as EX
+    cfg = EX.load_config()
+    nf = _n_feat(cfg)
+    p3, p1 = EX.stage_plan(cfg, "stage3", nf), EX.stage_plan(cfg, "stage1", nf)
+    keys = [(s["family"], s["L"], s["size"]) for s in p3["specs"]]
+    assert keys == [("TCN", 64, "L"), ("GRU", 64, "L")]
+    assert all(s["within_tolerance"] and 1.5e6 <= s["params"] <= 2.5e6 for s in p3["specs"])
+    assert len(p3["folds"]) == 9 and p3["n_fits"] == 18 == len(p3["specs"]) * len(p3["folds"])
+    assert [(f["train_utc"], f["valid_utc"]) for f in p3["folds"]] == \
+        [(f["train_utc"], f["valid_utc"]) for f in p1["folds"]]
+    assert p3["early_stopping"] == p1["early_stopping"]
+    assert p3["prerequisites"] == ["stage1", "stage2"] and p3["requires"] is None and p3["joint"] is False
+    assert p3["next_stage_approved"] is False and len({p3["run_label"], p1["run_label"]}) == 2
+    # W64 in stage 3 does not widen stages 1 / 2 and does not open TRANSFORMER W64
+    assert ("TRANSFORMER", 64, "L") not in EX.STAGE_ALLOWED["stage3"]
+    assert all(L != 64 for nm in ("stage1", "stage2") for _, L, _ in EX.STAGE_ALLOWED[nm])
+    assert "stage4" not in EX.STAGE_ALLOWED
+
+
+def test_stage3_refuses_without_its_approval_or_with_another_scope():
+    import copy
+    from trilevel_v1.students.market_only import expanding as EX
+    cfg = EX.load_config()
+    nf = _n_feat(cfg)
+    assert not EX.approved(cfg)[0]
+    with pytest.raises(SystemExit):
+        EX.run_compare(cfg, 1)
+
+    def bad(mut, stage="stage3"):
+        c = copy.deepcopy(cfg)
+        mut(c["stages"][stage], c)
+        with pytest.raises(SystemExit):
+            EX.stage_plan(c, stage, nf)
+    bad(lambda s, c: c["stages"].pop("stage3"))
+    bad(lambda s, c: s.__setitem__("approved", False))
+    bad(lambda s, c: s["configs"].append({"family": "TRANSFORMER", "W": 64, "size": "L"}))
+    bad(lambda s, c: s["configs"].__setitem__(1, {"family": "TRANSFORMER", "W": 64, "size": "L"}))
+    bad(lambda s, c: s["configs"].__setitem__(0, {"family": "TCN", "W": 64, "size": "S"}))
+    bad(lambda s, c: s["configs"].__setitem__(0, {"family": "TCN", "W": 32, "size": "L"}))
+    bad(lambda s, c: s["configs"].__setitem__(1, {"family": "GRU", "W": 16, "size": "L"}))
+    bad(lambda s, c: s["configs"].append({"family": "MLP", "W": 1, "size": "L"}))
+    bad(lambda s, c: s["configs"].pop())
+    bad(lambda s, c: s.__setitem__("sizes", ["S", "L"]))
+    bad(lambda s, c: s.__setitem__("n_fits", 27))
+    bad(lambda s, c: s["folds"].__setitem__("n_folds", 8))
+    bad(lambda s, c: s["folds"].__setitem__("step", "15d"))
+    bad(lambda s, c: s["early_stopping"].__setitem__("patience", 5))
+    bad(lambda s, c: s["early_stopping"].__setitem__("max_epochs", 30))
+    bad(lambda s, c: c["stages"].pop("stage2"))              # needs the approved earlier stages
+    bad(lambda s, c: c["stages"]["stage1"].__setitem__("approved", False))
+    # stages 1 / 2 keep their old limits (W64 refused there)
+    bad(lambda s, c: s["configs"].__setitem__(1, {"family": "GRU", "W": 64, "size": "L"}), "stage2")
+    bad(lambda s, c: s["configs"].__setitem__(1, {"family": "TCN", "W": 64, "size": "L"}), "stage1")
+    for st in ("stage4",):
+        c = copy.deepcopy(cfg)
+        c["stages"][st] = dict(c["stages"]["stage3"], run_label="x",
+                               configs=[{"family": "TRANSFORMER", "W": 64, "size": "L"}], n_fits=9)
+        with pytest.raises(SystemExit):
+            EX.stage_plan(c, st, nf)
+
+
+def _complete_stage_dir(root, cfg, stage, phase="complete", n_fits=None):
+    rd = root / "compare" / cfg["stages"][stage]["run_label"]
+    rd.mkdir(parents=True)
+    (rd / "status.json").write_text(json.dumps({"phase": phase}))
+    (rd / "plan.json").write_text(json.dumps({"n_fits": n_fits or cfg["stages"][stage]["n_fits"]}))
+    (rd / "comparison.json").write_text("{}")
+    return rd
+
+
+def test_stage3_checks_earlier_stages_but_never_builds_the_joint_comparison(tmp_path, monkeypatch):
+    import hashlib
+    import shutil
+    from trilevel_v1.students.market_only import expanding as EX
+    cfg = EX.load_config()
+
+    class Reached(Exception):
+        pass
+
+    def stop(*a, **k):
+        raise Reached
+    monkeypatch.setattr(EX, "run_dir", lambda c, kind: tmp_path / kind)
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(ES, "fit_es", lambda *a, **k: (_ for _ in ()).throw(AssertionError("trainer called")))
+    monkeypatch.setattr(EX, "joint_comparison", lambda *a, **k: (_ for _ in ()).throw(AssertionError("joint")))
+    # stage 2 missing / incomplete / of another size -> refused before any data, reference or fit
+    rd1 = _complete_stage_dir(tmp_path, cfg, "stage1")
+    with pytest.raises(SystemExit, match="stage2 is not COMPLETE"):
+        EX.run_stage(cfg, "stage3", 1)
+    rd2 = _complete_stage_dir(tmp_path, cfg, "stage2", phase="fits")
+    with pytest.raises(SystemExit, match="stage2 is not COMPLETE"):
+        EX.run_stage(cfg, "stage3", 1)
+    shutil.rmtree(rd2)
+    rd2 = _complete_stage_dir(tmp_path, cfg, "stage2", n_fits=26)
+    with pytest.raises(SystemExit, match="stage2 is not COMPLETE"):
+        EX.run_stage(cfg, "stage3", 1)
+    shutil.rmtree(rd2)
+    rd2 = _complete_stage_dir(tmp_path, cfg, "stage2")
+    assert not (tmp_path / "compare" / "stage3_20261112").exists()
+    # both earlier stages COMPLETE -> stage 3 passes the check (stopped right after it, at the cost estimate)
+    h = {q: hashlib.sha256(q.read_bytes()).hexdigest() for r in (rd1, rd2) for q in r.rglob("*") if q.is_file()}
+    monkeypatch.setattr(EX, "stage_estimate", stop)
+    with pytest.raises(Reached):
+        EX.run_stage(cfg, "stage3", 1)
+    assert h == {q: hashlib.sha256(q.read_bytes()).hexdigest() for r in (rd1, rd2) for q in r.rglob("*") if q.is_file()}
+    # the joint table exists for stage 2 only; run_stage builds it only for a plan with joint=True
+    src = inspect.getsource(EX.run_stage)
+    assert 'if plan["joint"]:\n        jo = joint_comparison(cfg, stage)' in src
+    assert src.count("joint_comparison(") == 1
+
+
+def test_joint_comparison_refuses_stage3():
+    from trilevel_v1.students.market_only import expanding as EX
+    with pytest.raises(RuntimeError, match="no joint comparison"):
+        EX.joint_comparison(EX.load_config(), "stage3")

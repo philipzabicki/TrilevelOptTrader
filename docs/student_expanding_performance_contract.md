@@ -24,6 +24,11 @@ Wersja 1.2 (2026-11-12, instrukcja `TRILEVELOPTTRADER_STUDENT_STAGE2_EXPANDING_2
 tabela z etapem 1 (7 konfiguracji / 63 par). Nadal **nie** uruchamia się: etapów 3–4, W64, S, refitu, holdoutu, PnL,
 rodziny, frontu Pareto; ogólne `approval` puste.
 
+Wersja 1.3 (2026-11-12, instrukcja `TRILEVELOPTTRADER_STUDENT_STAGE3_EXPANDING_20261112.md` v1): etapy 1–2 COMPLETE;
+**zatwierdzony jest etap 3** (§13): TCN / GRU W64, rozmiar L, × te same 9 foldów = 18 fitów, **bez** wspólnego
+zestawienia (podsumowanie całego porównania dopiero na końcu). Nadal **nie** uruchamia się: etapu 4 (TRANSFORMER W64),
+S, refitu, holdoutu, PnL, rodziny, frontu Pareto; ogólne `approval` puste.
+
 ## 2. Granica Student / nauczyciel
 
     rynek → X ;  referencja nauczyciela foldu → y ;  train(X, y) → model ;  predict(model, X) → score, pozycja
@@ -130,6 +135,8 @@ holdoutu (test 11).
     scripts\run_student_expanding.ps1 -Stage1      # wyłącznie etap 1 (36 fitów), potem stop
     scripts\run_student_expanding.ps1 -Stage2Plan  # zweryfikowany plan etapu 2 (nic nie liczy)
     scripts\run_student_expanding.ps1 -Stage2      # wyłącznie etap 2 (27 fitów W32 L) + wspólna tabela, potem stop
+    scripts\run_student_expanding.ps1 -Stage3Plan  # zweryfikowany plan etapu 3 (nic nie liczy)
+    scripts\run_student_expanding.ps1 -Stage3      # wyłącznie etap 3 (18 fitów TCN / GRU W64 L), bez wspólnej tabeli, potem stop
 
 ## 11. Etap 1 (zatwierdzony 2026-11-12)
 
@@ -165,3 +172,22 @@ holdoutu (test 11).
   ranking 7 konfiguracji / 63 par. Inny pełny hash configu po dopisaniu zgody etapu 2 nie unieważnia etapu 1.
 - Przełączniki `-Stage2Plan` / `-Stage2`; `--joint stage2` odbudowuje wspólne zestawienie (tylko odczyt). Po raporcie
   etapu 2 stop; lider siedmiu konfiguracji nie jest zwycięzcą całego porównania.
+
+## 13. Etap 3 (zatwierdzony 2026-11-12)
+
+- Instrukcja `TRILEVELOPTTRADER_STUDENT_STAGE3_EXPANDING_20261112.md` v1; config `stages.stage3`; kod
+  `STAGE_ALLOWED["stage3"]` = dokładnie (TCN, 64, L), (GRU, 64, L) z istniejących specyfikacji `nets.size_config`
+  (TCN W64: głębokość wg reguły pola recepcyjnego i szerokość dopasowana do budżetu parametrów — zmiana okna zmienia też
+  recepturę, więc porównanie z W16/W32 nie izoluje samej historii); te same 9 foldów i stopping → **18 fitów**.
+  TRANSFORMER W64 = etap 4, nie jest w `STAGE_ALLOWED`. Usunięto bezwarunkowe odrzucenie L = 64 w `stage_plan`; zakres
+  kontroluje lista właściwego etapu (etapy 1 / 2 nadal odmawiają W64).
+- `STAGE_PREREQ` (etap 3 → etapy 1 i 2) jest oddzielone od `STAGE_REQUIRES` (wspólne zestawienie, tylko etap 2):
+  `run_stage` przed danymi / referencjami / fitem sprawdza `status.json` (phase complete), `plan.json` (n_fits) i
+  `comparison.json` wcześniejszych etapów, nie uruchamia ich ponownie i nie wczytuje ich wag; `joint_comparison` jest
+  wywoływane tylko dla planu z `joint = True` i odmawia etapu 3.
+- Referencje: ten sam cache (oczekiwane 18/18 z cache); własne podpisy fitów etapu 3; resume tylko przy równym podpisie.
+- Wynik `compare/stage3_20261112/` (`plan.json`, `config_snapshot.json`, `status.json`, `times.json`, `comparison.json`
+  dwóch nowych konfiguracji, `train.json` / `best.pt` / `last.pt` każdej pary); notatka
+  `reports/student_expanding_stage3_20261112.md` + `.csv` (18 wierszy). Bez rankingu dziewięciu konfiguracji, tabeli
+  81 par i analizy W16/W32/W64 — po etapie 3 stop. Selekcja cech była wcześniej robiona na developmencie obejmującym
+  te walidacje: protokół nie jest niezależną walidacją selekcji cech.

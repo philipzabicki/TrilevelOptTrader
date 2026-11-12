@@ -309,12 +309,16 @@ def approved(cfg: dict) -> tuple[bool, list[str]]:
 
 
 # Stages that the code can run at all, with the exact (family, W, size) set each may train. A config cannot widen
-# this: a stage absent here (stage3 ...) or a different list is refused before any data is read. Each stage is
-# started on its own (never by another stage); STAGE_REQUIRES names a finished stage whose results the joint
-# comparison reads (read only: no fit / inference of the earlier stage is repeated).
+# this: a stage absent here (stage4 ...) or a different list is refused before any data is read. Each stage is
+# started on its own (never by another stage). STAGE_PREREQ names the earlier stages that must be COMPLETE before a
+# stage starts (checked from their status / plan / comparison files; never re-run, no weights loaded).
+# STAGE_REQUIRES is separate: the earlier stage whose saved results the joint comparison of a stage reads (stage2
+# only; stage3 has no joint comparison by the user's decision - the summary of the whole comparison comes at the end).
 STAGE_ALLOWED = {"stage1": (("MLP", 1, "L"), ("TCN", 16, "L"), ("GRU", 16, "L"), ("TRANSFORMER", 16, "L")),
-                 "stage2": (("TCN", 32, "L"), ("GRU", 32, "L"), ("TRANSFORMER", 32, "L"))}
-STAGE_N_FOLDS = {"stage1": 9, "stage2": 9}
+                 "stage2": (("TCN", 32, "L"), ("GRU", 32, "L"), ("TRANSFORMER", 32, "L")),
+                 "stage3": (("TCN", 64, "L"), ("GRU", 64, "L"))}
+STAGE_N_FOLDS = {"stage1": 9, "stage2": 9, "stage3": 9}
+STAGE_PREREQ = {"stage1": (), "stage2": ("stage1",), "stage3": ("stage1", "stage2")}
 STAGE_REQUIRES = {"stage2": "stage1"}
 
 
@@ -354,18 +358,22 @@ def stage_plan(cfg: dict, stage: str, n_feat: int) -> dict:
         s = by.get(key)
         if s is None:
             refuse(f"no spec {key} in the architecture configuration")
-        if s["size"] != "L" or s["L"] == 64 or (s["family"], s["L"], s["size"]) != key or not s["within_tolerance"]:
+        if s["size"] != "L" or (s["family"], s["L"], s["size"]) != key or key not in allowed or \
+                not s["within_tolerance"]:
             refuse(f"spec {s['id']} outside the approved scope")
         sp.append(s)
     n_fits = len(sp) * len(folds)
     if n_fits != int(st["n_fits"]) or n_fits != len(allowed) * n_f:
         refuse(f"{n_fits} fits != approved {st['n_fits']}")
     req = STAGE_REQUIRES.get(stage)
-    if req is not None and (cfg.get("stages", {}).get(req) or {}).get("approved") is not True:
-        refuse(f"the joint comparison needs the earlier stage {req!r} (not in the config)")
+    prereq = STAGE_PREREQ[stage]
+    for nm in prereq:
+        if (cfg.get("stages", {}).get(nm) or {}).get("approved") is not True:
+            refuse(f"needs the earlier stage {nm!r} (not approved in the config)")
     return {"stage": stage, "run_label": st["run_label"], "specs": sp, "folds": folds,
             "early_stopping": {k: cfg["early_stopping"][k] for k in es_keys}, "n_fits": n_fits,
-            "budget": st["budget"], "next_stage_approved": bool(st.get("next_stage_approved")), "requires": req}
+            "budget": st["budget"], "next_stage_approved": bool(st.get("next_stage_approved")), "requires": req,
+            "prerequisites": list(prereq), "joint": req is not None}
 
 
 def _rel(p: Path) -> str:
@@ -385,6 +393,8 @@ def joint_comparison(cfg: dict, stage: str) -> dict:
     earlier stage). Refuses an incomplete fit, a duplicate config, another fold boundary / fold input signature /
     stopping / training / teacher, or a fit whose stored signature disagrees with its fold. Written to
     <stage run>/comparison_joint.json."""
+    if stage not in STAGE_REQUIRES:
+        raise RuntimeError(f"joint comparison: stage {stage!r} has no joint comparison")
     chain = [stage]
     while STAGE_REQUIRES.get(chain[-1]):
         chain.append(STAGE_REQUIRES[chain[-1]])
@@ -546,11 +556,13 @@ def run_stage(cfg: dict, stage: str, threads: int) -> dict:
     if not torch.cuda.is_available():
         raise SystemExit("stage refused: CUDA not available (the approved backend is device_fused on the GPU)")
     rd = run_dir(cfg, "compare") / plan["run_label"]
-    if plan["requires"]:
-        prd = run_dir(cfg, "compare") / cfg["stages"][plan["requires"]]["run_label"]
+    for nm in plan["prerequisites"]:
+        prd = run_dir(cfg, "compare") / cfg["stages"][nm]["run_label"]
         pst = json.loads((prd / "status.json").read_text()) if (prd / "status.json").exists() else {}
-        if not (prd / "comparison.json").exists() or pst.get("phase") != "complete":
-            raise SystemExit(f"stage {stage} refused: the earlier stage {plan['requires']} is not COMPLETE ({prd})")
+        ppl = json.loads((prd / "plan.json").read_text()) if (prd / "plan.json").exists() else {}
+        if not (prd / "comparison.json").exists() or pst.get("phase") != "complete" or \
+                int(ppl.get("n_fits", -1)) != int(cfg["stages"][nm]["n_fits"]):
+            raise SystemExit(f"stage {stage} refused: the earlier stage {nm} is not COMPLETE ({prd})")
     est = stage_estimate(cfg, plan)
     fr = {f["fold"]: f for f in est["fold_rows"]}
     for f in plan["folds"]:
@@ -649,7 +661,7 @@ def run_stage(cfg: dict, stage: str, threads: int) -> dict:
     times["t_end"] = V.now()
     atomic_write_json(times, rd / "times.json")
     out = aggregate(cfg, rd, plan["specs"], plan["folds"])
-    if plan["requires"]:
+    if plan["joint"]:
         jo = joint_comparison(cfg, stage)
         V.log(f"joint comparison {'+'.join(jo['stages'])}: {jo['n_configs']} configs, {jo['n_pairs']} model-fold "
               f"pairs; leader {jo['ranking'][0]['id']} mean J {jo['ranking'][0]['J_mean']:.4f}")
@@ -747,7 +759,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     for a in ("plan", "profile", "compare"):
         ap.add_argument(f"--{a}", action="store_true")
-    ap.add_argument("--stage", default=None, help="run ONE approved stage (stage1 / stage2); never the next one")
+    ap.add_argument("--stage", default=None, help="run ONE approved stage (stage1 / stage2 / stage3); never the next one")
     ap.add_argument("--joint", default=None, help="rebuild the joint comparison of a finished stage (read only)")
     ap.add_argument("--stage-plan", default=None, help="print the validated plan of a stage (nothing is computed)")
     ap.add_argument("--threads", type=int, default=16)
