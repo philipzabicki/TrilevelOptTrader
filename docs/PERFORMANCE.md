@@ -649,3 +649,25 @@ Szczyt VRAM 2,93 GB (GRU W64 L), 0 kroków NaN/inf, 0 OOM. Pomiar / surowy profi
 korekta współczynnikiem z W32 zawyżyła kosztorys o ok. 10 %. Okno 64 kosztuje względem W32 na epokę: TCN 1,38×
 (głębokość 5, szerokość 256; W32: 4 i 280), GRU 1,76× (sekwencyjna rekurencja po 64 krokach).
 
+## 30. Student z rynku — etap 4 (TRANSFORMER W64 L) i koszt całego porównania expanding (2026-11-12)
+
+Notatka: [student_expanding_stage4_20261112.md](../reports/student_expanding_stage4_20261112.md), podsumowanie:
+[student_expanding_summary_20261112.md](../reports/student_expanding_summary_20261112.md). Komenda
+`scripts\run_student_expanding.ps1 -Stage4`, commit `8019b42`, ten sam sprzęt / `.venv-nn` / backend `device_fused` (bf16)
+co §27–§29, bez innych zadań CPU/GPU, EcoQoS wyłączony.
+
+| Etap | Kosztorys | Pomiar | Uwagi |
+| --- | --- | --- | --- |
+| 18 referencji foldów | 0 (cache) | 1,6 s, 18/18 z cache | |
+| dane + przygotowanie 9 foldów | < 1 min | 1,8 s + 14,4 s | |
+| 9 fitów TRANSFORMER W64 L (47 epok, śr. 5,22) | 0,98 h przy 5 ep. … 2,95 h przy pułapie (profil 93,7 s / epokę × 0,84 z W32) | 1 h 10 min (trening 1 h 07, walidacja 2,9 min) + pełne J treningu 5,0 min | 90,5 s / epokę |
+| końcowa agregacja (odczyt 90 `train.json`) + raporty | < 1 min | < 1 s + kilka s | bez trenera / inferencji |
+| całość (zegar) | ≈ 1,0 … 3,0 h | 1 h 16 min | 0 fitów na pułapie |
+
+Pomiar / surowy profil ≈ 0,97 (współczynnik z TRANSFORMER W32 = 0,84 zaniżył tempo o ok. 15 %; W16 miał 1,12). Okno 64
+względem W32 na epokę: TRANSFORMER 2,6× (uwaga O(L²) i 2× więcej tokenów). Szczyt VRAM 2,82 GB, 0 NaN/inf, 0 OOM.
+
+Całe porównanie L (etapy 1–4, 90 fitów, 448 epok): suma zegarów 3 h 54 min (fity 3 h 25 min); od startu etapu 1 do
+końca etapu 4 6 h 09 min, w tym 2 h 14 min przerw między etapami (raporty, zgody). Referencje: 18 policzonych raz w
+etapie 1 (8,2 min), potem 3 × 18/18 z cache.
+

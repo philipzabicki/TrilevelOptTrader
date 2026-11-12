@@ -154,6 +154,10 @@ modelu / checkpointu na holdoucie, checkpointy 3/6/12, okna 256/1024, plan 20/83
   90 par, `comparison_final.json`, `selected_recipe.json`, ponowienie bez fitów: `-Final`; kontrakt §14). Zwycięzca =
   najniższe średnie J (reguła bez zmian); to wybór receptury, nie model końcowy. Refit, holdout, PnL, S i rodzina
   wymagają nowej zgody; po raporcie stop.
+  **Wynik: etap 4 COMPLETE (9/9, commit kodu `8019b42`, referencje 18/18 z cache, 1 h 16 min); porównanie zakończone
+  (10 konfiguracji / 90 par)** — zwycięzca wg reguły **GRU W16 L** (śr. J 0,7724665; 2. GRU W32 L 0,7728532;
+  TRANSFORMER W64 L 0,7786233); podsumowanie [reports/student_expanding_summary_20261112.md](reports/student_expanding_summary_20261112.md),
+  receptura `compare/stage4_20261112/selected_recipe.json` (nie model końcowy). Kampania zatrzymana; nie wznawiać.
 - **Profilowanie i kosztorys przed dużym runem**; nie uruchamiać referencji CPU równolegle z treningiem GPU bez
   pomiaru (pętla treningu jest ograniczona wydawaniem kerneli z CPU — raport wydajności).
 - **Stara automatyczna ścieżka zatrzymana**: run `8edf60dd31d5` (`STOPPED.json`), etapy `--first / --compare / --refs

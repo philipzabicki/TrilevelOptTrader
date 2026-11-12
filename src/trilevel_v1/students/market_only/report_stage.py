@@ -740,7 +740,9 @@ def build_stage4(cfg: dict, date: str, tests: str) -> Path:
          f"pełne J treningu najlepszych wag {_hm(sum(r['train_metrics_s'] for r in rows))}).",
          f"- Kosztorys przed startem (`stages.stage4.budget`, profil × pomiar / profil TRANSFORMER W32 L = 0,84): "
          f"ok. 0,98 h fitów przy 5 epokach / fit … 2,95 h przy pułapie; zrealizowano średnio {E_mean:.2f} epoki / fit "
-         f"({sum(r['epochs'] for r in rows)} epok), {s_ep:.1f} s / epokę.",
+         f"({sum(r['epochs'] for r in rows)} epok), {s_ep:.1f} s / epokę. Odchylenie: kosztorys zakładał ok. 79 s / "
+         f"epokę (surowy profil 93,7 s × 0,84); pomiar / surowy profil = {s_ep / 93.7:.2f}, więc współczynnik z W32 "
+         "zaniżył tempo; zegar mieści się w przedziale kosztorysu (więcej epok w foldach 5–8, do 8 w foldzie 6).",
          f"- Fity na pułapie 15 epok: {len(capped)}; najlepsza epoka = 1 w "
          f"{sum(1 for r in rows if r['best_epoch'] == 1)} z {len(rows)}; pominięte kroki (NaN/inf): "
          f"{sum(r['skipped_steps'] for r in rows)}; OOM: {sum(r['oom_events'] for r in rows)}; szczyt VRAM "
@@ -825,7 +827,9 @@ def build_summary(cfg: dict, date: str, tests: str) -> Path:
          f"{fo['n_pairs']} unikalnych par model–fold.** Źródło prawdy: `train.json` / `inputs.json` / `plan.json` czterech "
          f"katalogów (ranking: `{_rel(rd4)}/comparison_final.json`, wybór: `selected_recipe.json`); tabela maszynowa "
          f"(90 wierszy, etap, ścieżka źródła, pełna precyzja, krzywe): [{csvp.name}]({csvp.name}). CSV etapu 2 zawiera "
-         "też etap 1 — nie był sumowany; każda para występuje dokładnie raz.", "",
+         "też etap 1 — nie był sumowany; każda para występuje dokładnie raz. Kopie małych plików maszynowych w Git: "
+         f"[student_expanding_summary_{date}_comparison_final.json](student_expanding_summary_{date}_comparison_final.json), "
+         f"[student_expanding_summary_{date}_selected_recipe.json](student_expanding_summary_{date}_selected_recipe.json).", "",
          "## 1. Zwycięska konfiguracja (ustalona reguła: najniższe średnie J po 9 foldach)", "",
          f"**{win['family']} W{win['W']} {win['size']}** (`{win['id']}`, etap {win['stage'][-1]}): {_n(win['params'])} "
          f"parametrów, szerokość {win['width']}" + (f", głębokość {win['depth']}" if win.get("depth") else "")
@@ -1015,6 +1019,9 @@ def build_summary(cfg: dict, date: str, tests: str) -> Path:
         L.append(f"| {nm[-1]} | `{m['run_dir']}/` | `{m['git_first']['head']}` | `{m['config_sha256_first'][:16]}…` | "
                  f"`{m['config_snapshot']['sha256'][:16]}…` |")
     L += ["", "Kampania zatrzymana po tym raporcie: bez refitu, holdoutu, PnL, rozmiaru S i rodziny Oracle'ów.", ""]
+    import shutil
+    for nm in ("comparison_final", "selected_recipe"):
+        shutil.copyfile(rd4 / f"{nm}.json", rep_ / f"student_expanding_summary_{date}_{nm}.json")
     out = rep_ / f"student_expanding_summary_{date}.md"
     out.write_text("\n".join(L), encoding="utf-8")
     return out

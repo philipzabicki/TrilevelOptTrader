@@ -226,4 +226,8 @@ holdoutu (test 11).
 - Raporty: notatka etapu 4 `reports/student_expanding_stage4_20261112.md` + `.csv` (9 wierszy), podsumowanie
   `reports/student_expanding_summary_20261112.md` + `.csv` (90 wierszy). Po raporcie stop: bez refitu, holdoutu, PnL,
   S i rodziny.
+- **Wynik: COMPLETE** — 9/9 fitów TRANSFORMER W64 L (commit kodu `8019b42`), referencje 18/18 z cache, zegar 1 h 16 min,
+  0 NaN/inf, 0 OOM; końcowe zestawienie 10 konfiguracji / 90 par poprawne. **Zwycięzca według ustalonej reguły: GRU W16 L**
+  (średnie J 0,7724665, sd 0,0089; przewaga 0,0003866 nad GRU W32 L) — receptura w `selected_recipe.json`, nie model
+  końcowy. Kampania zatrzymana: refit, holdout, PnL, S i rodzina wymagają nowej zgody.
 
