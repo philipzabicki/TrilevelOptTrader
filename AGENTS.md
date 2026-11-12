@@ -136,6 +136,10 @@ modelu / checkpointu na holdoucie, checkpointy 3/6/12, okna 256/1024, plan 20/83
   `STAGE_ALLOWED["stage2"]`, wymaga COMPLETE etapu 1); MLP / W16 tylko odczytane z etapu 1 (wspólna tabela 7
   konfiguracji / 63 par, `comparison_joint.json`, kontrakt §12). Bez zmian LR / regularyzacji / lossu / reguł
   wykonawczych. Etap 3, W64, S, refit, holdout, PnL i rodzina wymagają nowej zgody; po raporcie etapu 2 stop.
+  **Wynik: etap 2 COMPLETE (27/27, commit kodu `30f3c4e`, referencje 18/18 z cache)** — lider 7 konfiguracji nadal
+  GRU W16 L (śr. J 0,7724665), GRU W32 L 0,772853; W32 obniża średnie J tylko w TCN; raport
+  [reports/student_expanding_stage2_20261112.md](reports/student_expanding_stage2_20261112.md). Nie wznawiać i nie
+  rozszerzać bez nowej zgody.
 - **Profilowanie i kosztorys przed dużym runem**; nie uruchamiać referencji CPU równolegle z treningiem GPU bez
   pomiaru (pętla treningu jest ograniczona wydawaniem kerneli z CPU — raport wydajności).
 - **Stara automatyczna ścieżka zatrzymana**: run `8edf60dd31d5` (`STOPPED.json`), etapy `--first / --compare / --refs

@@ -614,3 +614,20 @@ Szczyt VRAM ≤ 1,0 GB (GRU W16 L), 0 kroków NaN/inf, 0 OOM. Wniosek wydajnośc
 (§26) trafia z błędem ≤ 17 % na epokę; niepewność całości wynika z liczby epok, nie z przepustowości. Czas
 referencji treningowej rośnie szybciej niż liniowo z prefiksem (22,6 s przy K 906 → 90,7 s przy K 1866); stała 115 s w
 `plan_es.REF_TRAIN_S` (wcześniejszy pomiar referencji do 2026-06-01, K 1742) zawyża je w tym runie — zostawiona, dotyczy tylko kosztorysu.
+## 28. Student z rynku — etap 2 porównania expanding (W32 L): pomiar (2026-11-12)
+
+Raport: [student_expanding_stage2_20261112.md](../reports/student_expanding_stage2_20261112.md) (§12 czas i cache).
+Komenda `scripts\run_student_expanding.ps1 -Stage2`, commit `30f3c4e`, ten sam sprzęt / `.venv-nn` / backend
+`device_fused` co §27, bez innych zadań CPU/GPU, EcoQoS wyłączony.
+
+| Etap | Kosztorys | Pomiar | Uwagi |
+| --- | --- | --- | --- |
+| 18 referencji foldów | 0 (cache) | 1,6 s, 18/18 z cache, 0 policzonych | ten sam klucz (granice, Oracle, hash kodu nauczyciela, K, h) co etap 1 |
+| dane (siatka, cechy dev, audyt) | — | 1,8 s | cache cech developmentu (etap 1: 1,1 min) |
+| przygotowanie 9 foldów | — | 13 s | |
+| 27 fitów W32 L (140 epok, śr. 5,19 / fit) | 0,96 h przy 4,83 ep. … 2,99 h przy pułapie (profil × pomiar/profil W16 tej samej architektury) | 54,1 min (trening 51,1, walidacja 3,0) + pełne J treningu 5,4 min | s/epokę: TCN 21,1, GRU 14,0, TRANSFORMER 34,5; pomiar / profil 1,13 / 1,03 / 0,84 |
+| całość (zegar) | ≈ 1,0 … 3,0 h | 59,9 min | 0 fitów na pułapie 15 epok, najlepsza epoka 1 w 14/27 |
+
+Szczyt VRAM 1,65 GB (GRU W32 L), 0 kroków NaN/inf, 0 OOM. Okno 32 kosztuje względem W16 na epokę (średnio po fitach, s
+z pełnego `seconds_total`): TCN 1,30×, GRU 1,36×, TRANSFORMER 1,56×; kosztorys trafiał w ±16 % na epokę. Wspólna tabela
+(`joint_comparison`, 63 pary) czyta tylko zapisane `train.json` — koszt pomijalny.
