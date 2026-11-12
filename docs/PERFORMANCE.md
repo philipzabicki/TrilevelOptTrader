@@ -574,3 +574,24 @@ nieużywane (małe modele; sklearn / torch nie są zainstalowane i nie były doi
   konfiguracji używał krótkiego benchmarku GPU — zaniżał czas dużych okien (TCN / GRU L1024 L) i pomijał ewaluacje.
 - Uruchamianie długiego przebiegu z sesji: proces musi być odłączony (np. `Win32_Process.Create`), a kampania jest
   wznawialna z `last.pt` po dowolnym przerwaniu (restart systemu).
+
+## 26. Student z rynku — expanding window, profil i krok bez synchronizacji (2026-11-12, `students/market_only/es.py`)
+
+Raport: [student_training_performance_20261112.md](../reports/student_training_performance_20261112.md), plan i
+kosztorys: [student_expanding_plan_20261112.md](../reports/student_expanding_plan_20261112.md). Profil
+`data/results/students/expanding/profile/20261112_p1` (komenda `scripts\run_student_expanding.ps1 -Profile`), commit
+bazowy `65a024d`; i7-13650HX, 68 GB, RTX 4060 Laptop 8 GB (sterownik 621.14), `.venv-nn` torch 2.14.1+cu130.
+
+| Etap | Przed | Po | Uwagi |
+| --- | --- | --- | --- |
+| obciążenie CPU obok treningu (16 wątków, jak `--refs` starego runu) | MLP S 8,48 / TCN W64 L 21,6 / GRU W64 S 15,0 ms/krok | 3,49 / 15,2 / 7,6 ms/krok (bez obciążenia) | główna przyczyna historycznych 23 s (MLP) / 62 s (TCN64 L) na epokę; pętla wydaje ≈ 690 kerneli/krok (launch-bound). Zasada: referencje przed treningiem, nie obok |
+| synchronizacja co krok (`stack(...).cpu()`) → fused AdamW + `found_inf` na GPU, diagnostyka co 50 kroków | epoka TCN W64 L 46,1 s | 41,1 s (−11 %) | device_fused = sync_fused bitowo; fused vs foreach: rel. L2 parametrów ≤ 5e-6 po 30 krokach (zapisane w sygnaturze `step_mode`) |
+| mikrobenchmark kroku, 20 specyfikacji | sync_foreach | device_fused | −16 %…+7 % (rozrzut), raport §5 |
+| `cudnn.benchmark` | 14,88 / 12,07 ms | 14,68 / 12,19 ms | bez zysku, nie włączono |
+| `torch.compile` / CUDA graphs | — | nie zmierzone | brak Tritona w `.venv-nn`; instalacja = zmiana środowiska (decyzja użytkownika) |
+| przygotowanie (siatka, cechy dev, etykiety, preprocessing, H2D) | — | 3,5 s łącznie | pomijalne; walidacja 30 d ≤ 3 s, J 2 ms, checkpoint ≤ 0,04 s |
+
+Backend: CUDA, bf16 autocast forwardu, fused AdamW, walidacja fp32 bez TF32; macierz rynku na GPU (163 MB), okna
+gatherem per batch (materializacja N×W×F przy W = 64 = 9,8 GB > VRAM — nie stosowana). Ścieżka CPU (`sync_foreach`)
+testowana na CPU. Ograniczenia: launch-bound pętla małych modeli (MLP, GRU W16) — dalszy zysk wymagałby CUDA graphs /
+compile; kosztorys zakłada brak równoległego CPU.

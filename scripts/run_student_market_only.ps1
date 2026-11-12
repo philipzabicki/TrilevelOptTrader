@@ -9,9 +9,15 @@
 #   -Family      the frozen recipe for every Oracle of the manifest, family table, Pareto front
 #   -Report      rebuild reports/student_market_only_repair_20261112.md
 # No global time limit; an interrupted fit resumes from its last pass (last.pt).
+# WITHDRAWN 2026-11-12 (instruction version 4): -First / -Compare / -Refs / -Family are refused (the protocol's holdout
+# selection, checkpoints 3/6/12, windows 256/1024 and automatic family stage are withdrawn; run 8edf60dd31d5 is
+# stopped, see its STOPPED.json). Successor: scripts/run_student_expanding.ps1 (student_expanding_v1).
 param([switch]$Tests, [switch]$Prepare, [switch]$First, [switch]$Compare, [switch]$Refs, [switch]$Family,
       [switch]$Report, [int]$Threads = 16)
 $ErrorActionPreference = "Stop"
+if ($First -or $Compare -or $Refs -or $Family) {
+    throw "market_only_position_v1: -First / -Compare / -Refs / -Family are withdrawn (use scripts/run_student_expanding.ps1)"
+}
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $env:PYTHONIOENCODING = "utf-8"
 $env:PYTHONPATH = "src"

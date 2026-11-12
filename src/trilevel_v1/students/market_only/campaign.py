@@ -9,7 +9,12 @@ configs/student_market_only_20261112.json, protocol market_only_position_v1).
     ... --family       the frozen recipe for every Oracle of the manifest, the family table and the Pareto front
     ... --report       rebuild reports/student_market_only_repair_20261112.md
 
-Run in .venv-nn. No global time limit; fits resume from last.pt; every result is an atomic file, never recomputed."""
+Run in .venv-nn. No global time limit; fits resume from last.pt; every result is an atomic file, never recomputed.
+
+WITHDRAWN 2026-11-12 (instruction version 4): holdout selection, checkpoints 3 / 6 / 12, windows 256 / 1024, the
+fixed fit plan and the automatic family stage are withdrawn. --first / --compare / --refs / --family are refused
+(WITHDRAWN_STAGES); status / --prepare / --report stay for the historical run 8edf60dd31d5. The successor protocol
+is student_expanding_v1 (students/market_only/expanding.py)."""
 from __future__ import annotations
 
 import argparse
@@ -38,6 +43,8 @@ CODE_MODULES = V.MOD_SHARED + V.MOD_TEACHER + (
     "students/market_only/nets.py", "students/market_only/train.py", "students/market_only/predict.py",
     "students/market_only/evaluate.py", "students/market_only/lgbm.py", "students/market_only/references.py")
 FAM_ORDER = ("MLP", "TCN", "GRU", "PATCH_TRANSFORMER")
+WITHDRAWN_STAGES = ("first", "compare", "refs", "family")
+STOP_MARKER = "STOPPED.json"
 
 
 def load_config() -> dict:
@@ -592,7 +599,8 @@ def status(cfg, rd: Path) -> dict:
     return {"run_id": rd.name, "protocol_version": cfg["protocol_version"], "plan_frozen": (rd / "plan.json").exists(),
             "selection_frozen": (rd / "selection.json").exists(), "progress": _j(rd / "progress.json"),
             "family_done": sorted(p.parent.name for p in (rd / "family").glob("*/result.json")) if (rd / "family").exists() else [],
-            "complete": (rd / "campaign_complete.json").exists()}
+            "complete": (rd / "campaign_complete.json").exists(), "stopped": _j(rd / STOP_MARKER),
+            "withdrawn_stages": list(WITHDRAWN_STAGES)}
 
 
 def main(argv=None) -> int:
@@ -610,6 +618,10 @@ def main(argv=None) -> int:
     if not (a.prepare or a.first or a.compare or a.refs or a.family):
         print(json.dumps(status(cfg, rd), indent=1))
         return 0
+    asked = [s for s in WITHDRAWN_STAGES if getattr(a, s)]
+    if asked:
+        raise SystemExit(f"market_only_position_v1 stages {asked} are withdrawn (instruction version 4, "
+                         f"{rd / STOP_MARKER}); use students/market_only/expanding.py (student_expanding_v1)")
     _setup(a.threads)
     from .inputs import Grids
     grids = Grids(cfg)

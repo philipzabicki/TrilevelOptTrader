@@ -1,0 +1,405 @@
+"""Tests of the expanding-window market-only Student (protocol student_expanding_v1,
+docs/student_expanding_performance_contract.md §9; instruction version 4 §12).
+Run in the PyTorch environment: .venv-nn\\Scripts\\python.exe -m pytest tests/test_student_expanding.py
+
+The 18 separation tests of tests/test_student_market_only.py stay (same trainer data / predictor / labels / executor
+path); these cover the new risks: folds, fold labels / preprocessing, early stopping, validation isolation, short
+windows / minute tokens, the device-side step and the holdout boundary."""
+from __future__ import annotations
+
+import inspect
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from trilevel_v1 import oracle_budget as ob  # noqa: E402
+from trilevel_v1.students.market_only import es as ES  # noqa: E402
+from trilevel_v1.students.market_only import evaluate as EV  # noqa: E402
+from trilevel_v1.students.market_only import folds as FO  # noqa: E402
+from trilevel_v1.students.market_only import labels as LB  # noqa: E402
+from trilevel_v1.students.market_only import nets as N  # noqa: E402
+from trilevel_v1.students.market_only import predict as PR  # noqa: E402
+from trilevel_v1.students.market_only import prep as PP  # noqa: E402
+from trilevel_v1.students.market_only import train as TR  # noqa: E402
+
+from test_student_market_only import FORBIDDEN_ARGS, _data, _grid, _recipe  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+NS = 60_000_000_000
+DAY = 1440
+CUDA = torch.cuda.is_available()
+TCFG = {"optimizer": {"lr": 3e-3, "weight_decay": 1e-4, "betas": [0.9, 0.999], "eps": 1e-8}, "lr_min": 3e-5,
+        "batch": 32, "clip_grad_norm": 1.0, "seed": 37, "amp": "none"}
+ES_CFG = {"monitor": "validation_J", "mode": "min", "patience": 2, "min_delta": 0.0, "max_epochs": 5}
+SIG = {"protocol_version": "student_expanding_v1", "fold": 0, "inputs": "test"}
+
+
+def _val_ce(d, rows_v, y_v, L):
+    """Deterministic monitor of the weights (validation CE of fixed rows), standing in for J in unit tests."""
+    rows_t = torch.as_tensor(rows_v, device=d.dev)
+    y_t = torch.as_tensor(y_v, device=d.dev, dtype=torch.int64)
+
+    def validate(model):
+        assert not model.training and torch.is_inference_mode_enabled()
+        o = model(d.windows(rows_t, L))
+        return {"J": float(TR.loss_rows(o, y_t).mean())}
+    return validate
+
+
+def _fit(tmp, d, L=8, fam="TCN", es=ES_CFG, sig=SIG, validate=None, mode="sync_foreach", **kw):
+    X_rows = np.arange(300, 380)
+    y_v = (X_rows % 3).astype(np.int64)
+    val = validate or _val_ce(d, X_rows, y_v, L)
+    return ES.fit_es(_recipe(fam, L, 16), d, TCFG, es, tmp, sig, val, step_mode=mode, log=lambda *_: None, **kw)
+
+
+# 1 -------------------------------------------------------------------------------------------- Oracle metadata
+def test_oracle_metadata_does_not_change_samples_loss_model_or_prediction(tmp_path):
+    X, rows, y = _data(n=400)
+    Xn = PP.apply(X, PP.fit(X, rows))
+    outs = []
+    for i, meta in enumerate(({"oracle": "f4_h120", "K": 1986, "h": 120, "f": 4.0},
+                              {"oracle": "funl_h0", "K": None, "h": 0, "f": None, "eps": 0.3})):
+        d = TR.TrainData(Xn, rows, y, "cpu")
+        m, rec = _fit(tmp_path / f"m{i}", d, sig=dict(SIG, train_reference=meta))
+        outs.append((m.state_dict(), [c["loss"] for c in rec["curve"]],
+                     PR.predict_scores(m, torch.as_tensor(Xn, dtype=torch.float32), rows)))
+    a, b = outs
+    assert all(torch.equal(a[0][k], b[0][k]) for k in a[0])
+    assert a[1] == b[1] and np.array_equal(a[2], b[2])
+
+
+# 2 -------------------------------------------------------------------------------------------- interfaces
+def test_no_account_or_teacher_arguments_in_the_new_interfaces():
+    from trilevel_v1.students.market_only import expanding as EX
+    for fn in (ES.fit_es, ES.Stepper.__init__, ES.Stepper.step, ES.run_pass, ES.EarlyStopping.__init__,
+               ES.run_validation, ES.diag_ce, ES.make_optimizer, N.TokenTransformerEncoder.__init__,
+               N.TokenTransformerEncoder.forward, FO.expanding_folds):
+        assert not (set(inspect.signature(fn).parameters) & FORBIDDEN_ARGS), fn.__qualname__
+    m = N.MarketStudent("TRANSFORMER", 16, 16, 5)
+    with pytest.raises(TypeError):
+        m(torch.zeros(2, 16, 5), torch.zeros(2, 8))
+    # the Oracle's f / h_min are read only by the teacher-side functions of the driver
+    src = inspect.getsource(EX)
+    teacher_side = {"oracle_meta", "fold_reference", "workload_side"}
+    for name, obj in inspect.getmembers(EX, inspect.isfunction):
+        if obj.__module__ == EX.__name__ and name not in teacher_side:
+            body = inspect.getsource(obj)
+            assert 'om["f"]' not in body and "h_eff" not in body or name in teacher_side, name
+    assert "def fit_es(" not in src                     # the driver does not re-implement the trainer
+
+
+# 3 -------------------------------------------------------------------------------------------- forced KEEP
+def test_fold_support_contains_teacher_forced_keep_minutes():
+    from trilevel_v1.oracle_action_targets import legality, reference_states
+    _, m, hz, g = _grid(21, 700)
+    te = 500
+    from trilevel_v1.market import horizon
+    hz_p = horizon(m.slice(0, te))
+    g_p = ob.prepare(hz_p, terminal="mtm_v2")
+    tr = ob.solve_family(g_p, 5, 60).trades
+    st = reference_states(g_p, tr)
+    reasons, _ = legality(g_p, st, 5, 60)
+    rows = LB.support_rows(g_p.n, g_p.L, 40)
+    alt = (reasons[:, 1:] == 0).any(axis=1)
+    forced = np.flatnonzero(~alt[:g_p.L] & (np.arange(g_p.L) >= 40))
+    assert len(forced) > 0 and np.isin(forced, rows).all()
+    assert np.array_equal(rows, np.arange(40, g_p.L))
+
+
+# 4 -------------------------------------------------------------------------------------------- folds
+@pytest.mark.parametrize("ini,val,stp,rem", [("180d", "30d", "30d", "end_anchored"), ("180d", "30d", "30d", "start_anchored"),
+                                             ("240d", "60d", "60d", "end_anchored"), ("100d", "45d", "20d", "end_anchored")])
+def test_expanding_folds_follow_the_rule(ini, val, stp, rem):
+    s = 1745232480 * 10 ** 9                         # 2025-04-21T10:48Z
+    h = 1785542400 * 10 ** 9                         # 2026-08-01T00:00Z
+    overlap = FO.minutes_of(stp) < FO.minutes_of(val)
+    if overlap:
+        with pytest.raises(ValueError):
+            FO.expanding_folds(s, h, ini, val, stp, rem)
+    f = FO.expanding_folds(s, h, ini, val, stp, rem, allow_overlap=overlap)
+    T = (h - s) // NS
+    n = (T - FO.minutes_of(ini) - FO.minutes_of(val)) // FO.minutes_of(stp) + 1
+    assert len(f) == n and FO.check(f, s, h)["ok"]
+    assert all(x["valid"][1] <= h for x in f)                                   # no holdout timestamp
+    assert all(b["train"][1] - a["train"][1] == FO.minutes_of(stp) * NS for a, b in zip(f, f[1:]))
+    if rem == "end_anchored":
+        assert f[-1]["valid"][1] == h and f[0]["train_minutes"] >= FO.minutes_of(ini)
+    else:
+        assert f[0]["train_minutes"] == FO.minutes_of(ini) and f[-1]["valid"][1] <= h
+    with pytest.raises(ValueError):
+        FO.expanding_folds(s, s + 10 * DAY * NS, ini, val, stp, rem, allow_overlap=True)   # no full fold
+
+
+def test_fold_counts_are_a_result_of_the_rule():
+    assert FO.n_folds(466 * DAY, 180 * DAY, 30 * DAY, 30 * DAY) == 9
+    assert FO.n_folds(100, 60, 40, 10) == 1 and FO.n_folds(99, 60, 40, 10) == 0
+
+
+# 5 -------------------------------------------------------------------------------------------- no data after the boundary
+def test_fold_labels_and_preprocessing_ignore_data_after_the_training_end():
+    from trilevel_v1.market import horizon
+    rng, m, hz, g = _grid(31, 700)
+    te = 450
+    side_a = LB.reference_side(ob.prepare(horizon(m.slice(0, te)), terminal="mtm_v2"),
+                               ob.solve_family(ob.prepare(horizon(m.slice(0, te)), terminal="mtm_v2"), 6, 30).trades)
+    g_full = ob.prepare(hz, terminal="mtm_v2")
+    side_full = LB.reference_side(g_full, ob.solve_family(g_full, 6, 30).trades)
+    rows = LB.support_rows(te, ob.prepare(horizon(m.slice(0, te)), terminal="mtm_v2").L, 40)
+    assert LB.check_label_end(np.arange(700), rows, te * NS)
+    y = LB.position_labels(side_a, rows)
+    assert y.shape == rows.shape
+    # a prefix of the full-period path is NOT the fold's labels in general (its decisions know the later future)
+    X = rng.normal(size=(700, 4))
+    pp = PP.fit(X, rows)
+    X2 = X.copy()
+    X2[te:] = rng.normal(size=(700 - te, 4)) * 100 + 50
+    assert PP.sha(pp) == PP.sha(PP.fit(X2, rows))
+    assert int(rows.max()) + 1 < te
+    _ = side_full
+
+
+# 6 / 7 ---------------------------------------------------------------------------------------- windows, causality
+@pytest.mark.parametrize("fam", ["MLP", "TCN", "GRU", "TRANSFORMER"])
+@pytest.mark.parametrize("W", [16, 32, 64])
+def test_short_windows_causality_and_order(fam, W):
+    if fam == "MLP" and W != 16:
+        pytest.skip("MLP has one row")
+    L = 1 if fam == "MLP" else W
+    torch.manual_seed(0)
+    m = N.MarketStudent(fam, L, 16, 5).double().eval()
+    X = torch.randn(300, 5, dtype=torch.float64)
+    rows = np.arange(L - 1, 300)
+    sc = PR.predict_scores(m, X, rows)
+    t = 150
+    X2 = X.clone()
+    X2[t + 1:] = torch.randn(300 - t - 1, 5, dtype=torch.float64) * 7
+    k = int(np.flatnonzero(rows == t)[0])
+    sc2 = PR.predict_scores(m, X2, rows)
+    assert np.array_equal(sc[:k + 1], sc2[:k + 1])
+    if L > 1:
+        x = X[t - L + 1:t + 1][None]
+        out = m(x)
+        xr = x.flip(1)
+        assert not torch.equal(out, m(xr))                                   # order inside W matters
+        x3 = x.clone()
+        x3[:, 0] += 5.0                                                          # the oldest row of W is seen
+        assert not torch.equal(out, m(x3))
+        X4 = X.clone()
+        X4[:t - L + 1] = 99.0                                                    # nothing before W is seen
+        assert np.array_equal(PR.predict_scores(m, X4, np.array([t])), sc[k:k + 1])
+    if fam == "TCN":
+        assert N.tcn_receptive_field(W) >= W
+        x = X[t - W + 1:t + 1][None]
+        assert torch.allclose(m.enc(x), m.enc.forward_full(x), atol=1e-12, rtol=1e-12)
+    if fam == "TRANSFORMER":
+        assert m.enc.P == W and m.enc.proj.in_features == 5                      # one minute = one token
+
+
+def test_gru_has_no_state_across_windows():
+    torch.manual_seed(1)
+    m = N.MarketStudent("GRU", 16, 16, 5).double().eval()
+    X = torch.randn(200, 5, dtype=torch.float64)
+    rows = np.arange(15, 200)
+    a = PR.predict_scores(m, X, rows, batch=4096)
+    b = np.concatenate([PR.predict_scores(m, X, rows[i:i + 1]) for i in range(len(rows))])
+    assert np.allclose(a, b, atol=1e-12, rtol=0)
+
+
+# 8 -------------------------------------------------------------------------------------------- batched == simple
+@pytest.mark.parametrize("fam,L", [("TCN", 32), ("TRANSFORMER", 16), ("GRU", 64)])
+def test_batched_windows_and_chunks_equal_a_simple_reference(fam, L):
+    X, rows, y = _data(n=300, L_max=64)
+    Xn = PP.apply(X, PP.fit(X, rows))
+    d = TR.TrainData(Xn, rows, y, "cpu")
+    g = d.rows[torch.arange(0, 50)]
+    w = d.windows(g, L).numpy()
+    exp = np.stack([Xn[r - L + 1:r + 1] for r in rows[:50]])
+    assert np.array_equal(w, exp)
+    torch.manual_seed(2)
+    m = N.MarketStudent(fam, L, 16, Xn.shape[1]).eval()
+    Xt = torch.as_tensor(Xn)
+    a, b = PR.predict_scores(m, Xt, rows, batch=4096), PR.predict_scores(m, Xt, rows, batch=7)
+    assert np.allclose(a, b, rtol=0, atol=1e-6)            # float32 BLAS blocking: tolerance fixed in advance
+    assert np.array_equal(PR.target_sides(a), PR.target_sides(b))
+    md = m.double()
+    Xd = torch.as_tensor(Xn, dtype=torch.float64)
+    a, b = PR.predict_scores(md, Xd, rows, batch=4096), PR.predict_scores(md, Xd, rows, batch=7)
+    assert np.allclose(a, b, rtol=0, atol=1e-6)
+
+
+def test_validation_J_of_a_series_equals_the_audited_metric():
+    from trilevel_v1.students import tp_metrics as MT
+    from trilevel_v1.students.market_only.expanding import metrics_summary
+    _, _, hz, g = _grid(41, 400)
+    ref = LB.reference_side(g, ob.solve_family(g, 8, 10).trades)
+    pred = np.random.default_rng(4).choice(np.array([0, 1, -1], np.int8), g.n)
+    rows = np.arange(0, g.L)
+    pos = EV.raw_positions(EV.full_targets(g.n, rows, pred[rows]), g.exe, 0, g.L)
+    met = EV.compare(ref, pos, np.arange(g.n), 0, g.L)
+    ms = metrics_summary(met, pred[rows])
+    assert ms["J"] == MT.imitation(ref[:g.L + 1], pos[:g.L + 1], np.arange(g.L + 1), 0)["J"]
+    assert ms["error_rows"] == int((ref[:g.L + 1] != pos[:g.L + 1]).sum()) and ms["rows"] == g.L + 1
+
+
+# 9 -------------------------------------------------------------------------------------------- early stopping
+def test_early_stopping_on_a_known_curve():
+    es = ES.EarlyStopping(patience=3, min_delta=0.005, max_epochs=20)
+    curve = [0.5, 0.4, 0.41, 0.39, 0.395, 0.396, 0.397, 0.1]
+    stopped_at = None
+    for e, v in enumerate(curve, 1):
+        es.update(e, v)
+        if es.s["stopped"]:
+            stopped_at = e
+            break
+    assert stopped_at == 7 and es.s["best_epoch"] == 4 and es.s["best"] == 0.39
+    assert "patience" in es.s["stop_reason"]
+    es2 = ES.EarlyStopping(patience=5, min_delta=0.0, max_epochs=3)
+    for e, v in enumerate([0.3, 0.2, 0.1], 1):
+        es2.update(e, v)
+    assert es2.s["stopped"] and "max_epochs" in es2.s["stop_reason"] and es2.s["best_epoch"] == 3
+    with pytest.raises(FloatingPointError):
+        ES.EarlyStopping(2, 0.0, 5).update(1, float("nan"))
+
+
+def test_fit_restores_the_best_weights_and_resumes_patience(tmp_path):
+    X, rows, y = _data(n=400)
+    Xn = PP.apply(X, PP.fit(X, rows))
+    d = TR.TrainData(Xn, rows, y, "cpu")
+    script = iter([0.9, 0.5, 0.6, 0.7, 0.4])
+
+    def scripted(model):
+        return {"J": next(script)}
+    m, rec = _fit(tmp_path / "s", d, validate=scripted)
+    assert rec["best_epoch"] == 2 and rec["epochs_done"] == 4 and "patience" in rec["stopping"]["stop_reason"]
+    best = torch.load(tmp_path / "s" / "best.pt", weights_only=False)
+    assert best["epoch"] == 2 and all(torch.equal(m.state_dict()[k], best["model"][k]) for k in best["model"])
+    last = torch.load(tmp_path / "s" / "last.pt", weights_only=False)["model"]
+    assert any(not torch.equal(last[k], best["model"][k]) for k in last)          # best, not last
+
+    # interrupted after epoch 2 and resumed == uninterrupted (weights, history, wait counter)
+    mu, ru = _fit(tmp_path / "u", d)
+    calls = {"n": 0}
+    base_val = _val_ce(d, np.arange(300, 380), (np.arange(300, 380) % 3).astype(np.int64), 8)
+
+    def breaking(model):
+        calls["n"] += 1
+        if calls["n"] == 3:
+            raise KeyboardInterrupt
+        return base_val(model)
+    with pytest.raises(KeyboardInterrupt):
+        _fit(tmp_path / "r", d, validate=breaking)
+    mr, rr = _fit(tmp_path / "r", d)
+    assert [h["value"] for h in rr["stopping"]["history"]] == [h["value"] for h in ru["stopping"]["history"]]
+    assert rr["best_epoch"] == ru["best_epoch"] and rr["stopping"]["wait"] == ru["stopping"]["wait"]
+    assert all(torch.equal(mr.state_dict()[k], mu.state_dict()[k]) for k in mu.state_dict())
+
+
+# 10 ------------------------------------------------------------------------------------------- validation isolation
+def test_validation_does_not_touch_gradients_rng_or_train_state(tmp_path):
+    X, rows, y = _data(n=400)
+    Xn = PP.apply(X, PP.fit(X, rows))
+    d = TR.TrainData(Xn, rows, y, "cpu")
+    base = _val_ce(d, np.arange(300, 380), (np.arange(300, 380) % 3).astype(np.int64), 8)
+    seen = []
+
+    def noisy(model):
+        seen.append((model.training, torch.is_grad_enabled(), torch.is_inference_mode_enabled()))
+        torch.rand(1000)                                   # consumes the CPU RNG
+        for mod in model.modules():
+            if isinstance(mod, torch.nn.Dropout):
+                assert not mod.training                    # dropout off in evaluation
+        return base(model)
+    ma, ra = _fit(tmp_path / "a", d, fam="TCN", validate=base)
+    mb, rb = _fit(tmp_path / "b", d, fam="TCN", validate=noisy)
+    assert all(s == (False, False, True) for s in seen)
+    assert all(torch.equal(ma.state_dict()[k], mb.state_dict()[k]) for k in ma.state_dict())
+    assert [c["loss"] for c in ra["curve"]] == [c["loss"] for c in rb["curve"]]
+
+
+# 11 ------------------------------------------------------------------------------------------- holdout boundary
+def test_no_holdout_path_in_the_expanding_protocol():
+    from trilevel_v1.students.market_only import expanding as EX
+    src = inspect.getsource(EX)
+    for bad in ("eval_grid", "Xev", "market_matrices", "dev_only=False", "load_state", "holdout_eval"):
+        assert bad not in src, bad
+    assert "load_base(dev_only=True)" in src
+    cfg = EX.load_config()
+    assert cfg["periods"]["holdout_start"] == "2026-08-01T00:00:00Z"
+    fs = EX.folds_of(cfg)
+    h = 1785542400 * 10 ** 9
+    assert FO.check(fs, fs[0]["train"][0], h)["ok"] and max(f["valid"][1] for f in fs) <= h
+    ap = EX.main.__code__.co_consts
+    assert not any(isinstance(c, str) and c.startswith("--holdout") for c in ap)
+    ok, miss = EX.approved(cfg)
+    assert not ok and miss                                 # comparison not approved yet
+    with pytest.raises(SystemExit):
+        EX.run_compare(cfg, 1)                             # refused before any data is read
+
+
+def test_withdrawn_v1_stages_are_refused():
+    from trilevel_v1.students.market_only import campaign as CA
+    for st in CA.WITHDRAWN_STAGES:
+        with pytest.raises(SystemExit):
+            CA.main([f"--{st}"])
+
+
+# 12 / 13 -------------------------------------------------------------------------------------- step modes, NaN
+@pytest.mark.skipif(not CUDA, reason="device step needs CUDA")
+def test_device_step_equals_the_host_step_and_skips_non_finite_steps():
+    X, rows, y = _data(n=600, F=6, L_max=16)
+    Xn = PP.apply(X, PP.fit(X, rows))
+    Xn[rows[40] - 3] = np.nan                              # a non-finite input inside the window of one row
+    d = TR.TrainData(Xn, rows, y, "cuda")
+    tcfg = dict(TCFG, amp="bf16")
+    perm = torch.as_tensor(np.random.default_rng([37, 1]).permutation(d.n), device="cuda")
+    nan_row = rows[40] - 3
+    hit = np.flatnonzero((rows >= nan_row) & (rows <= nan_row + 8 - 1))       # rows whose W = 8 window has the NaN
+    pos = np.argsort(perm.cpu().numpy())[hit] // tcfg["batch"]
+    n_bad = len(np.unique(pos))
+    out = {}
+    for mode in ("sync_fused", "device_fused"):
+        torch.manual_seed(5)
+        torch.cuda.manual_seed(5)
+        model = TR.build(_recipe("TCN", 8, 16), d.n_feat, 37, "cuda")
+        st = ES.Stepper(model, d, 8, tcfg, mode, 100, 5, tcfg["batch"])
+        curve = []
+        ps = ES.run_pass(st, perm, 0, 1, curve)
+        out[mode] = (torch.cat([p.detach().flatten() for p in model.parameters()]).cpu(), ps,
+                     int(st.opt.state[next(iter(model.parameters()))]["step"]))
+    a, b = out["sync_fused"], out["device_fused"]
+    assert torch.equal(a[0], b[0])                         # identical work, bitwise identical parameters
+    assert a[1]["steps"] == b[1]["steps"] == math.ceil(d.n / tcfg["batch"])
+    assert a[1]["skipped"] == b[1]["skipped"] == n_bad >= 1                    # NaN detected, not ignored
+    assert a[2] == b[2] == a[1]["steps"] - n_bad               # the skipped step did not advance Adam's counter
+
+
+def test_all_non_finite_pass_raises_on_the_host_path():
+    X, rows, y = _data(n=200)
+    Xn = np.full_like(PP.apply(X, PP.fit(X, rows)), np.nan)
+    d = TR.TrainData(Xn, rows, y, "cpu")
+    st = ES.Stepper(TR.build(_recipe("MLP", 1, 16), d.n_feat, 37, "cpu"), d, 1, TCFG, "sync_foreach", 50, 2, 32)
+    with pytest.raises(FloatingPointError):
+        ES.run_pass(st, torch.arange(d.n), 0, 1, [])
+
+
+# 14 ------------------------------------------------------------------------------------------- signatures
+def test_resume_refuses_another_fold_backend_or_recipe(tmp_path):
+    X, rows, y = _data(n=400)
+    Xn = PP.apply(X, PP.fit(X, rows))
+    d = TR.TrainData(Xn, rows, y, "cpu")
+    es1 = dict(ES_CFG, max_epochs=1)
+    _fit(tmp_path, d, es=es1)
+    for kw in ({"sig": dict(SIG, fold=1)}, {"sig": dict(SIG, preprocessing_sha="x")}, {"mode": "sync_fused"},
+               {"es": dict(es1, patience=3)}, {"fam": "GRU"}):
+        args = dict(es=es1)
+        args.update(kw)
+        with pytest.raises(RuntimeError):
+            _fit(tmp_path, d, **args)
+    rec = json.loads((tmp_path / "train.json").read_text())
+    assert rec["signature"]["step_mode"] == "sync_foreach" and rec["signature"]["fold"] == 0

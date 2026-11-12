@@ -37,6 +37,12 @@ ROW_ITER_ALLOWED = {
     "trilevel_v1/oracle_epsilon_report.py": 5,  # markdown rows of the small epsilon v2 tables (2026-11-04)
     "trilevel_v1/oracle_action_targets.py": 1,  # <= 36 audit rows of the family stage per config (2026-11-04)
     "trilevel_v1/oracle_targets_report.py": 1,  # one example row per case of the report (2026-11-04)
+    # 2026-11-12: name matches that are not row iteration / small report tables (the guard failed at 65a024d)
+    "trilevel_v1/students/market_only/campaign.py": 1,    # prep.apply(X, pp): vectorised NumPy scaler, not pandas
+    "trilevel_v1/students/market_only/expanding.py": 1,   # prep.apply(X, pp): vectorised NumPy scaler, not pandas
+    "trilevel_v1/students/market_only/profile_es.py": 1,  # prep.apply(X, pp): vectorised NumPy scaler, not pandas
+    "trilevel_v1/students/ownstates.py": 1,               # value_counts().to_dicts() of <= 10 groups (summary)
+    "trilevel_v1/students/report_own.py": 1,              # markdown rows of a small result table
 }
 
 

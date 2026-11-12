@@ -1,5 +1,8 @@
 # Student z wejściami wyłącznie rynkowymi (kontrakt, 2026-11-12)
 
+> **HISTORYCZNE (2026-11-12, instrukcja wersja 4):** wybór modelu / checkpointu na holdoucie, checkpointy 3/6/12, okna 256/1024, plan fitów i automatyczny etap rodziny tego protokołu są wycofane; run `8edf60dd31d5` zatrzymany (`STOPPED.json`). Następca: [student_expanding_v1](student_expanding_performance_contract.md). Wejścia wyłącznie rynkowe i separacja nauczyciel–Student obowiązują nadal.
+
+
 Protokół `market_only_position_v1`. Instrukcja `TRILEVELOPTTRADER_NEURAL_STUDENTS_F4_H120_20261111 (2).md`
 (wersja 2, 2026-11-12) — **zastępuje w całości** protokół z 2026-11-11 (kontekst konta, maski Oracle'a, ograniczenia
 wykonania Studenta). Config: [`configs/student_market_only_20261112.json`](../configs/student_market_only_20261112.json).

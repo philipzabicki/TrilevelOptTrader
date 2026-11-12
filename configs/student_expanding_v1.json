@@ -1,0 +1,97 @@
+{
+ "name": "student_expanding",
+ "protocol_version": "student_expanding_v1",
+ "version": "1.0",
+ "created": "2026-11-12",
+ "instruction": "TRILEVELOPTTRADER_NEURAL_STUDENTS_F4_H120_20261111 (3).md, version 4 of 2026-11-12 (market-only Student: expanding window and performance audit; replaces market_only_position_v1 holdout selection, checkpoints 3/6/12, windows 256/1024, the 83-fit plan and the automatic family stage)",
+ "doc": "docs/student_expanding_performance_contract.md",
+ "terminal_semantics": "mtm_v2",
+ "binding_rules": [
+  "the Student sees causal market history only: no Oracle parameter / state (f, h_min, K, epsilon, slots, budget, Oracle id), no own or teacher account, no position, no previous prediction",
+  "the Oracle provides labels y and the validation references only; its id organises files",
+  "expanding window inside the development range only; holdout 2026-08-01 is not read by this protocol",
+  "selection and early stopping by the validation J; PnL is never a criterion",
+  "one fixed technical RNG configuration, no seed replicas, no ensemble",
+  "no self-extension of the grid; profiling and a cost estimate before any large run",
+  "every fold: model, optimizer and preprocessing fitted from scratch; no weights carried between folds"
+ ],
+ "approval": {
+  "note": "EMPTY = NOT APPROVED. --compare refuses until the user approves folds, sizes, early_stopping and budget (values below are the agent's PROPOSAL of reports/student_expanding_plan_20261112.md)",
+  "folds": null,
+  "sizes": null,
+  "early_stopping": null,
+  "budget": null,
+  "run_label": null
+ },
+ "inputs": {
+  "v1_run": "data/results/students/v1/40994b2729a1",
+  "v2_run": "data/results/students/v2/107aab04d0db",
+  "v2_teacher_key": "6216a67952f4dea9",
+  "feature_campaign_id": "d511f4fafd7e",
+  "data_version": "market-2_parser2.0_cls2.1 (frozen stage-4 bars, the original 88 flat candles)"
+ },
+ "periods": {
+  "intervals": "UTC, [start, end)",
+  "history_start": "2025-03-22T10:48:00Z",
+  "warmup_minutes": 43200,
+  "development_start": "2025-04-21T10:48:00Z",
+  "holdout_start": "2026-08-01T00:00:00Z",
+  "holdout_status": "viewed before (v1, v2, own-states, target pilot, final M1 test, neural c4d3541dc211, market_only 8edf60dd31d5); its role in this protocol: final evaluation of a model frozen after the development comparison, a separately approved later stage; never independent / never-viewed"
+ },
+ "folds": {
+  "status": "PROPOSED (not approved)",
+  "initial_train": "180d",
+  "validation": "30d",
+  "step": "30d",
+  "remainder": "end_anchored",
+  "allow_overlap": false,
+  "light_alternative": {"initial_train": "240d", "validation": "60d", "step": "60d", "remainder": "end_anchored"}
+ },
+ "labels": {
+  "oracle": "f4_h120",
+  "task": "market history -> target position of the Oracle reference: FLAT / LONG / SHORT",
+  "definition": "decision after the close of t: X_t = market rows [t - W + 1 .. t]; y_t = side of the reference after the fill at the open of t + 1",
+  "train_reference": "per fold: mtm_v2 exact optimum of (K = floor(f * D), h_eff) on [history start, train end) from FLAT / 10 000: its future ends at the fold's training end",
+  "validation_reference": "per fold: mtm_v2 exact optimum of (K = floor(f * D_block), h_eff) on the validation block from FLAT / 10 000 (no account carried in); identical for every model of the fold",
+  "support": "every decision row t in [warm, L_train - 1] of the fold's training reference (t + 1 <= L_train); forced-KEEP minutes included; unit weight; no filtering by K / h / legality / distance to trades"
+ },
+ "features": {
+  "feature_set": "f4_h120",
+  "set": "frozen BASE+ of f4_h120 from d511f4fafd7e (57 columns: 15 BASE + VP 36 + ADX 5 + KC 1), development table only",
+  "selection_caveat": "the BASE+ specification was selected on a development range that contains the later validation blocks: the validation of the networks on this frozen set is NOT an independent validation of the whole feature-selection procedure",
+  "preprocessing": "per fold, fitted on the fold's unique training rows only: +-inf -> missing; median imputation (all missing -> 0); mean / sd (sd 0 -> 1); no clipping"
+ },
+ "architectures": {
+  "families": ["MLP", "TCN", "GRU", "TRANSFORMER"],
+  "windows": {"MLP": [1], "TCN": [16, 32, 64], "GRU": [16, 32, 64], "TRANSFORMER": [16, 32, 64]},
+  "sizes_to_profile": ["S", "L"],
+  "sizes": {"S": 500000, "L": 2000000, "tolerance": 0.25},
+  "encoders": "MLP / TCN (exact last-step lattice, depth = smallest block count with receptive field >= W) / GRU (zero state per window) of students/neural/nets.py; TRANSFORMER = one minute per token (market_only.nets.TokenTransformerEncoder), causal mask, learned positions, last-token read-out",
+  "head": "embedding 128 -> Linear(128, 128) -> GELU -> Dropout(0.1) -> Linear(128, 3); forward(x) only"
+ },
+ "training": {
+  "optimizer": {"name": "AdamW", "lr": 0.0003, "weight_decay": 0.0001, "betas": [0.9, 0.999], "eps": 1e-08},
+  "lr_min": 3e-06,
+  "warmup_share": 0.05,
+  "schedule": "linear warm-up over ceil(5 %) of max_epochs x steps_per_epoch, then cosine to lr_min at max_epochs (early stopping may end before)",
+  "batch": 256,
+  "microbatch_start": 256,
+  "clip_grad_norm": 1.0,
+  "amp": "bf16",
+  "seed": 37,
+  "step_mode": "device_fused",
+  "step_mode_note": "fused AdamW, the non-finite flag passed as found_inf (the kernel skips the update, step counter rolled back), diagnostics copied every 50 steps; measured against the historical sync_foreach step (reports/student_training_performance_20261112.md)"
+ },
+ "early_stopping": {
+  "status": "PROPOSED (not approved)",
+  "monitor": "validation_J",
+  "mode": "min",
+  "patience": 3,
+  "min_delta": 0.001,
+  "max_epochs": 15
+ },
+ "selection": {
+  "rule": "lowest mean validation J over the folds (equal, disjoint blocks; every fold's J and the spread reported); ties: lower mean L_position, higher mean F1_TOL5, fewer parameters, shorter window, stable id; PnL never decides"
+ },
+ "run": {"root": "data/results/students/expanding"}
+}

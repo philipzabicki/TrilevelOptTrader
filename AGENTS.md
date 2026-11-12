@@ -100,7 +100,36 @@ Przed zakończeniem:
 Drobne zmiany poza ścieżką obliczeniową nie wymagają pełnego benchmarku. Dla zmian obliczeń brak pomiaru lub odpowiedniego sprzętu trzeba jawnie zgłosić. Nie obiecuj przyspieszenia bez danych.
 
 
-## Student — wejścia wyłącznie rynkowe (2026-11-12) — NADRZĘDNE dla każdego Studenta
+## Student z rynku — expanding window i audyt wydajności (2026-11-12, wersja 4) — NADRZĘDNE
+
+Kontrakt: [docs/student_expanding_performance_contract.md](docs/student_expanding_performance_contract.md)
+(`configs/student_expanding_v1.json`, protokół `student_expanding_v1`, kod `src/trilevel_v1/students/market_only/`
+`folds.py` / `es.py` / `expanding.py` / `profile_es.py` / `plan_es.py`, skrypt `scripts/run_student_expanding.ps1`,
+raporty [reports/student_training_performance_20261112.md](reports/student_training_performance_20261112.md),
+[reports/student_expanding_plan_20261112.md](reports/student_expanding_plan_20261112.md), wyniki
+`data/results/students/expanding/`). Zastępuje w protokole `market_only_position_v1` (sekcja poniżej): wybór
+modelu / checkpointu na holdoucie, checkpointy 3/6/12, okna 256/1024, plan 20/83 fitów i automatyczny etap rodziny.
+
+- **Czysty Student z rynku**: `forward(x)` tylko okno rynku; żadnego parametru ani stanu Oracle'a (f, h_min, K, ε,
+  sloty, budżet, id), konta, pozycji, equity, czasu w pozycji ani poprzednich predykcji. Oracle daje tylko etykiety i
+  referencje walidacji; f / h_min / K czyta wyłącznie strona nauczyciela (`expanding.fold_reference`).
+- **Expanding tylko w developmencie** (2025-04-21 10:48 … 2026-08-01): stały początek, rosnący koniec treningu,
+  walidacja po treningu; liczba foldów wynika z reguły (initial / validation / step / reszta), nie jest zadawana.
+  Referencja treningowa foldu zna przyszłość tylko do końca treningu foldu; walidacyjna — osobno na bloku od FLAT;
+  scaler / imputer na wierszach uczących foldu; każdy fold od zera.
+- **Okna 16 / 32 / 64** dla TCN / GRU / TRANSFORMER (jedna minuta = jeden token), MLP = 1 wiersz (kontrola). Nie
+  przywracać 256/1024 i nie dokładać architektur.
+- **Wybór i early stopping według walidacji** (J = 0,5·L_position + 0,5·(1 − F1_TOL5), pełny blok po każdej epoce,
+  odtwarzane najlepsze wagi); PnL nie jest kryterium. Agregacja: średnia J po foldach.
+- **Holdout dopiero po zamrożeniu modelu** i osobnej zgodzie; był oglądany — nigdy niezależny / ślepy.
+- **Brak replik losowych** (seed 37) i **samodzielnego rozszerzania siatki**; foldy, rozmiary, patience / min_delta /
+  max_epochs i budżet zatwierdza użytkownik (`approval` w configu; bez niego `--compare` odmawia).
+- **Profilowanie i kosztorys przed dużym runem**; nie uruchamiać referencji CPU równolegle z treningiem GPU bez
+  pomiaru (pętla treningu jest ograniczona wydawaniem kerneli z CPU — raport wydajności).
+- **Stara automatyczna ścieżka zatrzymana**: run `8edf60dd31d5` (`STOPPED.json`), etapy `--first / --compare / --refs
+  / --family` protokołu `market_only_position_v1` odmawiają startu; jego wyniki są historyczne.
+
+## Student — wejścia wyłącznie rynkowe (2026-11-12) — protokół `market_only_position_v1` (wybór na holdoucie WYCOFANY)
 
 Kontrakt: [docs/student_market_only_contract.md](docs/student_market_only_contract.md)
 (`configs/student_market_only_20261112.json`, protokół `market_only_position_v1`, kod `src/trilevel_v1/students/market_only/`,
@@ -119,8 +148,8 @@ wyniki `data/results/students/market_only/<run_id>/`). Zastępuje w całości pr
   księgowania mtm_v2.
 - **Jeden fit na konfigurację** (stały RNG 37; bez seedów, wyboru losowań i ensemble); trening = cały development
   po rozgrzewce, wszystkie minuty (także wymuszony KEEP nauczyciela), waga 1, zwykła CE po trzech klasach.
-- **Wybór modelu według J holdoutu; PnL tylko raportowany**. Holdout był oglądany — wybór eksploracyjny, nigdy
-  niezależny / ślepy. Oceny i preferencje decyzji (dawne T2 / T3) wstrzymane bez nowej definicji zadania.
+- ~~Wybór modelu według J holdoutu~~ — **wycofane 2026-11-12** (sekcja expanding powyżej); PnL tylko raportowany.
+  Holdout był oglądany — nigdy niezależny / ślepy. Oceny i preferencje decyzji (dawne T2 / T3) wstrzymane bez nowej definicji zadania.
 - Sekcje poniżej z kontekstem konta Studenta, maskami i ograniczeniami K / h_min Studenta (Prości Studenci v1, v2, L2
   własne stany, pilot targetów, ostatni test M1, Mocni Studenci neuronowi) **dotyczą wyłącznie dawnych runów**; ich
   wyniki zostają historyczne, nie są wznawiane ani przenoszone jako zwycięzcy.
