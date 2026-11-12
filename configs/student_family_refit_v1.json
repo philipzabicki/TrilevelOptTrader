@@ -1,0 +1,68 @@
+{
+ "name": "student_family_refit",
+ "protocol_version": "student_family_refit_v1",
+ "version": "1.0",
+ "created": "2026-11-12",
+ "instruction": "TRILEVELOPTTRADER_STUDENTS_PER_ORACLE_REFIT_HOLDOUT_20261112.md, version 1 (user approval: GRU W16 L for every existing Oracle; epoch calibration on the 9 expanding folds -> one new fit on the whole development -> holdout predictions, J and PnL)",
+ "doc": "docs/student_family_refit_contract.md",
+ "terminal_semantics": "mtm_v2",
+ "approval": {
+  "approved": true,
+  "approved_on": "2026-11-12",
+  "scope": "every existing Oracle of the frozen v1 manifest (24 proper Oracles + the CONST_FLAT control f0_h0): per proper Oracle a common 9-fold epoch calibration of GRU W16 L (f4_h120: reuse of the stage-1 curves when fully compatible), ONE new fit on the whole development with the calibrated epoch count, frozen models, then holdout predictions / J / PnL; missing exact mtm_v2 references of these Oracles are computed; no architecture / size / seed / target / feature / Oracle-parameter search, no Pareto front, no tuning after the holdout table; the campaign stops after the report",
+  "hard_wall_clock_limit": null
+ },
+ "binding_rules": [
+  "the Student sees causal market history only: forward(x); no Oracle parameter / state (f, h_min, K, epsilon, budget, id), no account, no position, no previous prediction, no mask",
+  "the Oracle provides labels y (unit weight, plain 3-class CE) and the evaluation references only; its id addresses files",
+  "fixed architecture GRU W16, width 456, 2 layers (not re-derived from the feature count); each Oracle uses its own frozen BASE+ of d511f4fafd7e",
+  "the epoch count of the final fit = the epoch of the lowest MEAN validation J of all 9 fold models at the same epoch (mode min, patience 3, min_delta 0, cap 15; ties keep the earlier epoch)",
+  "the final fit keeps the 15-epoch warm-up / cosine horizon and stops after the calibrated epoch count",
+  "phase A (development) never reads the holdout; phase B opens it only after every model is frozen; J / PnL of the holdout change nothing",
+  "references: exact mtm_v2 only (EXACT / TRIVIAL_FLAT, replay-checked); CPU references before the GPU training of the same Oracle, never alongside"
+ ],
+ "expanding_config": "configs/student_expanding_v1.json",
+ "recipe_source": "data/results/students/expanding/compare/stage4_20261112/selected_recipe.json",
+ "recipe_copy": "reports/student_expanding_summary_20261112_selected_recipe.json",
+ "recipe": {"family": "GRU", "L": 16, "width": 456, "depth": 2, "size": "L", "id": "GRU__W16__L"},
+ "calibration": {
+  "rule": "common stopping on the mean validation J of all 9 folds at the same epoch",
+  "monitor": "mean_validation_J_9_folds", "mode": "min", "patience": 3, "min_delta": 0.0, "max_epochs": 15,
+  "lr_horizon_epochs": 15,
+  "n_folds": 9,
+  "reuse": {"f4_h120": {"source": "data/results/students/expanding/compare/stage1_20261112",
+                        "spec": "GRU__W16__L",
+                        "condition": "every fold: complete train.json, the same fold input signature (data / features / preprocessing / labels / references), recipe, training, stopping horizon and step mode as recomputed now; epochs 1..e of all 9 folds recorded with the J of the actual weights after each epoch"}}
+ },
+ "final_fit": {
+  "data": "every decision row [warm, L - 1] of the whole development grid [2025-03-22 10:48, 2026-08-01) (support from 2025-04-21 10:48), labels of the mtm_v2 exact reference of (K = floor(f * D), h_eff) on the same range from FLAT / 10 000",
+  "preprocessing": "fitted on the unique training rows of the whole development only",
+  "epochs": "the calibrated epoch count of the Oracle",
+  "lr_horizon_epochs": 15,
+  "checkpoint": "the weights after the last executed epoch (no checkpoint selection)"
+ },
+ "control": {"f0_h0": {"role": "CONST_FLAT", "rule": "no network: every prediction FLAT; the constancy of its labels is verified on the fold, development and holdout references"}},
+ "references": {
+  "cache_dir": "data/results/students/expanding/references",
+  "reuse_sources": ["data/results/students/v2/107aab04d0db/B/teacher", "data/results/students/market_only/8edf60dd31d5/references"],
+  "reuse_names": {"development": "calibration", "holdout": "eval"},
+  "checks": "key = code hash of the teacher modules (6216a67952f4dea9), complete, status EXACT / TRIVIAL_FLAT, terminal mtm_v2, K = floor(f * D) of the same range, h_eff = max(1, h_min), replay of the stored trades on the grid of the range = stored objective (rel <= 1e-9)",
+  "threads": 16
+ },
+ "inputs": {
+  "v1_run": "data/results/students/v1/40994b2729a1",
+  "v2_config": "configs/simple_students_v2_pilot.json",
+  "v2_run": "data/results/students/v2/107aab04d0db",
+  "v2_teacher_key": "6216a67952f4dea9",
+  "feature_campaign_id": "d511f4fafd7e"
+ },
+ "periods": {
+  "intervals": "UTC, [start, end)",
+  "history": ["2025-03-22T10:48:00Z", "2026-11-03T00:00:00Z"],
+  "warmup_minutes": 43200,
+  "train": ["2025-04-21T10:48:00Z", "2026-08-01T00:00:00Z"],
+  "holdout": ["2026-08-01T00:00:00Z", "2026-11-03T00:00:00Z"],
+  "holdout_status": "viewed before (v1, v2, own-states, target pilot, final M1 test, neural c4d3541dc211, market_only 8edf60dd31d5): an evaluation of frozen models, never an independent / blind test"
+ },
+ "run": {"root": "data/results/students/family_refit", "run_label": "refit_20261112"}
+}
