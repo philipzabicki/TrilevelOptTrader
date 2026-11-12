@@ -69,12 +69,12 @@ def collect(rd: Path) -> dict:
             ctrlA[cid] = dict(_row(r), status=r["status"])
     B = []
     if sel:
-        from .stages import final_specs
-        for sp in final_specs(sel):
+        from .stages import b_file_tag, final_specs
+        for sp in final_specs(sel, plan):
             fd = rd / "B" / "fits" / sp["id"]
             tr = _j(fd / "train.json")
             for tag in ("train", "bench"):
-                r = _j(fd / f"{tag}.json")
+                r = _j(fd / f"{b_file_tag(tag)}.json")
                 if r:
                     B.append(dict({"id": sp["id"], "target": sp["target"], "family": sp["family"], "L": sp["L"],
                                    "size": sp["size"], "seed": sp["seed"], "epoch": sp["epoch"], "split": tag,
@@ -136,7 +136,8 @@ def _fmt(x, nd=4):
 
 def _md(df: pl.DataFrame, cols, nd=4) -> str:
     out = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
-    for r in df.select(cols).iter_rows():
+    data = [df.get_column(c).to_list() for c in cols]
+    for r in zip(*data):
         out.append("| " + " | ".join(_fmt(v, nd) for v in r) + " |")
     return "\n".join(out)
 

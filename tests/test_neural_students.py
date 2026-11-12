@@ -418,3 +418,24 @@ def test_selection_is_frozen_from_validation_only_and_refuses_existing_benchmark
     assert sel["control_L1"]["id"] == "CONST_FLAT" and sel["sha256"]
     (bad / "bench.json").write_text(json.dumps({"metrics": {"J": 0.0}}))         # written after the freeze
     assert ST.select(S_(), plan) == sel                                          # frozen file, never recomputed
+
+
+def test_final_specs_carry_cost_key_and_amendment_chain(tmp_path):
+    """Amendment A1: stage B ordering needs flops_per_window from the plan; documented amendments chain keys."""
+    import json
+    from trilevel_v1.students.neural import stages as ST
+    plan = {"selection_specs": [{"id": "sel__T1_POSITION__GRU__L256__S__s37", "flops_per_window": 4.0e9}]}
+    sel = {"selected": [{"target": "T1_POSITION", "family": "GRU", "L": 256, "size": "S", "width": 216,
+                         "params": 1, "epoch": 3, "selection_spec": "sel__T1_POSITION__GRU__L256__S__s37"}]}
+    specs = ST.final_specs(sel, plan)
+    assert len(specs) == 3 and all(s["flops_per_window"] == 4.0e9 for s in specs)
+    assert ST.est_cost(specs[0]) > 0 and ST.est_cost(ST.final_specs(sel)[0]) > 0
+    (tmp_path / "plan_amendments.json").write_text(json.dumps({"amendments": [
+        {"from_key": "a", "to_key": "b"}, {"from_key": "b", "to_key": "c"}]}))
+    assert ST._amended_key(tmp_path, "a") == "c" and ST._amended_key(tmp_path, "x") == "x"
+
+
+def test_stage_b_replay_file_does_not_shadow_training_record():
+    """Amendment A2: the development replay of a final fit must not use train.json (the training record)."""
+    from trilevel_v1.students.neural.stages import b_file_tag
+    assert b_file_tag("train") == "dev" and b_file_tag("bench") == "bench"

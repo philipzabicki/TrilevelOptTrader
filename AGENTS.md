@@ -349,3 +349,10 @@ Kontrakt: [docs/neural_students_contract.md](docs/neural_students_contract.md)
   developmencie obejmującym czerwiec / lipiec). Zawsze tak opisywać.
 - Brak arbitralnego limitu minut i automatycznego zabijania poprawnego treningu; zakaz dopisywania prób po wynikach.
   Status końcowy (`COMPLETE_WITH_SIGNAL` / `COMPLETE_NO_SIGNAL` / `TECHNICAL_INCOMPLETE`) nie rozszerza kampanii.
+- **Wynik (2026-11-12): kampania `c4d3541dc211` ZAKOŃCZONA, `COMPLETE_NO_SIGNAL`** (96/96 fitów, 180 checkpointów,
+  wybór zamrożony sha `9f74f5fb…` przed benchmarkiem). Główny kandydat T2 / GRU L256 S: mediana J benchmarku 0,8181 wobec
+  kontroli LightGBM-15 T1 0,8288 (< 0,02). Duże T1 TCN / transformer zapamiętują development (J in-sample ≈ 0,001–0,15),
+  bez przeniesienia. Nie wznawiać, nie dopisywać fitów ani nie rozszerzać bez nowej decyzji użytkownika.
+- Poprawka kodu po zamrożeniu planu tylko jako udokumentowana poprawka (`plan_amendments.json`: klucze from/to, pliki,
+  powód) i wyłącznie gdy nie może zmienić policzonej wartości; inaczej nowy campaign_id. Długi trening uruchamiać
+  odłączony od sesji; wznowienie z `last.pt` po restarcie systemu.

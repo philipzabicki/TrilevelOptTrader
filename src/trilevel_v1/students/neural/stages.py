@@ -69,8 +69,21 @@ def est_cost(sp: dict) -> float:
     """Relative training cost for the order / ETA before measurement (seconds per sample, from the GPU benchmark
     of the plan: GRU ~ 2.4e-7 s / MFLOP-ish; refined from the measured throughput of finished fits)."""
     base = {"MLP": 2e-5, "PATCH_TRANSFORMER": 1.4e-4, "GRU": 9.4e-4, "TCN": 1.05e-3}[sp["family"]]
+    if sp.get("flops_per_window") is None:
+        return base
     scale = sp["flops_per_window"] / {"MLP": 4e6, "PATCH_TRANSFORMER": 2.6e8, "GRU": 4.0e9, "TCN": 4.1e9}[sp["family"]]
     return base * max(scale, 0.02)
+
+
+def _amended_key(rd: Path, key: str) -> str:
+    """Follow the documented code amendments of the frozen plan (plan_amendments.json: from_key -> to_key, files,
+    reason). An amendment is written only for a fix that cannot change a computed result (execution order, a
+    crash before any result of the affected stage); the plan itself is never rewritten."""
+    am = _j(rd / "plan_amendments.json") or {"amendments": []}
+    for a in am["amendments"]:
+        if a["from_key"] == key:
+            key = a["to_key"]
+    return key
 
 
 def freeze_plan(cfg: dict, rd: Path, inp, prep: dict) -> dict:
@@ -81,7 +94,9 @@ def freeze_plan(cfg: dict, rd: Path, inp, prep: dict) -> dict:
     key = code_key()
     if f.exists():
         p = json.loads(f.read_text())
-        if p["code_key"] != key or p["config_sha256"] != C.sha(CONFIG):
+        if p["code_key"] != key and _amended_key(rd, p["code_key"]) == key:
+            p = dict(p, code_key_amended=key)
+        if p.get("code_key_amended", p["code_key"]) != key or p["config_sha256"] != C.sha(CONFIG):
             raise RuntimeError("code or config changed after the plan was frozen: a new campaign id is needed "
                                f"(plan {p['code_key']} / now {key})")
         return p
@@ -329,15 +344,25 @@ def select(S: State, plan: dict) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------ stage B
-def final_specs(sel: dict) -> list[dict]:
+def final_specs(sel: dict, plan: dict | None = None) -> list[dict]:
+    """The 36 final fits. flops_per_window (only the execution order / ETA uses it, never a result) is copied from
+    the plan's selection spec; amendment A1 (plan_amendments.json): before it the key was missing and run_all
+    stopped with KeyError at the start of stage B."""
+    flops = {sp["id"]: sp["flops_per_window"] for sp in (plan or {}).get("selection_specs", [])}
     out = []
     for s in sel["selected"]:
         for seed in (37, 38, 39):
             out.append({"id": spec_id(s["target"], s["family"], s["L"], s["size"], seed, "full"), "target": s["target"],
                         "family": s["family"], "L": s["L"], "size": s["size"], "width": s["width"],
                         "params": s["params"], "seed": seed, "horizon": "full", "epoch": s["epoch"],
-                        "selection_spec": s["selection_spec"]})
+                        "selection_spec": s["selection_spec"], "flops_per_window": flops.get(s["selection_spec"])})
     return out
+
+
+def b_file_tag(tag: str) -> str:
+    """File stem of a stage-B fit replay. Amendment A2 (plan_amendments.json): the development replay ("train")
+    is stored as dev.json because train.json of the fit directory is the training record."""
+    return {"train": "dev", "bench": "bench"}[tag]
 
 
 def fit_and_eval_B(S: State, spec: dict) -> dict:
@@ -362,10 +387,11 @@ def fit_and_eval_B(S: State, spec: dict) -> dict:
     out = {"id": spec["id"], "spec": spec, "evals": {}}
     for p, tag, K, wk in (("calibration", "train", cfg["oracle"]["K_expected"]["calibration"], S.inp.warm),
                           ("benchmark", "bench", cfg["oracle"]["K_expected"]["benchmark"], 0)):
-        r = _j(fd / f"{tag}.json")
+        ft = b_file_tag(tag)
+        r = _j(fd / f"{ft}.json")
         if not r:
             res = eval_neural(S, model, spec, p, K, wk, f"nn_{spec['id']}_{tag}")
-            r = EV.write(fd, tag, res, {"id": spec["id"], "epoch": e, "period": p, "K": K, "spec": spec})
+            r = EV.write(fd, ft, res, {"id": spec["id"], "epoch": e, "period": p, "K": K, "spec": spec})
         out["evals"][tag] = {k: r[k] for k in ("status", "metrics", "economics", "budget", "native_check")}
         V.log(f"B eval {spec['id']} {tag}: {r['status']} {_short(r)}")
     del model
@@ -431,7 +457,7 @@ def progress(S: State, plan: dict, current: str | None = None, t_start: float | 
     rd = S.rd
     a_done = sum(1 for sp in plan["selection_specs"] if (rd / "A" / "fits" / sp["id"] / "evals.json").exists())
     sel = _j(rd / "selection.json")
-    b_specs = final_specs(sel) if sel else []
+    b_specs = final_specs(sel, plan) if sel else []
     b_done = sum(1 for sp in b_specs if (rd / "B" / "fits" / sp["id"] / "evals.json").exists())
     # measured seconds per sample-pass of finished fits -> remaining estimate
     rates = {}
@@ -479,7 +505,7 @@ def run_all(cfg: dict, rd: Path, inp, threads: int) -> None:
         fit_and_eval_A(S, by_id[sid])
     controls_A(S)
     sel = select(S, plan)
-    specs = final_specs(sel)
+    specs = final_specs(sel, plan)
     order = sorted(specs, key=lambda s: (est_cost(s) * s["epoch"], s["id"]))
     for sp in order:
         progress(S, plan, sp["id"], t_start)

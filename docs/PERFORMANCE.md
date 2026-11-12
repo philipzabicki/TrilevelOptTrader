@@ -550,3 +550,27 @@ nieużywane (małe modele; sklearn / torch nie są zainstalowane i nie były doi
 - Poprawność: kernel vs `Booster.predict(raw_score)` na wszystkich własnych stanach max |Δ| = 0; zalogowane żądania
   przez ścieżkę precomputed tego samego wykonawcy → bitowo te same transakcje i log; zapisany M1 przez zrefaktorowany
   wykonawca → bitowo zapisane transakcje pilota. Wznowienie: 16 s (odczyt, kontrole; bez fitu i replayu).
+
+## 25. Mocni Studenci neuronowi f4_h120 (2026-11-11/12, `students/neural/`, kampania `c4d3541dc211`)
+
+- Commit kodu `feca17f` (+ poprawki A1 / A2 etapu B, `plan_amendments.json`; nie zmieniają obliczeń), config
+  `configs/neural_students_f4_h120_20261111.json`, komenda `scripts/run_neural_students.ps1 -Run` (16 wątków Numba /
+  Polars). Osobne środowisko `.venv-nn`: Python 3.14.5, PyTorch 2.14.1+cu130, CUDA 13.0, cuDNN 92400, GPU NVIDIA RTX 4060
+  Laptop 8 GB, Windows 11; lock `requirements-nn.lock.txt`. Backend treningu faktycznie GPU (CUDA), replay CPU (Numba).
+- Precyzja: bf16 autocast tylko w przejściu w przód, strata / logsumexp / redukcje w float32, bez GradScalera; ocena
+  (encode do replayu) w float32 bez TF32. Pomiar przed kampanią: prędkość GRU niezależna od precyzji (cuDNN); bf16
+  przyjęte jako wspólne ustawienie treningu.
+- TCN: ocena tylko ostatniego kroku okna przez „lattice” (niedylatowane konwolucje na podciągach o kroku 2^b) zamiast
+  pełnej dylatowanej sieci po całym oknie — zgodność z `forward_full` do ~1e-15 (float64, test), ok. 4,6× szybciej.
+- Zmierzona przepustowość treningu (próbki/s, etap A, 386 392 minut × 12 przejść; pełna tabela w raporcie):
+  MLP ~60 tys. (75–80 s / fit); transformer L64/L256 23–27 tys., L1024 ~9 tys.; GRU L64 19–26 tys., L256 5,4–8,7 tys.,
+  L1024 1,2–2,3 tys.; TCN L64 14–20 tys., L256 3,6–9,1 tys., L1024 1,0–2,3 tys. Szczyt VRAM 5,0 GB (GRU L1024 L), TCN
+  L1024 L 3,4 GB; RSS procesu ≤ ~11 GB, RAM systemu ~16 GB w trakcie.
+- Czasy: przygotowanie (referencje, nowa tabela Q selekcji 824 488 zapytań ~620–700 s, zbiory) ~14 min; etap A 18,5 h
+  zegara = 15,4 h treningu + ~1,7 h ewaluacji 180 checkpointów (replay własnego konta, najdroższe przy L1024 do ~13 min
+  z kodowaniem) + ~1,4 h przestoju (restart Windows Update, wznowienie z checkpointu); etap B 36 fitów 3,95 h treningu,
+  ~4,5 h zegara z 72 replayami i kontrolami. Najdroższe pojedyncze fity: TCN L1024 L 4 660–4 910 s, GRU L1024 L ~3 870 s.
+- Ograniczenie zauważone: wbudowany szacunek czasu (`progress.json`) liczył tylko trening i dla niezmierzonych
+  konfiguracji używał krótkiego benchmarku GPU — zaniżał czas dużych okien (TCN / GRU L1024 L) i pomijał ewaluacje.
+- Uruchamianie długiego przebiegu z sesji: proces musi być odłączony (np. `Win32_Process.Create`), a kampania jest
+  wznawialna z `last.pt` po dowolnym przerwaniu (restart systemu).
