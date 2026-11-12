@@ -1,0 +1,110 @@
+{
+ "name": "student_market_only",
+ "protocol_version": "market_only_position_v1",
+ "version": "1.0",
+ "frozen_at": "2026-11-12",
+ "instruction": "TRILEVELOPTTRADER_NEURAL_STUDENTS_F4_H120_20261111 (2).md, version 2 of 2026-11-12 (repair of the Student: market-only inputs; replaces the 2026-11-11 protocol in full)",
+ "doc": "docs/student_market_only_contract.md",
+ "terminal_semantics": "mtm_v2",
+ "binding_rules": [
+  "no Oracle parameter or derivative (f, h_min, K, epsilon, slots, remaining time, budget rate, Oracle id) is an input, configuration parameter or constraint of the Student",
+  "the Student receives only causally computed market features; no own account, teacher account, teacher position, position result or own previous prediction",
+  "the Oracle provides labels and evaluation references only",
+  "holdout J selects the model; PnL is a separate economic result",
+  "one training per configuration: no seeds list, no best-of-draws, no ensemble",
+  "the whole development after the warm-up is the training period (no inner validation split)"
+ ],
+ "inputs": {
+  "v1_run": "data/results/students/v1/40994b2729a1",
+  "v2_config": "configs/simple_students_v2_pilot.json",
+  "v2_run": "data/results/students/v2/107aab04d0db",
+  "v2_teacher_key": "6216a67952f4dea9",
+  "feature_campaign_id": "d511f4fafd7e",
+  "historical_neural_campaign": "data/results/students/neural_f4_h120/c4d3541dc211",
+  "data_version": "market-2_parser2.0_cls2.1 (frozen stage-4 bars, the original 88 flat candles)"
+ },
+ "periods": {
+  "intervals": "UTC, [start, end)",
+  "history": ["2025-03-22T10:48:00Z", "2026-11-03T00:00:00Z"],
+  "warmup_minutes": 43200,
+  "train": ["2025-04-21T10:48:00Z", "2026-08-01T00:00:00Z"],
+  "holdout": ["2026-08-01T00:00:00Z", "2026-11-03T00:00:00Z"],
+  "holdout_status": "viewed before (v1, v2, own-states, target pilot, final M1 test, neural campaign c4d3541dc211) and now, by the user's decision, the selection criterion: the selection is exploratory, never an independent / blind confirmation"
+ },
+ "labels": {
+  "task": "market history -> target position of the Oracle reference: FLAT / LONG / SHORT",
+  "definition": "decision after the close of t: X_t = market rows [t - L + 1 .. t]; y_t = side of the reference after the fill at the open of t + 1 (class FLAT 0, LONG 1, SHORT 2)",
+  "train_reference": "mtm_v2 exact optimum of (K_calibration, h_min) on the calibration period [2025-03-22 10:48, 2026-08-01) from FLAT / 10 000 (future ends before 2026-08-01; never a prefix of a path optimised to November)",
+  "holdout_reference": "mtm_v2 exact optimum of (K_eval, h_min) on [2026-08-01, 2026-11-03) from FLAT / 10 000 (evaluation only)",
+  "support": "every decision row t in [warm, L - 1] of the calibration grid (t + 1 <= L); no row is excluded by a teacher quantity (forced KEEP, legality, reachability, remaining K, hold); unit weight per minute; no class balancing / oversampling",
+  "suspended_tasks": "decision values (former T2_ADVANTAGE) and decision preferences (former T3_SOFT_PREFERENCE) are defined in a teacher account state and its legal actions: suspended in this protocol"
+ },
+ "features": {
+  "comparison_set": "frozen BASE+ of f4_h120 from d511f4fafd7e (expected 57 columns: 15 BASE + VP 36 + ADX 5 + KC 1), generator states continued without reset",
+  "family_sets": "each Oracle's own frozen BASE+ of d511f4fafd7e (selected on development labels; market functions only; never refitted)",
+  "preprocessing": "+-inf -> missing; median of the finite values of the unique training market rows [warm, L) (all missing -> 0); mean / sd after imputation on the same rows; sd 0 or non-finite -> scale 1; no clipping / winsorising / bfill; the same scheme for every compared model; fitted per feature set on the training rows only"
+ },
+ "architectures": {
+  "families": ["MLP", "TCN", "GRU", "PATCH_TRANSFORMER"],
+  "windows": {"MLP": [1], "TCN": [64, 256, 1024], "GRU": [64, 256, 1024], "PATCH_TRANSFORMER": [64, 256, 1024]},
+  "sizes": {"S": 500000, "L": 2000000, "tolerance": 0.25, "rule": "width = the multiple of 8 (of 8 heads for the Transformer) whose trainable parameter count with F = 57 is closest to the size target (market_only.nets.size_config); depth fixed per family"},
+  "encoders": "students/neural/nets.py MLPEncoder / TCNEncoder (exact last-step lattice) / GRUEncoder (zero state per window) / PatchTransformerEncoder (16-minute patches, causal mask) unchanged",
+  "head": "embedding (128) -> Linear(128, 128) -> GELU -> Dropout(0.1) -> Linear(128, 3); no context, forward(x) only",
+  "first_fit": "TCN__L64__L",
+  "n_fits": 20
+ },
+ "training": {
+  "optimizer": {"name": "AdamW", "lr": 0.0003, "weight_decay": 0.0001, "betas": [0.9, 0.999], "eps": 1e-08},
+  "lr_min": 3e-06,
+  "schedule": "linear warm-up over the first ceil(5 %) of the planned optimizer steps, then cosine from 3e-4 to 3e-6 at the end of 12 passes",
+  "epochs": 12,
+  "checkpoints": [3, 6, 12],
+  "batch": 256,
+  "microbatch": "largest power of two <= 256 that fits; OOM -> halve and repeat the step (same effective batch)",
+  "clip_grad_norm": 1.0,
+  "dropout": 0.1,
+  "loss": "cross-entropy over all three classes (FLAT, LONG, SHORT), no mask, unit weight per minute, float32",
+  "amp": "bf16",
+  "amp_note": "bfloat16 autocast of the forward pass on CUDA; loss / softmax / reductions in float32; a step with a non-finite gradient norm is skipped and counted",
+  "seed": 37,
+  "seed_rule": "one fixed technical RNG configuration (torch.manual_seed(37) before the model is built; pass e permutation numpy default_rng([37, e])); never derived from an Oracle, K, h_min, labels or a run id",
+  "permutation": "order of whole training windows permuted per pass (models carry no memory across examples); minutes inside a window stay chronological"
+ },
+ "prediction": {
+  "inputs": "model, market matrix, its preprocessing",
+  "mode": "eval(), inference_mode, float32, TF32 off, batches of explicit windows",
+  "rule": "argmax of the three scores; exact ties FLAT -> LONG -> SHORT; no threshold, hysteresis, cooldown or pacing",
+  "saved_before_ledger": "raw scores and target side per decision row with a sha256, written before the executor runs"
+ },
+ "metric": {
+  "J": "0.5 * L_position + 0.5 * (1 - F1_TOL5) (students/tp_metrics.imitation, unchanged)",
+  "raw_series": "start of the evaluated range r0: FLAT; for r in (r0, L]: position[r] = predicted target of the decision at r - 1 if the open of r is executable (market data), else position[r - 1] (a fill cannot happen at a non-executable open); never filled with an Oracle position; nothing is added at the end",
+  "range": "holdout rows [0, L] (r0 = 0, both start FLAT / 10 000); training rows [warm, L] (r0 = warm)",
+  "selection": "lowest holdout J among the 60 (20 fits x checkpoints 3 / 6 / 12); ties: lower L_position, higher F1_TOL5, fewer parameters, shorter window, earlier checkpoint, stable id; PnL never decides"
+ },
+ "execution": {
+  "rule": "target == own side -> keep; FLAT -> close; other side -> opening or reversal (close + opening)",
+  "account": "start FLAT / 10 000 USDC at the start of the evaluated range; 1x at the opening; q constant in a position; lot rounding and minima; fees, funding, fill at the open of t + 1, real gaps; no adding / partial rebalancing; no monthly reset; mtm_v2 (no close because of the end, no hypothetical exit fee)",
+  "no_teacher_constraints": "no opening budget, no minimum hold, no masking of legal actions of the Oracle; the executor interface takes no K / h_min (internally: unlimited openings, the physical rule that an exit is at a later open than its entry)",
+  "refusals": "a request that cannot be filled (non-executable open, zero quantity) is kept as the previous side with its market / account reason; the saved prediction is never changed"
+ },
+ "controls": {
+  "constants": ["FLAT", "LONG", "SHORT"],
+  "lgbm15": {"num_leaves": 15, "max_depth": 4, "num_iterations": 500, "learning_rate": 0.03, "min_data_in_leaf": 1000, "lambda_l2": 10.0, "lambda_l1": 0.0, "max_bin": 63, "seed": 37, "deterministic": true, "force_row_wise": true, "num_threads": 16, "inputs": "the same raw market BASE+ (NaN native), the same support and labels, unit weights, multiclass, no account columns, no masks", "fits": 1}
+ },
+ "family": {
+  "source": "data/results/students/v1/40994b2729a1/plan.json oracles (frozen manifest: 24 Oracles + f0_h0 control)",
+  "control": "f0_h0 (K = 0: constant FLAT label) is the FLAT control without a network fit",
+  "references": "mtm_v2 exact optima (students/teacher.reference, path only, no Q table): reused from the v2 teacher for f0.5_h0 / f4_h120 / f16_h0, computed for the others with K_calibration / K_eval of the manifest (K = None: unlimited) and h_eff = max(1, h_min)",
+  "recipe": "the frozen winner of the comparison (family, window, size / width, depth, checkpoint pass, optimizer, preprocessing scheme, prediction rule, fixed RNG); only the input dimension F follows the Oracle's own feature set",
+  "reuse": "the f4_h120 winner of the comparison is reused, not refitted"
+ },
+ "pareto": {
+  "x": "net return of the Oracle's own holdout reference (equity_final / 10 000 - 1)",
+  "y": "net return of its Student's executed predictions on the same period and capital",
+  "points": "24 Oracles + the FLAT point (0, 0) of f0_h0",
+  "knee": "students/pareto.knee with min_distance 0.05 (configs/simple_students_v1.json pareto, frozen before)",
+  "asymmetry": "the Oracle keeps its K / h_min, the Student does not inherit them"
+ },
+ "run": {"root": "data/results/students/market_only", "threads": 16}
+}
