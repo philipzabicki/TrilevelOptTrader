@@ -5,7 +5,11 @@ inputs / train.json); nothing is trained, no reference is computed, no holdout r
     python -m trilevel_v1.students.market_only.report_stage [--stage stage1] [--date 20261112]
     python -m trilevel_v1.students.market_only.report_stage --stage stage2 --date 20261112   (joint 7-config report)
     python -m trilevel_v1.students.market_only.report_stage --stage stage3 --date 20261112 --tests "..."
-        (short execution note of stage 3 only: no joint ranking, no W16 / W32 / W64 comparison)"""
+        (short execution note of stage 3 only: no joint ranking, no W16 / W32 / W64 comparison)
+    python -m trilevel_v1.students.market_only.report_stage --stage stage4 --date 20261112 --tests "..."
+        (execution note of the 9 TRANSFORMER W64 L fits)
+    python -m trilevel_v1.students.market_only.report_stage --stage summary --date 20261112 --tests "..."
+        (final summary of stages 1-4: 10 configs / 90 pairs, from comparison_final.json + the saved train.json)"""
 from __future__ import annotations
 
 import argparse
@@ -64,6 +68,7 @@ def collect(rd: Path, plan: dict) -> list[dict]:
                 "peak_vram_gb": max((e["peak_vram_gb"] or 0) for e in eps),
                 "J_curve": [h["value"] for h in hist], "loss_curve": [e["train_loss_mean"] for e in eps],
                 "train_best": r.get("train_metrics_best"), "pred_rows": bv["predicted_class_rows"],
+                "diag_ce_curve": [(e.get("diag_subsample") or {}).get("ce") for e in eps],
                 "confusion": bv["confusion_ref_rows_pred_cols_FLAT_LONG_SHORT"]})
     return out
 
@@ -664,6 +669,357 @@ def build_stage3(cfg: dict, date: str, tests: str) -> Path:
     return out
 
 
+def _stage_rows(cfg: dict, nm: str) -> tuple[Path, dict, list[dict]]:
+    rd = EX.run_dir(cfg, "compare") / cfg["stages"][nm]["run_label"]
+    plan = json.loads((rd / "plan.json").read_text())
+    rows = collect(rd, plan)
+    for r in rows:
+        r["stage"] = nm
+        r["source"] = f"{_rel(rd)}/fold{r['fold']}/{r['id']}/train.json"
+    return rd, plan, rows
+
+
+def _write_csv(path: Path, rows: list[dict]) -> None:
+    cols = ["stage", "source"] + CSV_COLS + ["J_curve", "train_loss_curve", "diag_train_subsample_ce_curve"]
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(cols)
+        for r in rows:
+            tb = r["train_best"] or {}
+            vals = [r.get(c) if not c.startswith("train_") or c in ("train_s", "train_metrics_s") else
+                    tb.get(c[len("train_"):-len("_best")]) for c in CSV_COLS]
+            w.writerow([r["stage"], r["source"]] + [repr(v) if isinstance(v, float) else v for v in vals]
+                       + [" ".join(repr(v) for v in r["J_curve"]), " ".join(repr(v) for v in r["loss_curve"]),
+                          " ".join(repr(v) for v in r["diag_ce_curve"])])
+
+
+def _curve(vals) -> str:
+    best, out = math.inf, []
+    for v in vals:
+        out.append(f"{v:.4f}{'*' if v < best else ''}")
+        best = min(best, v)
+    return " ".join(out)
+
+
+def build_stage4(cfg: dict, date: str, tests: str) -> Path:
+    """Execution note of stage 4 (9 TRANSFORMER W64 L fits) and its 9-row machine table."""
+    stage = "stage4"
+    st = cfg["stages"][stage]
+    rd, plan, rows = _stage_rows(cfg, stage)
+    status = json.loads((rd / "status.json").read_text())
+    times = json.loads((rd / "times.json").read_text())
+    starts = json.loads((rd / "starts.json").read_text())
+    if len(rows) != plan["n_fits"] or len(rows) != int(st["n_fits"]) or status.get("phase") != "complete":
+        raise RuntimeError(f"incomplete stage: {len(rows)} / {st['n_fits']} fits, phase {status.get('phase')}")
+    rep_ = C.ROOT / "reports"
+    csvp = rep_ / f"student_expanding_{stage}_{date}.csv"
+    _write_csv(csvp, rows)
+    refs = times.get("references", [])
+    n_comp = sum(1 for x in refs if not x["reused"])
+    sp = plan["specs"][0]
+    J = np.array([r["J"] for r in rows])
+    E_mean = float(np.mean([r["epochs"] for r in rows]))
+    capped = [r for r in rows if r["at_cap"]]
+    s_ep = sum(r["seconds"] for r in rows) / sum(r["epochs"] for r in rows)
+    L = [f"# Student z rynku — expanding, etap 4: TRANSFORMER W64 L × 9 foldów — notatka wykonania "
+         f"({date[:4]}-{date[4:6]}-{date[6:]})", "",
+         "Protokół `student_expanding_v1` ([kontrakt §14](../docs/student_expanding_performance_contract.md)), config "
+         "`configs/student_expanding_v1.json` (`stages.stage4`), instrukcja "
+         "`TRILEVELOPTTRADER_STUDENT_STAGE4_EXPANDING_20261112.md` v1. Końcowe podsumowanie wszystkich etapów: "
+         f"[student_expanding_summary_{date}.md](student_expanding_summary_{date}.md).", "",
+         f"**Status: COMPLETE — {len(rows)}/{st['n_fits']} nowych fitów.**", "",
+         "## 1. Wykonanie", "",
+         f"- Kod: commit `{plan['git_first']['head']}` (gałąź `{plan['git_first']['branch']}`, zmiany w śledzonych "
+         f"plikach przy starcie: {len(plan['git_first']['dirty_tracked'])}); config sha256 "
+         f"`{plan['config_sha256_first'][:16]}…`; startów procesu: {len(starts)}.",
+         f"- Testy przed startem: {tests}.",
+         f"- Referencje: {len(refs) - n_comp}/{len(refs)} z cache, policzone {n_comp} ({_hm(times['references_s'])}).",
+         f"- Zegar: {_hm(times['total_wall_s'])} ({times['t_start']} → {times['t_end']}); dane {_hm(times['data_s'])}, "
+         f"przygotowanie foldów {_hm(sum(times.get('prep_s', {}).values()))}; fity {_hm(sum(r['seconds'] for r in rows))} "
+         f"(trening {_hm(sum(r['train_s'] for r in rows))}, walidacja {_hm(sum(r['validation_s'] for r in rows))}, "
+         f"pełne J treningu najlepszych wag {_hm(sum(r['train_metrics_s'] for r in rows))}).",
+         f"- Kosztorys przed startem (`stages.stage4.budget`, profil × pomiar / profil TRANSFORMER W32 L = 0,84): "
+         f"ok. 0,98 h fitów przy 5 epokach / fit … 2,95 h przy pułapie; zrealizowano średnio {E_mean:.2f} epoki / fit "
+         f"({sum(r['epochs'] for r in rows)} epok), {s_ep:.1f} s / epokę.",
+         f"- Fity na pułapie 15 epok: {len(capped)}; najlepsza epoka = 1 w "
+         f"{sum(1 for r in rows if r['best_epoch'] == 1)} z {len(rows)}; pominięte kroki (NaN/inf): "
+         f"{sum(r['skipped_steps'] for r in rows)}; OOM: {sum(r['oom_events'] for r in rows)}; szczyt VRAM "
+         f"{max(r['peak_vram_gb'] for r in rows):.2f} GB.", "",
+         "## 2. Model", "",
+         f"`{sp['id']}`: TokenTransformerEncoder, 64 tokeny (1 minuta = 1 token), maska przyczynowa, odczyt ostatniego "
+         f"tokenu, szerokość {sp['width']}, głębokość {sp.get('depth')}, {_n(sp['params'])} parametrów; wejście "
+         "`forward(x)` = okno (B, 64, 57) samego rynku. Od zera w każdym foldzie (bez wag W16 / W32 i innych foldów).", "",
+         "## 3. J walidacji", "",
+         "| fold | walidacja (UTC) | J | L_position | F1_TOL5 | najl. ep. / epoki | powód | czas |",
+         "|---:|---|---:|---:|---:|---:|---|---:|"]
+    for r in rows:
+        L.append(f"| {r['fold']} | {r['valid_from'][:10]} → {r['valid_to'][:10]} | {r['J']:.6f} | {r['L_position']:.6f} | "
+                 f"{r['F1_TOL5']:.6f} | {r['best_epoch']} / {r['epochs']} | {r['stop_reason']} | {_hm(r['seconds'])} |")
+    L += [f"| **średnia (sd)** | | **{J.mean():.7f}** ({J.std(ddof=1):.4f}) | "
+          f"{np.mean([r['L_position'] for r in rows]):.6f} | {np.mean([r['F1_TOL5'] for r in rows]):.6f} | | | |", "",
+          "Ranking względem pozostałych 9 konfiguracji: wyłącznie w podsumowaniu końcowym.", "",
+          "## 4. Zapisy", "",
+          f"- Wyniki (poza Git): `{_rel(rd)}/` — `plan.json`, `config_snapshot.json`, `starts.json`, `status.json`, "
+          "`times.json`, `comparison.json` (tylko ta konfiguracja), `comparison_final.json`, `selected_recipe.json`, "
+          "`fold*/inputs.json`, `fold*/TRANSFORMER__W64__L/train.json`, `best.pt` / `last.pt` (wagi poza Git).",
+          f"- Tabela maszynowa (9 wierszy, źródło, pełna precyzja, krzywe): [{csvp.name}]({csvp.name}).",
+          "- Log: `logs/student_expanding_stage4.utf8.log`; pomiary: `docs/PERFORMANCE.md` §30.", ""]
+    out = rep_ / f"student_expanding_{stage}_{date}.md"
+    out.write_text("\n".join(L), encoding="utf-8")
+    return out
+
+
+def build_summary(cfg: dict, date: str, tests: str) -> Path:
+    """Final summary of stages 1-4 (10 configs x 9 folds = 90 pairs): ranking from comparison_final.json
+    (built by expanding.final_comparison from the saved artefacts), cross-checked against every train.json; 90-row
+    machine table. Nothing is trained or inferred."""
+    chain = list(EX.STAGE_FINAL["stage4"])
+    rd4 = EX.run_dir(cfg, "compare") / cfg["stages"]["stage4"]["run_label"]
+    fo = json.loads((rd4 / "comparison_final.json").read_text())
+    sel = json.loads((rd4 / "selected_recipe.json").read_text())
+    if fo["stages"] != chain or fo["n_configs"] != EX.FINAL_N_CONFIGS or fo["n_pairs"] != EX.FINAL_N_PAIRS:
+        raise RuntimeError("comparison_final.json is not the final summary of stages 1-4")
+    rds, plans, allr, times, starts = {}, {}, [], {}, {}
+    for nm in chain:
+        rds[nm], plans[nm], rr = _stage_rows(cfg, nm)
+        allr += rr
+        times[nm] = json.loads((rds[nm] / "times.json").read_text())
+        starts[nm] = json.loads((rds[nm] / "starts.json").read_text())
+    R = {(r["id"], r["fold"]): r for r in allr}
+    if len(R) != len(allr) or len(allr) != EX.FINAL_N_PAIRS:
+        raise RuntimeError(f"{len(allr)} rows / {len(R)} unique pairs")
+    rk = fo["ranking"]
+    for r in rk:
+        for x in r["folds"]:
+            if R[(r["id"], x["fold"])]["J"] != x["J"]:
+                raise RuntimeError(f"comparison_final.json J of {r['id']} fold {x['fold']} differs from train.json")
+    specs = {s["id"]: dict(s, stage=nm) for nm in chain for s in plans[nm]["specs"]}
+    folds = plans["stage1"]["folds"]
+    ids = [r["id"] for r in rk]
+    win, sec = rk[0], rk[1]
+    ref_ev = {int(k): v for k, v in fo["reference_events_per_fold"].items()}
+    ref_total = fo["reference_events_total"]
+    rep_ = C.ROOT / "reports"
+    csvp = rep_ / f"student_expanding_summary_{date}.csv"
+    _write_csv(csvp, sorted(allr, key=lambda r: (r["fold"], ids.index(r["id"]))))
+    d = f"{date[:4]}-{date[4:6]}-{date[6:]}"
+    fam_order = ("MLP", "TCN", "GRU", "TRANSFORMER")
+
+    def paired(a, b):
+        """b - a over the same folds."""
+        dd = [(R[(b, f["fold"])], R[(a, f["fold"])]) for f in folds]
+        dJ = np.array([y["J"] - x["J"] for y, x in dd])
+        dL = np.array([0.5 * (y["L_position"] - x["L_position"]) for y, x in dd])
+        dF = np.array([-0.5 * (y["F1_TOL5"] - x["F1_TOL5"]) for y, x in dd])
+        return dJ, dL, dF
+
+    wJ = [R[(win["id"], f["fold"])]["J"] for f in folds]
+    dJ2, _, _ = paired(win["id"], sec["id"])
+    L = [f"# Student z rynku — expanding: końcowe podsumowanie porównania L (etapy 1–4, 10 konfiguracji × 9 foldów) ({d})",
+         "",
+         "Protokół `student_expanding_v1` ([kontrakt §11–§14](../docs/student_expanding_performance_contract.md)), config "
+         "`configs/student_expanding_v1.json`, instrukcja `TRILEVELOPTTRADER_STUDENT_STAGE4_EXPANDING_20261112.md` v1. "
+         "Notatki etapów: [1](student_expanding_stage1_20261112.md), [2](student_expanding_stage2_20261112.md), "
+         "[3](student_expanding_stage3_20261112.md), [4](student_expanding_stage4_20261112.md).", "",
+         f"**Status: COMPLETE — 81 istniejących + 9 nowych fitów; zestawienie {fo['n_configs']} konfiguracji / "
+         f"{fo['n_pairs']} unikalnych par model–fold.** Źródło prawdy: `train.json` / `inputs.json` / `plan.json` czterech "
+         f"katalogów (ranking: `{_rel(rd4)}/comparison_final.json`, wybór: `selected_recipe.json`); tabela maszynowa "
+         f"(90 wierszy, etap, ścieżka źródła, pełna precyzja, krzywe): [{csvp.name}]({csvp.name}). CSV etapu 2 zawiera "
+         "też etap 1 — nie był sumowany; każda para występuje dokładnie raz.", "",
+         "## 1. Zwycięska konfiguracja (ustalona reguła: najniższe średnie J po 9 foldach)", "",
+         f"**{win['family']} W{win['W']} {win['size']}** (`{win['id']}`, etap {win['stage'][-1]}): {_n(win['params'])} "
+         f"parametrów, szerokość {win['width']}" + (f", głębokość {win['depth']}" if win.get("depth") else "")
+         + f"; średnie J **{win['J_mean']:.7f}** (sd {win['J_sd']:.4f}, min {win['J_min']:.4f}, max {win['J_max']:.4f}); "
+         f"śr. L_position {win['L_position_mean']:.6f}, śr. F1_TOL5 {win['F1_TOL5_mean']:.6f}.", "",
+         "J zwycięzcy w foldach 0–8: " + ", ".join(f"{v:.4f}" for v in wJ) + ".", "",
+         f"Przewaga nad drugą konfiguracją `{sec['id']}` ({sec['J_mean']:.7f}): **{sec['J_mean'] - win['J_mean']:.7f}** "
+         f"średniego J; w parach foldów zwycięzca lepszy w {int((dJ2 > 0).sum())}, gorszy w {int((dJ2 < 0).sum())}, remis "
+         f"w {int((dJ2 == 0).sum())} z 9 (ΔJ druga − zwycięzca: {dJ2.min():+.4f} … {dJ2.max():+.4f}). Foldy mają wspólny "
+         "początek treningu — to nie jest test istotności.", "",
+         f"Receptura zapisana w `{_rel(rd4)}/selected_recipe.json`: rodzina / okno / rozmiar / specyfikacja sieci, "
+         "ustawienia uczenia i stoppingu, cechy, etykiety, reguła foldów, źródła. To **wybór sposobu budowy Studenta**, "
+         "nie gotowy model końcowy: żaden checkpoint foldu nie zastępuje fitu na całym developmencie; sposób refitu i "
+         "ewentualny holdout to późniejsze, osobno zatwierdzane zadania.", "",
+         "## 2. Ranking 10 konfiguracji", "",
+         "| # | model | etap | historia | parametry | szer. | głęb. | średnie J | sd | min | max | śr. L_position | "
+         "śr. F1_TOL5 | Δ do zwycięzcy |", "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for i, r in enumerate(rk, 1):
+        L.append(f"| {i} | {r['id']} | {r['stage'][-1]} | {r['W']} | {_n(r['params'])} | {r['width']} | "
+                 f"{r.get('depth') or '—'} | **{r['J_mean']:.7f}** | {r['J_sd']:.4f} | {r['J_min']:.4f} | {r['J_max']:.4f} | "
+                 f"{r['L_position_mean']:.6f} | {r['F1_TOL5_mean']:.6f} | {r['J_mean'] - win['J_mean']:+.7f} |")
+    wins = {i: 0 for i in ids}
+    for f in folds:
+        wins[min((R[(i, f["fold"])] for i in ids), key=_key)["id"]] += 1
+    L += ["", "Sortowanie pełnej precyzji; remisy (bez zmian): niższe średnie L_position → wyższe średnie F1_TOL5 → mniej "
+          "parametrów → krótsze okno → stabilny identyfikator. Foldy wygrane (najniższe J w foldzie wśród 10): "
+          + ", ".join(f"{k} {v}" for k, v in sorted(wins.items(), key=lambda kv: (-kv[1], kv[0])) if v) + ".", "",
+          "## 3. J każdej konfiguracji w każdym foldzie", "",
+          "| fold | walidacja (UTC) | zm. ref. | " + " | ".join(ids) + " | najlepszy |",
+          "|---:|---|---:|" + "---:|" * len(ids) + "---|"]
+    for f in folds:
+        b = min((R[(i, f["fold"])] for i in ids), key=_key)
+        L.append(f"| {f['fold']} | {f['valid_utc'][0][:10]} → {f['valid_utc'][1][:10]} | {ref_ev[f['fold']]} | "
+                 + " | ".join(f"{R[(i, f['fold'])]['J']:.4f}" for i in ids) + f" | {b['id']} |")
+    L += ["", "## 4. Co daje historia? (te same foldy, Δ = dłuższe − krótsze okno; ujemne ΔJ = poprawa)", "",
+          "Rozbicie dokładne: ΔJ = 0,5·ΔL_position − 0,5·ΔF1_TOL5. Liczby foldów: lepsze / gorsze / remisy (z 9).", "",
+          "| rodzina | porównanie | śr. ΔJ | lepsze / gorsze / remisy | śr. 0,5·ΔL_pos | śr. −0,5·ΔF1 | ΔJ min … max |",
+          "|---|---|---:|---:|---:|---:|---:|"]
+    for fam in ("TCN", "GRU", "TRANSFORMER"):
+        for a, b in ((16, 32), (32, 64), (16, 64)):
+            dJ, dL, dF = paired(f"{fam}__W{a}__L", f"{fam}__W{b}__L")
+            L.append(f"| {fam} | W{b} − W{a} | {dJ.mean():+.6f} | {int((dJ < 0).sum())} / {int((dJ > 0).sum())} / "
+                     f"{int((dJ == 0).sum())} | {dL.mean():+.6f} | {dF.mean():+.6f} | {dJ.min():+.4f} … {dJ.max():+.4f} |")
+    L += ["", "| rodzina | szerokość / głębokość W16 → W32 → W64 | parametry W16 → W32 → W64 | śr. J W16 → W32 → W64 |",
+          "|---|---|---|---|"]
+    by = {r["id"]: r for r in rk}
+    for fam in ("TCN", "GRU", "TRANSFORMER"):
+        xs = [specs[f"{fam}__W{w}__L"] for w in (16, 32, 64)]
+        L.append(f"| {fam} | " + " → ".join(f"{x['width']} / {x.get('depth') or '—'}" for x in xs) + " | "
+                 + " → ".join(_n(x["params"]) for x in xs) + " | "
+                 + " → ".join(f"{by[x['id']]['J_mean']:.6f}" for x in xs) + " |")
+    t16, t64 = specs["TCN__W16__L"], specs["TCN__W64__L"]
+    L += ["", f"**TCN:** głębokość wynika z reguły pola recepcyjnego, a szerokość z budżetu ~2 mln parametrów, więc wraz z "
+          f"oknem zmienia się cała sieć (W16: głębokość {t16.get('depth')}, szerokość {t16['width']}; W64: głębokość "
+          f"{t64.get('depth')}, szerokość {t64['width']}). Porównanie gotowych konfiguracji TCN nie izoluje samej długości "
+          "historii. GRU i TRANSFORMER zachowują recepturę (inna tylko długość sekwencji; szerokość GRU dopasowana do "
+          "budżetu parametrów).", "",
+          "### Modele sekwencyjne względem kontroli MLP W1 L (te same foldy; Δ = model − MLP)", "",
+          "| model | śr. ΔJ | lepsze / gorsze / remisy | śr. 0,5·ΔL_pos | śr. −0,5·ΔF1 | ΔJ min … max |",
+          "|---|---:|---:|---:|---:|---:|"]
+    for i in ids:
+        if i == "MLP__W1__L":
+            continue
+        dJ, dL, dF = paired("MLP__W1__L", i)
+        L.append(f"| {i} | {dJ.mean():+.6f} | {int((dJ < 0).sum())} / {int((dJ > 0).sum())} / {int((dJ == 0).sum())} | "
+                 f"{dL.mean():+.6f} | {dF.mean():+.6f} | {dJ.min():+.4f} … {dJ.max():+.4f} |")
+    L += ["", "### J w foldach według okna (te same foldy)", "",
+          "| fold | " + " | ".join(f"{fam} W{w}" for fam in ("TCN", "GRU", "TRANSFORMER") for w in (16, 32, 64))
+          + " | MLP W1 |", "|---:|" + "---:|" * 10]
+    for f in folds:
+        L.append(f"| {f['fold']} | " + " | ".join(f"{R[(f'{fam}__W{w}__L', f['fold'])]['J']:.4f}"
+                                                  for fam in ("TCN", "GRU", "TRANSFORMER") for w in (16, 32, 64))
+                 + f" | {R[('MLP__W1__L', f['fold'])]['J']:.4f} |")
+    L += ["", "## 5. Zgodność pozycji czy trafianie zmian? (suma 9 bloków walidacji)", "",
+          f"Zmiany referencji liczone raz na fold (identyczne dla wszystkich modeli foldu): łącznie **{ref_total}** w 9 "
+          "blokach (nie 10 × tyle). Śr. L_position i śr. F1_TOL5 = średnie po foldach (jak w J). Precision / recall "
+          "poniżej to **diagnostyka z sum zdarzeń** (trafione / zmiany predykcji, trafione / zmiany referencji; ±5 min w "
+          "obrębie bloku), nie definicja J. L_position jest zbalansowany po klasach, więc jego poprawa nie musi oznaczać "
+          "mniej błędnych minut — błędne minuty podane dokładnie.", "",
+          "| model | śr. L_pos | śr. F1 | prec. (sumy) | recall (sumy) | trafione | pominięte | dodatkowe | zmiany pred. | "
+          "pred. / ref. | błędne min / wiersze | zgodność pozycji |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for r in rk:
+        rr = [R[(r["id"], f["fold"])] for f in folds]
+        pe, m = sum(x["events_pred"] for x in rr), sum(x["matched"] for x in rr)
+        er, rw = sum(x["error_rows"] for x in rr), sum(x["rows"] for x in rr)
+        L.append(f"| {r['id']} | {r['L_position_mean']:.4f} | {r['F1_TOL5_mean']:.4f} | {m / max(1, pe):.4f} | "
+                 f"{m / ref_total:.4f} | {m} | {sum(x['missed'] for x in rr)} | {_n(sum(x['extra'] for x in rr))} | "
+                 f"{_n(pe)} | {pe / ref_total:.1f} | {_n(er)} / {_n(rw)} | {1 - er / rw:.4f} |")
+    wr = [R[(win["id"], f["fold"])] for f in folds]
+    L += ["", f"Zwycięzca: 0,5·śr. L_position = {0.5 * win['L_position_mean']:.4f}, 0,5·(1 − śr. F1) = "
+          f"{0.5 * (1 - win['F1_TOL5_mean']):.4f} — J wyznacza głównie składnik pozycyjny; zmiany predykcji "
+          f"{sum(x['events_pred'] for x in wr) / ref_total:.1f}× liczniejsze niż zmiany referencji.", "",
+          "## 6. Przebieg uczenia (z zapisów; stopping bez zmian)", "",
+          "| model | śr. epoki | najlepsza epoka (1 / 2 / 3 / ≥4) | powód: patience / pułap | pominięte kroki | "
+          "śr. J tren. najl. wag | śr. J wal. | śr. błędne min tren. / wiersze |", "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for r in rk:
+        rr = [R[(r["id"], f["fold"])] for f in folds]
+        be = [x["best_epoch"] for x in rr]
+        tj = [x["train_best"]["J"] for x in rr if x["train_best"]]
+        te = sum(x["train_best"]["error_rows"] for x in rr if x["train_best"])
+        tw = sum(x["train_best"]["rows"] for x in rr if x["train_best"])
+        L.append(f"| {r['id']} | {np.mean([x['epochs'] for x in rr]):.2f} | {be.count(1)} / {be.count(2)} / "
+                 f"{be.count(3)} / {sum(1 for v in be if v >= 4)} | {sum(1 for x in rr if not x['at_cap'])} / "
+                 f"{sum(1 for x in rr if x['at_cap'])} | {sum(x['skipped_steps'] for x in rr)} | "
+                 f"{np.mean(tj):.4f} | {r['J_mean']:.4f} | {_n(te)} / {_n(tw)} |")
+    L += ["", "Średnie krzywe po foldach (epoka k: średnia z fitów, które ją wykonały; n = liczba fitów). J walidacji "
+          "liczone na pełnym bloku po każdej epoce; diagnostyczna CE = CE stałej podpróbki treningowej 8192 wierszy po "
+          "epoce (walidacyjna CE nie jest zapisywana per epoka). Pełne krzywe każdej z 90 par: CSV.", "",
+          "| model | J walidacji: epoka 1, 2, 3, … (n) | diagnostyczna CE (podpróbka tren.) |", "|---|---|---|"]
+    for r in rk:
+        rr = [R[(r["id"], f["fold"])] for f in folds]
+        E = max(len(x["J_curve"]) for x in rr)
+        jc, cc = [], []
+        for k in range(E):
+            vj = [x["J_curve"][k] for x in rr if len(x["J_curve"]) > k]
+            vc = [x["diag_ce_curve"][k] for x in rr if len(x["diag_ce_curve"]) > k and x["diag_ce_curve"][k] is not None]
+            jc.append(f"{np.mean(vj):.4f} ({len(vj)})")
+            cc.append(f"{np.mean(vc):.4f}" if vc else "—")
+        L.append(f"| {r['id']} | {' '.join(jc)} | {' '.join(cc)} |")
+    L += ["", "### Krzywe zwycięzcy w każdym foldzie", "",
+          "| fold | J walidacji po epokach (* = nowe najlepsze) | diagnostyczna CE | strata treningowa (śr. kroków) |",
+          "|---:|---|---|---|"]
+    for x in wr:
+        L.append(f"| {x['fold']} | {_curve(x['J_curve'])} | {' '.join(f'{v:.4f}' for v in x['diag_ce_curve'] if v is not None)} | "
+                 f"{' '.join(f'{v:.4f}' for v in x['loss_curve'])} |")
+    capped = [x for x in allr if x["at_cap"]]
+    L += ["", f"Fity zatrzymane przez pułap 15 epok: {len(capped)}"
+          + (" — " + ", ".join(f"fold {x['fold']} {x['id']}" for x in capped) if capped else "")
+          + f"; najlepsza epoka = 1 w {sum(1 for x in allr if x['best_epoch'] == 1)} z 90 fitów; pominięte kroki NaN/inf: "
+          f"{sum(x['skipped_steps'] for x in allr)}; OOM: {sum(x['oom_events'] for x in allr)}.", "",
+          "## 7. Koszt całego porównania", "",
+          "| etap | konfiguracje | fity | epoki | start → koniec (UTC) | zegar | fity (suma) | pełne J tren. | "
+          "referencje (cache) | dane + przyg. foldów | szczyt VRAM | startów | kod |",
+          "|---|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---|"]
+    tot_wall = 0.0
+    for nm in chain:
+        rr = [x for x in allr if x["stage"] == nm]
+        t = times[nm]
+        refs = t.get("references", [])
+        n_c = sum(1 for x in refs if not x["reused"])
+        tot_wall += t["total_wall_s"]
+        L.append(f"| {nm[-1]} | {', '.join(s['id'] for s in plans[nm]['specs'])} | {len(rr)} | "
+                 f"{sum(x['epochs'] for x in rr)} | {t['t_start'][:16]} → {t['t_end'][11:16]} | {_hm(t['total_wall_s'])} | "
+                 f"{_hm(sum(x['seconds'] for x in rr))} | {_hm(sum(x['train_metrics_s'] for x in rr))} | "
+                 f"{len(refs) - n_c}/{len(refs)} ({_hm(t['references_s'])}) | "
+                 f"{_hm(t['data_s'] + sum(t.get('prep_s', {}).values()))} | {max(x['peak_vram_gb'] for x in rr):.2f} GB | "
+                 f"{len(starts[nm])} | `{plans[nm]['git_first']['head'][:7]}` |")
+    import datetime as _dt
+    t0 = _dt.datetime.fromisoformat(times[chain[0]]["t_start"])
+    t1 = _dt.datetime.fromisoformat(times[chain[-1]]["t_end"])
+    span = (t1 - t0).total_seconds()
+    r1 = times["stage1"].get("references", [])
+    L += ["", f"- Suma zegarów czterech etapów (obliczenia): **{_hm(tot_wall)}**; od startu etapu 1 do końca etapu 4 "
+          f"minęło {_hm(span)}, z czego {_hm(span - tot_wall)} to przerwy między etapami (raporty, zgody, przygotowanie "
+          "kolejnych etapów) — nie są kosztem obliczeń.",
+          f"- Fity łącznie: {_hm(sum(x['seconds'] for x in allr))} (90 fitów, {sum(x['epochs'] for x in allr)} epok, "
+          f"śr. {np.mean([x['epochs'] for x in allr]):.2f} / fit).",
+          f"- Referencje: 18 plików (9 foldów × trening / walidacja) w cache `data/results/students/expanding/references/`; "
+          f"w etapie 1 policzone {sum(1 for x in r1 if not x['reused'])}, w etapach 2–4 wyłącznie z cache — nie "
+          "doliczano ich ponownie jako generacji.",
+          "- Parametry modeli: 1,95–2,04 mln (rozmiar L), szczyt VRAM ≤ "
+          f"{max(x['peak_vram_gb'] for x in allr):.2f} GB; sprzęt / backend / `.venv-nn` bez zmian (`device_fused`, bf16).",
+          f"- Testy (przed startem etapu 4): {tests}.", "",
+          "## 8. Ograniczenia jakości i interpretacji", "",
+          f"- Imitacja pozostaje słaba: najlepsze średnie J {win['J_mean']:.4f}; F1_TOL5 wszystkich konfiguracji "
+          f"{min(r['F1_TOL5_mean'] for r in rk):.4f}–{max(r['F1_TOL5_mean'] for r in rk):.4f}, a modele zmieniają pozycję "
+          "wielokrotnie częściej niż referencja. Zwycięzca jest najlepszy według ustalonej reguły, nie „dobry” w sensie "
+          "absolutnym; reguły zwycięstwa nie zmieniano.",
+          "- Różnice średnich J są rzędu rozrzutu po foldach; foldy współdzielą początek treningu i nie są niezależnymi "
+          "historiami — porównania w parach foldów, bez testu istotności.",
+          "- 57 cech (15 BASE + VP 36 + ADX 5 + KC 1) wybrano wcześniej na developmencie zawierającym te bloki walidacji: "
+          "protokół nie jest niezależną walidacją selekcji cech.",
+          "- Holdout (od 2026-08-01) nie był wczytywany; był historycznie oglądany i nie jest niezależny. J nie jest PnL; "
+          "wynik dotyczy jednego nauczyciela f4_h120 i nie dowodzi użyteczności żadnej rodziny Oracle'ów.",
+          "- Brak replik inicjalizacji (jedna konfiguracja RNG): część różnic może wynikać z losowości uczenia.", "",
+          "## 9. Zgodność źródeł (sprawdzona przez `expanding.final_comparison`)", "",
+          "- Cztery jawne źródła; każde COMPLETE (status / plan / comparison); każdy `train.json` kompletny; brak "
+          "duplikatów i braków par; 10 konfiguracji = suma list zatwierdzonych etapów.",
+          "- Identyczne granice foldów, podpisy wejść foldu (cechy, kolumny, preprocessing, wiersze / etykiety, referencje "
+          "treningowa i walidacyjna), stopping, `training`, nauczyciel, tryb kroku; podpis każdego fitu zgodny z foldem, "
+          "stoppingiem i recepturą (rodzina, okno, szerokość), liczba parametrów zgodna ze specyfikacją.",
+          "- Snapshot configu każdego etapu równy bieżącemu configowi w sekcjach danych / cech / etykiet / foldów / uczenia / "
+          "stoppingu / wyboru (pełne hashe plików różnią się tylko z powodu kolejnych zgód etapów).", "",
+          "| etap | katalog | kod (pierwszy start) | config sha256 (pierwszy start) | snapshot sha256 |", "|---|---|---|---|---|"]
+    for nm in chain:
+        m = fo["runs"][nm]
+        L.append(f"| {nm[-1]} | `{m['run_dir']}/` | `{m['git_first']['head']}` | `{m['config_sha256_first'][:16]}…` | "
+                 f"`{m['config_snapshot']['sha256'][:16]}…` |")
+    L += ["", "Kampania zatrzymana po tym raporcie: bez refitu, holdoutu, PnL, rozmiaru S i rodziny Oracle'ów.", ""]
+    out = rep_ / f"student_expanding_summary_{date}.md"
+    out.write_text("\n".join(L), encoding="utf-8")
+    return out
+
+
 def _rel(p: Path) -> str:
     return str(p.relative_to(C.ROOT)).replace("\\", "/")
 
@@ -677,6 +1033,10 @@ def main(argv=None) -> int:
     cfg = EX.load_config()
     if a.stage == "stage3":
         print(build_stage3(cfg, a.date, a.tests))
+    elif a.stage == "stage4":
+        print(build_stage4(cfg, a.date, a.tests))
+    elif a.stage == "summary":
+        print(build_summary(cfg, a.date, a.tests))
     else:
         print(build_stage2(cfg, a.date) if a.stage == "stage2" else build(cfg, a.stage, a.date))
     return 0

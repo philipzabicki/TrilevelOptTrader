@@ -309,17 +309,27 @@ def approved(cfg: dict) -> tuple[bool, list[str]]:
 
 
 # Stages that the code can run at all, with the exact (family, W, size) set each may train. A config cannot widen
-# this: a stage absent here (stage4 ...) or a different list is refused before any data is read. Each stage is
+# this: a stage absent here (stage5 ...) or a different list is refused before any data is read. Each stage is
 # started on its own (never by another stage). STAGE_PREREQ names the earlier stages that must be COMPLETE before a
 # stage starts (checked from their status / plan / comparison files; never re-run, no weights loaded).
 # STAGE_REQUIRES is separate: the earlier stage whose saved results the joint comparison of a stage reads (stage2
-# only; stage3 has no joint comparison by the user's decision - the summary of the whole comparison comes at the end).
+# only; stage3 has no joint comparison by the user's decision). STAGE_FINAL is the explicit source list of the
+# final summary of the whole approved comparison, built after the last stage (stage4: stages 1-4, 10 configs x 9
+# folds = 90 model-fold pairs; read only, rebuildable alone with --final).
 STAGE_ALLOWED = {"stage1": (("MLP", 1, "L"), ("TCN", 16, "L"), ("GRU", 16, "L"), ("TRANSFORMER", 16, "L")),
                  "stage2": (("TCN", 32, "L"), ("GRU", 32, "L"), ("TRANSFORMER", 32, "L")),
-                 "stage3": (("TCN", 64, "L"), ("GRU", 64, "L"))}
-STAGE_N_FOLDS = {"stage1": 9, "stage2": 9, "stage3": 9}
-STAGE_PREREQ = {"stage1": (), "stage2": ("stage1",), "stage3": ("stage1", "stage2")}
+                 "stage3": (("TCN", 64, "L"), ("GRU", 64, "L")),
+                 "stage4": (("TRANSFORMER", 64, "L"),)}
+STAGE_N_FOLDS = {"stage1": 9, "stage2": 9, "stage3": 9, "stage4": 9}
+STAGE_PREREQ = {"stage1": (), "stage2": ("stage1",), "stage3": ("stage1", "stage2"),
+                "stage4": ("stage1", "stage2", "stage3")}
 STAGE_REQUIRES = {"stage2": "stage1"}
+STAGE_FINAL = {"stage4": ("stage1", "stage2", "stage3", "stage4")}
+FINAL_N_CONFIGS, FINAL_N_PAIRS = 10, 90
+# config sections that define data / features / labels / folds / training / stopping / selection; a stage
+# snapshot must equal the current config in all of them (the full-file hash differs after every stage approval)
+SNAPSHOT_KEYS = ("protocol_version", "terminal_semantics", "inputs", "periods", "folds", "labels", "features",
+                 "architectures", "training", "early_stopping", "selection", "run")
 
 
 def stage_plan(cfg: dict, stage: str, n_feat: int) -> dict:
@@ -362,6 +372,13 @@ def stage_plan(cfg: dict, stage: str, n_feat: int) -> dict:
                 not s["within_tolerance"]:
             refuse(f"spec {s['id']} outside the approved scope")
         sp.append(s)
+    ms = st.get("model_spec")
+    if ms is not None:
+        s = sp[0]
+        if len(sp) != 1 or (ms.get("family"), ms.get("tokens")) != (s["family"], s["L"]) or \
+                any(ms[k] != s.get(k) for k in ("width", "depth", "params") if k in ms):
+            refuse(f"model_spec {ms} != the real spec {s['id']} (width {s['width']}, depth {s.get('depth')}, "
+                   f"params {s['params']})")
     n_fits = len(sp) * len(folds)
     if n_fits != int(st["n_fits"]) or n_fits != len(allowed) * n_f:
         refuse(f"{n_fits} fits != approved {st['n_fits']}")
@@ -373,7 +390,8 @@ def stage_plan(cfg: dict, stage: str, n_feat: int) -> dict:
     return {"stage": stage, "run_label": st["run_label"], "specs": sp, "folds": folds,
             "early_stopping": {k: cfg["early_stopping"][k] for k in es_keys}, "n_fits": n_fits,
             "budget": st["budget"], "next_stage_approved": bool(st.get("next_stage_approved")), "requires": req,
-            "prerequisites": list(prereq), "joint": req is not None}
+            "prerequisites": list(prereq), "joint": req is not None, "final": stage in STAGE_FINAL,
+            "final_sources": list(STAGE_FINAL.get(stage, ()))}
 
 
 def _rel(p: Path) -> str:
@@ -387,36 +405,31 @@ def _stage_items(cfg: dict, stage: str) -> tuple[Path, dict, list[tuple]]:
     return rd, pl, [(f, s) for f in pl["folds"] for s in pl["specs"]]
 
 
-def joint_comparison(cfg: dict, stage: str) -> dict:
-    """Joint ranking of `stage` and every earlier stage it requires (stage2 -> stage1): reads the saved train.json /
-    inputs.json / plan.json of both stages only (never the trainer, never an inference, never a write into the
-    earlier stage). Refuses an incomplete fit, a duplicate config, another fold boundary / fold input signature /
-    stopping / training / teacher, or a fit whose stored signature disagrees with its fold. Written to
-    <stage run>/comparison_joint.json."""
-    if stage not in STAGE_REQUIRES:
-        raise RuntimeError(f"joint comparison: stage {stage!r} has no joint comparison")
-    chain = [stage]
-    while STAGE_REQUIRES.get(chain[-1]):
-        chain.append(STAGE_REQUIRES[chain[-1]])
-    chain = chain[::-1]
+def _combine(cfg: dict, chain: list[str], what: str) -> dict:
+    """Combined ranking of the saved results of the stages in `chain` (the first is the reference of the shared
+    settings): reads plan.json / inputs.json / train.json only (never the trainer, never an inference, never a write
+    into a stage). Refuses an incomplete fit, a config in two stages, a duplicate model-fold pair, another fold
+    boundary / fold input signature / stopping / training / teacher, or a fit whose stored signature disagrees with
+    its fold / recipe. Returns the ranking (nothing is written)."""
     stages = {nm: _stage_items(cfg, nm) for nm in chain}
     base = stages[chain[0]][1]
     fold_sig = {}
     es_keys = ("monitor", "mode", "patience", "min_delta", "max_epochs")
     per_cfg: dict[str, dict] = {}
+    pairs: set = set()
     run_meta = {}
     for nm in chain:
         rd, pl, items = stages[nm]
         for k in ("early_stopping", "training", "labels_oracle"):
             if _norm(pl[k]) != _norm(base[k]):
-                raise RuntimeError(f"joint comparison: {nm} {k} differs from {chain[0]}")
+                raise RuntimeError(f"{what}: {nm} {k} differs from {chain[0]}")
         if [(f["fold"], f["train_utc"], f["valid_utc"]) for f in pl["folds"]] != \
                 [(f["fold"], f["train_utc"], f["valid_utc"]) for f in base["folds"]]:
-            raise RuntimeError(f"joint comparison: {nm} fold boundaries differ from {chain[0]}")
+            raise RuntimeError(f"{what}: {nm} fold boundaries differ from {chain[0]}")
         for f in pl["folds"]:
             sig = json.loads((rd / f"fold{f['fold']}" / "inputs.json").read_text())["signature"]
             if f["fold"] in fold_sig and _norm(fold_sig[f["fold"]]) != _norm(sig):
-                raise RuntimeError(f"joint comparison: fold {f['fold']} inputs of {nm} differ (data / labels / prep)")
+                raise RuntimeError(f"{what}: fold {f['fold']} inputs of {nm} differ (data / labels / prep)")
             fold_sig.setdefault(f["fold"], sig)
         run_meta[nm] = {"run_dir": _rel(rd), "git_first": pl["git_first"],
                         "config_sha256_first": pl["config_sha256_first"], "n_fits": pl["n_fits"]}
@@ -424,43 +437,142 @@ def joint_comparison(cfg: dict, stage: str) -> dict:
             p = rd / f"fold{f['fold']}" / s["id"] / "train.json"
             r = json.loads(p.read_text())
             if not r.get("complete"):
-                raise RuntimeError(f"joint comparison: {p} is not complete")
+                raise RuntimeError(f"{what}: {p} is not complete")
+            pk = (s["family"], s["L"], s["size"], f["fold"])
+            if pk in pairs:
+                raise RuntimeError(f"{what}: duplicate model-fold pair {pk} ({nm})")
+            pairs.add(pk)
             rs = r["signature"]
             want = dict(fold_sig[f["fold"]], early_stopping={k: base["early_stopping"][k] for k in es_keys})
             got = {k: rs.get(k) for k in want}
-            if _norm(got) != _norm(want) or (rs["recipe"]["family"], rs["recipe"]["L"]) != (s["family"], s["L"]):
-                raise RuntimeError(f"joint comparison: {p} signature does not match its fold / stopping / recipe")
+            if _norm(got) != _norm(want) or (rs["recipe"]["family"], rs["recipe"]["L"]) != (s["family"], s["L"]) \
+                    or rs["recipe"].get("width") != s["width"]:
+                raise RuntimeError(f"{what}: {p} signature does not match its fold / stopping / recipe")
             if rs.get("step_mode") != base["training"]["step_mode"]:
-                raise RuntimeError(f"joint comparison: {p} step mode {rs.get('step_mode')}")
+                raise RuntimeError(f"{what}: {p} step mode {rs.get('step_mode')}")
+            if r["params"] != s["params"]:
+                raise RuntimeError(f"{what}: {p} parameter count {r['params']} != spec {s['params']}")
             c = per_cfg.setdefault(s["id"], {"stage": nm, "spec": s, "folds": []})
             if c["stage"] != nm:
-                raise RuntimeError(f"joint comparison: {s['id']} appears in {c['stage']} and {nm}")
+                raise RuntimeError(f"{what}: {s['id']} appears in {c['stage']} and {nm}")
             bv = r["best_validation"]
             c["folds"].append({"fold": f["fold"], "J": bv["J"], "L_position": bv["L_position"],
-                               "F1_TOL5": bv["F1_TOL5"], "best_epoch": r["best_epoch"], "epochs": r["epochs_done"],
-                               "stop_reason": r["stopping"]["stop_reason"], "source": _rel(p)})
+                               "F1_TOL5": bv["F1_TOL5"], "precision_TOL5": bv["precision_TOL5"],
+                               "recall_TOL5": bv["recall_TOL5"], "events_ref": bv["events_ref"],
+                               "events_pred": bv["events_pred"], "matched_TOL5": bv["matched_TOL5"],
+                               "missed_TOL5": bv["missed_TOL5"], "extra_TOL5": bv["extra_TOL5"],
+                               "error_rows": bv["error_rows"], "rows": bv["rows"], "best_epoch": r["best_epoch"],
+                               "epochs": r["epochs_done"], "stop_reason": r["stopping"]["stop_reason"],
+                               "source": _rel(p)})
     n_f = len(base["folds"])
     rows = []
     for sid, c in per_cfg.items():
         if sorted(x["fold"] for x in c["folds"]) != list(range(n_f)):
-            raise RuntimeError(f"joint comparison: {sid} has folds {[x['fold'] for x in c['folds']]}")
+            raise RuntimeError(f"{what}: {sid} has folds {[x['fold'] for x in c['folds']]}")
         s, per = c["spec"], sorted(c["folds"], key=lambda x: x["fold"])
         J = np.array([x["J"] for x in per])
         rows.append({"id": sid, "stage": c["stage"], "family": s["family"], "W": s["L"], "size": s["size"],
-                     "width": s["width"], "params": s["params"], "J_mean": float(J.mean()),
+                     "width": s["width"], "depth": s.get("depth"), "params": s["params"], "J_mean": float(J.mean()),
                      "J_sd": float(J.std(ddof=1)), "J_min": float(J.min()), "J_max": float(J.max()),
                      "L_position_mean": float(np.mean([x["L_position"] for x in per])),
                      "F1_TOL5_mean": float(np.mean([x["F1_TOL5"] for x in per])), "folds": per})
     rows.sort(key=lambda r: (r["J_mean"], r["L_position_mean"], -r["F1_TOL5_mean"], r["params"], r["W"], r["id"]))
     n_pairs = sum(len(r["folds"]) for r in rows)
     exp = sum(int(cfg["stages"][nm]["n_fits"]) for nm in chain)
-    if n_pairs != exp:
-        raise RuntimeError(f"joint comparison: {n_pairs} model-fold pairs != {exp}")
-    out = {"t": V.now(), "stages": chain, "runs": run_meta, "n_configs": len(rows), "n_pairs": n_pairs,
-           "rule": cfg["selection"]["rule"], "ranking": rows,
+    if n_pairs != exp or n_pairs != len(pairs):
+        raise RuntimeError(f"{what}: {n_pairs} model-fold pairs != {exp}")
+    # reference changes are a property of the fold (identical for every model): counted once per fold
+    ref_ev = {}
+    for r in rows:
+        for x in r["folds"]:
+            if ref_ev.setdefault(x["fold"], x["events_ref"]) != x["events_ref"]:
+                raise RuntimeError(f"{what}: reference changes of fold {x['fold']} differ between models")
+    return {"stages": chain, "runs": run_meta, "n_configs": len(rows), "n_pairs": n_pairs,
+            "rule": cfg["selection"]["rule"], "ranking": rows,
+            "reference_events_per_fold": {str(k): v for k, v in sorted(ref_ev.items())},
+            "reference_events_total": int(sum(ref_ev.values())),
+            "fold_signatures": {str(k): v for k, v in sorted(fold_sig.items())}}
+
+
+def joint_comparison(cfg: dict, stage: str) -> dict:
+    """Joint ranking of `stage` and every earlier stage it requires (stage2 -> stage1), from saved artefacts only
+    (see _combine). Written to <stage run>/comparison_joint.json."""
+    if stage not in STAGE_REQUIRES:
+        raise RuntimeError(f"joint comparison: stage {stage!r} has no joint comparison")
+    chain = [stage]
+    while STAGE_REQUIRES.get(chain[-1]):
+        chain.append(STAGE_REQUIRES[chain[-1]])
+    chain = chain[::-1]
+    co = _combine(cfg, chain, "joint comparison")
+    out = {"t": V.now(), **{k: co[k] for k in ("stages", "runs", "n_configs", "n_pairs", "rule", "ranking")},
            "note": "development validation only; earlier stages read from their saved artefacts (no refit, no "
                    "re-inference); no final refit, no holdout; the leader is not the winner of the whole comparison"}
-    atomic_write_json(out, stages[stage][0] / "comparison_joint.json")
+    atomic_write_json(out, _stage_items(cfg, stage)[0] / "comparison_joint.json")
+    return out
+
+
+def final_comparison(cfg: dict, stage: str = "stage4", in_run: bool = False) -> dict:
+    """Final summary of the whole approved comparison from the explicit source list STAGE_FINAL[stage] (stages
+    1-4: 10 configs x 9 folds = 90 pairs), read from the saved plan / inputs / train.json of the four stage
+    directories only - never the trainer, an inference or a write into stages 1-3; rebuildable alone (--final).
+    Checks on top of _combine: every source stage COMPLETE (status / plan / comparison; the running stage itself,
+    when in_run, only through its complete train.json files), each stage config snapshot equal to the current
+    config in the data / feature / label / fold / training / stopping sections (not the full-file hash), exactly
+    10 configs / 90 unique pairs = the union of the approved stage lists. Writes <stage run>/comparison_final.json
+    and selected_recipe.json (the winner by the fixed rule: a recipe, not a final model)."""
+    if stage not in STAGE_FINAL:
+        raise RuntimeError(f"final comparison: stage {stage!r} has no final summary")
+    chain = list(STAGE_FINAL[stage])
+    for nm in chain:
+        prd = run_dir(cfg, "compare") / cfg["stages"][nm]["run_label"]
+        if nm == stage and in_run:
+            continue
+        pst = json.loads((prd / "status.json").read_text()) if (prd / "status.json").exists() else {}
+        ppl = json.loads((prd / "plan.json").read_text()) if (prd / "plan.json").exists() else {}
+        if not (prd / "comparison.json").exists() or pst.get("phase") != "complete" or \
+                int(ppl.get("n_fits", -1)) != int(cfg["stages"][nm]["n_fits"]):
+            raise RuntimeError(f"final comparison: source {nm} is not COMPLETE ({prd})")
+    snaps = {}
+    for nm in chain:
+        prd = run_dir(cfg, "compare") / cfg["stages"][nm]["run_label"]
+        sn = json.loads((prd / "config_snapshot.json").read_text())
+        bad = [k for k in SNAPSHOT_KEYS if _norm(sn.get(k)) != _norm(cfg.get(k))]
+        if bad:
+            raise RuntimeError(f"final comparison: {nm} config snapshot differs from the current config in {bad}")
+        snaps[nm] = {"path": _rel(prd / "config_snapshot.json"), "sha256": C.sha(prd / "config_snapshot.json")}
+    co = _combine(cfg, chain, "final comparison")
+    keys = {(r["family"], r["W"], r["size"]) for r in co["ranking"]}
+    want = {k for nm in chain for k in STAGE_ALLOWED[nm]}
+    if co["n_configs"] != FINAL_N_CONFIGS or co["n_pairs"] != FINAL_N_PAIRS or keys != want or \
+            len(want) != FINAL_N_CONFIGS:
+        raise RuntimeError(f"final comparison: {co['n_configs']} configs / {co['n_pairs']} pairs, expected "
+                           f"{FINAL_N_CONFIGS} / {FINAL_N_PAIRS} ({sorted(keys ^ want)})")
+    rk = co["ranking"]
+    win, second = rk[0], rk[1]
+    rd4 = run_dir(cfg, "compare") / cfg["stages"][stage]["run_label"]
+    for nm in chain:
+        co["runs"][nm]["config_snapshot"] = snaps[nm]
+    out = {"t": V.now(), "kind": "final_summary", **co,
+           "winner": {"id": win["id"], "stage": win["stage"], "J_mean": win["J_mean"], "J_sd": win["J_sd"],
+                      "gap_to_second": second["J_mean"] - win["J_mean"], "second": second["id"]},
+           "note": "development validation only (folds share the training start: not independent histories); all "
+                   "four stages read from their saved artefacts (no refit, no re-inference); the 57 features were "
+                   "selected earlier on development containing these validation blocks; holdout not read (viewed "
+                   "before, never independent); J is not PnL"}
+    atomic_write_json(out, rd4 / "comparison_final.json")
+    spec = next(s for nm in chain for s in _stage_items(cfg, nm)[1]["specs"] if s["id"] == win["id"])
+    atomic_write_json({"t": V.now(), "kind": "selected_recipe", "rule": cfg["selection"]["rule"],
+                       "family": win["family"], "W": win["W"], "size": win["size"], "spec": spec,
+                       "J_mean": win["J_mean"], "J_sd": win["J_sd"], "folds": win["folds"],
+                       "gap_to_second": second["J_mean"] - win["J_mean"], "second": second["id"],
+                       "source_stage": win["stage"], "source_run": co["runs"][win["stage"]],
+                       "training": cfg["training"], "early_stopping": cfg["early_stopping"],
+                       "features": cfg["features"], "labels": cfg["labels"], "folds_rule": cfg["folds"],
+                       "comparison": _rel(rd4 / "comparison_final.json"),
+                       "note": "a choice of HOW to build the Student (family / window / size / recipe) by the fixed "
+                               "rule of the approved L comparison; NOT a final model trained on the whole "
+                               "development: no fold checkpoint stands in for a final fit; the refit is a later, "
+                               "separately approved task; no holdout, no PnL"}, rd4 / "selected_recipe.json")
     return out
 
 
@@ -665,6 +777,12 @@ def run_stage(cfg: dict, stage: str, threads: int) -> dict:
         jo = joint_comparison(cfg, stage)
         V.log(f"joint comparison {'+'.join(jo['stages'])}: {jo['n_configs']} configs, {jo['n_pairs']} model-fold "
               f"pairs; leader {jo['ranking'][0]['id']} mean J {jo['ranking'][0]['J_mean']:.4f}")
+    if plan["final"]:
+        stat.phase = "final_summary"
+        stat.write()
+        fo = final_comparison(cfg, stage, in_run=True)
+        V.log(f"final summary {'+'.join(fo['stages'])}: {fo['n_configs']} configs, {fo['n_pairs']} model-fold pairs; "
+              f"winner by the fixed rule {fo['winner']['id']} mean J {fo['winner']['J_mean']:.7f}")
     stat.phase = "complete"
     stat.write()
     V.log(f"stage {stage} complete: {plan['n_fits']} fits; leader of the stage {out['ranking'][0]['id']} "
@@ -759,8 +877,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     for a in ("plan", "profile", "compare"):
         ap.add_argument(f"--{a}", action="store_true")
-    ap.add_argument("--stage", default=None, help="run ONE approved stage (stage1 / stage2 / stage3); never the next one")
+    ap.add_argument("--stage", default=None, help="run ONE approved stage (stage1 .. stage4); never the next one")
     ap.add_argument("--joint", default=None, help="rebuild the joint comparison of a finished stage (read only)")
+    ap.add_argument("--final", default=None, help="rebuild the final summary of a finished stage (stage4; read only)")
     ap.add_argument("--stage-plan", default=None, help="print the validated plan of a stage (nothing is computed)")
     ap.add_argument("--threads", type=int, default=16)
     ap.add_argument("--profile-id", default=None)
@@ -776,6 +895,10 @@ def main(argv=None) -> int:
                           "specs": [{k: s[k] for k in ("id", "family", "L", "size", "width", "params")}
                                     for s in p["specs"]],
                           "folds": [[f["fold"], f["train_utc"], f["valid_utc"]] for f in p["folds"]]}, indent=1))
+        return 0
+    if a.final:
+        fo = final_comparison(cfg, a.final)
+        print(json.dumps([{k: r[k] for k in ("id", "stage", "J_mean", "J_sd")} for r in fo["ranking"]], indent=1))
         return 0
     if a.joint:
         jo = joint_comparison(cfg, a.joint)

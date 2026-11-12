@@ -18,8 +18,13 @@
 #               COMPLETE and stages.stage3 is approved; no joint comparison; TRANSFORMER W64 = stage 4, not runnable;
 #               never starts stage 4) -> <root>/compare/stage3_20261112
 #   -Stage3Plan  print the validated stage-3 plan (nothing is computed)
+#   -Stage4      ONLY stage 4 (TRANSFORMER W64, size L, x the same 9 folds = 9 fits; refused unless stages 1-3 are
+#               COMPLETE and stages.stage4 is approved) + the final summary of stages 1-4 (10 configs / 90 pairs,
+#               comparison_final.json, selected_recipe.json); never starts anything else -> <root>/compare/stage4_20261112
+#   -Stage4Plan  print the validated stage-4 plan (nothing is computed)
+#   -Final       rebuild only the final summary from the saved results of stages 1-4 (read only, no fit)
 # The default never starts a heavy computation. Logs: logs\student_expanding_<stage>.utf8.log (UTF-8, unbuffered).
-param([switch]$OldStatus, [switch]$Tests, [switch]$Profile, [switch]$Plan, [switch]$Compare, [switch]$Stage1, [switch]$Stage1Plan, [switch]$Stage2, [switch]$Stage2Plan, [switch]$Stage3, [switch]$Stage3Plan, [string]$ProfileId = "",
+param([switch]$OldStatus, [switch]$Tests, [switch]$Profile, [switch]$Plan, [switch]$Compare, [switch]$Stage1, [switch]$Stage1Plan, [switch]$Stage2, [switch]$Stage2Plan, [switch]$Stage3, [switch]$Stage3Plan, [switch]$Stage4, [switch]$Stage4Plan, [switch]$Final, [string]$ProfileId = "",
       [int]$Threads = 16)
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
@@ -60,6 +65,9 @@ elseif ($Stage2) { Invoke-Logged "logs\student_expanding_stage2.utf8.log" @("-m"
 elseif ($Stage2Plan) { & $py -m $mod --stage-plan stage2; $code = $LASTEXITCODE }
 elseif ($Stage3) { Invoke-Logged "logs\student_expanding_stage3.utf8.log" @("-m", $mod, "--stage", "stage3", "--threads", "$Threads") }
 elseif ($Stage3Plan) { & $py -m $mod --stage-plan stage3; $code = $LASTEXITCODE }
+elseif ($Stage4) { Invoke-Logged "logs\student_expanding_stage4.utf8.log" @("-m", $mod, "--stage", "stage4", "--threads", "$Threads") }
+elseif ($Stage4Plan) { & $py -m $mod --stage-plan stage4; $code = $LASTEXITCODE }
+elseif ($Final) { Invoke-Logged "logs\student_expanding_final.utf8.log" @("-m", $mod, "--final", "stage4") }
 elseif ($Compare) { Invoke-Logged "logs\student_expanding_compare.utf8.log" @("-m", $mod, "--compare", "--threads", "$Threads") }
 elseif (-not $Tests) { & $py -m $mod; $code = $LASTEXITCODE }
 $ErrorActionPreference = $prev

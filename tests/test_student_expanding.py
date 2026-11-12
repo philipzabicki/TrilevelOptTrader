@@ -440,11 +440,11 @@ def test_stage1_approval_does_not_open_the_general_compare_or_a_wider_scope():
         EX.run_compare(cfg, 1)
     assert EX.stage_plan(cfg, "stage1", nf)["requires"] is None   # stage 1 never involves (or starts) stage 2
     with pytest.raises(SystemExit):
-        EX.stage_plan(cfg, "stage4", nf)                     # no automatic continuation
+        EX.stage_plan(cfg, "stage5", nf)                     # no automatic continuation
     cfg2 = copy.deepcopy(cfg)
-    cfg2["stages"]["stage4"] = dict(cfg2["stages"]["stage1"], run_label="x")
+    cfg2["stages"]["stage5"] = dict(cfg2["stages"]["stage1"], run_label="x")
     with pytest.raises(SystemExit):
-        EX.stage_plan(cfg2, "stage4", nf)                    # even an "approved" config entry cannot add a stage
+        EX.stage_plan(cfg2, "stage5", nf)                    # even an "approved" config entry cannot add a stage
     cfg3 = copy.deepcopy(cfg)
     cfg3["stages"]["stage2"] = dict(cfg3["stages"]["stage1"], run_label="x", n_fits=36)
     with pytest.raises(SystemExit):
@@ -569,9 +569,13 @@ def _fake_stage(root, cfg, stage, fold_sig, es, training, mutate=None):
             d.mkdir()
             J = 0.77 + 0.001 * f["fold"] + 0.0001 * s["L"]
             r = {"complete": True, "best_epoch": 1, "epochs_done": 4, "stopping": {"stop_reason": "patience 3"},
+                 "params": s["params"],
                  "signature": dict(fold_sig(f["fold"]), step_mode=training["step_mode"], early_stopping=es,
                                    recipe={"family": s["family"], "L": s["L"], "width": s["width"]}),
-                 "best_validation": {"J": J, "L_position": 2 * J - 1, "F1_TOL5": 0.01}}
+                 "best_validation": {"J": J, "L_position": 2 * J - 1, "F1_TOL5": 0.01, "precision_TOL5": 0.005,
+                                     "recall_TOL5": 0.2, "events_ref": 100 + f["fold"], "events_pred": 4000,
+                                     "matched_TOL5": 20, "missed_TOL5": 80 + f["fold"], "extra_TOL5": 3980,
+                                     "error_rows": 20000, "rows": 43200}}
             if mutate:
                 mutate(f["fold"], s, r)
             (d / "train.json").write_text(json.dumps(r))
@@ -647,7 +651,7 @@ def test_stage3_plan_has_exactly_tcn_and_gru_w64_on_the_stage1_folds():
     # W64 in stage 3 does not widen stages 1 / 2 and does not open TRANSFORMER W64
     assert ("TRANSFORMER", 64, "L") not in EX.STAGE_ALLOWED["stage3"]
     assert all(L != 64 for nm in ("stage1", "stage2") for _, L, _ in EX.STAGE_ALLOWED[nm])
-    assert "stage4" not in EX.STAGE_ALLOWED
+    assert EX.STAGE_ALLOWED["stage4"] == (("TRANSFORMER", 64, "L"),)   # a separate stage (stage 4)
 
 
 def test_stage3_refuses_without_its_approval_or_with_another_scope():
@@ -684,7 +688,7 @@ def test_stage3_refuses_without_its_approval_or_with_another_scope():
     # stages 1 / 2 keep their old limits (W64 refused there)
     bad(lambda s, c: s["configs"].__setitem__(1, {"family": "GRU", "W": 64, "size": "L"}), "stage2")
     bad(lambda s, c: s["configs"].__setitem__(1, {"family": "TCN", "W": 64, "size": "L"}), "stage1")
-    for st in ("stage4",):
+    for st in ("stage5",):
         c = copy.deepcopy(cfg)
         c["stages"][st] = dict(c["stages"]["stage3"], run_label="x",
                                configs=[{"family": "TRANSFORMER", "W": 64, "size": "L"}], n_fits=9)
@@ -746,3 +750,214 @@ def test_joint_comparison_refuses_stage3():
     from trilevel_v1.students.market_only import expanding as EX
     with pytest.raises(RuntimeError, match="no joint comparison"):
         EX.joint_comparison(EX.load_config(), "stage3")
+
+
+# 18 ------------------------------------------------------------------------------------------- stage 4 + final summary
+def test_stage4_plan_has_exactly_transformer_w64_on_the_stage1_folds():
+    from trilevel_v1.students.market_only import expanding as EX
+    cfg = EX.load_config()
+    nf = _n_feat(cfg)
+    p4, p1 = EX.stage_plan(cfg, "stage4", nf), EX.stage_plan(cfg, "stage1", nf)
+    assert [(s["family"], s["L"], s["size"]) for s in p4["specs"]] == [("TRANSFORMER", 64, "L")]
+    sp = p4["specs"][0]
+    assert sp["within_tolerance"] and 1.5e6 <= sp["params"] <= 2.5e6
+    ms = cfg["stages"]["stage4"]["model_spec"]
+    assert (ms["width"], ms["depth"], ms["params"], ms["tokens"]) == (sp["width"], sp["depth"], sp["params"], 64)
+    assert len(p4["folds"]) == 9 and p4["n_fits"] == 9
+    assert [(f["train_utc"], f["valid_utc"]) for f in p4["folds"]] == \
+        [(f["train_utc"], f["valid_utc"]) for f in p1["folds"]]
+    assert p4["early_stopping"] == p1["early_stopping"]
+    assert p4["prerequisites"] == ["stage1", "stage2", "stage3"] and p4["joint"] is False
+    assert p4["final"] is True and p4["final_sources"] == ["stage1", "stage2", "stage3", "stage4"]
+    assert p4["next_stage_approved"] is False
+    # the stage-4 approval does not widen earlier stages and gives stage 3 no summary
+    assert EX.stage_plan(cfg, "stage3", nf)["final"] is False and EX.stage_plan(cfg, "stage3", nf)["joint"] is False
+    assert {k for nm in EX.STAGE_FINAL["stage4"] for k in EX.STAGE_ALLOWED[nm]} == \
+        {(s["family"], s["L"], s["size"]) for s in EX.specs(cfg, nf) if s["size"] == "L"}
+
+
+def test_stage4_refuses_without_its_approval_or_with_another_scope():
+    import copy
+    from trilevel_v1.students.market_only import expanding as EX
+    cfg = EX.load_config()
+    nf = _n_feat(cfg)
+    assert not EX.approved(cfg)[0]                           # the general approval stays empty
+    with pytest.raises(SystemExit):
+        EX.run_compare(cfg, 1)
+
+    def bad(mut, stage="stage4"):
+        c = copy.deepcopy(cfg)
+        mut(c["stages"][stage], c)
+        with pytest.raises(SystemExit):
+            EX.stage_plan(c, stage, nf)
+    bad(lambda s, c: c["stages"].pop("stage4"))
+    bad(lambda s, c: s.__setitem__("approved", False))
+    bad(lambda s, c: s["configs"].__setitem__(0, {"family": "TRANSFORMER", "W": 64, "size": "S"}))
+    bad(lambda s, c: s["configs"].__setitem__(0, {"family": "TRANSFORMER", "W": 32, "size": "L"}))
+    bad(lambda s, c: s["configs"].__setitem__(0, {"family": "GRU", "W": 64, "size": "L"}))
+    bad(lambda s, c: s["configs"].append({"family": "TCN", "W": 64, "size": "L"}))
+    bad(lambda s, c: s["configs"].append({"family": "TRANSFORMER", "W": 64, "size": "L"}))
+    bad(lambda s, c: s.__setitem__("sizes", ["S", "L"]))
+    bad(lambda s, c: s.__setitem__("n_fits", 18))
+    bad(lambda s, c: s["folds"].__setitem__("n_folds", 8))
+    bad(lambda s, c: s["folds"].__setitem__("validation", "15d"))
+    bad(lambda s, c: s["folds"]["valid_starts_utc"].__setitem__(0, "2025-11-05T00:00:00Z"))
+    bad(lambda s, c: s["early_stopping"].__setitem__("patience", 2))
+    bad(lambda s, c: s["early_stopping"].__setitem__("min_delta", 1e-4))
+    bad(lambda s, c: s["model_spec"].__setitem__("width", 256))
+    bad(lambda s, c: s["model_spec"].__setitem__("params", 2_000_000))
+    bad(lambda s, c: c["stages"].pop("stage3"))              # needs the approved earlier stages
+    bad(lambda s, c: c["stages"]["stage2"].__setitem__("approved", False))
+    # earlier stages keep their scopes
+    bad(lambda s, c: s["configs"].append({"family": "TRANSFORMER", "W": 64, "size": "L"}), "stage3")
+    bad(lambda s, c: s["configs"].__setitem__(2, {"family": "TRANSFORMER", "W": 64, "size": "L"}), "stage2")
+
+
+def test_stage4_checks_stages_1_to_3_before_any_data(tmp_path, monkeypatch):
+    import hashlib
+    import shutil
+    from trilevel_v1.students.market_only import expanding as EX
+    cfg = EX.load_config()
+
+    class Reached(Exception):
+        pass
+
+    def stop(*a, **k):
+        raise Reached
+    monkeypatch.setattr(EX, "run_dir", lambda c, kind: tmp_path / kind)
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(ES, "fit_es", lambda *a, **k: (_ for _ in ()).throw(AssertionError("trainer called")))
+    rds = [_complete_stage_dir(tmp_path, cfg, "stage1"), _complete_stage_dir(tmp_path, cfg, "stage2")]
+    with pytest.raises(SystemExit, match="stage3 is not COMPLETE"):
+        EX.run_stage(cfg, "stage4", 1)
+    rd3 = _complete_stage_dir(tmp_path, cfg, "stage3", phase="fits")
+    with pytest.raises(SystemExit, match="stage3 is not COMPLETE"):
+        EX.run_stage(cfg, "stage4", 1)
+    shutil.rmtree(rd3)
+    rd3 = _complete_stage_dir(tmp_path, cfg, "stage3", n_fits=17)
+    with pytest.raises(SystemExit, match="stage3 is not COMPLETE"):
+        EX.run_stage(cfg, "stage4", 1)
+    shutil.rmtree(rd3)
+    rds.append(_complete_stage_dir(tmp_path, cfg, "stage3"))
+    assert not (tmp_path / "compare" / "stage4_20261112").exists()
+    h = {q: hashlib.sha256(q.read_bytes()).hexdigest() for r in rds for q in r.rglob("*") if q.is_file()}
+    monkeypatch.setattr(EX, "stage_estimate", stop)
+    with pytest.raises(Reached):
+        EX.run_stage(cfg, "stage4", 1)
+    assert h == {q: hashlib.sha256(q.read_bytes()).hexdigest() for r in rds for q in r.rglob("*") if q.is_file()}
+    src = inspect.getsource(EX.run_stage)
+    assert 'if plan["final"]:' in src and "final_comparison(cfg, stage, in_run=True)" in src
+    assert src.count("final_comparison(") == 1 and src.count("joint_comparison(") == 1
+
+
+def _fake_final(root, cfg, sig=None, es=None, training=None, mutate=None):
+    """Saved artefacts of the four finished stages (plan / inputs / train.json / status / comparison / snapshot)."""
+    import shutil
+    from trilevel_v1.students.market_only import expanding as EX
+    es = es or {k: cfg["early_stopping"][k] for k in ("monitor", "mode", "patience", "min_delta", "max_epochs")}
+    training = training or cfg["training"]
+    sig = sig or (lambda k: {"protocol_version": "student_expanding_v1", "fold": k, "rows_labels_sha": f"r{k}"})
+    rds = {}
+    for nm in ("stage1", "stage2", "stage3", "stage4"):
+        rd = _fake_stage(root, cfg, nm, sig, es, training, mutate=(mutate or {}).get(nm))
+        (rd / "status.json").write_text(json.dumps({"phase": "complete"}))
+        (rd / "comparison.json").write_text("{}")
+        shutil.copyfile(EX.CONFIG, rd / "config_snapshot.json")
+        rds[nm] = rd
+    return rds
+
+
+def _hashes(rds, skip=()):
+    import hashlib
+    return {q: hashlib.sha256(q.read_bytes()).hexdigest() for nm, r in rds.items() if nm not in skip
+            for q in r.rglob("*") if q.is_file()}
+
+
+def test_final_summary_reads_four_sources_10_configs_90_pairs_without_training(tmp_path, monkeypatch):
+    from trilevel_v1.students.market_only import expanding as EX
+    cfg = EX.load_config()
+    monkeypatch.setattr(EX, "run_dir", lambda c, kind: tmp_path / kind)
+    monkeypatch.setattr(ES, "fit_es", lambda *a, **k: (_ for _ in ()).throw(AssertionError("trainer called")))
+    monkeypatch.setattr(EX, "run_stage", lambda *a, **k: (_ for _ in ()).throw(AssertionError("run_stage")))
+    rds = _fake_final(tmp_path, cfg)
+    h = _hashes(rds, skip=("stage4",))
+    out = EX.final_comparison(cfg, "stage4")
+    assert out["stages"] == ["stage1", "stage2", "stage3", "stage4"]
+    assert out["n_configs"] == 10 and out["n_pairs"] == 90
+    by = {r["id"]: r for r in out["ranking"]}
+    assert len(by) == 10 and {by["TCN__W64__L"]["stage"], by["GRU__W64__L"]["stage"]} == {"stage3"}
+    assert by["TRANSFORMER__W64__L"]["stage"] == "stage4" and by["MLP__W1__L"]["stage"] == "stage1"
+    keys = [(r["family"], r["W"], r["size"], x["fold"]) for r in out["ranking"] for x in r["folds"]]
+    assert len(keys) == len(set(keys)) == 90
+    assert all(x["source"].endswith("train.json") for r in out["ranking"] for x in r["folds"])
+    # reference changes once per fold, not once per model
+    assert out["reference_events_total"] == sum(100 + k for k in range(9))
+    srt = sorted(out["ranking"], key=lambda r: (r["J_mean"], r["L_position_mean"], -r["F1_TOL5_mean"], r["params"],
+                                                r["W"], r["id"]))
+    assert [r["id"] for r in srt] == [r["id"] for r in out["ranking"]] and out["winner"]["id"] == srt[0]["id"]
+    sel = json.loads((rds["stage4"] / "selected_recipe.json").read_text())
+    assert (sel["family"], sel["W"], sel["size"]) == (srt[0]["family"], srt[0]["W"], srt[0]["size"])
+    assert "NOT a final model" in sel["note"] and len(sel["folds"]) == 9
+    assert (rds["stage4"] / "comparison_final.json").exists()
+    assert h == _hashes(rds, skip=("stage4",))                # stages 1-3 untouched
+    # rebuilding only the report (CLI --final) never trains and gives the same ranking
+    assert EX.main(["--final", "stage4"]) == 0
+    again = json.loads((rds["stage4"] / "comparison_final.json").read_text())
+    assert [r["id"] for r in again["ranking"]] == [r["id"] for r in out["ranking"]]
+    assert h == _hashes(rds, skip=("stage4",))
+    with pytest.raises(RuntimeError, match="no final summary"):
+        EX.final_comparison(cfg, "stage3")
+
+
+@pytest.mark.parametrize("case", ["missing_pair", "incomplete_fit", "other_inputs", "other_recipe", "other_params",
+                                  "duplicate_pair", "stage_not_complete", "snapshot", "other_stopping",
+                                  "other_training"])
+def test_final_summary_refuses_inconsistent_sources(tmp_path, monkeypatch, case):
+    import copy
+    from trilevel_v1.students.market_only import expanding as EX
+    cfg = EX.load_config()
+    monkeypatch.setattr(EX, "run_dir", lambda c, kind: tmp_path / kind)
+    monkeypatch.setattr(ES, "fit_es", lambda *a, **k: (_ for _ in ()).throw(AssertionError("trainer called")))
+    base_sig = lambda k: {"protocol_version": "student_expanding_v1", "fold": k, "rows_labels_sha": f"r{k}"}  # noqa
+    kw = {}
+    if case == "incomplete_fit":
+        kw["mutate"] = {"stage3": lambda k, s, r: r.__setitem__("complete", k != 5)}
+    elif case == "other_recipe":
+        kw["mutate"] = {"stage4": lambda k, s, r: r["signature"]["recipe"].__setitem__("width", 256)}
+    elif case == "other_params":
+        kw["mutate"] = {"stage2": lambda k, s, r: r.__setitem__("params", r["params"] + 1)}
+    rds = _fake_final(tmp_path, cfg, **kw)
+    if case == "missing_pair":
+        (rds["stage3"] / "fold7" / "GRU__W64__L" / "train.json").unlink()
+    elif case == "other_inputs":
+        (rds["stage4"] / "fold2" / "inputs.json").write_text(json.dumps({"signature": dict(base_sig(2),
+                                                                                        rows_labels_sha="x")}))
+    elif case == "duplicate_pair":
+        pl = json.loads((rds["stage4"] / "plan.json").read_text())
+        p3 = json.loads((rds["stage3"] / "plan.json").read_text())
+        pl["specs"].append(p3["specs"][0])
+        (rds["stage4"] / "plan.json").write_text(json.dumps(pl))
+        for k in range(9):
+            d = rds["stage4"] / f"fold{k}" / p3["specs"][0]["id"]
+            d.mkdir()
+            (d / "train.json").write_bytes((rds["stage3"] / f"fold{k}" / p3["specs"][0]["id"] / "train.json")
+                                           .read_bytes())
+    elif case == "stage_not_complete":
+        (rds["stage2"] / "status.json").write_text(json.dumps({"phase": "fits"}))
+    elif case == "snapshot":
+        sn = json.loads((rds["stage1"] / "config_snapshot.json").read_text())
+        sn["training"] = dict(sn["training"], seed=38)
+        (rds["stage1"] / "config_snapshot.json").write_text(json.dumps(sn))
+    elif case in ("other_stopping", "other_training"):
+        pl = json.loads((rds["stage4"] / "plan.json").read_text())
+        if case == "other_stopping":
+            pl["early_stopping"] = dict(pl["early_stopping"], patience=4)
+        else:
+            pl["training"] = dict(copy.deepcopy(pl["training"]), batch=int(pl["training"].get("batch", 1)) * 2)
+        (rds["stage4"] / "plan.json").write_text(json.dumps(pl))
+    h = _hashes(rds, skip=("stage4",))
+    with pytest.raises((RuntimeError, FileNotFoundError)):
+        EX.final_comparison(cfg, "stage4")
+    assert not (rds["stage4"] / "comparison_final.json").exists()
+    assert not (rds["stage4"] / "selected_recipe.json").exists()
+    assert h == _hashes(rds, skip=("stage4",))

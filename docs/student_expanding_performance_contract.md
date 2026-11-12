@@ -29,6 +29,12 @@ Wersja 1.3 (2026-11-12, instrukcja `TRILEVELOPTTRADER_STUDENT_STAGE3_EXPANDING_2
 zestawienia (podsumowanie całego porównania dopiero na końcu). Nadal **nie** uruchamia się: etapu 4 (TRANSFORMER W64),
 S, refitu, holdoutu, PnL, rodziny, frontu Pareto; ogólne `approval` puste.
 
+Wersja 1.4 (2026-11-12, instrukcja `TRILEVELOPTTRADER_STUDENT_STAGE4_EXPANDING_20261112.md` v1): etapy 1–3 COMPLETE;
+**zatwierdzony jest etap 4** (§14): TRANSFORMER W64 L × te same 9 foldów = 9 fitów, a po nich **końcowe podsumowanie
+całego porównania** (etapy 1–4: 10 konfiguracji / 90 par model–fold, odczyt zapisów) z wyborem receptury według
+ustalonej reguły J. Nadal **nie** uruchamia się: S, refitu, holdoutu, PnL, rodziny, frontu Pareto; ogólne `approval`
+puste; po raporcie kampania zatrzymana.
+
 ## 2. Granica Student / nauczyciel
 
     rynek → X ;  referencja nauczyciela foldu → y ;  train(X, y) → model ;  predict(model, X) → score, pozycja
@@ -137,6 +143,9 @@ holdoutu (test 11).
     scripts\run_student_expanding.ps1 -Stage2      # wyłącznie etap 2 (27 fitów W32 L) + wspólna tabela, potem stop
     scripts\run_student_expanding.ps1 -Stage3Plan  # zweryfikowany plan etapu 3 (nic nie liczy)
     scripts\run_student_expanding.ps1 -Stage3      # wyłącznie etap 3 (18 fitów TCN / GRU W64 L), bez wspólnej tabeli, potem stop
+    scripts\run_student_expanding.ps1 -Stage4Plan  # zweryfikowany plan etapu 4 (nic nie liczy)
+    scripts\run_student_expanding.ps1 -Stage4      # wyłącznie etap 4 (9 fitów TRANSFORMER W64 L) + końcowe podsumowanie, potem stop
+    scripts\run_student_expanding.ps1 -Final       # ponowne końcowe podsumowanie z zapisów etapów 1–4 (bez fitów)
 
 ## 11. Etap 1 (zatwierdzony 2026-11-12)
 
@@ -193,4 +202,28 @@ holdoutu (test 11).
   te walidacje: protokół nie jest niezależną walidacją selekcji cech.
 - **Wynik: COMPLETE** — 18/18 fitów (commit kodu `9daf7ba`), referencje 18/18 z cache, zegar 44,2 min, 0 NaN/inf, 0 OOM;
   średnie J walidacji: TCN W64 L 0,7838463, GRU W64 L 0,7741524 (bez rankingu z etapami 1–2).
+
+## 14. Etap 4 i końcowe podsumowanie (zatwierdzone 2026-11-12)
+
+- Instrukcja `TRILEVELOPTTRADER_STUDENT_STAGE4_EXPANDING_20261112.md` v1; config `stages.stage4` (z `model_spec`:
+  TokenTransformerEncoder, 64 tokeny po 1 minucie, szerokość 200, głębokość 4, 1 997 827 parametrów — plan odmawia,
+  gdy rzeczywista specyfikacja `nets.size_config` jest inna); `STAGE_ALLOWED["stage4"]` = dokładnie
+  (TRANSFORMER, 64, L); te same 9 foldów i stopping → **9 fitów**; `STAGE_PREREQ` etapu 4 = etapy 1, 2 i 3 (status /
+  plan / comparison, bez ponownego uruchamiania).
+- Końcowe podsumowanie ma **jawną listę źródeł** `STAGE_FINAL["stage4"]` = stage1…stage4 (nie łańcuch
+  `STAGE_REQUIRES`; etap 3 nadal bez własnego zestawienia). `final_comparison` (wspólny rdzeń `_combine` z
+  `joint_comparison`) czyta wyłącznie `plan.json` / `inputs.json` / `train.json` czterech katalogów i odmawia: brak /
+  duplikat pary (rodzina, okno, rozmiar, fold), niekompletny fit, źródło bez COMPLETE, inne granice / podpis wejść
+  foldu (cechy, kolumny, preprocessing, wiersze / etykiety, referencje), inny stopping / `training` / nauczyciel /
+  tryb kroku, podpis fitu niezgodny z foldem lub recepturą (rodzina, okno, szerokość), inna liczba parametrów, snapshot
+  configu etapu różny od bieżącego configu w sekcjach danych / cech / etykiet / foldów / uczenia / stoppingu / wyboru
+  (`SNAPSHOT_KEYS`; pełny hash pliku różni się po każdej zgodzie i nie jest kryterium); wymaga dokładnie 10 konfiguracji /
+  90 par = sumy list etapów. Zmiany referencji liczone raz na fold (muszą być równe dla wszystkich modeli foldu).
+- Zapis: `compare/stage4_20261112/comparison_final.json` (ranking z pełną precyzją, źródła, SHA kodu / snapshoty) i
+  `selected_recipe.json` (rodzina / okno / rozmiar / specyfikacja / ustawienia zwycięzcy według reguły: wybór sposobu
+  budowy Studenta, **nie** model końcowy; żaden checkpoint foldu nie zastępuje refitu). Ponowienie samego raportu:
+  `-Final` / `--final stage4` (bez trenera i inferencji); raport `report_stage --stage summary`.
+- Raporty: notatka etapu 4 `reports/student_expanding_stage4_20261112.md` + `.csv` (9 wierszy), podsumowanie
+  `reports/student_expanding_summary_20261112.md` + `.csv` (90 wierszy). Po raporcie stop: bez refitu, holdoutu, PnL,
+  S i rodziny.
 

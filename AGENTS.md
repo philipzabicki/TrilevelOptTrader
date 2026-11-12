@@ -148,6 +148,12 @@ modelu / checkpointu na holdoucie, checkpointy 3/6/12, okna 256/1024, plan 20/83
   **Wynik: etap 3 COMPLETE (18/18, commit kodu `9daf7ba`, referencje 18/18 z cache, 44 min)** — średnie J: TCN W64 L
   0,7838463, GRU W64 L 0,7741524; notatka [reports/student_expanding_stage3_20261112.md](reports/student_expanding_stage3_20261112.md).
   Nie wznawiać i nie rozszerzać bez nowej zgody.
+- **Etap 4 i końcowe podsumowanie zatwierdzone (2026-11-12, instrukcja `TRILEVELOPTTRADER_STUDENT_STAGE4_EXPANDING_20261112.md`)**:
+  tylko TRANSFORMER W64 L × te same 9 foldów → 9 nowych fitów (`-Stage4`, `stages.stage4`, `STAGE_ALLOWED["stage4"]`,
+  wymaga COMPLETE etapów 1–3), potem końcowe zestawienie z jawnych źródeł `STAGE_FINAL` (etapy 1–4, 10 konfiguracji /
+  90 par, `comparison_final.json`, `selected_recipe.json`, ponowienie bez fitów: `-Final`; kontrakt §14). Zwycięzca =
+  najniższe średnie J (reguła bez zmian); to wybór receptury, nie model końcowy. Refit, holdout, PnL, S i rodzina
+  wymagają nowej zgody; po raporcie stop.
 - **Profilowanie i kosztorys przed dużym runem**; nie uruchamiać referencji CPU równolegle z treningiem GPU bez
   pomiaru (pętla treningu jest ograniczona wydawaniem kerneli z CPU — raport wydajności).
 - **Stara automatyczna ścieżka zatrzymana**: run `8edf60dd31d5` (`STOPPED.json`), etapy `--first / --compare / --refs

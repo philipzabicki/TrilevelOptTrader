@@ -1,7 +1,7 @@
 {
  "name": "student_expanding",
  "protocol_version": "student_expanding_v1",
- "version": "1.3",
+ "version": "1.4",
  "created": "2026-11-12",
  "instruction": "TRILEVELOPTTRADER_NEURAL_STUDENTS_F4_H120_20261111 (3).md, version 4 of 2026-11-12 (market-only Student: expanding window and performance audit; replaces market_only_position_v1 holdout selection, checkpoints 3/6/12, windows 256/1024, the 83-fit plan and the automatic family stage)",
  "doc": "docs/student_expanding_performance_contract.md",
@@ -24,7 +24,7 @@
   "run_label": null
  },
  "stages": {
-  "note": "staged comparison; every stage needs its own user approval and is started on its own; a stage never starts the next one; only stages listed in expanding.STAGE_ALLOWED can run (stage 4 is not)",
+  "note": "staged comparison; every stage needs its own user approval and is started on its own; a stage never starts the next one; only stages listed in expanding.STAGE_ALLOWED can run (stages 1-4; no later stage)",
   "stage1": {
    "approved": true,
    "approved_on": "2026-11-12",
@@ -102,6 +102,35 @@
               "hard_wall_clock_limit": null,
               "note": "an estimate, not a timeout: a correct fit is never killed for the elapsed time"},
    "run_label": "stage3_20261112",
+   "next_stage_approved": false
+  },
+  "stage4": {
+   "approved": true,
+   "approved_on": "2026-11-12",
+   "instruction": "TRILEVELOPTTRADER_STUDENT_STAGE4_EXPANDING_20261112.md, version 1",
+   "scope": "stage 4 only: TRANSFORMER with a 64-minute window (TokenTransformerEncoder, one minute per token, 64 tokens, causal mask, last-token readout; the existing profiled spec), size L, all 9 expanding folds = 9 new fits; then the final summary of the whole approved comparison read from the saved results of stages 1-4 (10 configs x 9 folds = 90 model-fold pairs, comparison_final.json, selected_recipe.json); no model of stages 1-3 is retrained or re-inferred; no S, no new windows / architectures, no seed replicas, no tuning, no new targets / feature selection, no refit, no holdout, no PnL, no family, no Pareto front; the campaign stops after the report",
+   "configs": [
+    {"family": "TRANSFORMER", "W": 64, "size": "L"}
+   ],
+   "model_spec": {"family": "TRANSFORMER", "encoder": "TokenTransformerEncoder", "tokens": 64, "token": "1 minute", "width": 200, "depth": 4, "params": 1997827},
+   "sizes": ["L"],
+   "folds": {"initial_train": "180d", "validation": "30d", "step": "30d", "remainder": "end_anchored",
+             "allow_overlap": false, "n_folds": 9,
+             "valid_starts_utc": ["2025-11-04T00:00:00Z", "2025-12-04T00:00:00Z", "2026-01-03T00:00:00Z",
+                                  "2026-02-02T00:00:00Z", "2026-03-04T00:00:00Z", "2026-04-03T00:00:00Z",
+                                  "2026-05-03T00:00:00Z", "2026-06-02T00:00:00Z", "2026-07-02T00:00:00Z"],
+             "last_valid_end_utc": "2026-08-01T00:00:00Z"},
+   "early_stopping": {"monitor": "validation_J", "mode": "min", "patience": 3, "min_delta": 0.0, "max_epochs": 15},
+   "n_fits": 9,
+   "requires_complete": ["stage1", "stage2", "stage3"],
+   "joint_comparison": false,
+   "final_summary": {"sources": ["stage1", "stage2", "stage3", "stage4"], "n_configs": 10, "n_pairs": 90,
+                     "output": "comparison_final.json + selected_recipe.json in the stage-4 run directory",
+                     "rebuild": "python -m trilevel_v1.students.market_only.expanding --final stage4 (read only, no fit)"},
+   "budget": {"estimate": "9 TRANSFORMER W64 L fits only, profile 20261112_p1 (raw 93.7 s / epoch per fold) scaled by the measured / profile ratio of TRANSFORMER W32 L in stage 2 (0.84; W16 L in stage 1: 1.12, not TCN / GRU): about 79 s / epoch -> 0.98 h of fits at 5 epochs per fit .. 2.95 h at the 15-epoch cap (with the W16 ratio 1.31 / 3.93 h); data + fold prep < 1 min, references 18/18 expected from cache, full training J of the best weights ~5 min, final aggregation + reports < 1 min",
+              "hard_wall_clock_limit": null,
+              "note": "an estimate, not a timeout: a correct fit is never killed for the elapsed time"},
+   "run_label": "stage4_20261112",
    "next_stage_approved": false
   }
  },
