@@ -10,8 +10,12 @@
 #   -Stage1      ONLY stage 1 (MLP W1 / TCN W16 / GRU W16 / TRANSFORMER W16, size L, x 9 folds = 36 fits; the plan is
 #               validated before any reference / fit; never starts the next stage) -> <root>/compare/stage1_20261112
 #   -Stage1Plan  print the validated stage-1 plan (nothing is computed)
+#   -Stage2      ONLY stage 2 (TCN / GRU / TRANSFORMER W32, size L, x the same 9 folds = 27 fits; refused unless
+#               stage 1 is COMPLETE and stages.stage2 is approved; MLP / W16 are read from stage 1, never retrained;
+#               never starts stage 3) -> <root>/compare/stage2_20261112 (+ comparison_joint.json of 7 configs)
+#   -Stage2Plan  print the validated stage-2 plan (nothing is computed)
 # The default never starts a heavy computation. Logs: logs\student_expanding_<stage>.utf8.log (UTF-8, unbuffered).
-param([switch]$OldStatus, [switch]$Tests, [switch]$Profile, [switch]$Plan, [switch]$Compare, [switch]$Stage1, [switch]$Stage1Plan, [string]$ProfileId = "",
+param([switch]$OldStatus, [switch]$Tests, [switch]$Profile, [switch]$Plan, [switch]$Compare, [switch]$Stage1, [switch]$Stage1Plan, [switch]$Stage2, [switch]$Stage2Plan, [string]$ProfileId = "",
       [int]$Threads = 16)
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
@@ -48,6 +52,8 @@ elseif ($Profile) {
 elseif ($Plan) { Invoke-Logged "logs\student_expanding_plan.utf8.log" @("-m", $mod, "--plan") }
 elseif ($Stage1) { Invoke-Logged "logs\student_expanding_stage1.utf8.log" @("-m", $mod, "--stage", "stage1", "--threads", "$Threads") }
 elseif ($Stage1Plan) { & $py -m $mod --stage-plan stage1; $code = $LASTEXITCODE }
+elseif ($Stage2) { Invoke-Logged "logs\student_expanding_stage2.utf8.log" @("-m", $mod, "--stage", "stage2", "--threads", "$Threads") }
+elseif ($Stage2Plan) { & $py -m $mod --stage-plan stage2; $code = $LASTEXITCODE }
 elseif ($Compare) { Invoke-Logged "logs\student_expanding_compare.utf8.log" @("-m", $mod, "--compare", "--threads", "$Threads") }
 elseif (-not $Tests) { & $py -m $mod; $code = $LASTEXITCODE }
 $ErrorActionPreference = $prev

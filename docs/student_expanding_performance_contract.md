@@ -19,6 +19,11 @@ etapowe. Przygotowanie (kod, testy, profil, plan) jest zakończone (e13c9cc). **
 2–4, okien 32/64, rozmiaru S, końcowego refitu, holdoutu, PnL, fitów rodziny, frontu Pareto. Ogólne `--compare` (cała
 siatka) nadal odmawia, dopóki ogólne `approval` w configu jest puste — zgoda etapu 1 (`stages.stage1`) go nie otwiera.
 
+Wersja 1.2 (2026-11-12, instrukcja `TRILEVELOPTTRADER_STUDENT_STAGE2_EXPANDING_20261112.md` v1): etap 1 COMPLETE;
+**zatwierdzony jest etap 2** (§12): TCN / GRU / TRANSFORMER W32, rozmiar L, × te same 9 foldów = 27 fitów, wspólna
+tabela z etapem 1 (7 konfiguracji / 63 par). Nadal **nie** uruchamia się: etapów 3–4, W64, S, refitu, holdoutu, PnL,
+rodziny, frontu Pareto; ogólne `approval` puste.
+
 ## 2. Granica Student / nauczyciel
 
     rynek → X ;  referencja nauczyciela foldu → y ;  train(X, y) → model ;  predict(model, X) → score, pozycja
@@ -123,6 +128,8 @@ holdoutu (test 11).
     scripts\run_student_expanding.ps1 -Compare     # ogólne porównanie całej siatki; odmowa bez ogólnego approval
     scripts\run_student_expanding.ps1 -Stage1Plan  # zweryfikowany plan etapu 1 (nic nie liczy)
     scripts\run_student_expanding.ps1 -Stage1      # wyłącznie etap 1 (36 fitów), potem stop
+    scripts\run_student_expanding.ps1 -Stage2Plan  # zweryfikowany plan etapu 2 (nic nie liczy)
+    scripts\run_student_expanding.ps1 -Stage2      # wyłącznie etap 2 (27 fitów W32 L) + wspólna tabela, potem stop
 
 ## 11. Etap 1 (zatwierdzony 2026-11-12)
 
@@ -138,3 +145,23 @@ holdoutu (test 11).
   `starts.json`; w trakcie `status.json` (PID, model, fold, epoka, najlepsze J, patience, ukończone / 36, ETA),
   `times.json` (dane, referencje, przygotowanie foldów, fity). Wynik `comparison.json`; brak twardego limitu zegara.
 - Po etapie 1 kampania się zatrzymuje; lider etapu 1 jest liderem tylko tych czterech konfiguracji.
+
+## 12. Etap 2 (zatwierdzony 2026-11-12)
+
+- Instrukcja `TRILEVELOPTTRADER_STUDENT_STAGE2_EXPANDING_20261112.md` v1; config `stages.stage2`; kod
+  `STAGE_ALLOWED["stage2"]` = dokładnie (TCN, 32, L), (GRU, 32, L), (TRANSFORMER, 32, L) z istniejących specyfikacji
+  `nets.size_config` (ta sama reguła głębokość / szerokość co profil); te same 9 foldów, stopping patience 3 /
+  min_delta 0 / max_epochs 15 → **27 fitów**. MLP i W16 nie są trenowane ponownie. Jedyna zmiana względem etapu 1:
+  okno 32 zamiast 16 minut; dane, cechy (57), etykiety / referencje, preprocessing, uczenie, J i agregacja bez zmian.
+- `stage_plan` odmawia etapu 2 bez własnej zgody, z inną listą (MLP, W16, W64, S, brak / nadmiar konfiguracji), inną
+  regułą foldów / stoppingiem, liczbą fitów ≠ 27 albo bez zgody etapu 1 (`STAGE_REQUIRES`); `run_stage` odmawia przed
+  danymi, referencjami i fitem, gdy etap 1 nie jest COMPLETE. Etap 1 nie uruchamia etapu 2, etap 2 nie uruchamia
+  etapu 3; etapy 3 / 4 nie są w `STAGE_ALLOWED`. Ogólne `approval` pozostaje puste (`-Compare` odmawia).
+- Referencje: ten sam katalog cache i klucz (rodzaj, granice, Oracle, hash kodu nauczyciela, K, h) — oczekiwane 18/18
+  z cache; brakujący / niezgodny element liczony tylko dla tych samych granic przed pracą GPU.
+- Wynik `compare/stage2_20261112/` (własne podpisy fitów) + `comparison_joint.json`: `expanding.joint_comparison`
+  czyta zapisane `plan.json` / `inputs.json` / `train.json` obu etapów (bez trenera i inferencji, bez zapisu w etapie 1),
+  sprawdza kompletność, granice foldów, podpisy wejść foldów, stopping, ustawienia uczenia, nauczyciela i podpisy fitów;
+  ranking 7 konfiguracji / 63 par. Inny pełny hash configu po dopisaniu zgody etapu 2 nie unieważnia etapu 1.
+- Przełączniki `-Stage2Plan` / `-Stage2`; `--joint stage2` odbudowuje wspólne zestawienie (tylko odczyt). Po raporcie
+  etapu 2 stop; lider siedmiu konfiguracji nie jest zwycięzcą całego porównania.

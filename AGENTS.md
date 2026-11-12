@@ -131,6 +131,11 @@ modelu / checkpointu na holdoucie, checkpointy 3/6/12, okna 256/1024, plan 20/83
   Po raporcie etapu 1 stop. **Wynik: etap 1 COMPLETE (36/36, commit kodu `1d97ac8`)** — lider tylko tych czterech
   konfiguracji GRU W16 L (śr. J 0,7725); raport [reports/student_expanding_stage1_20261112.md](reports/student_expanding_stage1_20261112.md).
   Nie wznawiać i nie rozszerzać bez nowej zgody.
+- **Etap 2 zatwierdzony (2026-11-12, instrukcja `TRILEVELOPTTRADER_STUDENT_STAGE2_EXPANDING_20261112.md`)**: tylko
+  TCN / GRU / TRANSFORMER W32, rozmiar L, te same 9 foldów i stopping → 27 nowych fitów (`-Stage2`, `stages.stage2`,
+  `STAGE_ALLOWED["stage2"]`, wymaga COMPLETE etapu 1); MLP / W16 tylko odczytane z etapu 1 (wspólna tabela 7
+  konfiguracji / 63 par, `comparison_joint.json`, kontrakt §12). Bez zmian LR / regularyzacji / lossu / reguł
+  wykonawczych. Etap 3, W64, S, refit, holdout, PnL i rodzina wymagają nowej zgody; po raporcie etapu 2 stop.
 - **Profilowanie i kosztorys przed dużym runem**; nie uruchamiać referencji CPU równolegle z treningiem GPU bez
   pomiaru (pętla treningu jest ograniczona wydawaniem kerneli z CPU — raport wydajności).
 - **Stara automatyczna ścieżka zatrzymana**: run `8edf60dd31d5` (`STOPPED.json`), etapy `--first / --compare / --refs

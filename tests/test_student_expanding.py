@@ -438,12 +438,17 @@ def test_stage1_approval_does_not_open_the_general_compare_or_a_wider_scope():
     assert not ok and miss                                   # stage-1 approval never fills the general one
     with pytest.raises(SystemExit):
         EX.run_compare(cfg, 1)
+    assert EX.stage_plan(cfg, "stage1", nf)["requires"] is None   # stage 1 never involves (or starts) stage 2
     with pytest.raises(SystemExit):
-        EX.stage_plan(cfg, "stage2", nf)                     # no automatic continuation
+        EX.stage_plan(cfg, "stage3", nf)                     # no automatic continuation
     cfg2 = copy.deepcopy(cfg)
-    cfg2["stages"]["stage2"] = dict(cfg2["stages"]["stage1"], run_label="x")
+    cfg2["stages"]["stage3"] = dict(cfg2["stages"]["stage1"], run_label="x")
     with pytest.raises(SystemExit):
-        EX.stage_plan(cfg2, "stage2", nf)                    # even an "approved" config entry cannot add a stage
+        EX.stage_plan(cfg2, "stage3", nf)                    # even an "approved" config entry cannot add a stage
+    cfg3 = copy.deepcopy(cfg)
+    cfg3["stages"]["stage2"] = dict(cfg3["stages"]["stage1"], run_label="x", n_fits=36)
+    with pytest.raises(SystemExit):
+        EX.stage_plan(cfg3, "stage2", nf)                    # stage 2 cannot be given the stage-1 list
 
     def bad(mut):
         c = copy.deepcopy(cfg)
@@ -494,3 +499,131 @@ def test_finished_fit_of_another_signature_is_not_reused(tmp_path):
         with pytest.raises(RuntimeError):
             ES.completed_record(tmp_path, other)
     assert ES.completed_record(tmp_path / "none", sig) is None
+
+# 16 ------------------------------------------------------------------------------------------- stage 2 scope
+def test_stage2_plan_has_exactly_three_w32_configs_on_the_stage1_folds():
+    from trilevel_v1.students.market_only import expanding as EX
+    cfg = EX.load_config()
+    nf = _n_feat(cfg)
+    p2, p1 = EX.stage_plan(cfg, "stage2", nf), EX.stage_plan(cfg, "stage1", nf)
+    keys = [(s["family"], s["L"], s["size"]) for s in p2["specs"]]
+    assert keys == [("TCN", 32, "L"), ("GRU", 32, "L"), ("TRANSFORMER", 32, "L")]
+    assert all(s["within_tolerance"] for s in p2["specs"])
+    assert "MLP" not in {s["family"] for s in p2["specs"]} and all(s["L"] == 32 for s in p2["specs"])
+    assert len(p2["folds"]) == 9 and p2["n_fits"] == 27 == len(p2["specs"]) * len(p2["folds"])
+    assert [(f["train_utc"], f["valid_utc"]) for f in p2["folds"]] == \
+        [(f["train_utc"], f["valid_utc"]) for f in p1["folds"]]
+    assert p2["early_stopping"] == p1["early_stopping"] and p2["requires"] == "stage1"
+    assert p2["next_stage_approved"] is False and p2["run_label"] != p1["run_label"]
+
+
+def test_stage2_refuses_without_its_approval_or_with_another_scope(tmp_path, monkeypatch):
+    import copy
+    from trilevel_v1.students.market_only import expanding as EX
+    cfg = EX.load_config()
+    nf = _n_feat(cfg)
+    assert not EX.approved(cfg)[0]                           # the general approval stays empty
+    with pytest.raises(SystemExit):
+        EX.run_compare(cfg, 1)
+
+    def bad(mut):
+        c = copy.deepcopy(cfg)
+        mut(c["stages"]["stage2"], c)
+        with pytest.raises(SystemExit):
+            EX.stage_plan(c, "stage2", nf)
+    bad(lambda s, c: c["stages"].pop("stage2"))
+    bad(lambda s, c: s.__setitem__("approved", False))
+    bad(lambda s, c: s["configs"].append({"family": "MLP", "W": 1, "size": "L"}))
+    bad(lambda s, c: s["configs"].append({"family": "GRU", "W": 16, "size": "L"}))
+    bad(lambda s, c: s["configs"].__setitem__(0, {"family": "TCN", "W": 64, "size": "L"}))
+    bad(lambda s, c: s["configs"].__setitem__(1, {"family": "GRU", "W": 32, "size": "S"}))
+    bad(lambda s, c: s["configs"].pop())
+    bad(lambda s, c: s.__setitem__("sizes", ["S", "L"]))
+    bad(lambda s, c: s.__setitem__("n_fits", 54))
+    bad(lambda s, c: s["folds"].__setitem__("n_folds", 3))
+    bad(lambda s, c: s["early_stopping"].__setitem__("patience", 5))
+    bad(lambda s, c: c["stages"].pop("stage1"))              # the joint table needs the stage-1 approval
+    # an incomplete stage 1 refuses stage 2 before any data, reference or fit
+    monkeypatch.setattr(EX, "run_dir", lambda c, kind: tmp_path / kind)
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    with pytest.raises(SystemExit, match="not COMPLETE"):
+        EX.run_stage(cfg, "stage2", 1)
+    assert not (tmp_path / "compare" / "stage2_20261112").exists()
+
+
+def _fake_stage(root, cfg, stage, fold_sig, es, training, mutate=None):
+    """Saved artefacts of a finished stage (plan / inputs / train.json) without any training."""
+    from trilevel_v1.students.market_only import expanding as EX
+    p = EX.stage_plan(cfg, stage, _n_feat(cfg))
+    rd = root / "compare" / p["run_label"]
+    plan = {"specs": p["specs"], "folds": p["folds"], "early_stopping": es, "training": training,
+            "labels_oracle": "f4_h120", "git_first": {"head": stage}, "config_sha256_first": stage,
+            "n_fits": p["n_fits"]}
+    rd.mkdir(parents=True)
+    (rd / "plan.json").write_text(json.dumps(plan))
+    for f in p["folds"]:
+        (rd / f"fold{f['fold']}").mkdir()
+        (rd / f"fold{f['fold']}" / "inputs.json").write_text(json.dumps({"signature": fold_sig(f["fold"])}))
+        for s in p["specs"]:
+            d = rd / f"fold{f['fold']}" / s["id"]
+            d.mkdir()
+            J = 0.77 + 0.001 * f["fold"] + 0.0001 * s["L"]
+            r = {"complete": True, "best_epoch": 1, "epochs_done": 4, "stopping": {"stop_reason": "patience 3"},
+                 "signature": dict(fold_sig(f["fold"]), step_mode=training["step_mode"], early_stopping=es,
+                                   recipe={"family": s["family"], "L": s["L"], "width": s["width"]}),
+                 "best_validation": {"J": J, "L_position": 2 * J - 1, "F1_TOL5": 0.01}}
+            if mutate:
+                mutate(f["fold"], s, r)
+            (d / "train.json").write_text(json.dumps(r))
+    return rd
+
+
+def test_joint_comparison_reads_both_stages_without_training(tmp_path, monkeypatch):
+    import hashlib
+    import shutil
+    from trilevel_v1.students.market_only import expanding as EX
+    cfg = EX.load_config()
+    es = {k: cfg["early_stopping"][k] for k in ("monitor", "mode", "patience", "min_delta", "max_epochs")}
+    tr = cfg["training"]
+
+    def sig(k):
+        return {"protocol_version": "student_expanding_v1", "fold": k, "rows_labels_sha": f"r{k}"}
+
+    def no_train(*a, **k):
+        raise AssertionError("trainer called")
+    monkeypatch.setattr(EX, "run_dir", lambda c, kind: tmp_path / kind)
+    monkeypatch.setattr(ES, "fit_es", no_train)
+    rd1 = _fake_stage(tmp_path, cfg, "stage1", sig, es, tr)
+    rd2 = _fake_stage(tmp_path, cfg, "stage2", sig, es, tr)
+    h1 = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in rd1.rglob("*") if p.is_file()}
+    out = EX.joint_comparison(cfg, "stage2")
+    assert out["stages"] == ["stage1", "stage2"] and out["n_configs"] == 7 and out["n_pairs"] == 63
+    assert {r["id"]: r["stage"] for r in out["ranking"]}["GRU__W16__L"] == "stage1"
+    assert sorted(r["id"] for r in out["ranking"] if r["stage"] == "stage2") == \
+        ["GRU__W32__L", "TCN__W32__L", "TRANSFORMER__W32__L"]
+    assert all(len(r["folds"]) == 9 and all(x["source"].endswith("train.json") for x in r["folds"])
+               for r in out["ranking"])
+    assert (rd2 / "comparison_joint.json").exists()
+    assert h1 == {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in rd1.rglob("*") if p.is_file()}
+    # incompatibilities refuse the joint table
+    for kw in (dict(fold_sig=lambda k: dict(sig(k), rows_labels_sha="other")),
+               dict(es=dict(es, patience=4)),
+               dict(training=dict(tr, batch=int(tr.get("batch", 1)) * 2)),
+               dict(mutate=lambda k, s, r: r.__setitem__("complete", k != 4)),
+               dict(mutate=lambda k, s, r: r["signature"].__setitem__("fold", 99))):
+        shutil.rmtree(rd2)
+        a = dict(fold_sig=sig, es=es, training=tr)
+        a.update(kw)
+        _fake_stage(tmp_path, cfg, "stage2", a.pop("fold_sig"), a.pop("es"), a.pop("training"), **a)
+        with pytest.raises(RuntimeError):
+            EX.joint_comparison(cfg, "stage2")
+
+
+def test_fold_references_are_shared_by_stages():
+    """The reference cache key is (kind, rows, Oracle, teacher code hash, K, h): no stage, window or run label,
+    and every stage reads the same references directory."""
+    from trilevel_v1.students.market_only import expanding as EX
+    prm = set(inspect.signature(EX.fold_reference).parameters)
+    assert not prm & {"stage", "run_label", "W", "L", "spec", "recipe"}
+    src = inspect.getsource(EX.run_stage)
+    assert 'refdir = run_dir(cfg, "references")' in src
