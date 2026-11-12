@@ -3,7 +3,9 @@ machine table (.csv, one row per model x fold). Reads the stage artefacts only (
 inputs / train.json); nothing is trained, no reference is computed, no holdout row is read.
 
     python -m trilevel_v1.students.market_only.report_stage [--stage stage1] [--date 20261112]
-    python -m trilevel_v1.students.market_only.report_stage --stage stage2 --date 20261112   (joint 7-config report)"""
+    python -m trilevel_v1.students.market_only.report_stage --stage stage2 --date 20261112   (joint 7-config report)
+    python -m trilevel_v1.students.market_only.report_stage --stage stage3 --date 20261112 --tests "..."
+        (short execution note of stage 3 only: no joint ranking, no W16 / W32 / W64 comparison)"""
 from __future__ import annotations
 
 import argparse
@@ -559,13 +561,124 @@ def build_stage2(cfg: dict, date: str) -> Path:
     return p
 
 
+def build_stage3(cfg: dict, date: str, tests: str) -> Path:
+    """Short execution note of stage 3 (TCN / GRU W64 L) and its 18-row machine table. By the user's decision the
+    summary of the whole comparison comes at the end: no joint ranking, no comparison with W16 / W32, no winner."""
+    stage = "stage3"
+    st = cfg["stages"][stage]
+    rd = EX.run_dir(cfg, "compare") / st["run_label"]
+    plan = json.loads((rd / "plan.json").read_text())
+    status = json.loads((rd / "status.json").read_text())
+    times = json.loads((rd / "times.json").read_text())
+    starts = json.loads((rd / "starts.json").read_text())
+    if (rd / "comparison_joint.json").exists():
+        raise RuntimeError("stage 3 must not have a joint comparison")
+    rows = collect(rd, plan)
+    if len(rows) != plan["n_fits"] or len(rows) != int(st["n_fits"]) or status.get("phase") != "complete":
+        raise RuntimeError(f"incomplete stage: {len(rows)} / {st['n_fits']} fits, phase {status.get('phase')}")
+    rep = C.ROOT / "reports"
+    csvp = rep / f"student_expanding_{stage}_{date}.csv"
+    cols = ["stage", "source"] + CSV_COLS + ["J_curve", "loss_curve"]
+    with open(csvp, "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(cols)
+        for r in rows:
+            tb = r["train_best"] or {}
+            src = f"{_rel(rd)}/fold{r['fold']}/{r['id']}/train.json"
+            vals = [r.get(c) if not c.startswith("train_") or c in ("train_s", "train_metrics_s") else
+                    tb.get(c[len("train_"):-len("_best")]) for c in CSV_COLS]
+            w.writerow([stage, src] + [repr(v) if isinstance(v, float) else v for v in vals]
+                       + [" ".join(repr(v) for v in r["J_curve"]), " ".join(repr(v) for v in r["loss_curve"])])
+    refs = times.get("references", [])
+    n_comp = sum(1 for x in refs if not x["reused"])
+    fit_s = sum(r["seconds"] for r in rows)
+    capped = [r for r in rows if r["at_cap"]]
+    E_mean = float(np.mean([r["epochs"] for r in rows]))
+    L = [f"# Student z rynku — expanding, etap 3: TCN / GRU W64 L × 9 foldów — notatka wykonania "
+         f"({date[:4]}-{date[4:6]}-{date[6:]})", "",
+         f"Protokół `student_expanding_v1` ([kontrakt §13](../docs/student_expanding_performance_contract.md)), config "
+         f"`configs/student_expanding_v1.json` (`stages.stage3`), instrukcja "
+         f"`TRILEVELOPTTRADER_STUDENT_STAGE3_EXPANDING_20261112.md` v1.", "",
+         f"**Status: COMPLETE — {len(rows)}/{st['n_fits']} fitów.** Zgodnie z decyzją użytkownika ten etap **nie** "
+         "zawiera wspólnego rankingu, tabeli dziewięciu konfiguracji, porównania z W16 / W32 ani oceny zwycięzcy — "
+         "podsumowanie całego porównania powstanie na końcu. Kampania zatrzymana: bez etapu 4 (TRANSFORMER W64), "
+         "refitu, holdoutu, PnL i rodziny.", "",
+         "## 1. Wykonanie", "",
+         f"- Kod: commit `{plan['git_first']['head']}` (gałąź `{plan['git_first']['branch']}`, zmiany w śledzonych "
+         f"plikach przy starcie: {len(plan['git_first']['dirty_tracked'])}); config sha256 "
+         f"`{plan['config_sha256_first'][:16]}…`; startów procesu: {len(starts)}.",
+         f"- Testy przed startem: {tests}.",
+         f"- Referencje: {len(refs) - n_comp}/{len(refs)} z cache, policzone {n_comp} ({_hm(times['references_s'])}).",
+         f"- Zegar: {_hm(times['total_wall_s'])} ({times['t_start']} → {times['t_end']}); dane {_hm(times['data_s'])}, "
+         f"przygotowanie foldów {_hm(sum(times.get('prep_s', {}).values()))}; fity {_hm(fit_s)} (trening "
+         f"{_hm(sum(r['train_s'] for r in rows))}, walidacja {_hm(sum(r['validation_s'] for r in rows))}, pełne J "
+         f"treningu najlepszych wag {_hm(sum(r['train_metrics_s'] for r in rows))}).",
+         f"- Kosztorys przed startem (`stages.stage3.budget`): ok. 0,74 h fitów przy 5 epokach / fit … 2,22 h przy "
+         f"pułapie; zrealizowano średnio {E_mean:.2f} epoki / fit, {sum(r['epochs'] for r in rows)} epok łącznie.",
+         f"- Fity na pułapie 15 epok: {len(capped)}; najlepsza epoka = 1 w "
+         f"{sum(1 for r in rows if r['best_epoch'] == 1)} z {len(rows)}; pominięte kroki (NaN/inf): "
+         f"{sum(r['skipped_steps'] for r in rows)}; OOM: {sum(r['oom_events'] for r in rows)}; szczyt VRAM "
+         f"{max(r['peak_vram_gb'] for r in rows):.2f} GB.", "",
+         "## 2. Konfiguracje", "",
+         "| model | historia | parametry | szerokość | głębokość | pole recepcyjne | s / epokę (śr.) |",
+         "|---|---:|---:|---:|---:|---:|---:|"]
+    for sp in plan["specs"]:
+        rr = [r for r in rows if r["id"] == sp["id"]]
+        L.append(f"| {sp['id']} | {sp['L']} min | {_n(sp['params'])} | {sp['width']} | {sp.get('depth')} | "
+                 f"{sp.get('receptive_field')} | {sum(r['seconds'] for r in rr) / sum(r['epochs'] for r in rr):.1f} |")
+    L += ["", "TCN W64 ma głębokość wg reguły pola recepcyjnego i szerokość dopasowaną do budżetu ~2 mln parametrów "
+          "(receptura inna niż przy W16 / W32), więc późniejsze porównanie okien TCN nie izoluje samej historii.", "",
+          "## 3. J walidacji (9 foldów)", "",
+          "| fold | walidacja (UTC) | " + " | ".join(sp["id"] for sp in plan["specs"]) + " |",
+          "|---:|---|" + "---:|" * len(plan["specs"])]
+    for f in plan["folds"]:
+        rr = {r["id"]: r for r in rows if r["fold"] == f["fold"]}
+        L.append(f"| {f['fold']} | {f['valid_utc'][0][:10]} → {f['valid_utc'][1][:10]} | "
+                 + " | ".join(f"{rr[sp['id']]['J']:.6f} (ep. {rr[sp['id']]['best_epoch']}/{rr[sp['id']]['epochs']})"
+                              for sp in plan["specs"]) + " |")
+    agg = {}
+    for sp in plan["specs"]:
+        J = np.array([r["J"] for r in rows if r["id"] == sp["id"]])
+        agg[sp["id"]] = (J.mean(), J.std(ddof=1), J.min(), J.max(),
+                         np.mean([r["L_position"] for r in rows if r["id"] == sp["id"]]),
+                         np.mean([r["F1_TOL5"] for r in rows if r["id"] == sp["id"]]))
+    L.append("| **średnia (sd)** | | " + " | ".join(f"**{a[0]:.7f}** ({a[1]:.4f})" for a in agg.values()) + " |")
+    L += ["", "| model | średnie J | sd | min | max | śr. L_position | śr. F1_TOL5 |", "|---|---:|---:|---:|---:|---:|---:|"]
+    for sid, a in agg.items():
+        L.append(f"| {sid} | {a[0]:.7f} | {a[1]:.4f} | {a[2]:.4f} | {a[3]:.4f} | {a[4]:.6f} | {a[5]:.6f} |")
+    L += ["", "Pełne metryki (CE, precision / recall, błędne minuty, liczby zmian, macierze pomyłek, krzywe J i straty, "
+          "pełne J treningowe najlepszych wag) są w `train.json` każdej pary i w tabeli maszynowej.", "",
+          "## 4. Zastrzeżenia", "",
+          "- Tylko walidacja developmentu; holdout (2026-08-01 …) nie był wczytywany. Był historycznie oglądany — nigdy "
+          "niezależny.",
+          "- Specyfikację 57 cech wybrano wcześniej na developmencie zawierającym te bloki walidacji: protokół nie jest "
+          "niezależną walidacją selekcji cech. Foldy mają wspólny początek treningu (nie są niezależne).", "",
+          "## 5. Zapisy", "",
+          f"- Wyniki (poza Git): `{_rel(rd)}/` — `plan.json`, `config_snapshot.json`, `starts.json`, `status.json`, "
+          "`times.json`, `comparison.json` (tylko dwie nowe konfiguracje), `fold*/inputs.json`, "
+          "`fold*/<model>/train.json`, `best.pt` / `last.pt` (wagi poza Git). Brak `comparison_joint.json` (zamierzone).",
+          f"- Tabela maszynowa (18 wierszy model × fold, źródło, pełna precyzja, krzywe): [{csvp.name}]({csvp.name}).",
+          "- Log: `logs/student_expanding_stage3.utf8.log`; pomiary: `docs/PERFORMANCE.md` §29.", ""]
+    out = rep / f"student_expanding_{stage}_{date}.md"
+    out.write_text("\n".join(L), encoding="utf-8")
+    return out
+
+
+def _rel(p: Path) -> str:
+    return str(p.relative_to(C.ROOT)).replace("\\", "/")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", default="stage1")
     ap.add_argument("--date", default="20261112")
+    ap.add_argument("--tests", default="not recorded")
     a = ap.parse_args(argv)
     cfg = EX.load_config()
-    print(build_stage2(cfg, a.date) if a.stage == "stage2" else build(cfg, a.stage, a.date))
+    if a.stage == "stage3":
+        print(build_stage3(cfg, a.date, a.tests))
+    else:
+        print(build_stage2(cfg, a.date) if a.stage == "stage2" else build(cfg, a.stage, a.date))
     return 0
 
 

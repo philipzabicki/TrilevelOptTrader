@@ -191,3 +191,6 @@ holdoutu (test 11).
   `reports/student_expanding_stage3_20261112.md` + `.csv` (18 wierszy). Bez rankingu dziewięciu konfiguracji, tabeli
   81 par i analizy W16/W32/W64 — po etapie 3 stop. Selekcja cech była wcześniej robiona na developmencie obejmującym
   te walidacje: protokół nie jest niezależną walidacją selekcji cech.
+- **Wynik: COMPLETE** — 18/18 fitów (commit kodu `9daf7ba`), referencje 18/18 z cache, zegar 44,2 min, 0 NaN/inf, 0 OOM;
+  średnie J walidacji: TCN W64 L 0,7838463, GRU W64 L 0,7741524 (bez rankingu z etapami 1–2).
+

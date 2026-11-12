@@ -631,3 +631,21 @@ Komenda `scripts\run_student_expanding.ps1 -Stage2`, commit `30f3c4e`, ten sam s
 Szczyt VRAM 1,65 GB (GRU W32 L), 0 kroków NaN/inf, 0 OOM. Okno 32 kosztuje względem W16 na epokę (średnio po fitach, s
 z pełnego `seconds_total`): TCN 1,30×, GRU 1,36×, TRANSFORMER 1,56×; kosztorys trafiał w ±16 % na epokę. Wspólna tabela
 (`joint_comparison`, 63 pary) czyta tylko zapisane `train.json` — koszt pomijalny.
+
+## 29. Student z rynku — etap 3 porównania expanding (TCN / GRU W64 L): pomiar (2026-11-12)
+
+Notatka: [student_expanding_stage3_20261112.md](../reports/student_expanding_stage3_20261112.md). Komenda
+`scripts\run_student_expanding.ps1 -Stage3`, commit `9daf7ba`, ten sam sprzęt / `.venv-nn` / backend `device_fused` co
+§27–§28, bez innych zadań CPU/GPU, EcoQoS wyłączony.
+
+| Etap | Kosztorys | Pomiar | Uwagi |
+| --- | --- | --- | --- |
+| 18 referencji foldów | 0 (cache) | 1,6 s, 18/18 z cache, 0 policzonych | ten sam klucz co etapy 1–2 |
+| dane + przygotowanie 9 foldów | < 1 min | 1,9 s + 13,3 s | |
+| 18 fitów W64 L (87 epok, śr. 4,83 / fit) | 0,74 h przy 5 ep. … 2,22 h przy pułapie (profil × pomiar/profil W32 tej samej architektury: 1,13 / 1,03) | 39,0 min (trening 36,4, walidacja 2,5) + pełne J treningu 4,9 min | s/epokę: TCN 29,1, GRU 24,6 |
+| całość (zegar) | ≈ 0,8 … 2,3 h | 44,2 min | 0 fitów na pułapie 15 epok, najlepsza epoka 1 w 12/18 |
+
+Szczyt VRAM 2,93 GB (GRU W64 L), 0 kroków NaN/inf, 0 OOM. Pomiar / surowy profil na epokę ≈ 0,98 (TCN) i 1,00 (GRU) —
+korekta współczynnikiem z W32 zawyżyła kosztorys o ok. 10 %. Okno 64 kosztuje względem W32 na epokę: TCN 1,38×
+(głębokość 5, szerokość 256; W32: 4 i 280), GRU 1,76× (sekwencyjna rekurencja po 64 krokach).
+
