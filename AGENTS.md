@@ -100,6 +100,31 @@ Przed zakończeniem:
 Drobne zmiany poza ścieżką obliczeniową nie wymagają pełnego benchmarku. Dla zmian obliczeń brak pomiaru lub odpowiedniego sprzętu trzeba jawnie zgłosić. Nie obiecuj przyspieszenia bez danych.
 
 
+## Student — wejścia wyłącznie rynkowe (2026-11-12) — NADRZĘDNE dla każdego Studenta
+
+Kontrakt: [docs/student_market_only_contract.md](docs/student_market_only_contract.md)
+(`configs/student_market_only_20261112.json`, protokół `market_only_position_v1`, kod `src/trilevel_v1/students/market_only/`,
+skrypt `scripts/run_student_market_only.ps1`, raport [reports/student_market_only_repair_20261112.md](reports/student_market_only_repair_20261112.md),
+wyniki `data/results/students/market_only/<run_id>/`). Zastępuje w całości protokół z 2026-11-11.
+
+- **Żaden parametr ani stan Oracle'a nie jest wejściem, parametrem ani ograniczeniem Studenta**: f, h_min, K, ε,
+  zużycie slotów, pozostały czas / budżet, tempo budżetu, id Oracle'a, pozycja / akcje / konto nauczyciela, maski
+  legalności i osiągalności, forced KEEP, Q / optimum. Student nie dostaje też własnego konta ani własnej poprzedniej
+  predykcji. Oracle daje tylko etykiety i referencje oceny.
+- **Predykcja z samego rynku**: `predict(model, X)` dla całego szeregu, zapis score + strony z sha przed ledgerem;
+  stan wykonawcy nie wraca do modelu. Trainer / predictor / wykonawca nie przyjmują obiektu Oracle'a, K, h_min ani
+  kontekstu (TypeError, testy `tests/test_student_market_only.py`).
+- **Brak dziedziczenia ograniczeń**: wykonawca Studenta bez budżetu otwarć, minimalnego holdu i masek nauczyciela (ani
+  K_student = K_oracle, ani „praktycznie nieskończony” budżet zależny od Oracle'a); zostają realne zasady wykonania i
+  księgowania mtm_v2.
+- **Jeden fit na konfigurację** (stały RNG 37; bez seedów, wyboru losowań i ensemble); trening = cały development
+  po rozgrzewce, wszystkie minuty (także wymuszony KEEP nauczyciela), waga 1, zwykła CE po trzech klasach.
+- **Wybór modelu według J holdoutu; PnL tylko raportowany**. Holdout był oglądany — wybór eksploracyjny, nigdy
+  niezależny / ślepy. Oceny i preferencje decyzji (dawne T2 / T3) wstrzymane bez nowej definicji zadania.
+- Sekcje poniżej z kontekstem konta Studenta, maskami i ograniczeniami K / h_min Studenta (Prości Studenci v1, v2, L2
+  własne stany, pilot targetów, ostatni test M1, Mocni Studenci neuronowi) **dotyczą wyłącznie dawnych runów**; ich
+  wyniki zostają historyczne, nie są wznawiane ani przenoszone jako zwycięzcy.
+
 ## Oracle V1 i Studenci (trwałe zasady)
 
 Kontrakt: [docs/oracle_v1_contract.md](docs/oracle_v1_contract.md) (`configs/oracle_v1.json`, `configs/oracle_population.json`).
@@ -324,7 +349,11 @@ Kontrakt: [docs/student_position_budget_final_contract.md](docs/student_position
   `b686c9f350af` nie jest otwierany. Obsługa realnych błędów i atomowe checkpointy zostają.
 - Okres 2026-08-01…2026-11-03 ponownie użyty za zgodą — porównanie na oglądanym okresie, nie niezależny test.
 
-## Mocni Studenci neuronowi f4_h120 (2026-11-11) — upoważnione, osobna kampania
+## Mocni Studenci neuronowi f4_h120 (2026-11-11) — HISTORYCZNE (protokół zależny od konta / ograniczeń nauczyciela)
+
+> `COMPLETE_NO_SIGNAL` ocenia tylko dawny protokół (kontekst konta w głowie, maski osiągalności, wsparcie bez
+> wymuszonego KEEP, wykonanie z K / h_min). Nie ocenia wersji rynkowej `market_only_position_v1`; jej ranking
+> architektur nie jest przenoszony.
 
 Kontrakt: [docs/neural_students_contract.md](docs/neural_students_contract.md)
 (`configs/neural_students_f4_h120_20261111.json`, kod `src/trilevel_v1/students/neural/`, skrypt

@@ -1,5 +1,7 @@
 # Mocni Studenci neuronowi — jeden Oracle f4_h120 (2026-11-11)
 
+> **Adnotacja 2026-11-12:** status `COMPLETE_NO_SIGNAL` dotyczy historycznego protokołu zależnego od konta i ograniczeń nauczyciela (8 kolumn konta w głowie, CE maskowana osiągalnością, wsparcie bez minut wymuszonego KEEP, wykonanie z K / h_min / maskami). Nie ocenia wersji rynkowej `market_only_position_v1` ([docs/student_market_only_contract.md](../docs/student_market_only_contract.md)); ranking architektur z tej kampanii nie jest przenoszony jako potwierdzony zwycięzca. Wyniki pozostają bez zmian.
+
 Status: **COMPLETE_NO_SIGNAL**. Kampania `c4d3541dc211`, config `configs/neural_students_f4_h120_20261111.json`, kontrakt [`docs/neural_students_contract.md`](../docs/neural_students_contract.md). Benchmark sierpień–listopad był wcześniej oglądany — porównanie, nie ślepy test; walidacja czerwiec–lipiec jest rozwojowa (BASE+ wybrany na developmencie z czerwcem / lipcem).
 
 ## Odpowiedzi (pierwsza strona)

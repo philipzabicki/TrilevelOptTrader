@@ -1,5 +1,7 @@
 # Mocni Studenci neuronowi dla f4_h120 (kontrakt, 2026-11-11)
 
+> **Adnotacja 2026-11-12:** status `COMPLETE_NO_SIGNAL` dotyczy historycznego protokołu zależnego od konta i ograniczeń nauczyciela (8 kolumn konta w głowie, CE maskowana osiągalnością, wsparcie bez minut wymuszonego KEEP, wykonanie z K / h_min / maskami). Nie ocenia wersji rynkowej `market_only_position_v1` ([docs/student_market_only_contract.md](../docs/student_market_only_contract.md)); ranking architektur z tej kampanii nie jest przenoszony jako potwierdzony zwycięzca. Wyniki pozostają bez zmian.
+
 Instrukcja `TRILEVELOPTTRADER_NEURAL_STUDENTS_F4_H120_20261111.md`. Config (zamrożony przed wynikami):
 [`configs/neural_students_f4_h120_20261111.json`](../configs/neural_students_f4_h120_20261111.json). Kod:
 `src/trilevel_v1/students/neural/` — `data.py` (kontekst, tabela akcji, zbiór uczący, preprocessing), `prep.py`
