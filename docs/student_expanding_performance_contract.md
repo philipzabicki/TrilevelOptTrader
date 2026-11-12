@@ -13,10 +13,11 @@ Zastępuje w całości wybór modelu/checkpointu na holdoucie, siatkę checkpoin
 
 ## 1. Zakres bieżącego etapu
 
-Przygotowanie, nie porównanie: kod expanding i early stoppingu, testy, profil, poprawki potwierdzonych spowolnień,
-plan foldów i kosztorys do zatwierdzenia. **Nie** uruchamia się: porównania walidacyjnego, końcowego refitu, holdoutu,
-fitów rodziny, frontu Pareto. `--compare` odmawia, dopóki `approval` w configu nie zawiera zatwierdzonych przez
-użytkownika foldów, rozmiarów, parametrów stoppingu i budżetu.
+Wersja 1.1 (2026-11-12, instrukcja `TRILEVELOPTTRADER_STUDENT_STAGE1_EXPANDING_20261112.md` v1): porównanie jest
+etapowe. Przygotowanie (kod, testy, profil, plan) jest zakończone (e13c9cc). **Zatwierdzony jest wyłącznie etap 1**
+(§11): MLP W1, TCN W16, GRU W16, TRANSFORMER W16, rozmiar L, × 9 foldów = 36 fitów. **Nie** uruchamia się: etapów
+2–4, okien 32/64, rozmiaru S, końcowego refitu, holdoutu, PnL, fitów rodziny, frontu Pareto. Ogólne `--compare` (cała
+siatka) nadal odmawia, dopóki ogólne `approval` w configu jest puste — zgoda etapu 1 (`stages.stage1`) go nie otwiera.
 
 ## 2. Granica Student / nauczyciel
 
@@ -95,8 +96,9 @@ użytkownika na podstawie kosztorysu.
 - Raport fitu: krzywa straty treningu, J / L_position / F1 / precision / recall / trafione, pominięte i dodatkowe
   zmiany walidacji w każdej epoce, CE na stałej podpróbce 8192 wierszy (oznaczona jako podpróbka), pełne J zakresu
   treningowego dla najlepszych wag, liczba wierszy i błędnych minut, najlepsza epoka, powód zakończenia.
-- Parametry patience / min_delta / max_epochs ustala się przed fitami (propozycja w raporcie planu); nie dobiera się
-  ich po wynikach holdoutu.
+- Zatwierdzone (etap 1): `patience = 3`, `min_delta = 0` (zastępuje proponowane 0,001 — każde ściśle niższe J jest
+  poprawą), `max_epochs = 15`. Fit kończący się na pułapie raportuje osobno powód i to, czy ostatnie epoki jeszcze
+  poprawiały J; nie przedłuża się go samodzielnie. Parametrów nie dobiera się po wynikach.
 
 ## 8. Wybór i agregacja
 
@@ -118,4 +120,21 @@ holdoutu (test 11).
     scripts\run_student_expanding.ps1 -Tests       # testy nowego protokołu + separacji
     scripts\run_student_expanding.ps1 -Profile     # profil techniczny (tylko development, wagi odrzucane)
     scripts\run_student_expanding.ps1 -Plan        # tabela foldów + kosztorys z ostatniego profilu
-    scripts\run_student_expanding.ps1 -Compare     # porównanie; odmowa bez wypełnionego approval w configu
+    scripts\run_student_expanding.ps1 -Compare     # ogólne porównanie całej siatki; odmowa bez ogólnego approval
+    scripts\run_student_expanding.ps1 -Stage1Plan  # zweryfikowany plan etapu 1 (nic nie liczy)
+    scripts\run_student_expanding.ps1 -Stage1      # wyłącznie etap 1 (36 fitów), potem stop
+
+## 11. Etap 1 (zatwierdzony 2026-11-12)
+
+- Config `stages.stage1` + twarda lista w kodzie `expanding.STAGE_ALLOWED` / `STAGE_N_FOLDS`: dokładnie
+  (MLP, 1, L), (TCN, 16, L), (GRU, 16, L), (TRANSFORMER, 16, L) ze specyfikacji `nets.size_config`; 9 foldów reguły
+  180d / 30d / 30d / `end_anchored` (walidacje 2025-11-04 … 2026-08-01, daty kontrolne w configu); 36 fitów.
+  `stage_plan` odmawia (przed odczytem danych, referencją i fitem) przy innej liście, rozmiarze, oknie 32/64, regule
+  foldów, liczbie foldów, stoppingu, braku zgody lub etapie spoza `STAGE_ALLOWED` (etap 2+ wymaga nowej zgody i kodu).
+- Kolejność: wszystkie brakujące referencje foldów na CPU (cache po granicach / kluczu kodu nauczyciela / K / h)
+  → fity na GPU fold po foldzie, w foldzie stała kolejność MLP, TCN, GRU, TRANSFORMER. Ukończony fit jest pomijany
+  tylko przy równym podpisie (`es.completed_record`); ukończony fit o innym podpisie → odmowa, bez nadpisania.
+- Przed startem zapisywane są `plan.json` (zakres, foldy, stopping, kosztorys z profilu, git HEAD), `config_snapshot.json`,
+  `starts.json`; w trakcie `status.json` (PID, model, fold, epoka, najlepsze J, patience, ukończone / 36, ETA),
+  `times.json` (dane, referencje, przygotowanie foldów, fity). Wynik `comparison.json`; brak twardego limitu zegara.
+- Po etapie 1 kampania się zatrzymuje; lider etapu 1 jest liderem tylko tych czterech konfiguracji.

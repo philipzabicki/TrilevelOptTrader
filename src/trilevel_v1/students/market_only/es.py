@@ -233,10 +233,36 @@ def _sync(cuda):
         torch.cuda.synchronize()
 
 
+def fit_signature(recipe: dict, signature: dict, tcfg: dict, es: dict, step_mode: str) -> dict:
+    """Signature of one (config, fold) fit: the fold signature + step mode, recipe, stopping, torch, amp."""
+    return dict(signature, step_mode=step_mode, recipe={k: recipe[k] for k in ("family", "L", "width")},
+                early_stopping={k: es[k] for k in ("monitor", "mode", "patience", "min_delta", "max_epochs")},
+                torch=torch.__version__, amp=tcfg.get("amp"))
+
+
+def _norm(x):
+    return json.loads(json.dumps(x, default=float))
+
+
+def completed_record(out_dir: Path, sig: dict) -> dict | None:
+    """The finished train.json of out_dir when its signature equals `sig`; None when there is no finished fit;
+    RuntimeError when a finished fit of ANOTHER signature is there (complete=true alone is never enough)."""
+    p = Path(out_dir) / "train.json"
+    if not p.exists():
+        return None
+    r = json.loads(p.read_text())
+    if not r.get("complete"):
+        return None
+    if _norm(r.get("signature")) != _norm(sig):
+        raise RuntimeError(f"{p}: finished fit of another signature: refusing to reuse or overwrite it")
+    return r
+
+
 def fit_es(recipe: dict, d: TrainData, tcfg: dict, es: dict, out_dir: Path, signature: dict, validate,
-           step_mode: str = DEFAULT_STEP_MODE, log=print, train_eval=None) -> tuple[torch.nn.Module, dict]:
+           step_mode: str = DEFAULT_STEP_MODE, log=print, train_eval=None, progress=None) -> tuple[torch.nn.Module, dict]:
     """Train one (config, fold) from scratch with early stopping on the validation J; returns (model with the best
     weights, record). `train_eval(model) -> dict` (optional) is evaluated once on the best weights (full training J).
+    `progress(rec, stopping_state)` (optional) is called after every saved epoch (status / ETA only).
     Resumes from last.pt of the same signature; a finished record is returned without training."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -247,9 +273,7 @@ def fit_es(recipe: dict, d: TrainData, tcfg: dict, es: dict, out_dir: Path, sign
     spe = math.ceil(d.n / B)
     total = E * spe
     warm = math.ceil(float(tcfg.get("warmup_share", 0.05)) * total)
-    sig = dict(signature, step_mode=step_mode, recipe={k: recipe[k] for k in ("family", "L", "width")},
-               early_stopping={k: es[k] for k in ("monitor", "mode", "patience", "min_delta", "max_epochs")},
-               torch=torch.__version__, amp=tcfg.get("amp"))
+    sig = fit_signature(recipe, signature, tcfg, es, step_mode)
     model = build(recipe, d.n_feat, seed, dev)
     st = Stepper(model, d, L, tcfg, step_mode, total, warm, int(tcfg.get("microbatch_start", B)), log=log)
     rec = {"recipe": recipe, "signature": sig, "params": N.n_params(model), "steps_per_epoch": spe,
@@ -315,6 +339,8 @@ def fit_es(recipe: dict, d: TrainData, tcfg: dict, es: dict, out_dir: Path, sign
                      lastp)
         ep["checkpoint_seconds"] = time.perf_counter() - t2
         ep["epoch_seconds_total"] = time.perf_counter() - t0
+        if progress is not None:
+            progress(rec, stop.s)
         log(f"  {recipe['id']} epoch {e}/{E}: loss {ps['loss_mean']:.5f} val J {vm['J']:.4f}"
             f"{' *' if improved else ''} best {stop.s['best']:.4f}@{stop.s['best_epoch']} wait {stop.s['wait']}/"
             f"{stop.patience} train {t1 - t0:.0f}s val {t2 - t1:.1f}s ckpt {ep['checkpoint_seconds']:.1f}s"

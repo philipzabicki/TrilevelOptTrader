@@ -302,9 +302,256 @@ def specs(cfg: dict, n_feat: int) -> list[dict]:
 
 
 def approved(cfg: dict) -> tuple[bool, list[str]]:
+    """GENERAL (full-grid) approval only; a stage approval (cfg['stages']) never satisfies it."""
     a = cfg.get("approval", {})
     miss = [k for k in ("folds", "sizes", "early_stopping", "budget") if not a.get(k)]
     return (not miss), miss
+
+
+# Stages that the code can run at all, with the exact (family, W, size) set each may train. A config cannot widen
+# this: a stage absent here (stage2 ...) or a different list is refused before any data is read.
+STAGE_ALLOWED = {"stage1": (("MLP", 1, "L"), ("TCN", 16, "L"), ("GRU", 16, "L"), ("TRANSFORMER", 16, "L"))}
+STAGE_N_FOLDS = {"stage1": 9}
+
+
+def stage_plan(cfg: dict, stage: str, n_feat: int) -> dict:
+    """Validated execution plan of one approved stage: its specs (from the real size_config specs, in a stable
+    family order), the folds of the configured rule, the stopping parameters and the fit count. SystemExit on any
+    mismatch (unknown / unapproved stage, another config list, size, window, fold rule, fold count, stopping)."""
+    def refuse(msg):
+        raise SystemExit(f"stage {stage!r} refused: {msg}")
+    if stage not in STAGE_ALLOWED:
+        refuse(f"not a runnable stage (runnable: {sorted(STAGE_ALLOWED)}); later stages need a new user approval")
+    st = cfg.get("stages", {}).get(stage)
+    if not st or st.get("approved") is not True:
+        refuse("not approved in configs/student_expanding_v1.json stages")
+    allowed = STAGE_ALLOWED[stage]
+    want = [(c["family"], int(c["W"]), c["size"]) for c in st.get("configs", [])]
+    if len(want) != len(set(want)) or sorted(want) != sorted(allowed):
+        refuse(f"config list {want} != the approved {list(allowed)}")
+    if sorted(st.get("sizes", [])) != sorted({s for _, _, s in allowed}):
+        refuse(f"sizes {st.get('sizes')}")
+    rule_keys = ("initial_train", "validation", "step", "remainder", "allow_overlap")
+    if any(st["folds"].get(k) != cfg["folds"].get(k) for k in rule_keys):
+        refuse("the stage fold rule differs from the configured fold rule")
+    es_keys = ("monitor", "mode", "patience", "min_delta", "max_epochs")
+    if any(st["early_stopping"].get(k) != cfg["early_stopping"].get(k) for k in es_keys):
+        refuse("the stage stopping differs from the configured early_stopping")
+    folds = folds_of(cfg)
+    n_f = STAGE_N_FOLDS[stage]
+    if len(folds) != n_f or int(st["folds"]["n_folds"]) != n_f:
+        refuse(f"{len(folds)} folds from the rule, approved {n_f}")
+    if [f["valid_utc"][0] for f in folds] != st["folds"]["valid_starts_utc"] or \
+            folds[-1]["valid_utc"][1] != st["folds"]["last_valid_end_utc"]:
+        refuse("validation dates of the generator != the approved control dates")
+    by = {(s["family"], s["L"], s["size"]): s for s in specs(cfg, n_feat)}
+    sp = []
+    for key in allowed:
+        s = by.get(key)
+        if s is None:
+            refuse(f"no spec {key} in the architecture configuration")
+        if s["size"] != "L" or s["L"] in (32, 64) or not s["within_tolerance"]:
+            refuse(f"spec {s['id']} outside the approved scope")
+        sp.append(s)
+    n_fits = len(sp) * len(folds)
+    if n_fits != int(st["n_fits"]) or n_fits != len(allowed) * n_f:
+        refuse(f"{n_fits} fits != approved {st['n_fits']}")
+    return {"stage": stage, "run_label": st["run_label"], "specs": sp, "folds": folds,
+            "early_stopping": {k: cfg["early_stopping"][k] for k in es_keys}, "n_fits": n_fits,
+            "budget": st["budget"], "next_stage_approved": bool(st.get("next_stage_approved"))}
+
+
+def _git() -> dict:
+    import subprocess
+    def g(*a):
+        return subprocess.run(["git", *a], cwd=C.ROOT, capture_output=True, text=True).stdout.strip()
+    return {"head": g("rev-parse", "HEAD"), "branch": g("rev-parse", "--abbrev-ref", "HEAD"),
+            "dirty_tracked": [l for l in g("status", "--porcelain", "--untracked-files=no").splitlines() if l]}
+
+
+class StageStatus:
+    """status.json of a running stage (PID, active model / fold / epoch, best J, patience, done / total, ETA).
+    ETA: per config, measured seconds per (epoch x training row) of that config (else of all configs, else the
+    plan estimate); remaining epochs at the mean epoch count of finished fits (else 6) and at the cap."""
+
+    def __init__(self, path: Path, plan: dict, est_s_per_epoch_row: dict):
+        self.path, self.plan, self.est = path, plan, est_s_per_epoch_row
+        self.t0 = time.time()
+        self.done: list[dict] = []
+        self.cur: dict = {}
+        self.phase = "start"
+
+    def _rate(self, sid: str, extra: list[dict]) -> float:
+        rs = [x for x in self.done + extra if x["id"] == sid and x["epoch_row_s"] > 0]
+        if rs:
+            return float(np.mean([x["epoch_row_s"] for x in rs]))
+        return self.est.get(sid, 0.0)
+
+    def write(self, rec: dict | None = None, ss: dict | None = None):
+        extra = []
+        if rec is not None and rec["epochs"]:
+            sec = sum(e.get("epoch_seconds_total", e["train_seconds"] + e["validation_seconds"]) for e in rec["epochs"])
+            extra = [{"id": self.cur["id"], "epoch_row_s": sec / len(rec["epochs"]) / rec["support_rows"]}]
+            self.cur.update(epoch=rec["epochs_done"], best_J=ss["best"], best_epoch=ss["best_epoch"],
+                            wait=ss["wait"], patience=self.plan["early_stopping"]["patience"],
+                            max_epochs=self.plan["early_stopping"]["max_epochs"])
+        E_cap = self.plan["early_stopping"]["max_epochs"]
+        E_mean = float(np.mean([x["epochs"] for x in self.done])) if self.done else 6.0
+        done_keys = {(x["fold"], x["id"]) for x in self.done}
+        rem_mean = rem_cap = 0.0
+        for f in self.plan["folds"]:
+            n_tr = f["train_rows"]
+            for s in self.plan["specs"]:
+                k = (f["fold"], s["id"])
+                if k in done_keys:
+                    continue
+                r = self._rate(s["id"], extra)
+                if self.cur and k == (self.cur.get("fold"), self.cur.get("id")):
+                    e_done = self.cur.get("epoch", 0)
+                    rem_mean += r * n_tr * max(0.0, E_mean - e_done)
+                    rem_cap += r * n_tr * (E_cap - e_done)
+                else:
+                    rem_mean += r * n_tr * E_mean
+                    rem_cap += r * n_tr * E_cap
+        atomic_write_json({"t": V.now(), "pid": os.getpid(), "stage": self.plan["stage"], "phase": self.phase,
+                           "elapsed_s": time.time() - self.t0, "done": len(self.done), "total": self.plan["n_fits"],
+                           "active": self.cur, "eta_s_mean_epochs": rem_mean, "eta_s_cap_epochs": rem_cap,
+                           "mean_epochs_finished": E_mean, "finished": self.done}, self.path)
+
+
+def stage_estimate(cfg: dict, plan: dict) -> dict:
+    """Cost of the stage from the existing profile (no new fits): plan_es.cost restricted to the stage specs."""
+    from . import plan_es as PE
+    prof = PE.latest_profile(cfg)
+    fr = PE.fold_rows(cfg, cfg["folds"])
+    ids = [s["id"] for s in plan["specs"]]
+    E_cap = plan["early_stopping"]["max_epochs"]
+    out = {"profile": prof["_path"], "scenario_6": PE.cost(cfg, prof, fr, ["L"], 6, ids=ids),
+           "cap": PE.cost(cfg, prof, fr, ["L"], E_cap, ids=ids), "fold_rows": fr}
+    n_rows = sum(f["train_rows"] for f in fr)
+    out["s_per_epoch_row"] = {sid: (out["cap"]["per_config_s"][sid] / E_cap) / n_rows for sid in ids}
+    return out
+
+
+def run_stage(cfg: dict, stage: str, threads: int) -> dict:
+    """One approved stage: plan (validated before any data / reference / fit) -> config snapshot -> every missing
+    fold reference on the CPU -> every (fold, config) fit on the GPU (stable order, fold-major) -> ranking. Finished
+    fits are reused only with an equal signature. Never continues with another stage."""
+    import shutil
+    import torch
+    from .es import completed_record, fit_es, fit_signature
+    from .train import TrainData
+    from . import nets as N
+    from .inputs import audit
+    n_feat_spec = len(json.loads((C.ROOT / json.loads((C.ROOT / cfg["inputs"]["v1_run"] / "plan.json").read_text())
+                                  ["oracles"][cfg["features"]["feature_set"]]["features_spec"]).read_text())["columns"])
+    plan = stage_plan(cfg, stage, n_feat_spec)
+    if not torch.cuda.is_available():
+        raise SystemExit("stage refused: CUDA not available (the approved backend is device_fused on the GPU)")
+    rd = run_dir(cfg, "compare") / plan["run_label"]
+    est = stage_estimate(cfg, plan)
+    fr = {f["fold"]: f for f in est["fold_rows"]}
+    for f in plan["folds"]:
+        f["train_rows"], f["valid_rows"] = fr[f["fold"]]["train_rows"], fr[f["fold"]]["valid_rows"]
+    gi = _git()
+    snap = rd / "config_snapshot.json"
+    cfg_sha = C.sha(CONFIG)
+    old = json.loads((rd / "plan.json").read_text()) if (rd / "plan.json").exists() else None
+    if old is not None:
+        if [s["id"] for s in old["specs"]] != [s["id"] for s in plan["specs"]] or old["early_stopping"] != \
+                plan["early_stopping"] or [f["valid_utc"] for f in old["folds"]] != [f["valid_utc"] for f in plan["folds"]]:
+            raise SystemExit(f"{rd / 'plan.json'}: an existing plan of another scope: refusing")
+    rd.mkdir(parents=True, exist_ok=True)
+    runs = json.loads((rd / "starts.json").read_text()) if (rd / "starts.json").exists() else []
+    runs.append({"t": V.now(), "pid": os.getpid(), "git": gi, "config_sha256": cfg_sha})
+    atomic_write_json(runs, rd / "starts.json")
+    if not snap.exists():
+        shutil.copyfile(CONFIG, snap)
+    atomic_write_json({"t": V.now(), "stage": stage, "n_fits": plan["n_fits"], "specs": plan["specs"],
+                       "folds": plan["folds"], "early_stopping": plan["early_stopping"], "budget": plan["budget"],
+                       "training": cfg["training"], "labels_oracle": cfg["labels"]["oracle"],
+                       "config_sha256_first": old["config_sha256_first"] if old else cfg_sha,
+                       "git_first": old["git_first"] if old else gi,
+                       "estimate": {k: est[k] for k in ("profile", "scenario_6", "cap")},
+                       "next_stage_approved": plan["next_stage_approved"]}, rd / "plan.json")
+    V.log(f"stage {stage}: {len(plan['specs'])} configs x {len(plan['folds'])} folds = {plan['n_fits']} fits; "
+          f"estimate {est['scenario_6']['total_s'] / 3600:.2f} h (E=6) .. {est['cap']['total_s'] / 3600:.2f} h (E=15)")
+    stat = StageStatus(rd / "status.json", plan, est["s_per_epoch_row"])
+    times = {"t_start": V.now()}
+    t0 = time.perf_counter()
+    stat.phase = "data"
+    stat.write()
+    grid = DevGrid(cfg)
+    feat = DevFeatures(cfg, grid)
+    if len(feat.names) != n_feat_spec:
+        raise RuntimeError("feature count")
+    au = audit(feat)
+    if not au["ok"]:
+        raise RuntimeError("input audit failed")
+    times["data_s"] = time.perf_counter() - t0
+    # --- all fold references on the CPU before the first GPU fit
+    stat.phase = "references"
+    stat.write()
+    refdir = run_dir(cfg, "references")
+    t1 = time.perf_counter()
+    ref_log = []
+    for f in plan["folds"]:
+        te, ve = grid.row(f["train"][1]), grid.row(f["valid"][1])
+        for kind, a, b in (("train", 0, te), ("valid", te, ve)):
+            ts = time.perf_counter()
+            r = fold_reference(cfg, grid, a, b, kind, refdir, threads)
+            ref_log.append({"fold": f["fold"], "kind": kind, "rows": [a, b], "K": r["K"], "reused": r["reused"],
+                            "seconds": time.perf_counter() - ts})
+            V.log(f"  reference fold {f['fold']} {kind}: K {r['K']} {'cache' if r['reused'] else 'computed'} "
+                  f"{time.perf_counter() - ts:.1f}s")
+            del r
+    times["references_s"] = time.perf_counter() - t1
+    times["references"] = ref_log
+    atomic_write_json(times, rd / "times.json")
+    # --- fits
+    stat.phase = "fits"
+    for f in plan["folds"]:
+        tp = time.perf_counter()
+        fi = FoldInputs(cfg, grid, feat, f, refdir, threads, compute=False)
+        atomic_write_json(dict(fi.counts, signature=fi.signature), rd / f"fold{f['fold']}" / "inputs.json")
+        d = TrainData(fi.Xn, fi.rows, fi.y, "cuda")
+        val, tre = fi.validate_fn(grid, d.X), fi.train_eval_fn(grid, d.X)
+        times.setdefault("prep_s", {})[str(f["fold"])] = time.perf_counter() - tp
+        for s in plan["specs"]:
+            fd = rd / f"fold{f['fold']}" / s["id"]
+            recipe = {k: s[k] for k in ("id", "family", "L", "size", "width")}
+            sig = fit_signature(recipe, fi.signature, cfg["training"], plan["early_stopping"],
+                                cfg["training"]["step_mode"])
+            rec = completed_record(fd, sig)
+            if rec is None:
+                V.log(f"fold {f['fold']} {s['id']} ({len(stat.done)}/{plan['n_fits']} done)")
+                stat.cur = {"fold": f["fold"], "id": s["id"], "epoch": 0}
+                stat.write()
+                _, rec = fit_es(recipe, d, cfg["training"], plan["early_stopping"], fd, fi.signature, val,
+                                cfg["training"]["step_mode"], log=V.log, train_eval=tre, progress=stat.write)
+                if rec["params"] != s["params"]:
+                    raise RuntimeError(f"{s['id']}: parameter count {rec['params']} != spec {s['params']}")
+            else:
+                V.log(f"fold {f['fold']} {s['id']}: finished fit of the same signature reused")
+            sec = rec["seconds_total"]
+            stat.done.append({"fold": f["fold"], "id": s["id"], "epochs": rec["epochs_done"],
+                              "best_epoch": rec["best_epoch"], "J": rec["best_validation"]["J"], "seconds": sec,
+                              "epoch_row_s": sec / rec["epochs_done"] / rec["support_rows"]})
+            stat.cur = {}
+            stat.write()
+            torch.cuda.empty_cache()
+        del d, fi, val, tre
+        torch.cuda.empty_cache()
+    times["fits_wall_s"] = time.perf_counter() - t0 - times["data_s"] - times["references_s"]
+    times["total_wall_s"] = time.perf_counter() - t0
+    times["t_end"] = V.now()
+    atomic_write_json(times, rd / "times.json")
+    out = aggregate(cfg, rd, plan["specs"], plan["folds"])
+    stat.phase = "complete"
+    stat.write()
+    V.log(f"stage {stage} complete: {plan['n_fits']} fits; leader {out['ranking'][0]['id']} "
+          f"mean J {out['ranking'][0]['J_mean']:.4f}. The next stage is NOT started.")
+    return out
 
 
 def run_compare(cfg: dict, threads: int) -> None:
@@ -373,7 +620,19 @@ def aggregate(cfg: dict, rd: Path, sp: list[dict], folds: list[dict]) -> dict:
 def status(cfg: dict) -> dict:
     ok, miss = approved(cfg)
     root = C.ROOT / cfg["run"]["root"]
-    return {"protocol_version": cfg["protocol_version"], "approved": ok, "missing_approval": miss,
+    stages = {}
+    for nm, st in cfg.get("stages", {}).items():
+        if not isinstance(st, dict):
+            continue
+        sp = root / "compare" / str(st.get("run_label"))
+        s = {"approved": st.get("approved") is True, "runnable": nm in STAGE_ALLOWED, "n_fits": st.get("n_fits")}
+        if (sp / "status.json").exists():
+            j = json.loads((sp / "status.json").read_text())
+            s.update({k: j.get(k) for k in ("t", "pid", "phase", "done", "total", "active", "eta_s_mean_epochs",
+                                            "eta_s_cap_epochs", "elapsed_s")})
+        stages[nm] = s
+    return {"protocol_version": cfg["protocol_version"], "general_compare_approved": ok, "missing_approval": miss,
+            "stages": stages,
             "profiles": sorted(p.name for p in (root / "profile").glob("*")) if (root / "profile").exists() else [],
             "compare_runs": sorted(p.name for p in (root / "compare").glob("*")) if (root / "compare").exists() else []}
 
@@ -382,12 +641,30 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     for a in ("plan", "profile", "compare"):
         ap.add_argument(f"--{a}", action="store_true")
+    ap.add_argument("--stage", default=None, help="run ONE approved stage (stage1); never the next one")
+    ap.add_argument("--stage-plan", default=None, help="print the validated plan of a stage (nothing is computed)")
     ap.add_argument("--threads", type=int, default=16)
     ap.add_argument("--profile-id", default=None)
     a = ap.parse_args(argv)
     cfg = load_config()
-    if not (a.plan or a.profile or a.compare):
+    if a.stage and (a.plan or a.profile or a.compare):
+        raise SystemExit("--stage runs alone")
+    if a.stage_plan:
+        n_feat = len(json.loads((C.ROOT / json.loads((C.ROOT / cfg["inputs"]["v1_run"] / "plan.json").read_text())
+                                 ["oracles"][cfg["features"]["feature_set"]]["features_spec"]).read_text())["columns"])
+        p = stage_plan(cfg, a.stage_plan, n_feat)
+        print(json.dumps({"stage": p["stage"], "n_fits": p["n_fits"], "early_stopping": p["early_stopping"],
+                          "specs": [{k: s[k] for k in ("id", "family", "L", "size", "width", "params")}
+                                    for s in p["specs"]],
+                          "folds": [[f["fold"], f["train_utc"], f["valid_utc"]] for f in p["folds"]]}, indent=1))
+        return 0
+    if not (a.plan or a.profile or a.compare or a.stage):
         print(json.dumps(status(cfg), indent=1))
+        return 0
+    if a.stage:
+        from ...featgen.campaign4 import high_qos
+        high_qos()
+        run_stage(cfg, a.stage, a.threads)
         return 0
     from ...featgen.campaign4 import high_qos
     high_qos()

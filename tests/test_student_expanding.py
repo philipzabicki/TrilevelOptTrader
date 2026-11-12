@@ -403,3 +403,94 @@ def test_resume_refuses_another_fold_backend_or_recipe(tmp_path):
             _fit(tmp_path, d, **args)
     rec = json.loads((tmp_path / "train.json").read_text())
     assert rec["signature"]["step_mode"] == "sync_foreach" and rec["signature"]["fold"] == 0
+
+
+# 15 ------------------------------------------------------------------------------------------- stage 1 scope
+def _n_feat(cfg):
+    from trilevel_v1.students.market_only import expanding as EX
+    from trilevel_v1.students import common as C
+    po = json.loads((C.ROOT / cfg["inputs"]["v1_run"] / "plan.json").read_text())["oracles"][cfg["features"]["feature_set"]]
+    return len(json.loads((C.ROOT / po["features_spec"]).read_text())["columns"])
+
+
+def test_stage1_plan_has_exactly_four_configs_and_36_fits():
+    from trilevel_v1.students.market_only import expanding as EX
+    cfg = EX.load_config()
+    p = EX.stage_plan(cfg, "stage1", _n_feat(cfg))
+    keys = [(s["family"], s["L"], s["size"]) for s in p["specs"]]
+    assert keys == [("MLP", 1, "L"), ("TCN", 16, "L"), ("GRU", 16, "L"), ("TRANSFORMER", 16, "L")]
+    assert all(s["L"] not in (32, 64) and s["size"] == "L" and s["within_tolerance"] for s in p["specs"])
+    assert len(p["folds"]) == 9 and p["n_fits"] == 36 == len(p["specs"]) * len(p["folds"])
+    assert [f["valid_utc"][0][:10] for f in p["folds"]] == [
+        "2025-11-04", "2025-12-04", "2026-01-03", "2026-02-02", "2026-03-04", "2026-04-03", "2026-05-03",
+        "2026-06-02", "2026-07-02"] and p["folds"][-1]["valid_utc"][1] == "2026-08-01T00:00:00Z"
+    assert p["early_stopping"] == {"monitor": "validation_J", "mode": "min", "patience": 3, "min_delta": 0.0,
+                                   "max_epochs": 15}
+    assert p["next_stage_approved"] is False
+
+
+def test_stage1_approval_does_not_open_the_general_compare_or_a_wider_scope():
+    import copy
+    from trilevel_v1.students.market_only import expanding as EX
+    cfg = EX.load_config()
+    nf = _n_feat(cfg)
+    ok, miss = EX.approved(cfg)
+    assert not ok and miss                                   # stage-1 approval never fills the general one
+    with pytest.raises(SystemExit):
+        EX.run_compare(cfg, 1)
+    with pytest.raises(SystemExit):
+        EX.stage_plan(cfg, "stage2", nf)                     # no automatic continuation
+    cfg2 = copy.deepcopy(cfg)
+    cfg2["stages"]["stage2"] = dict(cfg2["stages"]["stage1"], run_label="x")
+    with pytest.raises(SystemExit):
+        EX.stage_plan(cfg2, "stage2", nf)                    # even an "approved" config entry cannot add a stage
+
+    def bad(mut):
+        c = copy.deepcopy(cfg)
+        mut(c["stages"]["stage1"], c)
+        with pytest.raises(SystemExit):
+            EX.stage_plan(c, "stage1", nf)
+    bad(lambda s, c: s["configs"].append({"family": "TCN", "W": 32, "size": "L"}))
+    bad(lambda s, c: s["configs"].__setitem__(1, {"family": "TCN", "W": 64, "size": "L"}))
+    bad(lambda s, c: s["configs"].__setitem__(0, {"family": "MLP", "W": 1, "size": "S"}))
+    bad(lambda s, c: s["configs"].pop())
+    bad(lambda s, c: s.__setitem__("sizes", ["S", "L"]))
+    bad(lambda s, c: s.__setitem__("approved", False))
+    bad(lambda s, c: s.__setitem__("n_fits", 90))
+    bad(lambda s, c: s["folds"].__setitem__("n_folds", 3))
+    bad(lambda s, c: c["folds"].__setitem__("validation", "60d"))
+    bad(lambda s, c: c["early_stopping"].__setitem__("min_delta", 0.001))
+    bad(lambda s, c: c.pop("stages"))
+    with pytest.raises(SystemExit):
+        EX.main(["--stage", "stage1", "--compare"])
+
+
+def test_min_delta_zero_records_small_improvements():
+    es = ES.EarlyStopping(patience=3, min_delta=0.0, max_epochs=15)
+    stopped = None
+    for e, v in enumerate([0.8000, 0.7995, 0.7995, 0.7996, 0.7995], 1):
+        es.update(e, v)
+        if es.s["stopped"]:
+            stopped = e
+            break
+    assert es.s["best_epoch"] == 2 and es.s["best"] == 0.7995 and stopped == 5
+    assert [h["improved"] for h in es.s["history"]] == [True, True, False, False, False]
+    assert "patience" in es.s["stop_reason"]
+
+
+def test_finished_fit_of_another_signature_is_not_reused(tmp_path):
+    X, rows, y = _data(n=400)
+    Xn = PP.apply(X, PP.fit(X, rows))
+    d = TR.TrainData(Xn, rows, y, "cpu")
+    es1 = dict(ES_CFG, max_epochs=1)
+    _, rec = _fit(tmp_path, d, es=es1)
+    rcp = _recipe("TCN", 8, 16)
+    sig = ES.fit_signature(rcp, SIG, TCFG, es1, "sync_foreach")
+    got = ES.completed_record(tmp_path, sig)
+    assert got is not None and got["complete"] and got["best_epoch"] == rec["best_epoch"]
+    for other in (ES.fit_signature(rcp, dict(SIG, fold=3), TCFG, es1, "sync_foreach"),
+                  ES.fit_signature(rcp, SIG, TCFG, dict(es1, min_delta=0.001), "sync_foreach"),
+                  ES.fit_signature(_recipe("GRU", 8, 16), SIG, TCFG, es1, "sync_foreach")):
+        with pytest.raises(RuntimeError):
+            ES.completed_record(tmp_path, other)
+    assert ES.completed_record(tmp_path / "none", sig) is None

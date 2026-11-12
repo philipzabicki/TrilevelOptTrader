@@ -5,9 +5,13 @@
 #   -Tests       tests of the new protocol + the separation tests of the market-only path
 #   -Profile     short technical profile (development rows only; weights discarded) -> <root>/profile/<id>
 #   -Plan        fold table, models and cost estimate from the latest profile -> reports/student_expanding_plan_<date>.md
-#   -Compare     validation comparison (config x fold, early stopping); refused unless the config approval is filled
+#   -Compare     GENERAL validation comparison (whole grid); refused unless the general config approval is filled
+#               (the stage-1 approval does not open it)
+#   -Stage1      ONLY stage 1 (MLP W1 / TCN W16 / GRU W16 / TRANSFORMER W16, size L, x 9 folds = 36 fits; the plan is
+#               validated before any reference / fit; never starts the next stage) -> <root>/compare/stage1_20261112
+#   -Stage1Plan  print the validated stage-1 plan (nothing is computed)
 # The default never starts a heavy computation. Logs: logs\student_expanding_<stage>.utf8.log (UTF-8, unbuffered).
-param([switch]$OldStatus, [switch]$Tests, [switch]$Profile, [switch]$Plan, [switch]$Compare, [string]$ProfileId = "",
+param([switch]$OldStatus, [switch]$Tests, [switch]$Profile, [switch]$Plan, [switch]$Compare, [switch]$Stage1, [switch]$Stage1Plan, [string]$ProfileId = "",
       [int]$Threads = 16)
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
@@ -42,6 +46,8 @@ elseif ($Profile) {
     Invoke-Logged "logs\student_expanding_profile.utf8.log" $a
 }
 elseif ($Plan) { Invoke-Logged "logs\student_expanding_plan.utf8.log" @("-m", $mod, "--plan") }
+elseif ($Stage1) { Invoke-Logged "logs\student_expanding_stage1.utf8.log" @("-m", $mod, "--stage", "stage1", "--threads", "$Threads") }
+elseif ($Stage1Plan) { & $py -m $mod --stage-plan stage1; $code = $LASTEXITCODE }
 elseif ($Compare) { Invoke-Logged "logs\student_expanding_compare.utf8.log" @("-m", $mod, "--compare", "--threads", "$Threads") }
 elseif (-not $Tests) { & $py -m $mod; $code = $LASTEXITCODE }
 $ErrorActionPreference = $prev

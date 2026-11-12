@@ -60,9 +60,11 @@ def fold_rows(cfg: dict, rule: dict) -> list[dict]:
     return out
 
 
-def cost(cfg: dict, prof: dict, folds: list[dict], sizes: list[str], E: int) -> dict:
+def cost(cfg: dict, prof: dict, folds: list[dict], sizes: list[str], E: int, ids: list[str] | None = None) -> dict:
     B = int(cfg["training"]["batch"])
-    sp = [s for s in prof["specs"] if s["size"] in sizes]
+    sp = [s for s in prof["specs"] if s["size"] in sizes and (ids is None or s["id"] in ids)]
+    if ids is not None and sorted(s["id"] for s in sp) != sorted(ids):
+        raise RuntimeError(f"profile lacks specs {sorted(set(ids) - {s['id'] for s in sp})}")
     ep = {e["mode"]: e for e in prof["epoch"]}["device_fused"]
     rep_id = ep["spec"]
     st_rep = prof["steps"][rep_id]["device_fused"]["ms_per_step_median"] / 1e3

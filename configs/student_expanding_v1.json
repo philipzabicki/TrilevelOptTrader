@@ -1,7 +1,7 @@
 {
  "name": "student_expanding",
  "protocol_version": "student_expanding_v1",
- "version": "1.0",
+ "version": "1.1",
  "created": "2026-11-12",
  "instruction": "TRILEVELOPTTRADER_NEURAL_STUDENTS_F4_H120_20261111 (3).md, version 4 of 2026-11-12 (market-only Student: expanding window and performance audit; replaces market_only_position_v1 holdout selection, checkpoints 3/6/12, windows 256/1024, the 83-fit plan and the automatic family stage)",
  "doc": "docs/student_expanding_performance_contract.md",
@@ -16,12 +16,41 @@
   "every fold: model, optimizer and preprocessing fitted from scratch; no weights carried between folds"
  ],
  "approval": {
-  "note": "EMPTY = NOT APPROVED. --compare refuses until the user approves folds, sizes, early_stopping and budget (values below are the agent's PROPOSAL of reports/student_expanding_plan_20261112.md)",
+  "note": "GENERAL (full-grid) comparison: EMPTY = NOT APPROVED. --compare refuses until the user approves folds, sizes, early_stopping and budget for the whole grid. The stage-1 approval (stages.stage1) does NOT fill or open this block.",
   "folds": null,
   "sizes": null,
   "early_stopping": null,
   "budget": null,
   "run_label": null
+ },
+ "stages": {
+  "note": "staged comparison; every stage needs its own user approval; a stage never starts the next one; only stages listed in expanding.STAGE_ALLOWED can run",
+  "stage1": {
+   "approved": true,
+   "approved_on": "2026-11-12",
+   "instruction": "TRILEVELOPTTRADER_STUDENT_STAGE1_EXPANDING_20261112.md, version 1",
+   "scope": "stage 1 only: 4 configurations x all 9 expanding folds = 36 fits; size L only; no W32 / W64, no S, no seed replicas, no refit, no holdout, no PnL, no family",
+   "configs": [
+    {"family": "MLP", "W": 1, "size": "L"},
+    {"family": "TCN", "W": 16, "size": "L"},
+    {"family": "GRU", "W": 16, "size": "L"},
+    {"family": "TRANSFORMER", "W": 16, "size": "L"}
+   ],
+   "sizes": ["L"],
+   "folds": {"initial_train": "180d", "validation": "30d", "step": "30d", "remainder": "end_anchored",
+             "allow_overlap": false, "n_folds": 9,
+             "valid_starts_utc": ["2025-11-04T00:00:00Z", "2025-12-04T00:00:00Z", "2026-01-03T00:00:00Z",
+                                  "2026-02-02T00:00:00Z", "2026-03-04T00:00:00Z", "2026-04-03T00:00:00Z",
+                                  "2026-05-03T00:00:00Z", "2026-06-02T00:00:00Z", "2026-07-02T00:00:00Z"],
+             "last_valid_end_utc": "2026-08-01T00:00:00Z"},
+   "early_stopping": {"monitor": "validation_J", "mode": "min", "patience": 3, "min_delta": 0.0, "max_epochs": 15},
+   "n_fits": 36,
+   "budget": {"estimate": "about 1 - 2.3 h including references (scenario ~6 epochs .. cap 15 epochs)",
+              "hard_wall_clock_limit": null,
+              "note": "an estimate, not a timeout: a correct fit is never killed for the elapsed time"},
+   "run_label": "stage1_20261112",
+   "next_stage_approved": false
+  }
  },
  "inputs": {
   "v1_run": "data/results/students/v1/40994b2729a1",
@@ -39,7 +68,7 @@
   "holdout_status": "viewed before (v1, v2, own-states, target pilot, final M1 test, neural c4d3541dc211, market_only 8edf60dd31d5); its role in this protocol: final evaluation of a model frozen after the development comparison, a separately approved later stage; never independent / never-viewed"
  },
  "folds": {
-  "status": "PROPOSED (not approved)",
+  "status": "APPROVED by the user for stage 1 (instruction TRILEVELOPTTRADER_STUDENT_STAGE1_EXPANDING_20261112.md v1): 9 folds",
   "initial_train": "180d",
   "validation": "30d",
   "step": "30d",
@@ -83,11 +112,11 @@
   "step_mode_note": "fused AdamW, the non-finite flag passed as found_inf (the kernel skips the update, step counter rolled back), diagnostics copied every 50 steps; measured against the historical sync_foreach step (reports/student_training_performance_20261112.md)"
  },
  "early_stopping": {
-  "status": "PROPOSED (not approved)",
+  "status": "APPROVED by the user for stage 1 (min_delta 0 replaces the proposed 0.001)",
   "monitor": "validation_J",
   "mode": "min",
   "patience": 3,
-  "min_delta": 0.001,
+  "min_delta": 0.0,
   "max_epochs": 15
  },
  "selection": {
