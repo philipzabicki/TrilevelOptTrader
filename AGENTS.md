@@ -107,6 +107,30 @@ ustalenia użytkownika, techniczne szczegóły ich wykonania i nieuzgodnione wyb
 wypełniaj własnymi wartościami domyślnymi (w configu `null`, kod bez defaultu) — wykonaj niezależną część pracy, a
 brakujące decyzje przedstaw jako konkretne pytania.
 
+## Pilotaż Studentów soft vs hard (2026-11-13) — ZAKOŃCZONE
+
+Kontrakt: [docs/student_soft_target_pilot_contract.md](docs/student_soft_target_pilot_contract.md)
+(`configs/student_soft_target_pilot_v1.json`, protokół `student_soft_target_pilot_v1`, kod
+`src/trilevel_v1/students/market_only/soft_pilot.py` + `soft_pilot_report.py`, target soft w `train.py` / `es.py`
+(`TrainData(target_kind=SOFT)`, `target_loss_rows`), `FoldModel(epoch_weights=True)`, skrypt
+`scripts/run_student_soft_target_pilot.ps1`, testy `tests/test_student_soft_target_pilot.py`, raport
+[reports/student_soft_target_pilot_20261113.md](reports/student_soft_target_pilot_20261113.md), wyniki
+`data/results/students/soft_target_pilot/pilot_20261113/`). Instrukcja `TRILEVELOPTTRADER_SOFT_TARGET_STUDENT_PILOT_20261113.md` v1.
+
+- Zatwierdzony zakres: f0.25_h0 i funl_h0 × 9 foldów expanding = **18 modeli soft** (pułap 270 fold-epok), GRU W16 L
+  bez zmian receptury, wspólny stopping 9 foldów per Oracle na dotychczasowym J (twarda referencja walidacji). Hard
+  baseline tylko z cache `refit_20261112`; 0 hard fitów, bez końcowego refitu i holdoutu (`validate_scope` odmawia innego).
+- Etykiety soft **osobno na fold** (joint v2 na własnej referencji treningowej i rynku [historia, train_end));
+  eksportu pełnego developmentu nie ciąć na foldy. τ = 0,001 i ±15 = nasze decyzje planistyczne (nie strojone).
+- q float32 (N, 3) bez int64 / argmax; one-hot q = hard CE. Model wybranej wspólnej epoki = `epE_model.pt`
+  (`last.pt` to stan wznowienia). Artefakt hard innej epoki / indywidualny best / model całego developmentu nigdy nie
+  zastępuje brakującego → status NOT_AVAILABLE, nie zero.
+- **Wynik: treningi COMPLETE (18/18, commit kodu `7cb61bd`, 117 fold-epok, 19 min), porównanie J COMPLETE,
+  ekonomia hard NOT_AVAILABLE** (kalibracja hard zapisała tylko `last.pt` epoki 5 / 6). funl_h0: J soft niższe w 9/9
+  foldach (śr. −0,0127, mniej zmian pozycji); f0.25_h0: śr. −0,0056, kierunek 5/4, więcej zmian w 8/9. Soft traci
+  PnL we wszystkich 18 blokach (funl ≈ cały kapitał w opłatach). Stop: dodatkowe hard fity (≈ 45 fold-epok do
+  uzupełnienia ekonomii hard), refit, holdout, inne Oracle'e, zmiana τ wymagają nowej decyzji użytkownika.
+
 ## Target engineering — miękkie targety pozycji (2026-11-13) — v2: wspólny rozkład, etykiety WYEKSPORTOWANE
 
 Kontrakt: [docs/target_engineering_soft_position_contract.md](docs/target_engineering_soft_position_contract.md)

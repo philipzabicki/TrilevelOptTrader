@@ -138,3 +138,9 @@ kolizjach. Wyniki w `soft_position_v1/raw_profiles` zostają; **nie są finalnym
 `run --profiles-v1` (`build_profiles(..., "continuous_shift_score_v1")`; klucz zawiera hash kodu, więc nowy przebieg
 tworzy nowy katalog). W v2 `build_profiles(..., "continuous_shift_score_v2")` daje warunkowy widok pojedynczej zmiany
 (diagnostyka „profil lokalny vs wspólny marginał”).
+
+## Użycie w pilotażu Studentów (2026-11-13)
+
+Pilotaż `student_soft_target_pilot_v1` ([kontrakt](student_soft_target_pilot_contract.md)) buduje etykiety tym samym
+builderem joint v2 osobno dla każdej referencji treningowej foldu (rynek do końca treningu foldu); eksporty
+developmentu z tego etapu nie są etykietami foldów. τ / ±15 / polityki bez zmian.

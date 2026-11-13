@@ -735,3 +735,21 @@ warstwy; bez równoleglenia wewnątrz 31-elementowych warstw), float64 bez fastm
 567 MB). Etykiety składane w przebiegu wstecz z marginałów par (sumy nieujemne, O(N + M·B²)), bez osobnego przejścia
 szeregu. Ograniczenie: pętla Pythona po 73 715 czynnikach źródła (`source_factors_s` 0,08 s) — pominięta jako mała. GPU
 nieużyte i nietestowane (cały etap ~1,2 s; brak pomiaru, więc bez wniosku o GPU).
+
+## 34. Pilotaż Studentów soft vs hard — etykiety foldów joint v2 i 18 fitów soft (2026-11-13, `soft_pilot.py`)
+
+Raport: [student_soft_target_pilot_20261113.md](../reports/student_soft_target_pilot_20261113.md). Komenda
+`scripts\run_student_soft_target_pilot.ps1 -Plan / -Labels / -Fit / -Evaluate / -Report`, commit kodu `7cb61bd`, RTX
+4060 Laptop (sterownik 621.14), torch 2.14.1+cu130, `.venv-nn`, backend `device_fused` (bf16), Numba 16 wątków dla
+etykiet, EcoQoS wyłączony, bez innych zadań. Etykiety CPU przed treningiem GPU (nigdy równolegle).
+
+| Etap | Kosztorys (plan) | Pomiar | Uwagi |
+| --- | --- | --- | --- |
+| plan (DevGrid, cechy, 18 FoldInputs, audyt hard) | — | 35 s | referencje 36/36 z cache, nic nie liczone |
+| 18 zestawów etykiet foldów (joint v2) | ≈ joint developmentu / fold | 44 s łącznie | joint 0,02 s (f0.25_h0), 0,55–1,21 s (funl_h0, 30–70 tys. zmian); reszta = cechy / FoldInputs / zapis |
+| kalibracja soft (2 × 9 modeli) | 72 / 108 / 270 fold-epok (stop 4 / 6 / pułap) | 117 fold-epok, 19,0 min | mediana 9,6 s / fold-epokę (trening + walidacja + zapis wag epoki ≈ 8 MB), VRAM ≤ 1,34 GB |
+| ocena 18 bloków + raport | — | 49 s | predykcje, sha, J, replay mtm_v2, ekonomia referencji |
+
+Ścieżka soft = te same operacje co hard poza lossem (`target_loss_rows` → `soft_ce.soft_loss_rows`): koszt fold-epoki
+równy kalibracji hard `refit_20261112` (6–14 s, ta sama receptura / wiersze). Zapis wag każdej epoki (`epoch_weights`)
+jest pomijalny wobec epoki. GPU dla buildera etykiet nieużyte i nietestowane (≤ 1,2 s / fold na CPU).
