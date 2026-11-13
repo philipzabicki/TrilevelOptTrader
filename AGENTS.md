@@ -107,6 +107,21 @@ ustalenia użytkownika, techniczne szczegóły ich wykonania i nieuzgodnione wyb
 wypełniaj własnymi wartościami domyślnymi (w configu `null`, kod bez defaultu) — wykonaj niezależną część pracy, a
 brakujące decyzje przedstaw jako konkretne pytania.
 
+## Kontynuacja v2: rekonstrukcja hard i porównanie sparowane (2026-11-13) — W TOKU
+
+Kontrakt §10–§16 [docs/student_soft_target_pilot_contract.md](docs/student_soft_target_pilot_contract.md)
+(`configs/student_soft_target_paired_v2.json`, protokół `student_soft_target_paired_v2`, kod
+`src/trilevel_v1/students/market_only/soft_paired.py` + `paired_metrics.py` + `soft_paired_report.py`, skrypt
+`scripts/run_student_soft_target_paired.ps1`, testy `tests/test_student_soft_target_paired.py`). Instrukcja
+`TRILEVELOPTTRADER_SOFT_TARGET_STUDENT_PILOT_20261113.md` **wersja 2** (zgoda użytkownika 2026-11-13).
+
+- **Nowa zgoda**: 18 modeli hard od zera (f0.25_h0 × 9 do epoki 2, funl_h0 × 9 do epoki 3 = 45 fold-epok), horyzont
+  LR 15 (osobno od liczby wykonanych epok), dawne y / wejścia / receptura / seed 37, bez nowego stoppingu. Zastępuje
+  „0 hard fitów” pilotażu v1 tylko w tym zakresie (w etapie v1 tamten zakaz obowiązywał).
+- 0 fitów soft (checkpointy soft tylko inferowane); porównanie A (dawna reguła: hard 2 / 3 vs soft 5 / 2) i B
+  (ta sama epoka); q_val `evaluation_only` po zamrożeniu predykcji; wykonawca i ledger bez zmian; ciągły score v2
+  wykonanych harmonogramów. Bez refitu, holdoutu, solvera / Q, nowych Oracle'ów / τ / okien / progów.
+
 ## Pilotaż Studentów soft vs hard (2026-11-13) — ZAKOŃCZONE
 
 Kontrakt: [docs/student_soft_target_pilot_contract.md](docs/student_soft_target_pilot_contract.md)
