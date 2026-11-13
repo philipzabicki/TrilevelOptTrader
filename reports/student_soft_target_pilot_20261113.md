@@ -9,6 +9,8 @@ Protokół `student_soft_target_pilot_v1`. Instrukcja: `TRILEVELOPTTRADER_SOFT_T
 - Wygenerowane tabele: [student_soft_target_pilot_20261113_tables.md](student_soft_target_pilot_20261113_tables.md).
 - Wykresy: `student_soft_target_pilot_20261113_figs/`.
 
+> **Kontynuacja (2026-11-13, instrukcja v2):** brakujące predykcje hard odtworzono (18 modeli, REPRODUCED 18/18), a porównanie sparowane z PnL jest w [student_soft_target_paired_comparison_20261113.md](student_soft_target_paired_comparison_20261113.md). Poniższy raport v1 zostaje jako historia.
+
 ## Status (osobno dla trzech części)
 
 | Element | Status |

@@ -107,7 +107,7 @@ ustalenia użytkownika, techniczne szczegóły ich wykonania i nieuzgodnione wyb
 wypełniaj własnymi wartościami domyślnymi (w configu `null`, kod bez defaultu) — wykonaj niezależną część pracy, a
 brakujące decyzje przedstaw jako konkretne pytania.
 
-## Kontynuacja v2: rekonstrukcja hard i porównanie sparowane (2026-11-13) — W TOKU
+## Kontynuacja v2: rekonstrukcja hard i porównanie sparowane (2026-11-13) — ZAKOŃCZONE
 
 Kontrakt §10–§16 [docs/student_soft_target_pilot_contract.md](docs/student_soft_target_pilot_contract.md)
 (`configs/student_soft_target_paired_v2.json`, protokół `student_soft_target_paired_v2`, kod
@@ -121,6 +121,12 @@ Kontrakt §10–§16 [docs/student_soft_target_pilot_contract.md](docs/student_s
 - 0 fitów soft (checkpointy soft tylko inferowane); porównanie A (dawna reguła: hard 2 / 3 vs soft 5 / 2) i B
   (ta sama epoka); q_val `evaluation_only` po zamrożeniu predykcji; wykonawca i ledger bez zmian; ciągły score v2
   wykonanych harmonogramów. Bez refitu, holdoutu, solvera / Q, nowych Oracle'ów / τ / okien / progów.
+- **Wynik (commit kodu `aa4fec9`, raport
+  [reports/student_soft_target_paired_comparison_20261113.md](reports/student_soft_target_paired_comparison_20261113.md))**:
+  rekonstrukcja **REPRODUCED 18/18** (wszystkie metryki 45 fold-epok i ślad treningu identyczne; wagi starego runu
+  NOT_AVAILABLE), 99 predykcji, q_val 18/18. funl_h0: soft lepszy w A i B (J 9/9 w A, 8/9 w B; KL / D_B / A
+  9/9; mniej zmian, recall niżej), G/doba +0,026 (9/9), ale oba ramiona tracą ≈ cały kapitał. f0.25_h0: zysk J w A
+  wynika z liczby epok (B: soft gorszy 6/9), soft traci więcej PnL (7/9). Stop: dalsze kroki wymagają nowej zgody.
 
 ## Pilotaż Studentów soft vs hard (2026-11-13) — ZAKOŃCZONE
 

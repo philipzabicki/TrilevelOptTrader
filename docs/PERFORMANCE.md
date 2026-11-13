@@ -753,3 +753,18 @@ etykiet, EcoQoS wyłączony, bez innych zadań. Etykiety CPU przed treningiem GP
 Ścieżka soft = te same operacje co hard poza lossem (`target_loss_rows` → `soft_ce.soft_loss_rows`): koszt fold-epoki
 równy kalibracji hard `refit_20261112` (6–14 s, ta sama receptura / wiersze). Zapis wag każdej epoki (`epoch_weights`)
 jest pomijalny wobec epoki. GPU dla buildera etykiet nieużyte i nietestowane (≤ 1,2 s / fold na CPU).
+
+## 35. Rekonstrukcja hard i porównanie sparowane soft vs hard (2026-11-13, `soft_paired.py`, `paired_metrics.py`)
+
+Commit kodu `aa4fec9`; sprzęt i środowisko jak §34 (RTX 4060 Laptop, torch 2.14.1+cu130, `.venv-nn`, EcoQoS
+wyłączony przez `high_qos`). Komendy: `scripts/run_student_soft_target_paired.ps1 -Plan / -ReconstructHard /
+-Predict / -QVal / -Compare / -Report`.
+
+| Etap | Backend | Czas | Uwagi |
+| --- | --- | --- | --- |
+| Rekonstrukcja: 18 modeli, 45 fold-epok | GPU, `device_fused`, bf16, TF32 w treningu | 7 min 50 s całość, trening 436 s (9,7 s / fold-epokę) | szacunek z planu 7,6 min; VRAM ≤ 1,34 GB; wynik bitowo zgodny ze starym runem (metryki i ślad loss) |
+| Predykcje + wykonanie: 99 wariantów | GPU (inferencja, TF32 off), CPU (tp_exec Numba + replay Polars) | 2 min 6 s | 18 predykcji soft reużytych bez inferencji; replay minutowy tylko dla wariantów ledgera |
+| q_val: 18 bloków | CPU, Numba (joint v2) | ~12 s | inferencja 0,005–0,13 s / blok (rozgrzane) |
+| Porównanie | NumPy + Numba (segmenty, runy, czynniki transakcji), dopasowanie zdarzeń liniowe (two-pointer) dla 16 tolerancji | 10 s / 18 bloków | brak gęstych macierzy par i wierszowych UDF |
+
+Wąskim gardłem jest trening GPU; reszta poniżej 3 min łącznie. Bez zmian precyzji score (float64) i bez fastmath.
