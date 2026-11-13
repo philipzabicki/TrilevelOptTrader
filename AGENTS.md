@@ -100,6 +100,29 @@ Przed zakończeniem:
 Drobne zmiany poza ścieżką obliczeniową nie wymagają pełnego benchmarku. Dla zmian obliczeń brak pomiaru lub odpowiedniego sprzętu trzeba jawnie zgłosić. Nie obiecuj przyspieszenia bez danych.
 
 
+## Studenci per Oracle — kalibracja epok, refit i holdout (2026-11-13) — ZAKOŃCZONE
+
+Kontrakt: [docs/student_family_refit_contract.md](docs/student_family_refit_contract.md)
+(`configs/student_family_refit_v1.json`, protokół `student_family_refit_v1`, kod `src/trilevel_v1/students/market_only/`
+`family_refit.py` (faza A) / `family_eval.py` (faza B), skrypt `scripts/run_student_family_refit.ps1`, testy
+`tests/test_student_family_refit.py`, raport [reports/students_per_oracle_refit_holdout_20261112.md](reports/students_per_oracle_refit_holdout_20261112.md)
++ tabela `.json` / `.csv`, wyniki `data/results/students/family_refit/refit_20261112/`). Instrukcja
+`TRILEVELOPTTRADER_STUDENTS_PER_ORACLE_REFIT_HOLDOUT_20261112.md` (v1): GRU W16 L domyślnym Studentem wszystkich Oracle'i.
+
+- Zakres: 24 Oracle'e rejestru `v1/40994b2729a1` + kontrola `f0_h0` jako CONST_FLAT (bez sieci). Na Oracle'a: wspólna
+  liczba epok z 9 foldów expanding (średnia J 9 modeli tej samej epoki, ES min / patience 3 / min_delta 0 / pułap 15,
+  remis → wcześniejsza; nie średnia najlepszych epok foldów), jeden nowy fit na całym developmencie na dokładnie E
+  epokach (horyzont LR 15 bez ściskania), zamrożenie (`frozen_manifest.json` raz), potem holdout: predykcje z sha
+  przed wykonawcą, J surowe i wykonane, PnL mtm_v2, ekonomia referencji.
+- Faza A nie czyta holdoutu; faza B odmawia bez manifestu i nie zmienia modeli / epok / parametrów. Bez wyszukiwania
+  architektur, rozmiarów, seedów, targetów, cech, parametrów Oracle'i, Pareto i strojenia po holdoucie.
+- **Wynik: COMPLETE (24/24 + kontrola, commit kodu `45e4351`, faza A 12 h 32 min, faza B 3 min)**. J holdoutu ≈ J
+  kalibracji (|Δ| ≤ 0,04; f4_h120 0,7755); **wszyscy 24 Studenci tracą PnL** (najlepszy f0.25_h0 −2 854 USDC z 10 000;
+  14/24 kończy < 100 USDC) przez nadmiar zmian pozycji (6–26× więcej niż referencja u rzadkich Oracle'i, opłaty ≈ cały
+  kapitał). f4_h120: 0,7738386 = wspólna epoka 1, 0,7724665 = średnia najlepszych epok foldów (porównanie) — różne
+  statystyki. Holdout był oglądany, cechy wybrane na developmencie z walidacjami — nigdy ślepy / niezależny.
+  Kampania zatrzymana; nie wznawiać, nie stroić i nie rozszerzać bez nowej decyzji użytkownika.
+
 ## Student z rynku — expanding window i audyt wydajności (2026-11-12, wersja 4) — NADRZĘDNE
 
 Kontrakt: [docs/student_expanding_performance_contract.md](docs/student_expanding_performance_contract.md)

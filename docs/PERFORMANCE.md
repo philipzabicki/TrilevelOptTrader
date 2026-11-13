@@ -671,3 +671,22 @@ Całe porównanie L (etapy 1–4, 90 fitów, 448 epok): suma zegarów 3 h 54 min
 końca etapu 4 6 h 09 min, w tym 2 h 14 min przerw między etapami (raporty, zgody). Referencje: 18 policzonych raz w
 etapie 1 (8,2 min), potem 3 × 18/18 z cache.
 
+
+## 31. Studenci per Oracle — kalibracja 9 foldów, refit i holdout całej rodziny (2026-11-13, `family_refit.py` / `family_eval.py`)
+
+Raport: [students_per_oracle_refit_holdout_20261112.md](../reports/students_per_oracle_refit_holdout_20261112.md), plan
+kosztów: [students_per_oracle_refit_plan_20261112.md](../reports/students_per_oracle_refit_plan_20261112.md). Komenda
+`scripts\run_student_family_refit.ps1 -Run` (odłączony proces), commit `45e4351`, RTX 4060 Laptop (sterownik 621.14),
+torch 2.14.1+cu130, `.venv-nn`, backend `device_fused` (bf16), referencje Numba 16 wątków, EcoQoS wyłączony, bez innych
+zadań. Referencje CPU zawsze przed GPU danego Oracle'a (nigdy równolegle).
+
+| Etap | Kosztorys | Pomiar | Uwagi |
+| --- | --- | --- | --- |
+| referencje foldów + developmentu (CPU) | ≈ 9,5 h (7,47e-8 s / warstwa × wiersz) | 9,08 h | f97.4 3,86 h, f64 2,10 h, f32 1,05 h; tanie Oracle'e z cache v2 / market_only |
+| wspólna kalibracja (23 Oracle'i × 9 foldów = 207 modeli, 123 wspólne epoki) | 2,46 h (stop po 4) … 10,36 h (pułap) | 3,18 h | 93 s / wspólną epokę (9 foldów + walidacja); f4_h120 z krzywych etapu 1 (14 s) |
+| 24 refity na całym developmencie (1–10 epok) | — | 0,27 h | ≈ 13 s / epokę (671 832 wiersze) |
+| faza A łącznie | ≈ 12–20 h | 12 h 32 min | 0 błędów, 0 wznowień |
+| faza B: 1 referencja holdoutu (f97.4, K 9155) + 25 × predykcja / J / replay | ≈ 15 min | 3 min 13 s | referencja 97,6 s, reszta 24/24 z cache; 2,7–5,0 s / członka |
+
+GPU: plan 2,46 h zakładał 4 wspólne epoki / Oracle; faktycznie śr. 5,35 (123 / 23) → przeskalowany plan 3,29 h, pomiar
+3,18 h (≈ 0,97). Referencje: plan 8,74 h + 0,72 h = 9,46 h, pomiar 9,08 h (≈ 0,96). Wąskim gardłem całości są referencje CPU dużych f (rosną ~K × długość zakresu), nie trening.

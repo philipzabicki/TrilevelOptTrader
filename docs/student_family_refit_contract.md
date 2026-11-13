@@ -78,3 +78,11 @@ J i PnL holdoutu nie zmieniają modeli, epok, parametrów ani zakresu.
 Zamrożone cechy wybrano wcześniej na developmencie obejmującym bloki walidacji; holdout był wielokrotnie oglądany —
 to ocena zamrożonych modeli, nie ślepy / niezależny test. J jest metryką imitacji i kalibracji, PnL wynikiem
 ekonomicznym. Porównanie 90 fitów wybrało architekturę przy targecie pozycji; nie dowodzi, że target jest najlepszy.
+
+## 8. Wynik (2026-11-13)
+
+**COMPLETE**: 24 / 24 modele + kontrola, `frozen_manifest.json` po fazie A (10:44 UTC), `holdout_table.json`
+`complete = true` (10:47 UTC); commit kodu `45e4351`; faza A 12 h 32 min (referencje CPU 9,08 h, kalibracja GPU 3,18 h,
+refity 0,27 h), faza B 3 min 13 s. Raport [reports/students_per_oracle_refit_holdout_20261112.md](../reports/students_per_oracle_refit_holdout_20261112.md).
+J holdoutu bliskie kalibracji; PnL ujemne u wszystkich 24 Studentów (nadmiar zmian pozycji, opłaty). Po raporcie stop —
+dalsze kroki (np. próg / histereza wykonania, inny target) wymagają nowej decyzji użytkownika.
