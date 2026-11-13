@@ -1,0 +1,62 @@
+{
+ "name": "student_soft_target_pilot",
+ "protocol_version": "student_soft_target_pilot_v1",
+ "version": "1.0",
+ "created": "2026-11-13",
+ "instruction": "TRILEVELOPTTRADER_SOFT_TARGET_STUDENT_PILOT_20261113.md, version 1 (user approval 2026-11-13: two existing Oracles f0.25_h0 and funl_h0 x the nine existing expanding folds = 18 new fold models trained on the soft targets of target engineering v2; the hard baseline is read from the finished refit_20261112 cache; development only)",
+ "doc": "docs/student_soft_target_pilot_contract.md",
+ "terminal_semantics": "mtm_v2",
+ "approval": {
+  "approved": true,
+  "approved_on": "2026-11-13",
+  "oracles": ["f0.25_h0", "funl_h0"],
+  "n_folds": 9,
+  "n_new_models": 18,
+  "max_new_fold_epochs": 270,
+  "hard_fits": 0,
+  "scope": "18 new soft-target fold models (2 Oracles x 9 folds) with the per-Oracle common 9-fold epoch calibration; validation J / economics on the development validation blocks; no final refit on the whole development, no holdout, no further Oracle / architecture / seed / tau / shift range / execution rule / hard fit; missing hard artefacts are reported as NOT_AVAILABLE, never replaced by a refit",
+  "hard_wall_clock_limit": null
+ },
+ "binding_rules": [
+  "the Student keeps forward(x): market window only, three outputs FLAT / LONG / SHORT; no account, position, previous prediction, Oracle parameter, legality mask or tau as an input; the Oracle id addresses files",
+  "frozen recipe GRU W16, width 456, depth 2 and the training block of the expanding config (AdamW, batch 256, bf16, device_fused, clip 1, LR 3e-4, warm-up 5 %, cosine to 3e-6 on the 15-epoch horizon, seed 37); the width is not re-derived from the feature count",
+  "soft targets of each fold are built by the approved joint v2 builder on that fold's OWN training reference and market [history start, train end); the full-development export is never cut into fold labels",
+  "unit weight per minute; the same training rows as the hard baseline; no oversampling, class weights, focal loss, extra smoothing, thresholds, hysteresis or cooldowns",
+  "the validation J (stopping criterion) is computed against the existing hard validation reference with the unchanged validator; PnL is a diagnostic, never a selection criterion",
+  "per Oracle one common stopping on the mean validation J of all nine folds at the same epoch (min, patience 3, min_delta 0, cap 15, ties -> earlier); the weights / predictions of the selected common epoch are kept",
+  "the holdout [2026-08-01, 2026-11-03) is never read"
+ ],
+ "family_refit_config": "configs/student_family_refit_v1.json",
+ "expanding_config": "configs/student_expanding_v1.json",
+ "target_engineering_config": "configs/target_engineering_soft_position_v1.json",
+ "recipe": {"family": "GRU", "L": 16, "width": 456, "depth": 2, "size": "L", "id": "GRU__W16__L"},
+ "target": {
+  "kind": "soft_probabilities",
+  "loss": "target_eng.soft_ce.soft_loss_rows (mean over minutes, micro-batches accumulated to the effective batch 256)",
+  "dtype": "float32 on the device (computed and checked in float64)",
+  "method": "joint_ordered_shift_forward_backward_v1",
+  "labels": "soft_position_labels_joint_marginals_v1",
+  "scoring_policy": "continuous_shift_score_v2",
+  "funding_policy": "funding_boundary_adverse_order_v2",
+  "fee_policy": "fee_tier0_taker_uncertain_worst_of_two_v1",
+  "tau": {"value": 0.001, "scope": "common_fixed", "provenance": "user_approved_planning_decision", "tuned": false,
+          "note": "our explicit planning decision (2026-11-13): not tuned, not a proven optimum, not scaled per Oracle / fold / event"},
+  "shift_range": {"d_min": -15, "d_max": 15, "provenance": "user_planning_assumption",
+                  "note": "our explicit planning decision (working assumption since target engineering v1)"}
+ },
+ "calibration": {
+  "rule": "common stopping on the mean validation J of all 9 folds at the same epoch (separately per Oracle)",
+  "mode": "min", "patience": 3, "min_delta": 0.0, "max_epochs": 15, "lr_horizon_epochs": 15, "n_folds": 9,
+  "keep": "weights of every fold epoch (epN_model.pt); the selected common epoch is the one used for predictions; last.pt is the resume state only"
+ },
+ "evaluation": {
+  "executor": "students/market_only/evaluate.evaluate_prediction (tp_exec.run_position, unlimited openings, physical hold 1 minute; replay.py mtm_v2 booking) on each validation block from FLAT / 10 000 USDC",
+  "note": "the economic evaluation keeps the existing executor / ledger of the baseline; the cost rules of target engineering only shape q"
+ },
+ "hard_baseline": {
+  "run": "data/results/students/family_refit/refit_20261112",
+  "source_priority": ["saved predictions of the selected common epoch", "checkpoint of the selected common epoch", "saved metrics of the selected common epoch (J only, no economics)"],
+  "forbidden_substitutes": ["last.pt of another epoch", "individually best epoch of a fold", "final model of the whole development"]
+ },
+ "run": {"root": "data/results/students/soft_target_pilot", "run_label": "pilot_20261113"}
+}

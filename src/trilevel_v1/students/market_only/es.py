@@ -34,7 +34,8 @@ import numpy as np
 import torch
 
 from . import nets as N
-from .train import DIAG_ROWS, DIAG_SEED, LOG_EVERY, TrainData, _amp, _atomic_save, build, loss_rows, lr_at
+from .train import (DIAG_ROWS, DIAG_SEED, HARD, LOG_EVERY, TrainData, _amp, _atomic_save, build, loss_rows, lr_at,
+                    target_agreement, target_loss_rows)
 
 STEP_MODES = ("sync_foreach", "sync_fused", "device_fused")
 DEFAULT_STEP_MODE = "device_fused"
@@ -81,7 +82,7 @@ class Stepper:
                     i = idx[k:k + self.mb]
                     with _amp(d.dev, self.tcfg):
                         o = model(d.windows(d.rows[i], self.L))
-                    lv = loss_rows(o, d.y[i]).sum() / nb
+                    lv = target_loss_rows(d, o, i).sum() / nb
                     lv.backward()
                     lsum += lv.detach()
                 break
@@ -211,7 +212,8 @@ def run_validation(model, validate, cuda: bool) -> dict:
 
 
 def diag_ce(model, d: TrainData, L: int, rows: torch.Tensor, mb: int, tcfg: dict) -> dict:
-    """CE / accuracy of a FIXED SUBSAMPLE of training rows in eval mode (diagnostic, not the full set)."""
+    """CE / accuracy of a FIXED SUBSAMPLE of training rows in eval mode (diagnostic, not the full set). SOFT targets:
+    soft CE and the agreement with argmax(q) (a diagnostic of that argmax, not a ground-truth accuracy)."""
     was = model.training
     model.eval()
     tot = torch.zeros((), device=d.dev)
@@ -221,11 +223,14 @@ def diag_ce(model, d: TrainData, L: int, rows: torch.Tensor, mb: int, tcfg: dict
             i = rows[k:k + mb]
             with _amp(d.dev, tcfg):
                 o = model(d.windows(d.rows[i], L))
-            tot += loss_rows(o, d.y[i]).sum()
-            acc += (o.float().argmax(dim=1) == d.y[i]).sum()
+            tot += target_loss_rows(d, o, i).sum()
+            acc += target_agreement(d, o, i)
     model.train(was)
     n = len(rows)
-    return {"subsample_rows": int(n), "ce": float(tot) / n, "errors": int(n - int(acc)), "accuracy": int(acc) / n}
+    if d.target_kind == HARD:
+        return {"subsample_rows": int(n), "ce": float(tot) / n, "errors": int(n - int(acc)), "accuracy": int(acc) / n}
+    return {"subsample_rows": int(n), "soft_ce": float(tot) / n,
+            "argmax_q_agreement_diagnostic": int(acc) / n, "target_kind": d.target_kind}
 
 
 def _sync(cuda):

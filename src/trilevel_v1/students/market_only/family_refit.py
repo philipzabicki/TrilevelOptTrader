@@ -225,15 +225,18 @@ class FoldModel:
     swapped in / out around every epoch) and last.pt, advanced one epoch at a time. Epoch e: permutation
     default_rng([seed, e]); the validation J (optional) is of the actual weights after the epoch. Equivalent to the
     first epochs of es.fit_es of the same recipe / data / horizon (same build, permutation, Stepper, run_pass and
-    validation isolation), but stops only when the driver says so."""
+    validation isolation), but stops only when the driver says so. epoch_weights=True (soft-target pilot) also writes
+    the model weights after every epoch (ep{e}_model.pt) so that the weights of the selected COMMON epoch exist; the
+    default (family refit) writes last.pt only."""
 
     def __init__(self, rec_recipe: dict, n_rows: int, n_feat: int, tcfg: dict, es: dict, out_dir: Path,
-                 signature: dict, step_mode: str, device: str, log=print):
+                 signature: dict, step_mode: str, device: str, log=print, epoch_weights: bool = False):
         import torch
         from . import nets as N
         from .es import fit_signature, make_optimizer
         from .train import build
         self.recipe, self.tcfg, self.es, self.mode, self.dev, self.log = rec_recipe, tcfg, es, step_mode, device, log
+        self.epoch_weights = bool(epoch_weights)
         self.out = Path(out_dir)
         self.out.mkdir(parents=True, exist_ok=True)
         self.cuda = str(device).startswith("cuda")
@@ -262,6 +265,9 @@ class FoldModel:
             self.opt.load_state_dict(ck["opt"])
             self.rec = ck["rec"]
             self.rng = (ck["rng_cpu"].cpu(), ck["rng_cuda"].cpu() if ck.get("rng_cuda") is not None else None)
+
+    def epoch_weights_path(self, e: int) -> Path:
+        return self.out / f"ep{int(e)}_model.pt"
 
     @property
     def epochs_done(self) -> int:
@@ -308,6 +314,9 @@ class FoldModel:
                                    "peak_vram_gb": torch.cuda.max_memory_allocated() / 1e9 if self.cuda else None,
                                    "train_loss_mean": ps["loss_mean"], "skipped_steps": ps["skipped"],
                                    "lr_last": ps["lr_last"], "validation": vm})
+        if self.epoch_weights:          # weights of every epoch (written before last.pt: last.pt at e => ep{e} exists)
+            _atomic_save({"model": self.model.state_dict(), "recipe": self.recipe, "epoch": e, "n_feat": self.n_feat,
+                          "params": self.rec["params"], "signature": self.sig}, self.epoch_weights_path(e))
         _atomic_save({"model": self.model.state_dict(), "opt": self.opt.state_dict(), "rec": self.rec,
                       "rng_cpu": self.rng[0], "rng_cuda": self.rng[1]}, self.out / "last.pt")
         self.rec["epochs"][-1]["epoch_seconds_total"] = time.perf_counter() - t0

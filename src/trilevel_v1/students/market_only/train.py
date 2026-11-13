@@ -3,7 +3,8 @@
     fit(recipe, data, tcfg, out_dir, stop_epoch)    data = TrainData(Xn, rows, y): the preprocessed market matrix,
                                                     the decision rows of the support and their labels
 
-Plain cross-entropy over the three classes FLAT / LONG / SHORT (no mask, unit weight per minute), AdamW, linear warm-up
+Plain cross-entropy over the three classes FLAT / LONG / SHORT (no mask, unit weight per minute; target_kind HARD) or
+the soft-target CE of target_eng.soft_ce on (N, 3) float32 probabilities (target_kind SOFT, explicit), AdamW, linear warm-up
 5 % then cosine to lr_min over the 12-pass schedule, clip 1, bf16 autocast of the forward pass on CUDA (loss in
 float32), one optimizer step per effective batch of 256 windows (micro-batches accumulate; OOM halves the micro-batch
 and repeats the step). One fixed RNG configuration (tcfg["seed"]); pass e uses numpy default_rng([seed, e]). After
@@ -30,17 +31,37 @@ DIAG_ROWS = 8192
 DIAG_SEED = 12345
 
 
+HARD = "hard_indices"                 # y: (N,) int64 class indices FLAT 0 / LONG 1 / SHORT 2 (historical path)
+SOFT = "soft_probabilities"           # y: (N, 3) float32 class probabilities FLAT / LONG / SHORT (soft CE)
+TARGET_KINDS = (HARD, SOFT)
+
+
 class TrainData:
     """Xn: preprocessed global market matrix [rows, F] (float32); rows: decision rows of the support (global);
-    y: class labels of these rows."""
+    y: targets of these rows. target_kind HARD (default, unchanged path): (N,) class indices, int64 on the device;
+    SOFT: (N, 3) probabilities kept float32 on the device (never cast to int64, never argmax-ed before the loss)."""
 
-    def __init__(self, Xn: np.ndarray, rows: np.ndarray, y: np.ndarray, device: str = "cuda"):
+    def __init__(self, Xn: np.ndarray, rows: np.ndarray, y: np.ndarray, device: str = "cuda",
+                 target_kind: str = HARD):
+        if target_kind not in TARGET_KINDS:
+            raise ValueError(f"target_kind {target_kind!r}")
         if len(rows) != len(y):
             raise ValueError("rows / labels")
         self.dev = device
+        self.target_kind = target_kind
         self.X = torch.as_tensor(np.ascontiguousarray(Xn, dtype=np.float32), device=device)
         self.rows = torch.as_tensor(np.asarray(rows, np.int64), device=device)
-        self.y = torch.as_tensor(np.asarray(y, np.int64), device=device)
+        if target_kind == HARD:
+            if np.ndim(y) != 1:
+                raise ValueError("hard targets must be (N,) class indices (soft targets need target_kind=SOFT)")
+            self.y = torch.as_tensor(np.asarray(y, np.int64), device=device)
+        else:
+            from ...target_eng.soft_ce import validate_targets
+            q = np.asarray(y)
+            if q.dtype != np.float32:
+                raise TypeError("soft targets must be float32 (computed / checked in float64 upstream)")
+            validate_targets(q)
+            self.y = torch.as_tensor(np.ascontiguousarray(q), device=device)
         self.n = int(len(rows))
         self.n_feat = int(Xn.shape[1])
 
@@ -54,6 +75,22 @@ class TrainData:
 def loss_rows(logits: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
     """Per-row cross-entropy over all three classes (float32)."""
     return F.cross_entropy(logits.float(), y, reduction="none")
+
+
+def target_loss_rows(d: TrainData, logits: torch.Tensor, i: torch.Tensor) -> torch.Tensor:
+    """Per-row loss of rows i of d by its explicit target kind: HARD -> loss_rows (unchanged), SOFT -> the tested
+    soft CE of target_eng.soft_ce (-sum_c q_c log softmax_c, float32). A one-hot q gives the hard loss and gradient."""
+    if d.target_kind == HARD:
+        return loss_rows(logits, d.y[i])
+    from ...target_eng.soft_ce import soft_loss_rows
+    return soft_loss_rows(logits, d.y[i])
+
+
+def target_agreement(d: TrainData, logits: torch.Tensor, i: torch.Tensor) -> torch.Tensor:
+    """Count of rows where argmax(logits) equals the hard class (HARD) or argmax(q) (SOFT: a diagnostic of the argmax
+    of the soft target only, NOT a ground-truth accuracy)."""
+    ref = d.y[i] if d.target_kind == HARD else d.y[i].argmax(dim=1)
+    return (logits.float().argmax(dim=1) == ref).sum()
 
 
 def lr_at(step: int, total: int, warm: int, lr: float, lr_min: float) -> float:
@@ -92,10 +129,14 @@ def diag(model, d: TrainData, L: int, rows: torch.Tensor, mb: int, tcfg: dict) -
                 i = rows[k:k + mb]
                 with _amp(d.dev, tcfg):
                     o = model(d.windows(d.rows[i], L))
-                tot += float(loss_rows(o, d.y[i]).sum())
-                acc += int((o.float().argmax(dim=1) == d.y[i]).sum())
-        out[f"loss_{mode}"] = tot / len(rows)
-        out[f"accuracy_{mode}"] = acc / len(rows)
+                tot += float(target_loss_rows(d, o, i).sum())
+                acc += int(target_agreement(d, o, i))
+        if d.target_kind == HARD:
+            out[f"loss_{mode}"] = tot / len(rows)
+            out[f"accuracy_{mode}"] = acc / len(rows)
+        else:
+            out[f"soft_ce_{mode}"] = tot / len(rows)
+            out[f"argmax_q_agreement_diagnostic_{mode}"] = acc / len(rows)
     model.train(True)
     return out
 
@@ -168,7 +209,7 @@ def fit(recipe: dict, d: TrainData, tcfg: dict, out_dir: Path, stop_epoch: int, 
                         i = idx[k:k + mb]
                         with _amp(dev, tcfg):
                             o = model(d.windows(d.rows[i], L))
-                        lv = loss_rows(o, d.y[i]).sum() / nb
+                        lv = target_loss_rows(d, o, i).sum() / nb
                         lv.backward()
                         lsum += lv.detach()
                     break
@@ -216,7 +257,7 @@ def fit(recipe: dict, d: TrainData, tcfg: dict, out_dir: Path, stop_epoch: int, 
         log(f"  {recipe['id']} pass {e}/{stop_epoch}: loss {ep['mean_loss']:.5f} {dt:.0f}s {ep['samples_per_s']:.0f}/s"
             + (f" VRAM {ep['peak_vram_gb']:.2f} GB" if cuda else "")
             + (f" diag loss train/eval {dg['loss_train']:.4f}/{dg['loss_eval']:.4f} acc {dg['accuracy_eval']:.4f}"
-               if dg else ""))
+               if dg and d.target_kind == HARD else ""))
     rec["complete"] = True
     rec["seconds_total"] = float(sum(x["seconds"] for x in rec["epochs"]))
     with open(out_dir / "train.json.tmp", "w") as f:
