@@ -64,7 +64,7 @@ def collect(cfg: dict) -> dict:
                 "err_pair_col": chk.get("pair_marginal_col_vs_rho_max_abs"),
                 "err_f32_conversion": f32["max_abs_conversion_err"], "err_f32_mass": f32["max_abs_mass_err"],
                 "verify_f32_mass": v.get("q_mass_err_f32"), "verify_rho_mass": v.get("rho_mass_err"),
-                "soft_share": ls["soft_share"], "soft_rows": ls["soft_rows"], "support_rows": ls["rows"],
+                "soft_share": v.get("soft_share_robust"), "soft_share_te_v2_1e-12": ls["soft_share"], "soft_rows": ls["soft_rows"], "support_rows": ls["rows"],
                 "rows_max_q_lt_0.9": ls["rows_max_q_lt_0.9"], "rows_max_q_lt_0.6": ls["rows_max_q_lt_0.6"],
                 "mean_entropy_q_nats": ls["mean_entropy_nats"], "mass_FLAT": ls["class_mass_mean"]["FLAT"],
                 "mass_LONG": ls["class_mass_mean"]["LONG"], "mass_SHORT": ls["class_mass_mean"]["SHORT"],
@@ -128,7 +128,7 @@ def figures(cfg: dict, data: dict, out: Path) -> dict:
     taus, Ws = ["0.0003", "0.001", "0.003"], [5, 15, 30]
     files = {}
     # 1. tau x W maps for the representative sources
-    metrics = [("soft_share", "soft-minute share (support)"), ("mean_entropy_q_nats", "mean entropy of q [nats]"),
+    metrics = [("soft_share", "soft-minute share (max q < 1 − 1e-6)"), ("mean_entropy_q_nats", "mean entropy of q [nats]"),
                ("ev_mean_mass_source", "mean event mass at source minute"), ("ev_mean_abs_shift", "mean E|shift| [min]")]
     reps = cfg["report"]["representative_sources"]
     fig, axs = plt.subplots(len(reps), len(metrics), figsize=(3.1 * len(metrics), 2.6 * len(reps)))
@@ -165,7 +165,7 @@ def figures(cfg: dict, data: dict, out: Path) -> dict:
     plt.close(fig)
     files["maps"] = "maps_tau_W"
     # 2. curves over the 24 sources ordered by the number of changes M
-    cm = [("soft_share", "soft-minute share"), ("ev_mean_mass_source", "mean mass at source minute"),
+    cm = [("soft_share", "soft share (max q < 1 − 1e-6)"), ("ev_mean_mass_source", "mean mass at source minute"),
           ("ev_mean_abs_shift", "mean E|shift| [min]"), ("edge", "mean mass on both window edges"),
           ("ev_mean_signed_shift", "mean signed shift [min]")]
     srcs = sorted({r["source_oracle_id"] for r in rows}, key=lambda o: next(r["M"] for r in rows if r["source_oracle_id"] == o))
@@ -198,7 +198,7 @@ def figures(cfg: dict, data: dict, out: Path) -> dict:
     files["curves"] = "curves_sources"
     # figure data for all 216
     fd = [{k: r.get(k) for k in ("soft_teacher_id", "source_oracle_id", "M", "tau", "W", "soft_share",
-                                 "mean_entropy_q_nats", "ev_mean_mass_source", "ev_mean_abs_shift",
+                                 "soft_share_te_v2_1e-12", "mean_entropy_q_nats", "ev_mean_mass_source", "ev_mean_abs_shift",
                                  "ev_mean_mass_edge_lo", "ev_mean_mass_edge_hi", "ev_mean_signed_shift",
                                  "ev_mean_eff_moments", "mass_FLAT", "mass_LONG", "mass_SHORT")} for r in rows]
     (out / "figure_data.json").write_text(json.dumps(fd, indent=1), encoding="utf-8")
@@ -317,8 +317,13 @@ def report_md(cfg, data, figdir, tab, tmd) -> str:
       "replayem. Metadane historycznego wykonawcy źródeł (loty, wyłączone minuty settlementu / taryfy) są zapisane "
       "osobno od polityki soft.\n")
     a("## Kształt targetów\n")
-    a("Definicja miękkiej minuty: wiersz wsparcia z max_c q < 1 − 1e-12 (float64, jak w TE v2). Większa entropia lub "
-      "większy udział soft **nie** oznacza lepszego nauczyciela; to opis, nie kryterium.\n")
+    a("Definicja miękkiej minuty w tym raporcie: wiersz wsparcia z max_c q < 1 − 1e-6 (z zapisanych q float32). "
+      "Definicja TE v2 (max_c q < 1 − 1e-12, float64) jest zachowana w tabeli jako `soft_share_te_v2_1e-12`, ale **nie "
+      "nadaje się do porównań**: próg leży poniżej tolerancji masy 1e-9, więc zaokrąglenia pewnych wierszy (~1e-11) "
+      "liczą się jako miękkie i udział zależy od τ niemonotonicznie (funl_h0, W 5: 0,965 / 0,998 / 0,633 dla τ "
+      "0,0003 / 0,001 / 0,003; przy progu 1e-6: 0,585 / 0,620 / 0,621; pomiar 2026-11-14). Etykiety i kontrole tego "
+      "nie dotyczą. Większa entropia lub większy udział soft **nie** oznacza lepszego nauczyciela; to opis, nie "
+      "kryterium.\n")
     a(f"![Mapy τ × W]({rel(figdir / 'maps_tau_W.png')})\n")
     a(f"![Krzywe po źródłach]({rel(figdir / 'curves_sources.png')})\n")
     a("Reprezentatywne źródła (rzadkie / średnie / gęste):\n")

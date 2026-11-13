@@ -130,6 +130,12 @@ Kontrakt [docs/soft_oracle_family_contract.md](docs/soft_oracle_family_contract.
 - Stara metryka generatora (adv-sq na przewagach Q) **nie jest zmigrowana**; legacy `featgen.data.load_targets`
   odmawia soft (`soft_guard`, poza hashowanymi modułami score v4). Nowej straty / metryki nie wybierać samodzielnie.
 - Bez treningów, feature-fit, nowych (f, h_min), Q, holdoutu, refitów i eksportów foldów w tym zadaniu.
+- **Wynik (kod `106ae8c`, raport [reports/soft_oracle_family_216_20261113.md](reports/soft_oracle_family_216_20261113.md))**:
+  **216/216 COMPLETE** (214 computed, 2 reused bez zmian plików, 0 blocked), źródła 24/24 bez ponownego solve,
+  odczyt loaderem 216/216, centralne reużycia bitowo zgodne z przeliczeniem, maks. błąd masy ρ / q 6,5e-11; eksport
+  198 s, 3,2 GB, 4,55 GiB. Loader READY; migracja metryki generatora NOT_PERFORMED_IN_THIS_SCOPE. Udział miękkich
+  minut liczyć progiem max q < 1 − 1e-6 (próg TE v2 1e-12 leży poniżej tolerancji masy i liczy zaokrąglenia).
+  Stop: dalsze etapy (metryka soft generatora, artefakty foldów, treningi) wymagają osobnego zadania.
 
 ## Kontynuacja v2: rekonstrukcja hard i porównanie sparowane (2026-11-13) — ZAKOŃCZONE
 

@@ -55,6 +55,8 @@ SEMANTICS = {"version": ST.SEMANTICS, "method": JS.METHOD, "labels": JS.LABELS,
              "scoring_policy": CV.SCORING_POLICY_V2, "funding_policy": CV.FUNDING_POLICY_V2,
              "fee_policy": CV.FEE_POLICY, "terminal": CV.TERMINAL}
 SOFT_ROW_EPS = 1e-12      # soft minute: support row with float64 max_c q < 1 - 1e-12 (definition of TE v2)
+SOFT_ROW_EPS_ROBUST = 1e-6   # robust soft minute: max_c q < 1 - 1e-6. The TE v2 threshold 1e-12 lies below the mass
+                             # tolerance (1e-9): rounding of certain rows (~1e-11) is counted as soft (measured 2026-11-14)
 
 
 class FamilyDecisionError(ValueError):
@@ -855,6 +857,9 @@ def verify_entry(reg: dict, e: dict, cfg: dict, plan: dict) -> dict:
            "time_ok": bool(int(stg.decision_ns[0]) == hs and np.all(np.diff(stg.decision_ns) > 0)),
            "q_dtype": str(stg.q.dtype), "q_finite": bool(np.isfinite(q).all()), "q_min": float(q.min()),
            "q_mass_err_f32": float(np.abs(q.sum(axis=1) - 1).max())}
+    mx = q[stg.in_support].max(axis=1)
+    out["soft_share_robust"] = float((mx < 1 - SOFT_ROW_EPS_ROBUST).mean())     # from the stored float32 q
+    out["share_max_q_lt_0.9"] = float((mx < 0.9).mean())
     em, ev = ST.load_event_marginals(e["soft_teacher_id"], label_dependency_end=e["label_dependency_end"],
                                      registry=reg)
     em = em.sort(["event_id", "delta"])

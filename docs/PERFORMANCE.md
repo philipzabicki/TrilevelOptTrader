@@ -768,3 +768,26 @@ wyłączony przez `high_qos`). Komendy: `scripts/run_student_soft_target_paired.
 | Porównanie | NumPy + Numba (segmenty, runy, czynniki transakcji), dopasowanie zdarzeń liniowe (two-pointer) dla 16 tolerancji | 10 s / 18 bloków | brak gęstych macierzy par i wierszowych UDF |
 
 Wąskim gardłem jest trening GPU; reszta poniżej 3 min łącznie. Bez zmian precyzji score (float64) i bez fastmath.
+
+## 36. Rodzina 216 miękkich nauczycieli — eksport developmentu (2026-11-14, `target_eng/family.py`)
+
+Commit kodu `106ae8c`; i7-13650HX (20 wątków logicznych), 64 GB RAM, `.venv-nn` (Python 3.14.5, Numba 0.68.1),
+`NUMBA_NUM_THREADS = 16`, EcoQoS wyłączony (`high_qos`). Komendy: `scripts/run_soft_oracle_family.ps1 -Bench -Plan
+-Export -Verify -Report`. Backend: CPU Numba (`joint_shift`: prange w kernelu par, forward / backward sekwencyjne),
+zapis Polars Parquet; GPU nieużyte i nietestowane (brak buildera GPU).
+
+| Pomiar | Wynik |
+| --- | --- |
+| Benchmark funl_h0 (M 73 715), τ 0,001, W 15 | warm 1,32 s (pierwsze 1,31 s), kontrole 0,11 s, zapis + hash 0,14 s |
+| Benchmark funl_h0, W 30 | warm 4,06 s (pierwsze 4,09 s), kontrole 0,15 s, zapis + hash 0,16 s, tensor par 2,0 GiB, szczyt 3,6 GB |
+| W 30 porcjowany (8192 przejść) | 5,38 s, bitowo zgodny → eksport bez porcjowania |
+| Pierwsze wywołanie kerneli | ładowanie cache Numby (< 1 s) |
+| Eksport 216 (214 computed, 2 reused) | 198 s całość: inferencja 92,7 s (maks. 4,14 s / konfigurację), zapis + hash 61,3 s, reszta = przygotowanie źródeł, diagnostyka, kontrola zgodności |
+| Prognoza planu | obliczenia 145 s + zapis 44 s (model liniowy w liczbie par z dwóch punktów benchmarku) |
+| Szczyt RSS | 3,17 GB (jeden proces) |
+| Miejsce | 4,55 GiB nowych artefaktów (labels ≈ 12–18 MB / konfigurację, marginały skalują się z M·B) |
+| Weryfikacja (loader, 216 + przeliczenie 2 centralnych) | 28 s |
+
+Bez cache czynników par między τ (kernel par ≤ 20% czasu inferencji). Jeden proces wystarcza; wiele procesów
+mnożyłoby 16-wątkowe kernele bez zysku przy czasie rzędu minut. Precyzja score i inferencji float64 bez fastmath;
+q zapisywane float32 po kontroli (maks. błąd konwersji 3,0e-8).
