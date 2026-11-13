@@ -710,3 +710,28 @@ kandydata. Pułapka zmierzona: tablice `load_frozen` są read-only, a pola tabli
 Numba kompilowała drugą sygnaturę (2,1 s przy pierwszym źródle); `build_cost_arrays` / `events_of` robią kopie
 ciągłe i zapisywalne → jedna sygnatura. GPU nieużyte: kernel < 0,1 s, zysk niemożliwy po transferach (nie mierzono
 na GPU). Dominujący koszt gęstego źródła to zapis Parquet 2,3 mln wierszy × 30 kolumn.
+
+## 33. Target engineering v2 — wspólny rozkład przesunięć (forward–backward) i eksport etykiet (2026-11-13, `target_eng/joint_shift.py`)
+
+Obciążenie: development 715 032 min, gotowe ścieżki f0.25_h0 (131 zmian) i funl_h0 (73 715 zmian), B = 31, τ = 0,001
+(zatwierdzona decyzja planistyczna). Sprzęt §1, Python 3.14.5 `.venv-nn`, NumPy 2.5.4, Numba 0.68.1 (16 wątków),
+Polars 2.1.0. Komenda `scripts\run_target_engineering.ps1 -Bench` (5 rozgrzanych powtórzeń) i `-ExportLabels`
+(`-ColdJit` = bez cache Numby); rekordy `data/results/target_engineering/soft_position_v2/bench_20261113T1455{04,37}.json`,
+`export_20261113T1455{57,04}.json`; drzewo robocze nad `d55a216`.
+
+| funl_h0 (gęste), mediana 5× | jedna porcja (`chunk_layers` null) | porcje 4096 przejść |
+| --- | --- | --- |
+| wycena 70,8 mln par (49,5 mln OK) | 0,193 s (~367 mln par/s) | 0,301 s + 0,270 s ponownie w przebiegu wstecz |
+| forward (sekwencyjny, log-sum-exp) | 0,322 s | 0,439 s |
+| backward + marginały par + minutowe q | 0,505 s | 0,931 s |
+| inferencja razem [min–max] | **1,209 s [1,202–1,224]** | 2,150 s [2,076–2,203] |
+| szczyt RSS procesu | 1,68 GB | 1,59 GB |
+
+f0.25_h0: 0,020 s. Całość eksportu obu źródeł (rynek 0,83 s, kontrola wyrównania 0,3 s / źródło, Parquet 0,75 s
+dla funl_h0): 9,9 s z zimnym JIT (kompilacja 5,5 s) i 4,9 s z cache (0,53 s). Decyzje: wycena par Numba `parallel` po
+przejściach (niezależne; bitowo równa dla 1 i 16 wątków i każdej porcji), przebiegi wiadomości sekwencyjne (zależne
+warstwy; bez równoleglenia wewnątrz 31-elementowych warstw), float64 bez fastmath, normalizatory warstw sumą Neumaiera
+(błąd masy 2e-11 przy 73 715 warstwach). Jedna porcja wybrana pomiarem: 1,8× szybciej przy +0,085 GB (tensor par
+567 MB). Etykiety składane w przebiegu wstecz z marginałów par (sumy nieujemne, O(N + M·B²)), bez osobnego przejścia
+szeregu. Ograniczenie: pętla Pythona po 73 715 czynnikach źródła (`source_factors_s` 0,08 s) — pominięta jako mała. GPU
+nieużyte i nietestowane (cały etap ~1,2 s; brak pomiaru, więc bez wniosku o GPU).

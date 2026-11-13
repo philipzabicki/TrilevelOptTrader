@@ -1,7 +1,11 @@
-"""Figures + small tables of the raw shift profiles (reports/target_engineering_soft_position_20261113.md).
+"""Figures + small tables of the target-engineering reports.
 
-Reads the newest complete raw-profile directory of every configured source; no tau, no labels. Writes PNGs and a
-small JSON summary next to the report (no large data in git)."""
+    python -m trilevel_v1.target_eng.report          stage v1 raw single-event profiles (no tau, no labels)
+    python -m trilevel_v1.target_eng.report --joint  stage v2 joint marginals / labels of the fixed approved tau
+                                                     (understanding only - never a choice of tau, range or method)
+
+Reads the newest complete directory of every configured source. Writes PNGs and a small JSON summary next to the
+report (no large data in git)."""
 from __future__ import annotations
 
 import json
@@ -21,7 +25,7 @@ BLUE, BLUE_250, BLUE_150, ORANGE = "#2a78d6", "#86b6ef", "#b7d3f6", "#eb6834"
 
 
 def latest(cfg: dict, o: str) -> Path:
-    root = C.ROOT / cfg["run"]["root"] / "raw_profiles"
+    root = C.ROOT / cfg["run"]["root_v1"] / "raw_profiles"
     ds = [d for d in root.glob(f"{o}__development__*") if (d / "manifest.json").exists()]
     ds = [d for d in ds if json.loads((d / "manifest.json").read_text()).get("complete")]
     if not ds:
@@ -114,10 +118,136 @@ def fig_asym(cfg: dict, mans: dict):
     return p
 
 
+# ------------------------------------------------------------------------------------------------ joint (v2)
+OUT_J = C.ROOT / "reports" / "target_engineering_soft_position_joint_20261113_figs"
+
+
+def latest_joint(cfg: dict, o: str) -> Path:
+    root = C.ROOT / cfg["run"]["root"] / "joint_labels"
+    ds = [d for d in root.glob(f"{o}__development__*") if (d / "manifest.json").exists()]
+    ds = [d for d in ds if json.loads((d / "manifest.json").read_text()).get("complete")]
+    if not ds:
+        raise FileNotFoundError(f"no joint labels of {o}")
+    return max(ds, key=lambda d: json.loads((d / "manifest.json").read_text())["t"])
+
+
+def fig_joint_mean(mans: dict):
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(7, 3.4), facecolor=SURF)
+    for col, (o, (d, m)) in zip((BLUE, ORANGE), mans.items()):
+        em = pl.read_parquet(d / "event_marginals.parquet", columns=["delta", "rho", "w_local_conditional"])
+        g = (em.group_by("delta").agg(pl.col("rho").mean(), pl.col("w_local_conditional").fill_nan(0.0).mean())
+             .sort("delta"))
+        x = g["delta"].to_numpy()
+        ax.plot(x, g["rho"].to_numpy(), color=col, lw=2, marker="o", ms=3, label=f"{o}: wspólny marginał")
+        ax.plot(x, g["w_local_conditional"].to_numpy(), color=col, lw=1.2, ls="--",
+                label=f"{o}: profil lokalny (warunkowy)")
+    _style(ax)
+    ax.set_xlabel("przesunięcie δ [min]", color=INK2, fontsize=8)
+    ax.set_ylabel("średnia masa po zmianach", color=INK2, fontsize=8)
+    ax.legend(frameon=False, fontsize=7, labelcolor=INK2)
+    ax.set_title("Średni rozkład przesunięć przy τ = 0,001 (decyzja planistyczna, bez strojenia)", color=INK, fontsize=9)
+    fig.tight_layout()
+    p = OUT_J / "mean_marginal_by_shift.png"
+    fig.savefig(p, dpi=130, facecolor=SURF)
+    plt.close(fig)
+    return p
+
+
+def fig_joint_examples(o: str, d: Path, m: dict):
+    import matplotlib.pyplot as plt
+    ex = m["examples"][:6]
+    fig, axs = plt.subplots(2, 3, figsize=(11, 5), facecolor=SURF)
+    nm = {0: "FLAT", 1: "LONG", -1: "SHORT"}
+    x = np.arange(-15, 16)
+    for ax, e in zip(axs.ravel(), ex):
+        ax.bar(x, e["rho_joint"], color=BLUE, width=0.8, label="wspólny marginał")
+        w = np.array([np.nan if v is None else v for v in e["w_local_conditional"]])
+        ax.plot(x, w, color=ORANGE, lw=1.5, marker="o", ms=2.5, label="profil lokalny")
+        _style(ax)
+        ax.set_title(f"#{e['event']} {e['kind']} {nm[e['from']]}→{nm[e['to']]}\n{e['u_iso']}", color=INK, fontsize=8)
+    axs[0, 0].legend(frameon=False, fontsize=7, labelcolor=INK2)
+    fig.suptitle(f"{o}: marginały wybranych zmian P(T_k = u + δ) i lokalny profil warunkowy", color=INK, fontsize=10)
+    fig.tight_layout()
+    p = OUT_J / f"examples_{o}.png"
+    fig.savefig(p, dpi=130, facecolor=SURF)
+    plt.close(fig)
+    return p
+
+
+def fig_joint_labels(o: str, d: Path, m: dict):
+    import matplotlib.pyplot as plt
+    lab = pl.read_parquet(d / "labels.parquet", columns=["row", "q_flat", "q_long", "q_short", "source_class"])
+    e = m["examples"][len(m["examples"]) // 2]
+    u = e["u_row"]
+    w = lab.filter((pl.col("row") >= u - 90) & (pl.col("row") < u + 90))
+    t = w["row"].to_numpy() - u
+    fig, ax = plt.subplots(figsize=(9, 3.0), facecolor=SURF)
+    ax.stackplot(t, w["q_flat"].to_numpy(), w["q_long"].to_numpy(), w["q_short"].to_numpy(),
+                 colors=(GRID, BLUE_250, "#f3b393"), labels=("q FLAT", "q LONG", "q SHORT"))
+    sc = w["source_class"].to_numpy()
+    ax.step(t, np.where(sc == 1, 1.02, np.where(sc == 2, -0.02, 0.5)), color=INK2, lw=0.8, where="post",
+            label="strona źródła (góra LONG, środek FLAT, dół SHORT)")
+    _style(ax)
+    ax.set_ylim(-0.05, 1.05)
+    ax.set_xlabel(f"wiersz decyzji względem {e['u_iso']} [min]", color=INK2, fontsize=8)
+    ax.set_ylabel("q", color=INK2, fontsize=8)
+    ax.legend(frameon=False, fontsize=7, labelcolor=INK2, ncol=4, loc="upper center", bbox_to_anchor=(0.5, -0.28))
+    ax.set_title(f"{o}: minutowe etykiety FLAT / LONG / SHORT (wycinek 3 h)", color=INK, fontsize=9)
+    fig.tight_layout()
+    p = OUT_J / f"labels_{o}.png"
+    fig.savefig(p, dpi=130, facecolor=SURF)
+    plt.close(fig)
+    return p
+
+
+def fig_joint_eff(mans: dict):
+    import matplotlib.pyplot as plt
+    fig, axs = plt.subplots(1, 2, figsize=(10, 3.2), facecolor=SURF)
+    for col, (o, (d, m)) in zip((BLUE, ORANGE), mans.items()):
+        ev = pl.read_parquet(d / "events.parquet", columns=["eff_moments", "mass_source"])
+        axs[0].hist(ev["eff_moments"].to_numpy(), bins=np.linspace(1, 31, 31), density=True, color=col, alpha=0.55,
+                    label=o)
+        axs[1].hist(ev["mass_source"].to_numpy(), bins=np.linspace(0, 1, 26), density=True, color=col, alpha=0.55,
+                    label=o)
+    for ax, xl in zip(axs, ("efektywna liczba momentów exp(H)", "masa w minucie źródłowej")):
+        _style(ax)
+        ax.set_xlabel(xl, color=INK2, fontsize=8)
+        ax.legend(frameon=False, fontsize=7, labelcolor=INK2)
+    fig.suptitle("Rozkład po zmianach (gęstość)", color=INK, fontsize=10)
+    fig.tight_layout()
+    p = OUT_J / "per_change_spread.png"
+    fig.savefig(p, dpi=130, facecolor=SURF)
+    plt.close(fig)
+    return p
+
+
+def main_joint(cfg: dict) -> int:
+    OUT_J.mkdir(parents=True, exist_ok=True)
+    mans = {}
+    for o in cfg["benchmark"]["sources"]:
+        d = latest_joint(cfg, o)
+        mans[o] = (d, json.loads((d / "manifest.json").read_text()))
+    figs = [fig_joint_mean(mans), fig_joint_eff(mans)]
+    for o, (d, m) in mans.items():
+        figs += [fig_joint_examples(o, d, m), fig_joint_labels(o, d, m)]
+    summ = {o: {"dir": str(d.relative_to(C.ROOT)).replace("\\", "/"), "key": m["key"],
+                "export_status": m["export_status"], "planning_decisions": m["planning_decisions"],
+                "n_trades": m["n_trades"], "n_events": m["n_events"], "source_G_v2": m["source_G_v2"],
+                "checks": m["checks"], "float32": m["float32"], "diagnostics": m["diagnostics"],
+                "timing": m["timing"], "peak_rss_gb": m["peak_rss_gb"]}
+            for o, (d, m) in mans.items()}
+    (OUT_J / "summary.json").write_text(json.dumps(summ, indent=1), encoding="utf-8")
+    print("\n".join(str(p.relative_to(C.ROOT)) for p in figs))
+    return 0
+
+
 def main(argv=None) -> int:
     import matplotlib
     matplotlib.use("Agg")
     cfg = load_config()
+    if "--joint" in (argv if argv is not None else sys.argv[1:]):
+        return main_joint(cfg)
     OUT.mkdir(parents=True, exist_ok=True)
     mans, figs = {}, []
     for o in cfg["benchmark"]["sources"]:

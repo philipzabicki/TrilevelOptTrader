@@ -1,100 +1,140 @@
-# Target engineering — miękkie targety pozycji z kosztu przesunięcia zmian (v1, 2026-11-13)
+# Target engineering — miękkie targety pozycji (v2, 2026-11-13: wspólny rozkład przesunięć, τ, funding)
 
-Protokół `target_engineering_soft_position_v1`; config `configs/target_engineering_soft_position_v1.json`; kod
-`src/trilevel_v1/target_eng/` (`costs_v1`, `sources`, `shift_profiles`, `soft_labels`, `soft_ce`, `run`, `report`);
-skrypt `scripts/run_target_engineering.ps1`; testy `tests/test_target_engineering_soft_position.py`; raport
-[reports/target_engineering_soft_position_20261113.md](../reports/target_engineering_soft_position_20261113.md);
-wyniki `data/results/target_engineering/soft_position_v1/` (poza gitem). Instrukcja
-`TRILEVELOPTTRADER_TARGET_ENGINEERING_SOFT_POSITION_20261113.md` (v1).
+Protokół `target_engineering_soft_position_v2` (v1 = etap `d55a216`, historia w §10); config
+`configs/target_engineering_soft_position_v1.json` (wersja 2.0); kod `src/trilevel_v1/target_eng/` (`costs_v1`,
+`sources`, `shift_profiles`, `joint_shift`, `soft_labels`, `soft_ce`, `run`, `report`); skrypt
+`scripts/run_target_engineering.ps1`; testy `tests/test_target_engineering_joint.py` (v2) i
+`tests/test_target_engineering_soft_position.py` (v1 + wspólne); raport
+[reports/target_engineering_soft_position_joint_20261113.md](../reports/target_engineering_soft_position_joint_20261113.md)
+(v1: [reports/target_engineering_soft_position_20261113.md](../reports/target_engineering_soft_position_20261113.md));
+wyniki `data/results/target_engineering/soft_position_v2/` (v1: `soft_position_v1/`; poza gitem). Instrukcja
+`TRILEVELOPTTRADER_TARGET_ENGINEERING_SOFT_POSITION_20261113.md` wersja 2.
 
 ## 1. Zasada decyzji
 
-Użytkownik **zabrania samodzielnego podejmowania nowych decyzji planistycznych** (we wszystkich projektach).
-Ustalenia z §2 są wiążące; szczegóły techniczne ich wykonania są opisane niżej; wybory badawcze nieuzgodnione (§7)
-mają w configu `null`, a kod nie ma dla nich wartości domyślnych. Zgoda na tę warstwę nie jest zgodą na kampanię
-treningową, refity, strojenie τ, nowe Oracle'e, feature-fit ani ponowne liczenie optimum / Q.
+Użytkownik **zabrania samodzielnego podejmowania nowych decyzji planistycznych** (we wszystkich projektach). Trzy
+rozwiązania przedstawione po etapie v1 zostały **zatwierdzone przez użytkownika 2026-11-13** (§2). Inne wybory
+badawcze nadal wymagają uzgodnienia. Zgoda na tę warstwę nie jest zgodą na trening, nową kampanię Studentów, strojenie
+τ, nowe Oracle'e, feature-fit, solver Oracle'a, tabele Q ani ocenę holdoutu. Lokalna inferencja rozkładu przesunięć
+jest częścią target engineering, nie wznowieniem optymalizacji Oracle'a.
 
-## 2. Ustalenia użytkownika (2026-11-12/13)
+## 2. Rejestr decyzji planistycznych
 
-| Obszar | Ustalenie |
+**τ = 0,001 oraz ±15 minut są naszymi jawnymi decyzjami planistycznymi. τ nie było strojone i nie jest udowodnionym
+optimum. Wspólna wartość może później zostać zmieniona po uzgodnieniu z użytkownikiem.**
+
+| Ustawienie | Wartość i pochodzenie |
 | --- | --- |
-| Target | pozycja FLAT/LONG/SHORT w każdej minucie; miękkość dotyczy czasu zmiany pozycji |
-| Przesunięcia | −15…+15 min na siatce 1-min, z zerem — **robocze założenie planistyczne**, zmiana wymaga uzgodnienia |
-| Kształt chmury | z ekonomicznej oceny przesunięć; bez symetrii i bez Gaussa |
-| Parametry nauczyciela | target engineering nie dostaje f, K, h_min, ε, budżetu ani masek |
-| Wycena | znormalizowana, 1× przy wejściu, ciągłe q stałe w transakcji, prowizje i funding, bez lotów |
-| Dokładność | bez globalnego regretu z lotami i propagacji kapitału przez dalszą historię |
-| Funding na granicy | minuta settlementu dozwolona; „zakładamy zawsze, że nie udało się uniknąć fundingu” |
-| Niepewna taryfa | okno dozwolone; dwie graniczne taryfy, wybór gorszej dla danego wykonania |
-| Odwrócenie | jedna zmiana, dwa wykonania na tym samym open, oba koszty, przesuwane razem |
-| Granica Studenta | model widzi wyłącznie rynek (`forward(x)`), bez konta, poprzedniej predykcji, parametrów Oracle'a |
-| Próbki | waga każdej kwalifikującej się minuty = 1; wagi momentów są częścią etykiety |
+| τ | 0,001 w jednostce logarytmicznej zmiany wyniku (`log_growth`) |
+| Zakres τ | wspólne dla wszystkich Oracle'ów (`common_fixed`); wykonano dwa zatwierdzone źródła |
+| Pochodzenie τ | jawna decyzja planistyczna użytkownika, zatwierdzona 2026-11-13 (`user_approved_planning_decision`) |
+| Strojenie τ | nie wykonano (`tuned: false`); wartość nie jest wynikiem HPO ani walidacji |
+| Znaczenie τ | ekonomiczna miękkość rozkładu: harmonogram tracący R log ma wagę exp(−R/τ) wariantu bez straty (R = 0,001 → 0,368 przed normalizacją); nie stała teoretyczna, nie wynik danych, nie optimum |
+| Zmiana τ | możliwa później po uzgodnieniu; nowa wartość = nowy klucz etykiet |
+| Zakres przesunięć | −15…+15 min na siatce 1-min, z zerem |
+| Pochodzenie ±15 | wcześniejsze robocze założenie planistyczne (`user_planning_assumption`), nie właściwość metody |
+| Kolizje | wspólny rozkład po uporządkowanych przesunięciach wszystkich zmian, forward–backward (`joint_ordered_shift_forward_backward_v1`) |
+| Graniczny funding | niekorzystna kolejność settlementu i wykonania (`funding_boundary_adverse_order_v2`, §3) |
 
-## 3. Polityka kosztów `continuous_shift_score_v1` (nowa, osobna od solvera / replayu)
+Config zapisuje τ z proweniencją (`tau.value/scope/units/provenance/approved_on/tuned/revision_requires_user_agreement`);
+`run.validate_decisions` porównuje go z zatwierdzonym zapisem w kodzie — brak pola lub rozbieżność **odmawia**
+(exit 2), bez zastępczej skali. Kernele przyjmują τ jawnie (bez wartości domyślnej). Bez normalizacji profili per
+Oracle / zdarzenie / medianę / zmienność / rozpiętość i bez osobnych τ: ta sama strata dostaje tę samą względną wagę.
 
-- **Wykonanie**: fill na open minuty i ≥ 1, gdy `valid[i]` i `valid[i−1]` (dotychczasowy kontrakt decyzji po close
-  i−1, bez przenoszenia przez lukę) oraz skończona cena i stawka. **Minuty settlementu i okna niepewnej taryfy nie są
-  wyłączane** (stara maska `horizon().exe` i stare X/Y nie są dziedziną buildera; tablice budowane z `Market`).
-- **Taryfa** `fee_tier0_taker_uncertain_worst_of_two_v1`: tier-0 taker wersji obowiązującej w chwili filla; w oknie
-  niepewności obie graniczne wersje, wybór większej stawki ze znakiem (mniejszy rebate = gorszy) — jak
-  `FeeResolver(on_uncertain="max")`. Ta sama stawka wejścia w sizingu. Źródło i niepewność w
-  `fee_schedule_history.json` bez zmian. Na developmencie: 2025-05-05 02:00–06:00 → 0,00045 (zamiast 0,00035/0,00045).
-- **Funding**: F[x] = Σ ref_px·rate settlementów minuty x (NaN bez ceny → status, nigdy 0). Pozycja strony s trzymana
-  przez minutę x dostaje −s·q·F[x]. Wnętrze transakcji (minuty ściśle między wejściem a wyjściem; do L włącznie przy
-  wycenie mtm_v2) z prefiksu.
-- **Granica** `funding_boundary_never_avoided_v1` (fill na open minuty z settlementem, kolejność nieznana):
-  obciążenie strony zaangażowanej (wyjście: strona zamykana, wejście: strona otwierana) jest **zawsze księgowane**.
-  **PENDING** (brak produkcyjnego score, blokada semantyki — nie niedopuszczalność minuty): potencjalny **wpływ** przy
-  zwykłym wejściu / wyjściu oraz **każdy niezerowy settlement przy odwróceniu** (nierozstrzygnięte: którą ilość q
-  obciążyć i kolejność względem sizingu nowej strony). Odwrócenie = jedno zdarzenie settlementu, nigdy dwa niezależne
-  naliczenia ani automatyczna kompensata. Scenariusze **tylko diagnostyczne**: D1 settlement przed fillem, D2 po
-  fillu, D3 tylko obciążenia (jedna strona płacąca, jej q).
-- **Terminal** mtm_v2: wycena close[L] bez prowizji wyjścia; koniec nie jest zdarzeniem ani zleceniem.
-- Brak L2, spreadu, głębokości, impactu, limitów wolumenu; slippage 0; „fill” = wykonanie w modelu.
+Ustalenia v1 bez zmian: target = pozycja FLAT/LONG/SHORT; target engineering nie dostaje f, K, h_min, ε, konta, budżetu
+ani masek (oracle_id tylko adresuje pliki); wycena ciągła 1× przy wejściu, q stałe, bez lotów, slippage 0, mtm_v2;
+Student widzi tylko rynek (`forward(x)`), waga minuty 1.
 
-## 4. Score i profile
+## 3. Polityka kosztów `continuous_shift_score_v2` (nowa; v1 zachowana)
 
-q = E/(P_j(1+f_j)), m = 1 + r/(P_j(1+f_j)), G = Σ log m_k (r: cena, obie prowizje, funding). Zdarzenie = zmiana strony
-(OPEN, CLOSE, REVERSAL); kandydat u+δ przy zamrożonych pozostałych momentach; dG(δ) = G(przesunięty) − G(źródło), obie
-strony w nowej polityce. Zwykłe przesunięcie zmienia jeden czynnik, odwrócenie dwa sąsiednie; reszta się skraca (dG
-niezależne od kapitału). Koszt O(N + M·B), kernel Numba nopython `parallel` po zdarzeniach, float64, bez fastmath.
+- **Wykonanie**: fill na open minuty i ≥ 1, gdy `valid[i]` i `valid[i−1]`, skończona cena i stawka; **minuty
+  settlementu i okna niepewnej taryfy dostępne**.
+- **Taryfa** `fee_tier0_taker_uncertain_worst_of_two_v1` (bez zmian): w oknie niepewności większa stawka ze znakiem z
+  dwóch granicznych (2025-05-05 02:00–06:00 → 0,00045), ta sama w rezerwie sizingu. Bez tierów, stakingu, referral.
+- **Funding wewnątrz trzymania**: F[x] = Σ ref_px·rate settlementów minuty x; pozycja strony s dostaje −s·q·F[x] ze
+  znakiem (wpływy podczas trzymania zostają). Brak ceny → status / błąd, nigdy 0.
+- **Granica** `funding_boundary_adverse_order_v2` (zatwierdzona): na każdej granicy transakcji składnik na jednostkę
+  min(−s·F, 0) — obciążenie księgowane, potencjalny wpływ nieprzyznany. Odwrócenie: jedna płatność strony płacącej
+  według jej q; stara strona płaci **przed** sizingiem nowej (składnik w czynniku starej transakcji), nowa strona
+  **po** swoim sizingu (w czynniku nowej transakcji); bez kompensaty, bez podwójnej płatności.
 
-Statusy kandydata: `OK`, `OUT_OF_HORIZON`, `NO_DATA`, `ORDER_CONFLICT_COINCIDENT` (ten sam open co sąsiednie
-zdarzenie — nie sklejamy w nowy typ operacji), `ORDER_CONFLICT_CROSSING`, `PENDING_FUNDING_SEMANTICS`,
-`NO_FUNDING_PRICE`, `NONPOSITIVE_MULTIPLIER`, `NONFINITE`, `BASE_UNSCORABLE`; poza OK dG = NaN. Brak filtrów h_min /
-K / ε / forced KEEP. **dG > 0 nie jest obcinane**: źródło nie jest optimum nowego score; dG nie jest certyfikowanym
-regretem. `source_reference_policy` (stara ścieżka z lotami i dawną maską) i `scoring_policy` są zapisywane osobno;
-niezgodność polityk **nie** uruchamia regeneracji nauczyciela.
+  | Zmiana | Stawka | Płatnik i ilość | Kolejność wobec nowego sizingu |
+  | --- | --- | --- | --- |
+  | LONG→SHORT | dodatnia | stary LONG, q_old | przed |
+  | SHORT→LONG | dodatnia | nowy LONG, q_new | po |
+  | LONG→SHORT | ujemna | nowy SHORT, q_new | po |
+  | SHORT→LONG | ujemna | stary SHORT, q_old | przed |
 
-Źródła: istniejące ścieżki z manifestu refitu `refit_20261112` (`oracles/<id>/references.json` →
-`development_reference`, klucz `6216a67952f4dea9`), sha256 pliku w manifeście; loader nie czyta f / K / h_min.
-Foldy: `sources.fold_source` (ścieżka z wiedzą do własnego końca); nic nie jest wycinane z późniejszej ścieżki full.
-Holdout nie jest czytany.
+  Arytmetyka = dawny diagnostyczny wariant D3 v1 (sprawdzone: matematyka i kolejność sizingu zgodne z tabelą; test
+  niezależną symulacją gotówki, która stosuje kolejność jawnie, oraz wzorem ręcznym dla czterech przypadków). Brak
+  statusu PENDING. Reguła jest na settlement; kernel liczy na minutę — eksport odmawia, jeśli minuta ma > 1
+  settlement (development: maks. 1).
+- **Terminal** mtm_v2: wycena close[L] bez prowizji wyjścia, horyzont źródła bez zmian.
+- Solver, replay i stare runy bez zmian; `source_reference_policy` (stara ścieżka z lotami) i `scoring_policy`
+  zapisywane osobno; źródło nie jest certyfikowanym optimum nowej polityki.
 
-## 5. Etykiety i loss (kod gotowy, eksport zablokowany)
+## 4. Rodzina harmonogramów
 
-w_k(δ) = softmax po kandydatach OK jednego zdarzenia (odjęcie maksimum), F_k(p) = Σ w(T ≤ p),
-q_t = (1−F_k(t+1))·onehot(a) + F_k(t+1)·onehot(b), klasy FLAT/LONG/SHORT; poza obszarem niepewności one-hot strony
-źródła. Kandydaci bez score nie dostają wagi (raportowane). Zdarzenie z kandydatem PENDING → wiersze PENDING (NaN).
-Kolizja sąsiednich chmur (cmin_{k+1} ≤ cmax_k po kandydatach OK/PENDING) → wiersze PENDING (NaN); brak domyślnej
-polityki (`collision_policy` ≠ None → `NotImplementedError`). Soft CE: `soft_ce.soft_loss_rows` =
-−Σ q·log_softmax, średnia po minutach z wagą 1; one-hot = dotychczasowa CE (test na PyTorch 2.14.1). Bez dodatkowego
-label smoothing, class weights, focal, filtrowania minut. `run --export-labels` odmawia, dopóki config ma `null`.
+Zachowujemy kolejność i rodzaje zmian źródła (OPEN / CLOSE / REVERSAL; odwrócenie = jedna zmiana, dwa fille na
+jednym open). Zmiana k przesuwa się do T_k ∈ D_k = {u_k−15, …, u_k+15} ∩ [1, L] ∩ minuty wykonywalne, przy
+T_1 < … < T_M (bez sklejania dwóch zmian na jednym open). **Domeny tworzone od nowa z danych** — dawne
+ORDER_CONFLICT profili v1 nie wykluczają momentów. Źródło (wszystkie przesunięcia 0) musi być poprawnym członkiem
+rodziny; inaczej konkretny błąd (`JointFamilyError`), nigdy fallback. Bez masek K / h_min / ε i minimum holdu.
 
-## 6. Zapis i klucz
+## 5. Rozkład i inferencja (`joint_shift.joint_inference`)
 
-`raw_profiles/<oracle>__<range>__<key>/{profiles,events,shift_curves}.parquet` + `manifest.json` (atomowo, nowy
-katalog). Klucz: hash danych, sha256 ścieżki, granice, L, hash kodu `costs_v1`+`shift_profiles`, polityka i jej hash,
-terminal, zakres ±15, siatka. oracle_id = adresowanie / proweniencja. Surowe profile nie zależą od τ ani polityki
-kolizji. Stare runy, etykiety, modele, predykcje i `frozen_manifest` nie są zmieniane; `market.horizon`,
-`oracle_solver`, `replay` bez zmian (historyczne runy odtwarzalne w swojej polityce).
+G(T) = Σ log m transakcji; transakcja między zmianami k i k+1 strony s_k ≠ 0 to czynnik parowy g_k(T_k, T_{k+1})
+(obie prowizje raz, funding §3), odcinek FLAT = 0, start FLAT, otwarta pozycja po ostatniej zmianie = wycena mtm_v2.
+P(T) = exp[(G(T) − G_source)/τ]/Z po wszystkich poprawnych harmonogramach; dG > 0 zachowane.
 
-## 7. Decyzje użytkownika (otwarte)
+Forward–backward po łańcuchu (stan warstwy = moment T_k, przejście a→b tylko przy a < b i poprawnej wycenie, waga
+(g − g_source)/τ): marginały ρ_k(c) = P(T_k = c) i pary ξ_k(a, b) — suma po wszystkich harmonogramach, nie Viterbi.
+Log-sum-exp z normalizacją warstw, skumulowane normalizatory sumą Neumaiera, float64, bez fastmath. Koszt
+O(M·B² + N), B = 31; tensory par porcjami (`chunk_layers`, ponowne liczenie w przebiegu wstecz) lub w całości —
+wynik bitowo identyczny dla każdej porcji, liczby wątków i powtórzenia (test). `restrict_domain` służy wyłącznie
+testom / diagnostyce (zamrożenie pozostałych momentów → rozkład warunkowy = softmax pojedynczych dG/τ v2).
 
-1. **τ**: wartość, skala między Oracle'ami (wspólna / per Oracle), sposób doboru (bez HPO, bez holdoutu).
-2. **Kolizje chmur**: sposób złożenia profili sąsiednich zmian (funl_h0: 97% zdarzeń w kolizjach).
-3. **Graniczny funding**: wpływy przy zwykłym wejściu / wyjściu oraz odwrócenie (ilość q, kolejność wobec sizingu).
+## 6. Etykiety
 
-Po decyzjach: eksport etykiet z zatwierdzonym τ i polityką kolizji dopisanymi do klucza. Nowy eksperyment
-treningowy (Oracle'e, foldy, epoki, budżet, kryterium) wymaga osobnej zgody; dawna kalibracja epok nie jest
-zwalidowana dla nowego targetu.
+Wiersz decyzji t → pozycja po open t+1 (p = t+1):
+q_p(c) = Σ_k [klasa(s_k) = c]·P(T_k ≤ p < T_{k+1}) = onehot(s_0) + Σ_k F_k(p)·(onehot(s_k) − onehot(s_{k−1})).
+P(T_k ≤ p < T_{k+1}) liczone z ξ wyłącznie sumami nieujemnych składników (nieujemne z konstrukcji), w O(N + M·B²).
+Klasy FLAT 0, LONG 1, SHORT 2; mieszanka LONG/SHORT nie tworzy FLAT. Eksport: wszystkie wiersze [0, L) z
+`in_support` (wsparcie = dotychczasowe [warm, L−1], warm = 43 200), float32 po kontroli konwersji. Soft CE bez zmian:
+loss_t = −Σ_c q[t,c]·log_softmax(logits[t])[c], waga 1, bez wygładzania, wag klas, focal, progów, histerezy.
+
+**Kontrole (tolerancje ustalone przed eksportem, config `joint.checks`)**: masa ρ i q |Σ − 1| ≤ 1e-9; log Z przód /
+tył ≤ 1e-8; Σ_b ξ = ρ i Σ_a ξ = ρ ≤ 1e-9; masa poza domenami = 0; rosnące nośniki marginałów; skończoność,
+nieujemność; float32: błąd konwersji ≤ 1e-7, masa ≤ 1e-6. **COMPLETE** tylko przy zerze błędów wyceny (brak ceny
+fundingu, m ≤ 0, nieskończone) i spełnionych kontrolach; inaczej `INCOMPLETE` z powodami, bez normalizacji / clippingu.
+
+## 7. Zapis i klucz
+
+`<root>/joint_labels/<oracle>__<range>__<key>/{labels,event_marginals,events}.parquet` + `manifest.json` (pliki
+atomowo, manifest na końcu z `complete`). Klucz: hash danych, sha256 ścieżki, zakres, L i terminal, polityka v2 z
+hashem, polityki fee / funding, hash kodu (`costs_v1`, `shift_profiles`, `soft_labels`, `joint_shift`), ±15 i pełne
+domeny, siatka, metoda i wersja etykiet, τ z zakresem `common_fixed`, proweniencja decyzji. Manifest: rejestr decyzji,
+źródło, kontrole, `export_status`, diagnostyka, czasy. Tensory par nie są zapisywane (odtwarzalne z pól klucza).
+oracle_id = adresowanie; mutacja metadanych f / K / h_min / ε przy tej samej ścieżce nie zmienia wyniku.
+
+## 8. Źródła
+
+Gotowe ścieżki z manifestu refitu `refit_20261112` (`development_reference`, klucz `6216a67952f4dea9`), sha256 w
+manifeście; loader nie czyta f / K / h_min. Foldy: `sources.fold_source` (wiedza do końca własnego treningu). Holdout
+[2026-08-01, 2026-11-03) nie jest czytany. Wykonane źródła: f0.25_h0 i funl_h0 (te same co w v1).
+
+## 9. Granica dalszej pracy
+
+Etykiety są gotowe dla dwóch źródeł developmentu. Przyszły eksperyment Studentów (Oracle'e, foldy, epoki, budżet,
+kryterium wyboru) wymaga osobnego uzgodnienia; zmiana targetu nie dowodzi poprawy imitacji ani wyniku ekonomicznego.
+Nowy score nie jest globalnym regretem modelu z lotami.
+
+## 10. Historia — etap v1 (`d55a216`)
+
+Surowe profile pojedynczych przesunięć przy zamrożonych sąsiadach w polityce `continuous_shift_score_v1`
+(`funding_boundary_never_avoided_v1`: wpływy na granicy i każdy settlement na odwróceniu = PENDING; diagnostyka
+D1/D2/D3), statusy ORDER_CONFLICT względem starych minut sąsiadów, etykiety per zdarzenie z wierszami PENDING przy
+kolizjach. Wyniki w `soft_position_v1/raw_profiles` zostają; **nie są finalnym targetem**. Odtworzenie:
+`run --profiles-v1` (`build_profiles(..., "continuous_shift_score_v1")`; klucz zawiera hash kodu, więc nowy przebieg
+tworzy nowy katalog). W v2 `build_profiles(..., "continuous_shift_score_v2")` daje warunkowy widok pojedynczej zmiany
+(diagnostyka „profil lokalny vs wspólny marginał”).

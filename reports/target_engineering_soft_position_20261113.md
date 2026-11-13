@@ -1,5 +1,12 @@
 # Target engineering: miękkie targety pozycji z kosztu przesunięcia zmian — raport etapu (2026-11-13)
 
+> **Aktualizacja 2026-11-13 (etap v2):** użytkownik zatwierdził trzy decyzje z §7 (wspólne τ = 0,001 jako jawna
+> decyzja planistyczna bez strojenia, wspólny rozkład po uporządkowanych przesunięciach z forward–backward, graniczny
+> funding według niekorzystnej kolejności). Etykiety wyeksportowano dla obu źródeł —
+> [raport v2](target_engineering_soft_position_joint_20261113.md). Poniższy tekst opisuje etap v1 i jest historyczny;
+> surowe profile v1 nie są finalnym targetem.
+
+
 Kontrakt: [docs/target_engineering_soft_position_contract.md](../docs/target_engineering_soft_position_contract.md);
 config `configs/target_engineering_soft_position_v1.json`; kod `src/trilevel_v1/target_eng/`. Dane: tylko
 development [2025-03-22 10:48, 2026-08-01); holdout nie był czytany. Żadnego treningu, solvera, tabel Q ani

@@ -18,6 +18,12 @@ Separate, explicitly versioned policy of the NEW normalised score. It does not r
              ANY non-zero settlement at a reversal (which q, and the order w.r.t. the new sizing, are undecided).
              Named diagnostic scenarios only (never production): D1 settle-before-fill, D2 settle-after-fill,
              D3 charges-only (one event per transition: only the paying side, its own q).
+             v2 (continuous_shift_score_v2, user approval 2026-11-13): adverse order of the single settlement and
+             the fill -> per unit min(-s * F, 0) at every boundary of a trade: a charge is booked, a potential
+             receipt is not credited; at a reversal exactly one side pays, with its own q: the old side before the
+             new sizing (its charge sits in the old trade factor), the new side after the new sizing (in the new
+             trade factor). Arithmetic = the former D3 diagnostic (checked against an independent cash simulation
+             that applies the order explicitly). Holding-interior funding stays signed (receipts kept).
     terminal mtm_v2: the end is a valuation at close[L] without exit fee; funding up to the end of minute L.
     no lots, no slippage (0), no order book, no market impact."""
 from __future__ import annotations
@@ -38,8 +44,8 @@ FEE_POLICY = "fee_tier0_taker_uncertain_worst_of_two_v1"
 FUNDING_POLICY = "funding_boundary_never_avoided_v1"
 TERMINAL = "mtm_v2"
 
-# boundary modes of the kernel
-MODE_PROD, MODE_D1, MODE_D2, MODE_D3 = 0, 1, 2, 3
+# boundary modes of the kernel (MODE_PROD = production of v1; MODE_PROD_V2 = production of v2)
+MODE_PROD, MODE_D1, MODE_D2, MODE_D3, MODE_PROD_V2 = 0, 1, 2, 3, 4
 DIAG_SCENARIOS = {"D1_settle_before_fill": MODE_D1, "D2_settle_after_fill": MODE_D2, "D3_charges_only": MODE_D3}
 
 POLICY = {
@@ -60,8 +66,22 @@ POLICY = {
 }
 
 
-def policy_hash() -> str:
-    return hashlib.sha256(json.dumps(POLICY, sort_keys=True).encode()).hexdigest()[:16]
+SCORING_POLICY_V2 = "continuous_shift_score_v2"
+FUNDING_POLICY_V2 = "funding_boundary_adverse_order_v2"
+POLICY_V2 = {
+    **{k: v for k, v in POLICY.items() if k not in ("funding_boundary_production", "funding_boundary_diagnostics")},
+    "scoring_policy": SCORING_POLICY_V2,
+    "funding_policy": FUNDING_POLICY_V2,
+    "funding_boundary_production": "adverse order of the single settlement and the fill (user approval 2026-11-13): per unit min(-s * F, 0) at the entry and at the exit of every trade; charge booked, potential receipt not credited; reversal: one payment of the paying side with its own q - old side before the new sizing, new side after the new sizing; no compensation",
+    "funding_boundary_pending": "none",
+    "funding_interior_signed": True,
+}
+POLICIES = {SCORING_POLICY: POLICY, SCORING_POLICY_V2: POLICY_V2}
+PROD_MODE = {SCORING_POLICY: MODE_PROD, SCORING_POLICY_V2: MODE_PROD_V2}
+
+
+def policy_hash(policy: dict | None = None) -> str:
+    return hashlib.sha256(json.dumps(POLICY if policy is None else policy, sort_keys=True).encode()).hexdigest()[:16]
 
 
 # ------------------------------------------------------------------------------------------------ fees
@@ -152,6 +172,7 @@ def build_cost_arrays(m, L: int) -> CostArrays:
     Fm[upm > 0] = np.nan
     has = np.zeros(n, bool)
     has[smin] = True
+    per_min = np.bincount(smin, minlength=n) if len(smin) else np.zeros(n, np.int64)
     Gp = np.r_[0.0, np.cumsum(np.nan_to_num(Fm, nan=0.0))]
     Up = np.r_[0, np.cumsum(upm > 0)].astype(np.int64)
     valid = np.asarray(m.valid, bool)
@@ -166,5 +187,6 @@ def build_cost_arrays(m, L: int) -> CostArrays:
             "unpriced_settlement_minutes": int((upm > 0).sum()),
             "fee_uncertain_minutes": int(fr["uncertain"].sum()),
             "fee_uncertain_minutes_executable": int((exe & fr["uncertain"])[:L + 1].sum()),
-            "fee_windows": fr["windows"], "data_key": data_key(m), "policy_hash": policy_hash()}
+            "fee_windows": fr["windows"], "data_key": data_key(m),
+            "max_settlements_per_minute": int(per_min.max()) if n else 0}
     return CostArrays(n, int(L), t, o, c, fee, fr["uncertain"], exe, Fm, has, Gp, Up, meta)

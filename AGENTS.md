@@ -107,30 +107,38 @@ ustalenia użytkownika, techniczne szczegóły ich wykonania i nieuzgodnione wyb
 wypełniaj własnymi wartościami domyślnymi (w configu `null`, kod bez defaultu) — wykonaj niezależną część pracy, a
 brakujące decyzje przedstaw jako konkretne pytania.
 
-## Target engineering — miękkie targety pozycji (2026-11-13) — surowe profile gotowe, etykiety CZEKAJĄ NA DECYZJE
+## Target engineering — miękkie targety pozycji (2026-11-13) — v2: wspólny rozkład, etykiety WYEKSPORTOWANE
 
 Kontrakt: [docs/target_engineering_soft_position_contract.md](docs/target_engineering_soft_position_contract.md)
-(`configs/target_engineering_soft_position_v1.json`, protokół `target_engineering_soft_position_v1`, kod
-`src/trilevel_v1/target_eng/`, skrypt `scripts/run_target_engineering.ps1`, testy
-`tests/test_target_engineering_soft_position.py`, raport
-[reports/target_engineering_soft_position_20261113.md](reports/target_engineering_soft_position_20261113.md), wyniki
-`data/results/target_engineering/soft_position_v1/`). Instrukcja `TRILEVELOPTTRADER_TARGET_ENGINEERING_SOFT_POSITION_20261113.md`.
+(`configs/target_engineering_soft_position_v1.json` wersja 2.0, protokół `target_engineering_soft_position_v2`, kod
+`src/trilevel_v1/target_eng/` z `joint_shift.py`, skrypt `scripts/run_target_engineering.ps1`, testy
+`tests/test_target_engineering_joint.py` + `tests/test_target_engineering_soft_position.py`, raport
+[reports/target_engineering_soft_position_joint_20261113.md](reports/target_engineering_soft_position_joint_20261113.md),
+wyniki `data/results/target_engineering/soft_position_v2/`). Instrukcja
+`TRILEVELOPTTRADER_TARGET_ENGINEERING_SOFT_POSITION_20261113.md` wersja 2.
 
-- Target = pozycja FLAT/LONG/SHORT; miękkość = czas zmiany pozycji z ekonomicznego dG przesunięcia zdarzenia
-  (OPEN / CLOSE / REVERSAL; odwrócenie = dwa fille przesuwane razem). **±15 min to robocze założenie planistyczne**,
-  zmiana wymaga uzgodnienia. Bez symetrii i bez Gaussa.
-- **Target engineering nie dostaje f, K, h_min, ε, budżetu ani masek Oracle'a**; oracle_id tylko adresuje pliki.
-  Źródła = gotowe ścieżki (manifest refitu `refit_20261112`); nie uruchamiać solvera / Q / regeneracji nauczycieli.
-- Nowa polityka `continuous_shift_score_v1` (osobna od solvera / replayu): ciągłe q 1× bez lotów, slippage 0, mtm_v2;
-  **minuty settlementu i okna niepewnej taryfy nie są wyłączane**; taryfa niepewna = gorsza z dwóch granicznych
-  (większa stawka ze znakiem, także w sizingu); funding na granicy „nigdy nie uniknięty”: obciążenie strony
-  zaangażowanej księgowane, **wpływ przy zwykłym wejściu / wyjściu i każdy niezerowy settlement przy odwróceniu =
-  PENDING** (decyzja użytkownika; diagnostyka D1/D2/D3 nie jest produkcyjna). dG > 0 nie obcinać.
-- Waga każdej minuty 1; soft CE = −Σ q·log_softmax; model nadal tylko `forward(x)`.
-- **Otwarte decyzje użytkownika**: τ (wartość, skala między Oracle'ami, dobór), polityka kolizji chmur, graniczny
-  funding. Do tego czasu `--export-labels` odmawia; nie trenować, nie wybierać Oracle'i, nie stroić na holdoucie.
-- Historyczne runy i ich pliki (etykiety, modele, predykcje, `frozen_manifest`, `market.horizon`, solver, replay) bez
-  zmian i odtwarzalne w swojej polityce.
+- **Rejestr decyzji planistycznych (zatwierdzone przez użytkownika 2026-11-13)**: τ = 0,001 (log zmiany wyniku),
+  wspólne dla wszystkich Oracle'ów (`common_fixed`), `tuned: false` — **nasza jawna decyzja planistyczna, nie stała
+  teoretyczna, nie wynik danych, nie optimum**; zmiana tylko po uzgodnieniu (nowy klucz). ±15 min = robocze założenie
+  planistyczne. Kolizje = wspólny rozkład po uporządkowanych przesunięciach (forward–backward). Graniczny funding =
+  niekorzystna kolejność (`funding_boundary_adverse_order_v2`). Nie pytać ponownie o te trzy; nie stroić τ, nie
+  normalizować profili per Oracle / zdarzenie, nie dobierać osobnych τ.
+- `run.validate_decisions` porównuje config z zatwierdzonym zapisem; rozbieżność / brak pola = odmowa (exit 2), bez
+  zastępczej skali. Kernele dostają τ jawnie.
+- Polityka `continuous_shift_score_v2`: min(−s·F, 0) na każdej granicy transakcji (obciążenie księgowane, wpływ nie),
+  odwrócenie = jedna płatność strony płacącej jej q (stara przed nowym sizingiem, nowa po); wpływy podczas trzymania ze
+  znakiem; minuty settlementu i okno taryfy dostępne, gorsza z dwóch taryf; mtm_v2; bez lotów. v1 zachowana historycznie.
+- Rodzina: kolejność i rodzaje zmian źródła, T_1 < … < T_M, domeny ±15 z danych (bez dawnych ORDER_CONFLICT, bez masek
+  K / h_min / ε); źródło musi być członkiem rodziny (inaczej błąd). P ∝ exp((G − G_src)/τ); marginały i q z
+  forward–backward (log-space, float64, suma po wszystkich harmonogramach, nie Viterbi), q nieujemne z konstrukcji.
+- **Wynik: eksport COMPLETE dla f0.25_h0 i funl_h0** (development, wszystkie wiersze [0, L) z `in_support`); funl_h0
+  inferencja 1,21 s rozgrzana, cały eksport 4,9 s (cache Numby). Target engineering nie dostaje f / K / h_min / ε /
+  konta / masek; Student nadal tylko `forward(x)`, waga minuty 1, soft CE bez wygładzania.
+- **Granica**: bez treningu, nowej kampanii Studentów, wyboru Oracle'i, feature-fit, solvera / Q i holdoutu. Przyszły
+  eksperyment (Oracle'e, foldy, epoki, budżet, kryterium) wymaga osobnego uzgodnienia. Historyczne runy (etykiety,
+  modele, predykcje, `frozen_manifest`, `market.horizon`, solver, replay) bez zmian.
+- Historia etapu v1 (`d55a216`): surowe profile pojedynczych przesunięć w `soft_position_v1/raw_profiles` — nie są
+  finalnym targetem (`run --profiles-v1` odtwarza).
 
 ## Studenci per Oracle — kalibracja epok, refit i holdout (2026-11-13) — ZAKOŃCZONE
 

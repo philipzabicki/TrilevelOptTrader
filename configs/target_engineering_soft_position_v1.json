@@ -1,33 +1,69 @@
 {
  "name": "target_engineering_soft_position",
- "protocol_version": "target_engineering_soft_position_v1",
- "version": "1.0",
+ "protocol_version": "target_engineering_soft_position_v2",
+ "version": "2.0",
  "created": "2026-11-13",
- "instruction": "TRILEVELOPTTRADER_TARGET_ENGINEERING_SOFT_POSITION_20261113.md, version 1 (user decisions of 2026-11-12/13: soft timing of position changes from the economic cost of shifting them)",
+ "instruction": "TRILEVELOPTTRADER_TARGET_ENGINEERING_SOFT_POSITION_20261113.md, version 2 (2026-11-13): the user approved the three solutions presented after stage d55a216 - common tau = 0.001, joint distribution over the ordered shifts of the position changes (forward-backward marginals), boundary funding by the adverse order of execution and settlement",
  "doc": "docs/target_engineering_soft_position_contract.md",
- "scope": "raw shift profiles + soft-label / soft-CE code, tests and a benchmark on ready development paths; NOT a training campaign, NOT new Oracles / refits / feature-fit / solver / Q tables",
+ "scope": "joint shift distribution + approved boundary funding, tests, benchmark and the complete label export of the two development sources used in stage v1 (f0.25_h0, funl_h0); NOT a training campaign, NOT tau tuning, new Oracles, refits, feature-fit, solver / Q tables or holdout evaluation",
+ "history": {
+  "v1": "stage d55a216 (instruction v1): raw single-event shift profiles under continuous_shift_score_v1 (boundary receipts and reversal settlements PENDING); results in data/results/target_engineering/soft_position_v1/raw_profiles (kept, not a final target); the three decisions it asked for are approved (planning_decisions below)"
+ },
  "shift_range": {
   "d_min": -15,
   "d_max": 15,
   "grid": "existing 1-minute execution grid, zero included",
-  "status": "PLANNING ASSUMPTION of the user (2026-11-13), not a property of the method; a change needs the user's agreement"
+  "provenance": "user_planning_assumption",
+  "status": "explicit planning decision of the user (working assumption since stage v1), not a property of the method; a change needs the user's agreement and gives a new label key"
+ },
+ "tau": {
+  "value": 0.001,
+  "scope": "common_fixed",
+  "units": "log_growth",
+  "provenance": "user_approved_planning_decision",
+  "approved_on": "2026-11-13",
+  "tuned": false,
+  "revision_requires_user_agreement": true,
+  "meaning": "economic softness of the schedule distribution: relative weight exp(-R / tau) of a schedule losing R log growth (R = 0.001 -> 0.368 before normalisation); not a theoretical constant, not derived from the data, not an established optimum; no per-Oracle / per-event / median / volatility / span normalisation"
+ },
+ "planning_decisions": {
+  "tau": "0.001 in log-growth units of the score change; common to all Oracles (two approved sources executed now); explicit planning decision of the user approved 2026-11-13; NOT tuned (no HPO, no validation); can be changed later only after agreement with the user (new parameter value, new label key)",
+  "shift_range": "-15..+15 minutes on the 1-minute grid with zero; earlier working planning assumption, not an invariant property of the method",
+  "collisions": "joint distribution over the ordered shifts of all changes of a source path (pair factors of neighbouring moments, forward-backward marginals); approved 2026-11-13",
+  "funding_boundary": "adverse order of the single settlement and the fill: charge booked, potential receipt not credited; reversal: one payment of the paying side with its own q, old side before the new sizing, new side after it; approved 2026-11-13"
+ },
+ "approved_methods": {
+  "collision": "joint_ordered_shift_forward_backward_v1",
+  "labels": "soft_position_labels_joint_marginals_v1",
+  "scoring_policy": "continuous_shift_score_v2",
+  "funding_policy": "funding_boundary_adverse_order_v2"
  },
  "scoring": {
-  "scoring_policy": "continuous_shift_score_v1",
+  "scoring_policy": "continuous_shift_score_v2",
   "fee_policy": "fee_tier0_taker_uncertain_worst_of_two_v1",
-  "funding_policy": "funding_boundary_never_avoided_v1",
+  "funding_policy": "funding_boundary_adverse_order_v2",
   "terminal": "mtm_v2",
   "lot_rounding": false,
   "slippage_bps": 0.0,
   "teacher_parameters_used": false
  },
- "undecided": {
-  "tau": null,
-  "tau_scale_between_oracles": null,
-  "tau_selection_method": null,
-  "collision_policy": null,
-  "funding_boundary_receipts_and_reversals": null,
-  "note": "user decisions (contract §12); null = not decided, no silent default; the final label export refuses while any is null"
+ "scoring_v1_historical": {
+  "scoring_policy": "continuous_shift_score_v1",
+  "funding_policy": "funding_boundary_never_avoided_v1",
+  "note": "raw profiles of stage v1 only; reproducible with run --profiles-v1"
+ },
+ "joint": {
+  "chunk_layers": null,
+  "chunk_note": "technical size of the pair-tensor chunks (null = one chunk); results are bitwise identical for every value (test); chosen by measurement (docs/PERFORMANCE.md)",
+  "checks": {
+   "note": "technical tolerances fixed BEFORE the first export (2026-11-13); large errors are never repaired by normalisation or clipping",
+   "rho_mass_atol": 1e-9,
+   "label_mass_atol": 1e-9,
+   "logZ_fwd_bwd_atol": 1e-8,
+   "pair_marginal_vs_rho_atol": 1e-9,
+   "float32_conversion_atol": 1e-7,
+   "float32_mass_atol": 1e-6
+  }
  },
  "sources": {
   "refit_run": "data/results/students/family_refit/refit_20261112",
@@ -39,7 +75,7 @@
   "sources": ["f0.25_h0", "funl_h0"],
   "range": "development",
   "warm_repeats": 7,
-  "note": "representative sparse / dense workloads only; not a choice of teachers for a future experiment"
+  "note": "the two development sources of stage v1 (sparse / dense workload); not a choice of teachers for a future experiment"
  },
  "periods": {
   "intervals": "UTC, [start, end)",
@@ -49,5 +85,5 @@
   "holdout_start": "2026-08-01T00:00:00Z",
   "holdout_status": "not read by this layer; not used to choose any setting"
  },
- "run": {"root": "data/results/target_engineering/soft_position_v1"}
+ "run": {"root": "data/results/target_engineering/soft_position_v2", "root_v1": "data/results/target_engineering/soft_position_v1"}
 }

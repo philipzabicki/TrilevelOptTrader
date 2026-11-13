@@ -20,6 +20,7 @@ from trilevel_v1.target_eng import soft_labels as SL
 
 NS_MIN = 60_000_000_000
 ROOT = Path(__file__).resolve().parents[1]
+V1 = CV.SCORING_POLICY          # historical profiles of stage d55a216 (v2 is tested in test_target_engineering_joint)
 TR_DTYPE = [("entry", np.int64), ("exit", np.int64), ("side", np.int8), ("terminal", np.bool_)]
 
 
@@ -64,7 +65,7 @@ def setup():
     L = int(horizon(m).L)
     ca = CV.build_cost_arrays(m, L)
     tr = trades(BASE_TRADES)
-    return m, L, ca, tr, SP.build_profiles(ca, tr, -15, 15)
+    return m, L, ca, tr, SP.build_profiles(ca, tr, -15, 15, V1)
 
 
 # ------------------------------------------------------------------------------------------------ independent sim
@@ -177,7 +178,7 @@ def test_capital_does_not_change_dG(setup):
 def test_constant_price_constant_fee_no_funding_gives_zero():
     m = mk_market(start="2026-01-01T00:00", const_px=100_000.0, settle_every=0)
     ca = CV.build_cost_arrays(m, len(m) - 1)
-    pr = SP.build_profiles(ca, trades(BASE_TRADES), -15, 15)
+    pr = SP.build_profiles(ca, trades(BASE_TRADES), -15, 15, V1)
     ok = pr["status"] == SP.OK
     assert ok.sum() > 100
     assert np.max(np.abs(pr["dG"][ok])) < 1e-14
@@ -189,7 +190,7 @@ def test_funding_signs_long_short():
     m = mk_market(start="2026-01-01T00:00", const_px=100_000.0, rates=rates)
     ca = CV.build_cost_arrays(m, len(m) - 1)
     for side in (1, -1):
-        pr = SP.build_profiles(ca, trades([(100, 130, side, False)]), -15, 15)
+        pr = SP.build_profiles(ca, trades([(100, 130, side, False)]), -15, 15, V1)
         b0 = 15
         fund0 = pr["comp"][0, b0, 2]                 # event 0 = OPEN at 100 -> trade b components at col 5..
         fund_b = pr["comp"][0, b0, 7]
@@ -271,7 +272,7 @@ def test_boundary_receipt_is_pending_charge_is_booked():
     ca = CV.build_cost_arrays(m, len(m) - 1)
     b120 = 15 + (120 - 125)
     for side, exp in ((1, SP.OK), (-1, SP.PENDING_FUNDING)):
-        pr = SP.build_profiles(ca, trades([(125, 200, side, False)]), -15, 15)    # OPEN at 125 -> 120
+        pr = SP.build_profiles(ca, trades([(125, 200, side, False)]), -15, 15, V1)    # OPEN at 125 -> 120
         assert pr["status"][0, b120] == exp
         g1, p1 = sim(m, len(m) - 1, trades([(120, 200, side, False)]))
         g0, _ = sim(m, len(m) - 1, trades([(125, 200, side, False)]))
@@ -283,29 +284,30 @@ def test_boundary_receipt_is_pending_charge_is_booked():
             assert np.isnan(pr["dG"][0, b120]) and np.all(np.isfinite(dg))
             assert dg[0] == pytest.approx(0.0, abs=1e-15)          # D1 before fill: the new short misses it
             assert dg[1] > 0 and dg[2] == pytest.approx(0.0, abs=1e-15)   # D2 receipt credited; D3 no charge
-    pr = SP.build_profiles(ca, trades([(60, 115, -1, False)]), -15, 15)  # CLOSE SHORT 115 -> 120: receipt
+    pr = SP.build_profiles(ca, trades([(60, 115, -1, False)]), -15, 15, V1)  # CLOSE SHORT 115 -> 120: receipt
     assert pr["status"][1, 15 + 5] == SP.PENDING_FUNDING
-    pr = SP.build_profiles(ca, trades([(60, 115, 1, False)]), -15, 15)   # CLOSE LONG 115 -> 120: charge
+    pr = SP.build_profiles(ca, trades([(60, 115, 1, False)]), -15, 15, V1)   # CLOSE LONG 115 -> 120: charge
     assert pr["status"][1, 15 + 5] == SP.OK and pr["comp"][1, 15 + 5, 3] < 0
 
 
 def test_teacher_parameters_are_not_inputs(setup):
     m, L, ca, tr, pr = setup
     params = set(inspect.signature(SP.build_profiles).parameters)
-    assert params == {"ca", "trades", "d_min", "d_max"}
+    assert params == {"ca", "trades", "d_min", "d_max", "policy"}
+    assert inspect.signature(SP.build_profiles).parameters["policy"].default is inspect.Parameter.empty
     for bad in ("f", "K", "h_min", "epsilon", "budget"):
         with pytest.raises(TypeError):
-            SP.build_profiles(ca, tr, -15, 15, **{bad: 1})
+            SP.build_profiles(ca, tr, -15, 15, V1, **{bad: 1})
     src_a = {"trades": tr, "f": 0.25, "K": 124, "h_min": 0}
     src_b = {"trades": tr.copy(), "f": 97.4, "K": None, "h_min": 120, "epsilon": 0.3}
-    pa, pb = SP.build_profiles(ca, src_a["trades"], -15, 15), SP.build_profiles(ca, src_b["trades"], -15, 15)
+    pa, pb = SP.build_profiles(ca, src_a["trades"], -15, 15, V1), SP.build_profiles(ca, src_b["trades"], -15, 15, V1)
     assert np.array_equal(pa["status"], pb["status"]) and np.array_equal(pa["dG"], pb["dG"], equal_nan=True)
 
 
 def test_shift_violating_old_min_hold_is_scored():
     m = mk_market(start="2026-01-01T00:00", settle_every=0)
     ca = CV.build_cost_arrays(m, len(m) - 1)
-    pr2 = SP.build_profiles(ca, trades([(100, 110, 1, False)]), -15, 15)
+    pr2 = SP.build_profiles(ca, trades([(100, 110, 1, False)]), -15, 15, V1)
     assert pr2["status"][1, 15 - 9] == SP.OK                     # exit at 101
     assert pr2["status"][1, 15 - 10] == SP.ORDER_COINCIDENT      # exit at 100 = entry
     assert pr2["status"][1, 15 - 11] == SP.ORDER_CROSSING
@@ -322,7 +324,7 @@ def test_horizon_gaps_and_unpriced(setup):
     m2 = mk_market(unpriced_minute=120)
     ca2 = CV.build_cost_arrays(m2, len(m2) - 1)
     assert ca2.meta["unpriced_settlement_minutes"] == 1
-    pr2 = SP.build_profiles(ca2, trades(BASE_TRADES), -15, 15)
+    pr2 = SP.build_profiles(ca2, trades(BASE_TRADES), -15, 15, V1)
     assert pr2["base_status"][1] == SP.NO_FUNDING_PRICE         # SHORT 100 -> 130 holds through minute 120
     assert pr2["base_status"][2] == SP.OK
     s2 = pr2["status"][2]                                        # OPEN 100: its trade is unscorable -> no score
@@ -352,8 +354,6 @@ def test_tau_has_no_default(setup):
     for bad in (0.0, -1e-3, float("inf"), float("nan")):
         with pytest.raises(ValueError):
             SL.event_weights(pr, bad)
-    cfg = json.loads((ROOT / "configs" / "target_engineering_soft_position_v1.json").read_text())
-    assert cfg["undecided"]["tau"] is None and cfg["undecided"]["collision_policy"] is None
 
 
 def test_weights_softmax_stable_and_asymmetric(setup):
@@ -402,7 +402,7 @@ def test_soft_labels_mass_classes_and_collisions(setup):
 def test_const_flat_control_has_no_events():
     m = mk_market()
     ca = CV.build_cost_arrays(m, len(m) - 1)
-    pr = SP.build_profiles(ca, trades([]), -15, 15)
+    pr = SP.build_profiles(ca, trades([]), -15, 15, V1)
     assert pr["status"].shape == (0, 31)
     lab = SL.soft_position_labels(pr, SP.side_after(trades([]), len(m)), len(m) - 1, 1e-3)
     assert np.all(lab["q"][:, 0] == 1.0) and np.all(lab["row_status"] == SL.ROW_HARD)
@@ -422,7 +422,7 @@ def test_thread_count_does_not_change_results(setup):
     n0 = numba.get_num_threads()
     try:
         numba.set_num_threads(1)
-        p1 = SP.build_profiles(ca, tr, -15, 15)
+        p1 = SP.build_profiles(ca, tr, -15, 15, V1)
     finally:
         numba.set_num_threads(n0)
     assert np.array_equal(p1["status"], pr["status"]) and np.array_equal(p1["dG"], pr["dG"], equal_nan=True)
@@ -434,12 +434,6 @@ def test_historical_policy_untouched():
     hz = horizon(m)
     assert not hz.exe[hz.settle_min].any()                       # old grid still excludes settlement minutes
     assert hz.flags["fee_uncertain_minutes"] == 240
-
-
-def test_export_refuses_without_decisions(capsys):
-    from trilevel_v1.target_eng import run
-    assert run.main(["--export-labels"]) == 2
-    assert "REFUSED" in capsys.readouterr().out
 
 
 # ------------------------------------------------------------------------------------------------ soft CE

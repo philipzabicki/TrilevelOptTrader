@@ -17,13 +17,18 @@ Candidate status (int8, STATUS_NAMES): a candidate outside the period, on a gap,
 neighbouring events, with an unpriced settlement, depending on the undecided boundary-funding semantics, or with a
 non-positive / non-finite multiplier gets its own status and NaN dG — never 0. Legality under the old teacher (K,
 h_min, epsilon, forced KEEP) is not a status here: the kernel never sees those parameters.
-dG > 0 is kept (no clipping): the source path is not the optimum of the new score."""
+dG > 0 is kept (no clipping): the source path is not the optimum of the new score.
+
+Policy (explicit argument, no default): continuous_shift_score_v1 (historical profiles: boundary receipts and
+reversal settlements PENDING, diagnostics D1 / D2 / D3) or continuous_shift_score_v2 (approved adverse order: no
+PENDING; arithmetic of the former D3). In v2 the profiles are the CONDITIONAL single-event view (all other moments
+frozen); the approved joint distribution of all moments is computed by joint_shift."""
 from __future__ import annotations
 
 import numpy as np
 from numba import njit, prange
 
-from .costs_v1 import CostArrays
+from .costs_v1 import POLICIES, PROD_MODE, CostArrays
 
 OK, OUT_OF_HORIZON, NO_DATA, ORDER_COINCIDENT, ORDER_CROSSING = 0, 1, 2, 3, 4
 PENDING_FUNDING, NO_FUNDING_PRICE, NONPOSITIVE_MULT, NONFINITE, BASE_UNSCORABLE = 5, 6, 7, 8, 9
@@ -119,7 +124,7 @@ def _bnd(F, s, is_rev, mode, is_exit):
         return (a if is_exit else 0.0), False, False
     if mode == 2:
         return (0.0 if is_exit else a), False, False
-    return min(a, 0.0), False, False
+    return min(a, 0.0), False, False          # mode 3 (D3 diagnostic of v1) and mode 4 (production v2)
 
 
 @njit(cache=True)
@@ -183,7 +188,7 @@ def _combine(a, b):
 def _base(tr_ent, tr_ex, tr_side, tr_term, tr_ent_rev, tr_ex_rev, L, o, c, fee, Fm, Gp, Up, blog, bst):
     comp = np.empty(5)
     for i in range(tr_ent.shape[0]):
-        for mode in range(4):
+        for mode in range(5):
             code = _trade(tr_ent[i], tr_ex[i], float(tr_side[i]), tr_term[i], tr_ent_rev[i], tr_ex_rev[i], L, o, c,
                           fee, Fm, Gp, Up, mode, comp)
             bst[i, mode] = code
@@ -192,7 +197,7 @@ def _base(tr_ent, tr_ex, tr_side, tr_term, tr_ent_rev, tr_ex_rev, L, o, c, fee, 
 
 @njit(cache=True, parallel=True)
 def _profiles(kind, u, lo, hi, ta, tb, tr_ent, tr_ex, tr_side, tr_term, tr_ent_rev, tr_ex_rev, blog, bst,
-              L, o, c, fee, exe_ok, Fm, Gp, Up, dmin, B, st, dG, dGd, comp):
+              L, o, c, fee, exe_ok, Fm, Gp, Up, dmin, B, pmode, st, dG, dGd, comp):
     M = u.shape[0]
     for k in prange(M):
         ca = np.empty(5)
@@ -216,11 +221,12 @@ def _profiles(kind, u, lo, hi, ta, tb, tr_ent, tr_ex, tr_side, tr_term, tr_ent_r
             if not exe_ok[cn]:
                 st[k, b] = 2
                 continue
-            if (a >= 0 and bst[a, 0] != 0) or (bt >= 0 and bst[bt, 0] != 0):
+            if (a >= 0 and bst[a, pmode] != 0) or (bt >= 0 and bst[bt, pmode] != 0):
                 st[k, b] = 9
                 continue
             code = 0
-            for mode in range(4):
+            for it in range(4):
+                mode = pmode if it == 0 else it
                 lg = 0.0
                 base = 0.0
                 ca_code = 0
@@ -236,7 +242,7 @@ def _profiles(kind, u, lo, hi, ta, tb, tr_ent, tr_ex, tr_side, tr_term, tr_ent_r
                     lg += np.log(cb[4]) if cb[4] > 0.0 else np.nan
                     base += blog[bt, mode]
                 mc = _combine(ca_code, cb_code)
-                if mode == 0:
+                if it == 0:
                     code = mc
                     st[k, b] = code
                     if a >= 0:
@@ -262,17 +268,21 @@ def _profiles(kind, u, lo, hi, ta, tb, tr_ent, tr_ex, tr_side, tr_term, tr_ent_r
                         dGd[k, b, mode - 1] = lg - base
 
 
-def build_profiles(ca: CostArrays, trades, d_min: int, d_max: int) -> dict:
-    """Raw profiles of every event of `trades` on the cost arrays `ca` for every integer shift in [d_min, d_max].
-    No teacher parameter is accepted (f / K / h_min / epsilon / budget / masks)."""
+def build_profiles(ca: CostArrays, trades, d_min: int, d_max: int, policy: str) -> dict:
+    """Raw profiles of every event of `trades` on the cost arrays `ca` for every integer shift in [d_min, d_max]
+    under the named scoring policy (explicit, no default). No teacher parameter is accepted (f / K / h_min /
+    epsilon / budget / masks)."""
+    if policy not in POLICIES:
+        raise ValueError(f"unknown scoring policy {policy!r}")
+    pmode = int(PROD_MODE[policy])
     if not (isinstance(d_min, (int, np.integer)) and isinstance(d_max, (int, np.integer)) and d_min <= 0 <= d_max):
         raise ValueError("shift range must be integers with d_min <= 0 <= d_max")
     ev = events_of(trades, ca.L)
     B = int(d_max - d_min + 1)
     M = len(ev["u"])
     N = ev["n_trades"]
-    blog = np.full((N, 4), np.nan)
-    bst = np.zeros((N, 4), np.int8)
+    blog = np.full((N, 5), np.nan)
+    bst = np.zeros((N, 5), np.int8)
     tr_side = ev["tr_side"].astype(np.int64)
     if N:
         _base(ev["tr_entry"], ev["tr_exit"], tr_side, ev["tr_terminal"], ev["tr_entry_rev"], ev["tr_exit_rev"],
@@ -284,9 +294,9 @@ def build_profiles(ca: CostArrays, trades, d_min: int, d_max: int) -> dict:
     if M:
         _profiles(ev["kind"], ev["u"], ev["lo"], ev["hi"], ev["ta"], ev["tb"], ev["tr_entry"], ev["tr_exit"], tr_side,
                   ev["tr_terminal"], ev["tr_entry_rev"], ev["tr_exit_rev"], blog, bst, ca.L, ca.open, ca.close,
-                  ca.fee, ca.exe_ok, ca.Fm, ca.Gp, ca.Up, int(d_min), B, st, dG, dGd, comp)
-    return {"events": ev, "d_min": int(d_min), "d_max": int(d_max), "status": st, "dG": dG, "dG_diag": dGd,
-            "comp": comp, "base_log_m": blog[:, 0], "base_status": bst[:, 0]}
+                  ca.fee, ca.exe_ok, ca.Fm, ca.Gp, ca.Up, int(d_min), B, pmode, st, dG, dGd, comp)
+    return {"events": ev, "d_min": int(d_min), "d_max": int(d_max), "policy": policy, "status": st, "dG": dG,
+            "dG_diag": dGd, "comp": comp, "base_log_m": blog[:, pmode], "base_status": bst[:, pmode]}
 
 
 def source_log_growth(prof: dict) -> float:
