@@ -1,0 +1,86 @@
+{
+ "name": "soft_oracle_family",
+ "protocol_version": "soft_oracle_family_v1",
+ "version": "1.0",
+ "created": "2026-11-13",
+ "instruction": "TRILEVELOPTTRADER_SOFT_ORACLE_FAMILY_216_20261113.md, version 1 (2026-11-13): the user approved computing 216 soft teacher configurations (24 existing source (f, h_min) x tau {0.0003, 0.001, 0.003} x W {5, 15, 30}) and the soft direction feature generator -> Student",
+ "doc": "docs/soft_oracle_family_contract.md",
+ "scope": "one complete development export per configuration (216), registry, common read contract (loader) for the next stages, report, diagnostics and measurements; NOT a Student training, NOT a feature-selection campaign / metric migration, NOT new source (f, h_min), NOT Q tables, NOT holdout, NOT fold-prefix exports",
+ "decision_registry": {
+  "grid": {
+   "approved_on": "2026-11-13",
+   "provenance": "user_approved_planning_grid",
+   "tau_values": [0.0003, 0.001, 0.003],
+   "tau_units": "log_growth",
+   "W_values": [5, 15, 30],
+   "W_units": "minutes",
+   "shift_range_rule": "d_min = -W, d_max = +W on the existing 1-minute execution grid, zero always present",
+   "tuned": false,
+   "selected_optimum": false,
+   "meaning": "tau and W are our planning decisions - not theoretical constants, not a tuning result, not a proven optimum; the grid does not select a best configuration"
+  },
+  "default_target_kind": "soft_position_probabilities",
+  "downstream_intent": "feature_generation_then_student",
+  "hard_role": "source_archive_and_diagnostics",
+  "scope": "development_only",
+  "new_planning_decisions_outside_scope": "need the agreement of the user (implementation, chunking and resources are technical decisions when they keep the semantics)"
+ },
+ "sources": {
+  "oracles": ["f0.25_h0", "f0.5_h0", "f1_h0", "f1_h30", "f2_h0", "f2.37_h30", "f4_h0", "f4_h120", "f5.64_h30",
+              "f6.01_h120", "f8_h0", "f13.4_h30", "f16_h0", "f32_h0", "f64_h0", "f97.4_h0", "funl_h0", "funl_h5",
+              "funl_h12", "funl_h30", "funl_h60", "funl_h120", "funl_h240", "funl_h480"],
+  "excluded": {"f0_h0": "CONST_FLAT control of the refit: not part of the 216 (old artefacts kept, no new active cases)"},
+  "refit_run": "data/results/students/family_refit/refit_20261112",
+  "registry": "data/results/students/v1/40994b2729a1/plan.json",
+  "fold_cache": "data/results/students/expanding/references",
+  "teacher_key": "6216a67952f4dea9",
+  "unlimited_mode": "f = null in the registry -> mode \"unlimited\" (no K; never JSON Infinity / NaN)"
+ },
+ "semantics": {
+  "version": "tev2",
+  "meaning": "target engineering v2 unchanged: joint ordered shift distribution P(T) ~ exp[(G(T) - G_source) / tau] over the ordered moments of the source changes (kinds, number and order kept, reversal = one change), forward-backward marginals and minute probabilities",
+  "method": "joint_ordered_shift_forward_backward_v1",
+  "labels": "soft_position_labels_joint_marginals_v1",
+  "scoring_policy": "continuous_shift_score_v2",
+  "funding_policy": "funding_boundary_adverse_order_v2",
+  "fee_policy": "fee_tier0_taker_uncertain_worst_of_two_v1",
+  "terminal": "mtm_v2",
+  "classes": ["FLAT", "LONG", "SHORT"],
+  "alignment": "q[t] = target of the position after the open of t + 1 (label_minute_ns = open of t + 1); rows [0, L), in_support = row >= 43 200",
+  "teacher_parameters_used": false
+ },
+ "checks": {
+  "note": "the existing technical tolerances of target engineering v2 (fixed 2026-11-13 before the first export); never repaired by clipping / renormalisation",
+  "rho_mass_atol": 1e-9,
+  "label_mass_atol": 1e-9,
+  "logZ_fwd_bwd_atol": 1e-8,
+  "pair_marginal_vs_rho_atol": 1e-9,
+  "float32_conversion_atol": 1e-7,
+  "float32_mass_atol": 1e-6
+ },
+ "reuse": {
+  "config": "configs/target_engineering_soft_position_v1.json",
+  "root": "data/results/target_engineering/soft_position_v2/joint_labels",
+  "candidates": [{"source": "f0.25_h0", "tau": 0.001, "W": 15}, {"source": "funl_h0", "tau": 0.001, "W": 15}],
+  "rule": "reused only with the same joint key (data, source sha256, range, terminal, code, policy, range, method, tau), a complete manifest with export status COMPLETE; the old files and manifests are never modified"
+ },
+ "joint": {"chunk_layers": null, "chunk_note": "technical (null = one chunk); bitwise identical results for every value"},
+ "execution": {
+  "processes": 1,
+  "note": "one process, Numba prange inside the pair kernel (measured 2026-11-13: dense W = 30 case 4.5 s / 3.3 GB peak); never one process per configuration",
+  "pair_factor_cache_across_tau": false,
+  "pair_factor_cache_note": "not implemented: the pair kernel is <= 20% of the inference time; every (tau, W) is a full new inference"
+ },
+ "periods": {
+  "intervals": "UTC, [start, end)",
+  "history_start": "2025-03-22T10:48:00Z",
+  "warmup_minutes": 43200,
+  "development_start": "2025-04-21T10:48:00Z",
+  "holdout_start": "2026-08-01T00:00:00Z",
+  "holdout_end": "2026-11-03T00:00:00Z",
+  "development_minutes": 715032,
+  "holdout_status": "not read, not evaluated"
+ },
+ "run": {"root": "data/results/target_engineering/soft_oracle_family_v1", "family_id": "family_20261113"},
+ "report": {"md": "reports/soft_oracle_family_216_20261113.md", "representative_sources": ["f0.25_h0", "f4_h120", "funl_h0"]}
+}

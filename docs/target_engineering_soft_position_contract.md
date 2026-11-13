@@ -144,3 +144,16 @@ tworzy nowy katalog). W v2 `build_profiles(..., "continuous_shift_score_v2")` da
 Pilotaż `student_soft_target_pilot_v1` ([kontrakt](student_soft_target_pilot_contract.md)) buduje etykiety tym samym
 builderem joint v2 osobno dla każdej referencji treningowej foldu (rynek do końca treningu foldu); eksporty
 developmentu z tego etapu nie są etykietami foldów. τ / ±15 / polityki bez zmian.
+
+## Rodzina 216 miękkich nauczycieli (2026-11-13, protokół `soft_oracle_family_v1`)
+
+Instrukcja `TRILEVELOPTTRADER_SOFT_ORACLE_FAMILY_216_20261113.md` v1: użytkownik zatwierdził siatkę 24 źródeł × τ ∈
+{0,0003; 0,001; 0,003} × W ∈ {5; 15; 30} = 216 konfiguracji (kontrakt
+[soft_oracle_family_contract.md](soft_oracle_family_contract.md)) oraz **soft jako dalszy rodzaj nadzoru** w kierunku
+generator cech → Student; hard pozostaje źródłem, archiwum i diagnostyką. τ i W to nasze decyzje planistyczne (siatka
+zatwierdzona, nie strojona, bez wybranego optimum). Rodzina używa tej samej semantyki v2 (§3–§6) przez osobny,
+wersjonowany tryb (`target_eng/family.py`, `APPROVED_FAMILY`); jednopunktowy rejestr §2 (τ = 0,001, ±15) i strażnik
+`run.validate_decisions` dla historycznego CLI pozostają bez zmian, a eksporty §7 (f0.25_h0, funl_h0) wchodzą do
+rodziny jako `reused` bez modyfikacji plików. Wspólny odczyt dla kolejnych etapów: `target_eng/soft_targets.py`
+(ochrona horyzontu i holdoutu, bez fallbacku do hard / Q). To zadanie nie uruchamia feature-fit, migracji metryki
+generatora ani treningów.

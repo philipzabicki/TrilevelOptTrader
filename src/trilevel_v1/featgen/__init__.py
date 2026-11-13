@@ -10,3 +10,9 @@ Contract: docs/feature_generators_contract.md. Modules:
   probe       histogram stump proxy (diagonal Newton gain) + chronological evaluation of a frozen correction
   search      selection rounds, OOF baseline, finalists, atomic checkpoints, resume
 """
+
+# Soft teacher family boundary (soft_guard): installed here, outside the hashed v4 score modules.
+from . import data as _data  # noqa: E402
+from . import soft_guard as _soft_guard  # noqa: E402
+
+_soft_guard.install(_data)

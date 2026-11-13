@@ -107,6 +107,30 @@ ustalenia użytkownika, techniczne szczegóły ich wykonania i nieuzgodnione wyb
 wypełniaj własnymi wartościami domyślnymi (w configu `null`, kod bez defaultu) — wykonaj niezależną część pracy, a
 brakujące decyzje przedstaw jako konkretne pytania.
 
+## Rodzina 216 miękkich nauczycieli (2026-11-13) — soft = dalszy kierunek nadzoru
+
+Kontrakt [docs/soft_oracle_family_contract.md](docs/soft_oracle_family_contract.md)
+(`configs/soft_oracle_family_v1.json`, protokół `soft_oracle_family_v1`, kod `src/trilevel_v1/target_eng/family.py` +
+`soft_targets.py` (loader) + `family_report.py`, strażnik `src/trilevel_v1/featgen/soft_guard.py`, skrypt
+`scripts/run_soft_oracle_family.ps1`, testy `tests/test_soft_oracle_family.py`, wyniki
+`data/results/target_engineering/soft_oracle_family_v1/family_20261113/`). Instrukcja
+`TRILEVELOPTTRADER_SOFT_ORACLE_FAMILY_216_20261113.md` v1 (zgoda użytkownika 2026-11-13).
+
+- **Zatwierdzona siatka**: 24 źródła (f, h_min) refitu × τ ∈ {0,0003; 0,001; 0,003} × W ∈ {5; 15; 30} = 216 (bez
+  f0_h0, bez W = 0). **τ i W to nasze decyzje planistyczne** — nie stałe teoretyczne, nie wynik strojenia, nie optimum
+  (`tuned = false`, `selected_optimum = false`); nie wybierać zwycięzcy z wykresów / entropii / udziału soft.
+- **Kierunek generator cech → Student korzysta z targetów soft** (`soft_position_probabilities`); hard = źródło,
+  archiwum, diagnostyka. Nie wracać automatycznie do hard przy braku obsługi soft i nie pytać ponownie o hard vs soft.
+- Semantyka TE v2 bez zmian (jedno `joint_inference` na konfigurację, jawne τ, ±W); osobny tryb rodziny
+  (`APPROVED_FAMILY`); jednopunktowy strażnik `run.py` zostaje. f / h_min / K tylko wybierają ścieżkę źródła.
+- Odczyt wyłącznie przez `target_eng/soft_targets.load(id, label_dependency_end=...)`: q float32 (N, 3), bez
+  argmax / int64 / fallbacku do hard / Q; pełny eksport developmentu nigdy jako targety treningu kończącego się
+  wcześniej (fold = osobny artefakt na prefiksie, nie liczony przy odczycie); holdout odmawiany. `signature()` do
+  kluczy przyszłych etapów.
+- Stara metryka generatora (adv-sq na przewagach Q) **nie jest zmigrowana**; legacy `featgen.data.load_targets`
+  odmawia soft (`soft_guard`, poza hashowanymi modułami score v4). Nowej straty / metryki nie wybierać samodzielnie.
+- Bez treningów, feature-fit, nowych (f, h_min), Q, holdoutu, refitów i eksportów foldów w tym zadaniu.
+
 ## Kontynuacja v2: rekonstrukcja hard i porównanie sparowane (2026-11-13) — ZAKOŃCZONE
 
 Kontrakt §10–§16 [docs/student_soft_target_pilot_contract.md](docs/student_soft_target_pilot_contract.md)
