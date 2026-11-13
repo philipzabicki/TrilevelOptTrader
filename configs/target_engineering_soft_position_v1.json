@@ -1,0 +1,53 @@
+{
+ "name": "target_engineering_soft_position",
+ "protocol_version": "target_engineering_soft_position_v1",
+ "version": "1.0",
+ "created": "2026-11-13",
+ "instruction": "TRILEVELOPTTRADER_TARGET_ENGINEERING_SOFT_POSITION_20261113.md, version 1 (user decisions of 2026-11-12/13: soft timing of position changes from the economic cost of shifting them)",
+ "doc": "docs/target_engineering_soft_position_contract.md",
+ "scope": "raw shift profiles + soft-label / soft-CE code, tests and a benchmark on ready development paths; NOT a training campaign, NOT new Oracles / refits / feature-fit / solver / Q tables",
+ "shift_range": {
+  "d_min": -15,
+  "d_max": 15,
+  "grid": "existing 1-minute execution grid, zero included",
+  "status": "PLANNING ASSUMPTION of the user (2026-11-13), not a property of the method; a change needs the user's agreement"
+ },
+ "scoring": {
+  "scoring_policy": "continuous_shift_score_v1",
+  "fee_policy": "fee_tier0_taker_uncertain_worst_of_two_v1",
+  "funding_policy": "funding_boundary_never_avoided_v1",
+  "terminal": "mtm_v2",
+  "lot_rounding": false,
+  "slippage_bps": 0.0,
+  "teacher_parameters_used": false
+ },
+ "undecided": {
+  "tau": null,
+  "tau_scale_between_oracles": null,
+  "tau_selection_method": null,
+  "collision_policy": null,
+  "funding_boundary_receipts_and_reversals": null,
+  "note": "user decisions (contract §12); null = not decided, no silent default; the final label export refuses while any is null"
+ },
+ "sources": {
+  "refit_run": "data/results/students/family_refit/refit_20261112",
+  "registry": "data/results/students/v1/40994b2729a1/plan.json",
+  "fold_cache": "data/results/students/expanding/references",
+  "teacher_key": "6216a67952f4dea9"
+ },
+ "benchmark": {
+  "sources": ["f0.25_h0", "funl_h0"],
+  "range": "development",
+  "warm_repeats": 7,
+  "note": "representative sparse / dense workloads only; not a choice of teachers for a future experiment"
+ },
+ "periods": {
+  "intervals": "UTC, [start, end)",
+  "history_start": "2025-03-22T10:48:00Z",
+  "warmup_minutes": 43200,
+  "development_start": "2025-04-21T10:48:00Z",
+  "holdout_start": "2026-08-01T00:00:00Z",
+  "holdout_status": "not read by this layer; not used to choose any setting"
+ },
+ "run": {"root": "data/results/target_engineering/soft_position_v1"}
+}

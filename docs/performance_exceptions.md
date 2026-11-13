@@ -32,3 +32,4 @@ lokalizacji, powodu i warunku usunięcia; przy migracji modułu usuń go z obu m
 | `trilevel_v1/oracle_epsilon_report.py` | 5 | wiersze tabel markdown korekty ε v2 (≤ 25 par × kilka ε, 5 konfiguracji audytu); raport jednorazowy, nie pętla produkcyjna (2026-11-04) |
 | `trilevel_v1/oracle_action_targets.py` | 1 | `to_dicts` na ≤ 36 wierszach audytu rodziny jednej konfiguracji (porównanie z API `action_values`, raz na partycję); masowe obliczenia targetów są w Numba (`oracle_bnb`) i NumPy (2026-11-04) |
 | `trilevel_v1/oracle_targets_report.py` | 1 | jeden przykładowy wiersz na przypadek w raporcie (≤ 12 × 4 Oracle'e); tabele targetów czytane kolumnowo w Polars (2026-11-04) |
+| `trilevel_v1/students/market_only/{campaign,expanding,profile_es,family_refit,family_eval}.py` | 1 każdy | trafienie nazwy `apply` w `prep.apply(X, pp)` — wektorowy skaler NumPy, nie iteracja po wierszach; wpisy `family_refit` / `family_eval` dopisane 2026-11-13 (strażnik padał od `45e4351`) |

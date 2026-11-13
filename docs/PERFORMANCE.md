@@ -690,3 +690,23 @@ zadań. Referencje CPU zawsze przed GPU danego Oracle'a (nigdy równolegle).
 
 GPU: plan 2,46 h zakładał 4 wspólne epoki / Oracle; faktycznie śr. 5,35 (123 / 23) → przeskalowany plan 3,29 h, pomiar
 3,18 h (≈ 0,97). Referencje: plan 8,74 h + 0,72 h = 9,46 h, pomiar 9,08 h (≈ 0,96). Wąskim gardłem całości są referencje CPU dużych f (rosną ~K × długość zakresu), nie trening.
+
+## 32. Target engineering — surowe profile przesunięć zmian pozycji (2026-11-13, `target_eng/shift_profiles.py`)
+
+Obciążenie: development 715 032 min, 31 przesunięć (±15) każdego zdarzenia, gotowe ścieżki nauczyciela (bez solvera /
+Q). Sprzęt §1 (i7-13650HX, 63,7 GB), Python 3.14.5 `.venv-nn`, NumPy 2.5.4, Numba 0.68.1 (16 wątków), Polars 2.1.0.
+Komenda `scripts\run_target_engineering.ps1 -Bench [-ColdJit]`; rekordy
+`data/results/target_engineering/soft_position_v1/bench_20261113T1238{31,37}.json`; drzewo robocze nad `42137f2`.
+
+| Źródło | Zdarzenia / kandydaci | Kernel rozgrzany (7×): mediana [min–max] | 1. wywołanie | Zapis Parquet | Całość źródła |
+| --- | --- | --- | --- | --- | --- |
+| f0.25_h0 (rzadkie) | 131 / 4 061 | 0,15 ms [0,15–0,25] | 0,4 ms | 0,07 s | ~0,45 s (w tym 0,30 s kontrola wyrównania) |
+| funl_h0 (gęste) | 73 715 / 2 285 165 | 92,6 ms [80,4–93,9] (~24,7 mln ocen/s) | 75 ms | 1,33 s | ~2,4 s |
+
+Wspólne: rynek 0,87 s, kompilacja kerneli 2,69 s (zimna) / 0,32 s (cache Numby), całość obu źródeł 6,95 s / 4,65 s,
+szczyt RSS 1,8–2,0 GB. Decyzje: Numba nopython `parallel=True` po niezależnych zdarzeniach (wyniki identyczne przy 1 i
+16 wątkach), float64 bez fastmath, O(N + M·B) przez prefiksy fundingu i jeden / dwa czynniki transakcji na
+kandydata. Pułapka zmierzona: tablice `load_frozen` są read-only, a pola tablicy strukturalnej nieciągłe — bez kopii
+Numba kompilowała drugą sygnaturę (2,1 s przy pierwszym źródle); `build_cost_arrays` / `events_of` robią kopie
+ciągłe i zapisywalne → jedna sygnatura. GPU nieużyte: kernel < 0,1 s, zysk niemożliwy po transferach (nie mierzono
+na GPU). Dominujący koszt gęstego źródła to zapis Parquet 2,3 mln wierszy × 30 kolumn.
