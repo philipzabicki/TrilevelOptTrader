@@ -1,0 +1,280 @@
+{
+ "checked_at": "2026-11-14T01:32:35.051446+00:00",
+ "soft_teacher_id": "f0.25_h0__tau0.001__W15__tev2",
+ "studies": [
+  {
+   "step": "g1_RP",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g1_VP",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g1_ADX",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g1_MACD",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g1_CHAIKIN",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g1_KC",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g1_BB",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g1_STOCH",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g1_MA",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g2_RP",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g2_VP",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g2_ADX",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g2_MACD",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g2_CHAIKIN",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g2_KC",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g2_BB",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g2_STOCH",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  },
+  {
+   "step": "g2_MA",
+   "status": "COMPLETE",
+   "n_valid": 64,
+   "budget": 64,
+   "shifts_recorded": true,
+   "study_key_equal": true,
+   "decision_equal": true
+  }
+ ],
+ "studies_ok": true,
+ "base_plus_chain_ok": true,
+ "generator_states": [
+  {
+   "key": "3c66b6de53ef3687",
+   "family": "RP",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\RP_3c66b6de53ef3687.npz",
+   "columns_equal_store": true
+  },
+  {
+   "key": "5b5337ece0e43b55",
+   "family": "VP",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\VP_5b5337ece0e43b55.npz",
+   "columns_equal_store": true
+  },
+  {
+   "key": "cea464149d86b28d",
+   "family": "ADX",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\ADX_cea464149d86b28d.npz",
+   "columns_equal_store": true
+  },
+  {
+   "key": "db36e81a301b9b4d",
+   "family": "MACD",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\MACD_db36e81a301b9b4d.npz",
+   "columns_equal_store": true
+  },
+  {
+   "key": "9ab1b51a6c53b0cc",
+   "family": "CHAIKIN",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\CHAIKIN_9ab1b51a6c53b0cc.npz",
+   "columns_equal_store": true
+  },
+  {
+   "key": "e69b2795cdd8cf92",
+   "family": "KC",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\KC_e69b2795cdd8cf92.npz",
+   "columns_equal_store": true
+  },
+  {
+   "key": "0795519c46b723ff",
+   "family": "STOCH",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\STOCH_0795519c46b723ff.npz",
+   "columns_equal_store": true
+  },
+  {
+   "key": "51df2aedf807fa19",
+   "family": "MA",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\MA_51df2aedf807fa19.npz",
+   "columns_equal_store": true
+  },
+  {
+   "key": "d74e618169079a3b",
+   "family": "RP",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\RP_d74e618169079a3b.npz",
+   "columns_equal_store": true
+  },
+  {
+   "key": "876021a4d57052c5",
+   "family": "VP",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\VP_876021a4d57052c5.npz",
+   "columns_equal_store": true
+  },
+  {
+   "key": "0b77d51454607593",
+   "family": "ADX",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\ADX_0b77d51454607593.npz",
+   "columns_equal_store": true
+  },
+  {
+   "key": "7e3962c3d5dbb8bc",
+   "family": "MACD",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\MACD_7e3962c3d5dbb8bc.npz",
+   "columns_equal_store": true
+  },
+  {
+   "key": "c2363435902eab28",
+   "family": "CHAIKIN",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\CHAIKIN_c2363435902eab28.npz",
+   "columns_equal_store": true
+  },
+  {
+   "key": "5b12fc002d507353",
+   "family": "KC",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\KC_5b12fc002d507353.npz",
+   "columns_equal_store": true
+  },
+  {
+   "key": "83c224e2a36dc551",
+   "family": "BB",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\BB_83c224e2a36dc551.npz",
+   "columns_equal_store": true
+  },
+  {
+   "key": "59f3077da9c8dc9c",
+   "family": "MA",
+   "path": "data\\results\\featgen\\soft_v5\\pilot\\f0.25_h0__tau0.001__W15__tev2\\states\\MA_59f3077da9c8dc9c.npz",
+   "columns_equal_store": true
+  }
+ ],
+ "states_ok": true,
+ "base_plus_parquet_ok": true,
+ "rescore": {
+  "key": "59f3077da9c8dc9c",
+  "recorded": 0.0014246431014352942,
+  "recomputed": 0.0014246431014352942,
+  "bitwise_equal": true,
+  "f0_recomputed_without_cache": true
+ },
+ "rescore_ok": true,
+ "final_base_plus_hash": "9299e79937b89abe",
+ "ok": true
+}

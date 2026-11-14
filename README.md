@@ -61,6 +61,7 @@ stored in the repo. S3 reads are **requester pays**: the account pays egress (~3
 | Oracle V1 reference | `python -m hlhist oracle-reference` | `reports/oracle_v1_solver_audit.md`; targets/trades/ledger/equity in `data/results/oracle_v1/reference/` |
 | Oracle population | `python -m hlhist oracle-population --stage validate\|test\|report [--workers 6]` | `reports/oracle_population_oos.md`; task results/checkpoints in `data/results/oracle_v1/population/` |
 | BASE features | `python -m hlhist base-features --stage inputs\|build\|check\|resume\|audit`, `base-live --stage record\|compare`, `base-report` | `reports/base_features_history_live.md`; Parquet/manifest/checkpoint in `data/results/base/base-1.0/`, live recordings in `data/results/base/live/` |
+| BASE25 + soft feature selection v5 | `scripts/run_feature_selection_soft.ps1` (no switch = Tests, Base, Sensitivity, Pilot, Verify, Plan, Report; `-Status`; resumable) | `reports/base25_raw_20261114.md`, `reports/soft_v5_sensitivity_20261114.md`, `reports/soft_v5_pilot_20261114.md`; data `data/results/base/base-2.0/`, `data/results/featgen/soft_v5/` (full 216-teacher campaign only with `-Family -PlanFile <prepared plan>`) |
 
 `BTC/trades/` and `BTC/ohlcv_1m/` are the v1 audit version (kept read-only, all trades incl. backstops).
 

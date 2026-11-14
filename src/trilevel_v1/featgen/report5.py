@@ -405,7 +405,34 @@ def pilot_report(log=print) -> Path | None:
               f"Na nauczyciela ≈ {cm['per_teacher_s'] / 3600:.2f} h; przy {cm['concurrent_processes']} procesach "
               f"równolegle cała rodzina ≈ **{cm['total_wall_h']:.0f} h ({cm['total_wall_days']:.1f} dni)**. Start "
               "wyłącznie jawną przyszłą decyzją: " + f"`{plan['start_command']}`."]
-    L += ["", "## 6. Odtworzenie i wznowienie", "",
+    # observations (diagnostics, not gates; no change of the agreed design)
+    acc = [r for r in rows if r["decision"] == "CONFIG"]
+    small = [r for r in acc if (r["best_score"] or 0) < 1e-4]
+    fd = []
+    for sid in cfg["pilot"]["teachers"]:
+        d = teacher_dir(cfg, sid)
+        rec = json.loads((d / "studies" / "g1_RP.json").read_text())
+        for f in rec["stage_folds"]:
+            fd.append({"teacher": stg.parse_id(sid)["source_oracle_id"], "fold": f["fold"],
+                       "train_mean_ce_f0": f["L_train_f0"] / f["train_rows"],
+                       "train_mean_ce_control": f["L_train_control"] / f["train_rows"],
+                       "val_mean_ce_f0": f["L_f0"] / f["val_rows"], "val_mean_ce_control": f["mean_ce_control"]})
+    L += ["", "## 6. Obserwacje i ograniczenia (diagnostyka, nie bramki)", "",
+          f"- Przyjęto konfigurację w {len(acc)}/{len(rows)} study; w {len(small)} z nich najlepszy score < 1e−4. "
+          "Reguła (maksimum z EMPTY_ADD = 0, bez veta) jest zgodna z decyzją; maksimum z 64 ocen jest obciążone "
+          "selekcją, a kara przesunięć ogranicza je tylko częściowo. Czy wprowadzić próg lub inną regułę — decyzja "
+          "użytkownika (nie wprowadzono).",
+          "- F0 (150 rund na offsecie in-sample) dopasowuje train znacznie lepiej niż walidację; korekty D_X uczone "
+          "na residuach in-sample F0 często pogarszają CE walidacji względem samego F0 (S = BASE25, g1_RP):", "",
+          _table(fd, ["teacher", "fold", "train_mean_ce_f0", "train_mean_ce_control", "val_mean_ce_f0",
+                      "val_mean_ce_control"]), "",
+          "  To skutek zadanej konstrukcji (F0 i korekty na tym samym train, bez bloku C); score mierzy przyrost "
+          "kandydata ponad tę kontrolę. Zmiana (np. offset OOF albo mniej rund F0) wymagałaby decyzji użytkownika.",
+          "- Cechy 1D są null w ok. 14% minut z powodu 69 dób z co najmniej jedną brakującą minutą (raport BASE25).",
+          "- Nauczyciele są pełnego developmentu (`fixed_teacher_feature_cv_v1`): etykiety foldu znają przyszłość do "
+          "2026-08-01; to jawny tryb porównania cech, nie walidacja bez przecieku nadzoru.",
+          "- GPU nie było testowane; brak deklaracji przyspieszenia GPU."]
+    L += ["", "## 7. Odtworzenie i wznowienie", "",
           "- Cały skończony przepływ: `scripts/run_feature_selection_soft.ps1` (bez argumentów; kroki wznawiają się i "
           "pomijają gotowe).", "- Sam pilot: `-Pilot` (dwa procesy; przerwany study wznawia się z checkpointu partii, "
           "sekwencja z `sequence.json`).", "- Status: `-Status`; weryfikacja `-Verify`; plan `-Plan`; raporty `-Report`.",

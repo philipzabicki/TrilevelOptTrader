@@ -1,0 +1,82 @@
+{
+ "checked_at": "2026-11-14T01:45:53.485027+00:00",
+ "git_head": "d5dc320de221e90f481b6cdfed66fe1921768491+dirty",
+ "family": {
+  "registry_entries": 216,
+  "addressable": 216,
+  "bad": [],
+  "unique_ids": 216,
+  "family_verify_ok": true,
+  "family_verify_file": "data\\results\\target_engineering\\soft_oracle_family_v1\\family_20261113\\verify.json",
+  "integrity_reused": "full loader read and sha256 of all 216 label files were verified by the family run (verify.json); here: registry addressing, manifest sha256, label file size, driver wiring (Teacher construction for 3 ids); no fits",
+  "driver_wiring": {
+   "f0.25_h0__tau0.0003__W5__tev2": {
+    "evaluated_minutes": 671516,
+    "folds": [
+     111852,
+     223723,
+     335667,
+     447618,
+     559569
+    ]
+   },
+   "f16_h0__tau0.0003__W5__tev2": {
+    "evaluated_minutes": 671516,
+    "folds": [
+     111852,
+     223723,
+     335667,
+     447618,
+     559569
+    ]
+   },
+   "funl_h480__tau0.003__W30__tev2": {
+    "evaluated_minutes": 671516,
+    "folds": [
+     111852,
+     223723,
+     335667,
+     447618,
+     559569
+    ]
+   }
+  },
+  "ok": true
+ },
+ "historical": {
+  "files_unchanged": {
+   "data/results/featgen/v4/campaigns/d511f4fafd7e/manifest.json": true,
+   "data/results/featgen/v4/campaigns/d511f4fafd7e/plan.json": true,
+   "data/results/target_engineering/soft_oracle_family_v1/family_20261113/registry.json": true,
+   "data/results/target_engineering/soft_oracle_family_v1/family_20261113/verify.json": true,
+   "data/results/base/base-1.0/manifest.json": true,
+   "data/results/base/base-1.0/checks.json": true,
+   "data/results/base/base-1.0/checkpoint.json": true
+  },
+  "v4_score_module_hash": "f3738623d486952d",
+  "v4_score_module_hash_unchanged": true,
+  "ok": true
+ },
+ "legacy_refuses_soft": true,
+ "pilot": {
+  "teachers": {
+   "f0.25_h0__tau0.001__W15__tev2": {
+    "status": "COMPLETE",
+    "studies_complete": 18,
+    "valid_evaluations": 1152,
+    "verification_ok": true
+   },
+   "funl_h0__tau0.001__W15__tev2": {
+    "status": "COMPLETE",
+    "studies_complete": 18,
+    "valid_evaluations": 1152,
+    "verification_ok": true
+   }
+  },
+  "t": "2026-11-14T01:45:54.370725+00:00",
+  "studies_complete": 36,
+  "studies_expected": 36,
+  "status": "COMPLETE"
+ },
+ "ok": true
+}

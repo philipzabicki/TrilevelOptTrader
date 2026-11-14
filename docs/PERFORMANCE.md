@@ -791,3 +791,31 @@ zapis Polars Parquet; GPU nieużyte i nietestowane (brak buildera GPU).
 Bez cache czynników par między τ (kernel par ≤ 20% czasu inferencji). Jeden proces wystarcza; wiele procesów
 mnożyłoby 16-wątkowe kernele bez zysku przy czasie rzędu minut. Precyzja score i inferencji float64 bez fastmath;
 q zapisywane float32 po kontroli (maks. błąd konwersji 3,0e-8).
+
+## 37. BASE25 i selekcja cech soft v5 (2026-11-14, `base25.py`, `featgen/gbdt5.py` / `metric5.py` / `select5.py`)
+
+Sprzęt: i7-13650HX (14 rdzeni / 20 wątków), 64 GB RAM, RTX 4060 Laptop 8 GB (nieużywana); Windows 11; `.venv`
+(Python 3.14, numpy 2.5.4, polars 2.1.0, numba 0.68.1, optuna 5.0.0); kod `bd908b8` (+ poprawki raportu / weryfikacji
+bez zmian modułów score). Dane: development 715 032 min, nauczyciele `f0.25_h0__tau0.001__W15__tev2` i
+`funl_h0__tau0.001__W15__tev2`.
+
+- **BASE25**: build 497 partycji dziennych 8,2 s (kernel HTF Numba + kod `base-1.0`, zapis 4 wątki); batch jednym
+  wywołaniem 0,29 s; niezależna referencja Polars 0,17 s; cała weryfikacja (porcje, 715 k pojedynczych minut z
+  restartami, prefiksy, audyt luk) 22 s.
+- **Backend metryki**: własny deterministyczny GBDT soft CE w Numba (2 logity, pełny Hessian 2×2), CPU float64.
+  F0: histogramy równolegle po kolumnach (`prange`), 150 rund × 5 foldów: 16–21 s przy 25 kolumnach, 77–104 s przy
+  150–160 kolumnach (≈ 14,6 s + 0,55 s × kolumna przygotowania stage, dopasowanie z pilota). Cache F0 na dysku po
+  kluczu S / nauczyciel / parametry (EMPTY_ADD i wrażliwość nie liczą F0 ponownie). D_X: 5 foldów równolegle (wątki),
+  0,5–5 s. Binowanie X: 0,2–3,5 s (wątki po kolumnach, numpy quantile ≈ 4 ms / 560 k wierszy).
+- **Kandydat**: generator raz, potem 5 zadań foldów (wątki; jądra `nogil`); D_XZ szybką ścieżką replay kontroli
+  (bitowo = pełne dopasowanie). CPU na kandydata (5 foldów, BASE25): MA ≈ 1,6–1,9 s, RP ≈ 6 s + 2 s generator.
+  Przepustowość pilota (1 proces, 10 workerów, 2 procesy równolegle, mediana study): RP 0,56, VP 0,63, ADX 0,87,
+  CHAIKIN 0,99, MACD 1,09, KC 1,26, MA 1,49, STOCH 1,74, BB 1,82 ocen/s.
+- **Wrażliwość** (432 oceny, 6 stage, 18 workerów): 292 s, szczyt RSS 7,7 GB; koszt głębokości 2 → 4 o ok. +10–40%.
+- **Pilot** (2304 oceny, 36 study, 2 procesy × 10 workerów + 10 wątków Numba): sekwencje 2175 s / 2762 s,
+  finalizacja ≈ 170 s (z ponowną oceną od zera), szczyt RSS 5,7 / 6,4 GB na proces.
+- **Plan rodziny 216** (PREPARED_NOT_RUN, `data/results/featgen/soft_v5/family_plan/plan.json`): budżety 168–544
+  ocen / study, 1 340 928 ocen, ≈ 1,95 h na nauczyciela, ≈ 211 h (8,8 dnia) przy 2 procesach.
+- Ocenione i nieużyte: GPU (nie mierzone — jądra korekt są małe, sekwencyjne po drzewach; brak deklaracji
+  przyspieszenia); float32 histogramów (nie wprowadzone: float64 dla sum i strat zgodnie z kontraktem).
+- Komendy: `scripts/run_feature_selection_soft.ps1` (`-Base`, `-Sensitivity`, `-Pilot`, `-Verify`, `-Plan`, `-Report`).

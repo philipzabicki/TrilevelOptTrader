@@ -106,8 +106,8 @@ def build(log=print) -> dict:
                                           "studies); concurrency as in the pilot (2 processes)",
                            "total_wall_h": total_h, "total_wall_days": total_h / 24},
             "evaluations_total": int(len(teachers) * int(cfg["flow"]["n_generations"]) * sum(budgets.values())),
-            "start_command": "scripts/run_feature_selection_soft.ps1 -Family -Plan "
-                             "data/results/featgen/soft_v5/family_plan/plan.json (explicit future decision only)",
+            "start_command": "scripts/run_feature_selection_soft.ps1 -Family -PlanFile "
+                             "data/results/featgen/soft_v5/family_plan/plan.json",
             "note": "the plan only converts measured throughput into fixed counts; it does not start the campaign and "
                     "does not mix the COMPLETE export of the 216 targets with the completion of 3888 studies"}
     plan["plan_key"] = metric5.sha({k: plan[k] for k in ("teachers", "budgets", "order", "generations")})

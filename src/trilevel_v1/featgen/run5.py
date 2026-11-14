@@ -294,8 +294,10 @@ def verify(log=print) -> dict:
         except Exception as ex:   # recorded per id
             bad.append(f"{sid}: {ex!r}"[:200])
     res["family"] = {"registry_entries": len(reg["artifacts"]), "addressable": len(ids), "bad": bad,
-                     "unique_ids": len(set(ids)), "family_verify_ok": bool(fverify.get("ok", fverify.get("status") ==
-                                                                                       "COMPLETE")),
+                     "unique_ids": len(set(ids)), "family_verify_ok": bool(fverify.get("family_status") == "COMPLETE"
+                                                             and fverify.get("registry_complete")
+                                                             and fverify.get("loader_read_all")
+                                                             and fverify.get("n_verified_ok") == 216),
                      "family_verify_file": str((fam_dir / "verify.json").relative_to(ROOT)),
                      "integrity_reused": "full loader read and sha256 of all 216 label files were verified by the "
                                          "family run (verify.json); here: registry addressing, manifest sha256, label "
@@ -306,7 +308,8 @@ def verify(log=print) -> dict:
         t = metric5.Teacher(sid, dev, cfg, registry=reg)
         res["family"]["driver_wiring"][sid] = {"evaluated_minutes": int(t.mask.sum()),
                                                "folds": [len(f["train"]) for f in t.folds]}
-    res["family"]["ok"] = len(ids) == 216 and not bad and len(set(ids)) == 216
+    res["family"]["ok"] = (len(ids) == 216 and not bad and len(set(ids)) == 216
+                           and res["family"]["family_verify_ok"])
     before = json.loads((out_root(cfg) / "historical_hashes_before.json").read_text())
     now_h = {f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in before["files"]}
     from . import common
