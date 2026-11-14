@@ -1,0 +1,143 @@
+{
+ "name": "feature_generators_soft_v5",
+ "version": "5.0",
+ "frozen_at": "2026-11-14",
+ "frozen_before_results": true,
+ "instruction": "TRILEVELOPTTRADER_BASE25_SOFT_CE_CV_GENERATORS_V5_20261114.md v1",
+ "doc": "docs/feature_generators_soft_v5_contract.md",
+ "mode": "fixed_teacher_feature_cv_v1",
+ "provenance": {
+  "user_decisions": [
+   "BASE25 = 15 + exactly 10 HTF columns, no lags",
+   "target = full soft distribution FLAT/LONG/SHORT, loss = cross-entropy, incremental evaluation over the current BASE+",
+   "old selected feature configurations do not enter; start = BASE25",
+   "number of full passes configurable, default 2; BASE+ grows between generators and passes",
+   "own study per generator, generation, teacher and current BASE+",
+   "CV replaces the old ranking and confirmation (no confirm block, no final veto, no later selection by another metric)",
+   "validation shifts stay inside the score of every configuration",
+   "sensitivity of the ranking to the capacity of the auxiliary trees is checked"
+  ],
+  "implementation_planning_default_20261114": "cv (5 expanding folds on 6 blocks), shifts (3 per fold, 10-90% of the validation length, circular inside the fold), fold aggregation (sums of CE and counts), EMPTY_ADD = constant score 0 without a later veto, TPE seed 37 / 32 startup / batches of 8, pilot 2 x 2 x 9 x 64 = 2304, sensitivity 2 x MA/ADX/RP x 24 x depth {2, 3, 4}, correction 8 trees depth 3 32 bins, reference 150 rounds depth 4 64 bins: start values of this instruction, not separate earlier user decisions and not a proven optimum; changeable only through the config of a later campaign (never silently inside a study)"
+ },
+ "teacher": {
+  "kind": "soft_position_probabilities",
+  "classes": ["FLAT", "LONG", "SHORT"],
+  "loader": "trilevel_v1.target_eng.soft_targets.load",
+  "label_dependency_end": "2026-08-01T00:00:00Z",
+  "alignment": "q[t] = target of the position after the open of t + 1 (stored row / decision_ns / label_minute_ns used as stored; no second shift)",
+  "predictors": "market only: BASE25 + accepted generator columns; no account / budget / legality / f / h_min / tau / W / teacher id"
+ },
+ "base": {
+  "schema_version": "base-2.0",
+  "config": "configs/base_features_v2.json",
+  "loader": "trilevel_v1.base25.load"
+ },
+ "generators_config": "configs/feature_generators.json",
+ "generators_note": "parameter spaces (domains), canonical form (gen3.canonicalize) and full outputs of the generators are read from the current generator config (v4.0) unchanged; its score / acceptance / budget sections are historical and not used by v5",
+ "cv": {
+  "range": ["2025-03-22T10:48:00Z", "2026-08-01T00:00:00Z"],
+  "minutes": 715032,
+  "warmup_minutes": 43200,
+  "blocks": 6,
+  "block_minutes": 111972,
+  "folds": "expanding: fold k fits on B0..B(k-1), validates on Bk (k = 1..5)",
+  "block_bounds_utc": [
+   ["2025-04-21T10:48:00Z", "2025-07-08T05:00:00Z"],
+   ["2025-07-08T05:00:00Z", "2025-09-23T23:12:00Z"],
+   ["2025-09-23T23:12:00Z", "2025-12-10T17:24:00Z"],
+   ["2025-12-10T17:24:00Z", "2026-02-26T11:36:00Z"],
+   ["2026-02-26T11:36:00Z", "2026-05-15T05:48:00Z"],
+   ["2026-05-15T05:48:00Z", "2026-08-01T00:00:00Z"]
+  ],
+  "embargo": "none (no arbitrary one-day embargo, no separate confirm)",
+  "mask": "in_support & valid 1m source candle at the decision minute & finite q; identical for candidates, shifts and capacities; rows never dropped for missing HTF / generator values (missing bin)"
+ },
+ "loss": {
+  "name": "soft-ce-3class-1.0",
+  "formula": "CE_i = -sum_c q_ic log_softmax(z_i)_c, equal weight per evaluated minute; no class / switch weights, oversampling, focal loss or extra smoothing",
+  "parametrisation": "two free logits (LONG, SHORT), FLAT = 0; gradient and full 2x2 curvature with the mass m_i = sum_c q_ic (no renormalisation)",
+  "precision": "float64 for losses, sums and references"
+ },
+ "reference": {
+  "role": "F0 = model(BASE+), fitted per fold on the train rows",
+  "rounds": 150,
+  "depth": 4,
+  "bins": 64,
+  "learning_rate": 0.1,
+  "lambda": 1.0,
+  "min_rows_leaf": 1000,
+  "max_step": 1.0,
+  "init_pseudocount": 0.5,
+  "init": "logits from the soft class frequencies of the train rows, p_c = (sum q_c + 0.5) / (sum q + 1.5); the pseudo count affects only the initialisation",
+  "rules": "deterministic, all admitted train minutes, no row / column sampling, no gamma, step cap 1.0 logit before the learning rate"
+ },
+ "correction": {
+  "role": "D_X (control) and D_XZ (candidate), identical budget / loss / regularisation / rules; offset F0 of the same fold",
+  "trees": 8,
+  "depth": 3,
+  "bins": 32,
+  "learning_rate": 0.1,
+  "lambda": 1.0,
+  "min_rows_leaf": 2000,
+  "max_step": 1.0,
+  "rules": "each tree on the gradients at F0 + current correction; splits: columns X then Z, thresholds ascending, missing right before left, strict improvement; deterministic; bin edges from the fold's train rows"
+ },
+ "score": {
+  "version": "soft-ce-cv-shift5-1.0",
+  "formula": "s_j = (L_control - L_j) / L_control with sums over the evaluated minutes of all five validations; score = s_0 - max(0, s_1, s_2, s_3)",
+  "shifts_per_fold": 3,
+  "shift_range": "integers in [ceil(0.1 n_val), floor(0.9 n_val)], 0 and n_val excluded, without replacement",
+  "shift_seed": "SHA-256 of {rule, base seed 37, soft_teacher_id, BASE+ hash, generation, generator, fold}; never candidate parameters, optimiser or worker order; fixed before the first evaluation, the same for every configuration of a study",
+  "control_loss_zero_mean_ce": 1e-12,
+  "empty_add": "EMPTY_ADD = constant candidate with score 0 (no budget used); selection = max over EMPTY_ADD and the valid evaluations, a tie with 0 -> EMPTY_ADD; no per-fold positivity, majority, p-value, confirm or Student result",
+  "base_seed": 37
+ },
+ "flow": {
+  "order": ["RP", "VP", "ADX", "MACD", "CHAIKIN", "KC", "BB", "STOCH", "MA"],
+  "n_generations": 2,
+  "generation_rule": "generation 2 starts from S after generation 1; accepted configurations stay; no third generation, no early stop of the sequence",
+  "study_identity": "teacher, generation, generator, BASE+ hash, metric key",
+  "optimizer": {
+   "method": "tpe (featgen/opt4.TPE, Optuna 5.0.0 settings of configs/feature_generators.json optimizers.tpe)",
+   "base_seed": 37,
+   "n_startup": 32,
+   "batch": 8,
+   "study_seed_rule": "tpe3._seed(37, sha-derived 32-bit id of the study identity (teacher, generation, generator)); seeds change proposals only",
+   "stall_factor": 20,
+   "stall_rule": "20 x budget proposals without reaching the budget of unique valid evaluations -> STALLED (reason), never COMPLETE"
+  },
+  "budget_pilot": 64
+ },
+ "pilot": {
+  "teachers": ["f0.25_h0__tau0.001__W15__tev2", "funl_h0__tau0.001__W15__tev2"],
+  "n_generations": 2,
+  "budget_per_study": 64,
+  "studies": 36,
+  "evaluations": 2304
+ },
+ "sensitivity": {
+  "teachers": ["f0.25_h0__tau0.001__W15__tev2", "funl_h0__tau0.001__W15__tev2"],
+  "generators": ["MA", "ADX", "RP"],
+  "configs_per_generator": 24,
+  "config_rule": "opt4.shared_start(generator, cfg, 37, 24): deterministic draws of the space, frozen before any evaluation, shared by teachers and capacities",
+  "depths": [2, 3, 4],
+  "trees": 8,
+  "bins": 32,
+  "note": "studies the effect of the correction depth only; not a gate; pilot depth stays 3"
+ },
+ "family_plan": {
+  "studies": 3888,
+  "rule": "n = max(64, 8 * floor(300 * throughput / 8)) per generator from the measured throughput (unique valid evaluations / s of candidate evaluation); 300 s converts to a fixed count, it is not a timeout",
+  "status": "PREPARED_NOT_RUN"
+ },
+ "execution": {
+  "precision": "cpu-f64",
+  "workers": "measured (thread pool over (configuration, fold) tasks; numba kernels release the GIL; F0 parallel over columns)",
+  "cache_limit_gb": 20
+ },
+ "output": {
+  "root": "data/results/featgen/soft_v5",
+  "cache": "data/results/featgen/soft_v5/cache",
+  "features": "data/results/featgen/soft_v5/features"
+ }
+}

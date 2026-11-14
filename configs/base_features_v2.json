@@ -1,0 +1,60 @@
+{
+ "name": "base_features",
+ "schema_version": "base-2.0",
+ "frozen_at": "2026-11-14",
+ "instruction": "TRILEVELOPTTRADER_BASE25_SOFT_CE_CV_GENERATORS_V5_20261114.md v1 (section 4: BASE25 = the 15 base-1.0 columns + exactly 10 higher-timeframe candle columns)",
+ "doc": "docs/base_features_v2_contract.md",
+ "report": "reports/base25_raw_20261114.md",
+ "parent": {
+  "schema_version": "base-1.0",
+  "config": "configs/base_features.json",
+  "root": "data/results/base/base-1.0",
+  "relation": "the 15 base-1.0 columns are computed by the same code (base_features._candle_kernel, calendar, ext_frame) with the same inputs and semantics; base-1.0 data and manifests are not modified"
+ },
+ "user_decisions": {
+  "extension": "15 existing columns + exactly 10 new = 25 (user decision, instruction 2026-11-14 section 2)",
+  "new_columns": "ln(C/O) and ln(H/L) of the last closed candle of 5m, 15m, 1h, 4h and 1D",
+  "lags": "none: no lag1..lag7 packages or any other new columns"
+ },
+ "range": {
+  "start": "2025-03-22T10:48:00Z",
+  "end": "2026-08-01T00:00:00Z",
+  "expected_minutes": 715032,
+  "note": "development only (the holdout >= 2026-08-01 is not read by this stage); the continuation state at the end of the range is stored for a later extension"
+ },
+ "feature_columns": [
+  "log_return_1m", "candle_body_log_return", "candle_range_relative", "candle_body_pressure",
+  "candle_close_location", "log_volume_btc", "log_volume_change_1m", "signed_candle_streak",
+  "time_of_day_sin", "time_of_day_cos", "day_of_week",
+  "log_trade_count_1m", "taker_imbalance_1m", "last_known_funding_rate", "time_to_next_funding_seconds",
+  "htf_body_log_return_5m", "htf_range_log_5m",
+  "htf_body_log_return_15m", "htf_range_log_15m",
+  "htf_body_log_return_1h", "htf_range_log_1h",
+  "htf_body_log_return_4h", "htf_range_log_4h",
+  "htf_body_log_return_1d", "htf_range_log_1d"
+ ],
+ "order_rule": "the 15 base-1.0 columns in their base-1.0 order (11 core, then the 4 enabled extensions), then the 10 HTF columns by interval 5m, 15m, 1h, 4h, 1d (body, range)",
+ "htf": {
+  "intervals_minutes": {"5m": 5, "15m": 15, "1h": 60, "4h": 240, "1d": 1440},
+  "buckets": "fixed UTC buckets [start, end) aligned to the epoch (= UTC midnight): 4h from 00/04/08/12/16/20 UTC, 1D from UTC midnight",
+  "aggregation": "O = open of the first trade minute, H = max high, L = min low, C = close of the last trade minute of a complete bucket",
+  "complete_bucket": "every minute of the bucket is present and is a valid candle or a confirmed no-trade minute, and at least one minute has trades",
+  "availability": "a bucket is available from its end; at decision_time (= end of the 1m candle) the last bucket with end <= decision_time is used; at equality the new value is already available",
+  "between_closes": "the last closed bucket value stays constant; no in-progress candle, no rolling window",
+  "initial_partial": "the first bucket of the series that starts after the bucket start is incomplete: null until the first complete close (technical status 1)",
+  "gap_bucket": "a bucket with a missing / invalid minute gives null for both columns of the interval and stays on the time axis (no fallback to an older valid bucket; technical status 2)",
+  "no_trade_bucket": "a bucket of confirmed no-trade minutes only has undefined OHLC: null (technical status 3; none in the current range)",
+  "flat": "a valid flat bucket H = L has range 0; no epsilon added to positive prices",
+  "status_columns": "htf_status_<interval> Int8 (0 valid, 1 initial / no close yet, 2 gap bucket, 3 no-trade bucket): technical, never predictors"
+ },
+ "funding_records_used": "records with availability <= range end (the same values as base-1.0 for every decision of the range)",
+ "comparison_tolerance": {"atol": 1e-12, "rtol": 1e-10, "fixed_before_comparison": true},
+ "output": {
+  "root": "data/results/base/base-2.0",
+  "dataset": "base25",
+  "compression": "zstd",
+  "float_dtype": "Float64",
+  "streak_dtype": "Int32",
+  "day_of_week_dtype": "Int8 (categorical 0..6, Monday = 0)"
+ }
+}

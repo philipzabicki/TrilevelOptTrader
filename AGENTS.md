@@ -107,6 +107,37 @@ ustalenia użytkownika, techniczne szczegóły ich wykonania i nieuzgodnione wyb
 wypełniaj własnymi wartościami domyślnymi (w configu `null`, kod bez defaultu) — wykonaj niezależną część pracy, a
 brakujące decyzje przedstaw jako konkretne pytania.
 
+## BASE25 + selekcja cech soft v5: CE, CV, przesunięcia walidacji, dwie generacje (2026-11-14) — NADRZĘDNE w tym zakresie
+
+Kontrakty [docs/feature_generators_soft_v5_contract.md](docs/feature_generators_soft_v5_contract.md) i
+[docs/base_features_v2_contract.md](docs/base_features_v2_contract.md) (`configs/feature_generators_soft_v5.json`,
+`configs/base_features_v2.json`, kod `src/trilevel_v1/base25.py` + `base25_check.py`, `featgen/gbdt5.py` /
+`metric5.py` / `select5.py` / `sens5.py` / `plan5.py` / `run5.py` / `report5.py`, skrypt
+`scripts/run_feature_selection_soft.ps1`, testy `tests/test_base25.py` + `tests/test_feature_generators_soft_v5.py`,
+wyniki `data/results/featgen/soft_v5/`, `data/results/base/base-2.0/`). Instrukcja
+`TRILEVELOPTTRADER_BASE25_SOFT_CE_CV_GENERATORS_V5_20261114.md` v1 (zgoda użytkownika 2026-11-14). Zezwala na nowy
+feature-fit i zastępuje sprzeczne zakazy poprzednich zadań (np. „metryka soft NOT_PERFORMED”, „bez feature-fit”)
+wyłącznie w zakresie implementacji, próby wrażliwości i pilota; definicje Oracle'ów, target engineering, księgowość i
+dane bez zmian; bez Studentów, replayów strategii i handlu; zamknięte kampanie Studentów nie są wznawiane.
+
+- **Decyzje użytkownika**: BASE25 = 15 kolumn `base-1.0` + dokładnie 10 HTF (`ln(C/O)`, `ln(H/L)` ostatniej zamkniętej
+  świecy 5m/15m/1h/4h/1D), bez lagów i innych kolumn; target = pełny miękki rozkład FLAT/LONG/SHORT, strata CE,
+  przyrost ponad bieżący BASE+; start od BASE25 (stare zestawy v4 nie przechodzą); domyślnie 2 pełne przejścia, BASE+
+  narasta; osobne study na nauczyciela × generację × generator × BASE+; **CV zastępuje ranking i confirm** (bez veta,
+  bez wyboru inną metryką); przesunięcia walidacji w score; sprawdzamy wrażliwość na pojemność drzew.
+- **Wartości startowe `implementation_planning_default_20261114`** (jawne, wersjonowane, nie optimum; zmiana tylko
+  configiem kolejnej kampanii, nigdy w trakcie study): 5 foldów expanding na 6 blokach po 111 972 min, 3 przesunięcia
+  na fold (10–90% walidacji, kołowo w foldzie), sumy CE, EMPTY_ADD = 0, TPE seed 37 / 32 startowe / partie 8, pilot
+  2 × 2 × 9 × 64, wrażliwość głębokości {2, 3, 4}, korekta 8 drzew / gł. 3 / 32 biny, F0 150 rund / gł. 4 / 64 biny.
+- `score = s_0 − max(0, s_1, s_2, s_3)`, `s_j = (L_control − L_j)/L_control` z sum CE po walidacjach pięciu foldów;
+  D_XZ dopasowane raz na nieprzesuniętym train, przesunięcia tylko Z w bloku walidacji. Tryb
+  `fixed_teacher_feature_cv_v1`: nauczyciel pełnego developmentu (`label_dependency_end` 2026-08-01), bez targetów
+  foldowych. Nie dodawać trzeciej generacji, confirm, bramek per fold, p-value ani wcześniejszego stopu.
+- Stara ścieżka v4 (`metric4`…`campaign4`, `featgen.data`, `base-1.0`, `soft_guard`) bez zmian; wyniki v4 i v5
+  nieporównywalne bezpośrednio.
+- Pełna kampania 216 × 2 × 9 = 3888 study: tylko przygotowany plan `PREPARED_NOT_RUN`; start wyłącznie jawną przyszłą
+  decyzją (`-Family -PlanFile`). Nie mieszać COMPLETE eksportu 216 targetów z ukończeniem 3888 study.
+
 ## Rodzina 216 miękkich nauczycieli (2026-11-13) — soft = dalszy kierunek nadzoru
 
 Kontrakt [docs/soft_oracle_family_contract.md](docs/soft_oracle_family_contract.md)
