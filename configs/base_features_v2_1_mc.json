@@ -1,0 +1,43 @@
+{
+ "name": "base_features",
+ "schema_version": "base-2.1-mc",
+ "frozen_at": "2026-11-14",
+ "instruction": "TRILEVELOPTTRADER_NAPRAWA_LUK_POROWNANIE_METRYK_20261114.md v1 (section 5: the same 25 columns and formulas on the repaired input market_feature_repair_mc_v1)",
+ "doc": "docs/market_feature_repair_mc_contract.md",
+ "parent": {
+  "schema_version": "base-2.0",
+  "config": "configs/base_features_v2.json",
+  "relation": "identical feature list, order and formulas (base_features._candle_kernel, calendar, ext_frame, base25._htf_kernel, unchanged); only the input differs: repaired minutes of market_feature_repair_mc_v1 are normal candles through an explicit adapter (base25mc.bar_inputs_mc); base-2.0 / base-1.0 data and code paths are unchanged"
+ },
+ "input": {
+  "repair_config": "configs/market_feature_repair_mc_v1.json",
+  "default_seed": 37,
+  "adapter": "candle = (origin observed & status trades & quality valid) | (origin synthetic & status synthetic_mc & quality repaired_mc_v1); the base-1.0 bar_inputs rule (old source validation) is not relaxed"
+ },
+ "range": {
+  "start": "2025-03-22T10:48:00Z",
+  "end": "2026-08-01T00:00:00Z",
+  "expected_minutes": 715032,
+  "note": "development only; the repair of the later rows exists only for the repair audit"
+ },
+ "feature_columns": [
+  "log_return_1m", "candle_body_log_return", "candle_range_relative", "candle_body_pressure",
+  "candle_close_location", "log_volume_btc", "log_volume_change_1m", "signed_candle_streak",
+  "time_of_day_sin", "time_of_day_cos", "day_of_week",
+  "log_trade_count_1m", "taker_imbalance_1m", "last_known_funding_rate", "time_to_next_funding_seconds",
+  "htf_body_log_return_5m", "htf_range_log_5m",
+  "htf_body_log_return_15m", "htf_range_log_15m",
+  "htf_body_log_return_1h", "htf_range_log_1h",
+  "htf_body_log_return_4h", "htf_range_log_4h",
+  "htf_body_log_return_1d", "htf_range_log_1d"
+ ],
+ "technical_columns": ["input_state", "htf_status_5m", "htf_status_15m", "htf_status_1h", "htf_status_4h", "htf_status_1d",
+                       "synthetic", "row_available_at", "features_available"],
+ "availability": "features_available = decision_time >= row_available_at (repair of a gap available at the bar end of its right anchor; the warm-up rows wait for the one-off initial calibration set of the initial gap); a row with features_available false is never a decision row",
+ "comparison_tolerance": {"atol": 1e-12, "rtol": 1e-10, "fixed_before_comparison": true},
+ "output": {
+  "root": "data/results/base/base-2.1-mc",
+  "file": "seed=<seed>/base25.parquet",
+  "compression": "zstd"
+ }
+}

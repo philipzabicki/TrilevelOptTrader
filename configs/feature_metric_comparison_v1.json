@@ -1,0 +1,122 @@
+{
+ "name": "feature_metric_comparison_v1",
+ "version": "1.0",
+ "frozen_at": "2026-11-14",
+ "frozen_before_results": true,
+ "instruction": "TRILEVELOPTTRADER_NAPRAWA_LUK_POROWNANIE_METRYK_20261114.md v1 (sections 7-14)",
+ "doc": "docs/feature_metric_comparison_contract.md",
+ "report": "reports/feature_metric_comparison_20261114.md",
+ "status_meaning": "an experimental check of the measuring tool; no production metric is chosen, no TPE campaign is started, no Student is touched",
+ "provenance": {
+  "user_decisions": [
+   "BASE25 = 15 + 10 HTF columns (now on the repaired input base-2.1-mc), no lags",
+   "increment over the current BASE+, a whole generator configuration as one group of columns (VP/RP all outputs and 4 horizons)",
+   "full soft target FLAT/LONG/SHORT, no argmax, cross-entropy for probability-based scores",
+   "chronological folds and three validation shifts of Z inside the score; no confirm, no holdout selection, no later veto",
+   "the existing tree metric v5 is a diagnostic point, not the reference of a correct ranking"
+  ],
+  "experiment_design_default_20261114": "samples (8 192 train / 2 048 validation per fold; robustness 32 768 / 8 192), sampling seeds 37 / 38 / 39, method A k = 128 (32 / 512), alpha = 1, prior pseudo count 0.5, method B 128 random X components, 32 joint components, relative ridge 1e-3 (64 / 256, 16 / 64, 1e-4 / 1e-2), bandwidth = median positive distance of 2 000 train pairs, synthetic controls (36 864 rows, seeds 37 / 38 / 39, X widths 5 / 25 / 75 / 150), subset 6 x MA / ADX / RP drawn with seed 37: execution values of this finite comparison, recorded before any result; not earlier user decisions and not an optimum"
+ },
+ "teachers": ["f0.25_h0__tau0.001__W15__tev2", "funl_h0__tau0.001__W15__tev2"],
+ "label_dependency_end": "2026-08-01T00:00:00Z",
+ "data": {
+  "base": "base-2.1-mc (configs/base_features_v2_1_mc.json), repair seed 37 (robustness 38 / 39)",
+  "generators_input": "base25mc.load_ohlcv_mc (repaired development OHLCV); generator formulas / periods / VP-RP decay unchanged",
+  "mask": "in_support & finite q & ORIGINAL observed valid 1m candle at the decision minute (the v5 mask); identical for methods, candidates, shifts and repair seeds"
+ },
+ "cv": {"warmup_minutes": 43200, "blocks": 6, "folds": "expanding: fold k fits on B0..B(k-1), validates on Bk (k = 1..5), the v5 folds"},
+ "sampling": {
+  "train": 8192,
+  "val": 2048,
+  "large_train": 32768,
+  "large_val": 8192,
+  "rule": "stratified uniform in time: the allowed mask rows of the fold's train (or validation block) are split into m consecutive equal-count strata and one row per stratum is drawn with the seed; all rows when fewer than m",
+  "seed": 37,
+  "robustness_seeds": [38, 39],
+  "seed_material": "SHA-256 of {rule mcmp-sample-1.0, seed, teacher, fold, part, size}"
+ },
+ "shifts": {
+  "per_fold": 3,
+  "range": "integers in [ceil(0.1 n_val), floor(0.9 n_val)] of the validation block length (metric5.fold_shifts)",
+  "material": "{rule mcmp-shift-1.0, base_seed 37, teacher, context, fold}: one plan per teacher and context, shared by method A, method B and the v5 diagnostic and by every candidate",
+  "application": "the whole Z block (with its missing values) rolled circularly on the full minute grid of the validation block before the evaluated rows are taken; X, q and the mask unshifted; no refit on a shift"
+ },
+ "encoding": {
+  "continuous": "empirical mid-rank transform of the train sample: u = (#train < x + #train <= x) / (2 n_train) in [0, 1] (values outside the train range map to 0 / 1)",
+  "missing": "u = 0.5 plus a missing indicator coordinate when the column has missing train values (technical, not an exported feature)",
+  "categorical": ["day_of_week"],
+  "categorical_rule": "one-hot of the 7 days (no linear distance between days)",
+  "column_normalisation": "each column's coordinates divided by sqrt(E_j), E_j = 2 * sum of the train variances of its coordinates = mean squared distance of two random train rows; constant train columns contribute 0 (counted)",
+  "groups": "d2_X = mean over the k_X non-constant X columns; d2_[X,Z] = 0.5 d2_X + 0.5 d2_Z (equal group weights; the width of Z does not scale its weight)"
+ },
+ "method_a": {
+  "id": "soft_knn_loggain_v1",
+  "meaning": "non-parametric probability estimator (k nearest train rows); validation CE of p(X) vs p(X, Z_j); an approximation of the conditional CE gain, not an exact information measure and not model-free",
+  "k": 128,
+  "k_sensitivity": [32, 512],
+  "alpha": 1.0,
+  "prior_pseudocount": 0.5,
+  "estimate": "p_c = (sum_w q_ic + alpha pi_c) / (sum_w sum_d q_id + alpha), pi_c = (sum_train q_c + 0.5) / (sum_train q + 1.5)",
+  "ties": "rows at distance < d_k weight 1, rows at exactly d_k share the remaining k - #(< d_k) weight equally (order independent)",
+  "small_train": "k_eff = min(k, n_train), status SMALL_TRAIN when n_train < k",
+  "distances": "exact float64 squared distances (numba), no approximate search in the main comparison",
+  "score": "s_j = (L_X - L_XZj) / L_X over the sums of all five validation samples; score_A = s_0 - max(0, s_1, s_2, s_3); L_X == 0 -> status LX_ZERO with absolute differences only"
+ },
+ "method_b": {
+  "id": "conditional_kernel_soft_v1",
+  "meaning": "experimental dependence score of ridge residuals (random Fourier features); not a CE decrease, not an exact CMI, not a significance test",
+  "x_components": 128,
+  "xz_components": 32,
+  "ridge_rel": 1e-3,
+  "sensitivity": {"x_components": [64, 256], "xz_components": [16, 64], "ridge_rel": [1e-4, 1e-2]},
+  "kernel": "Gaussian exp(-d^2 / (2 sigma^2)) on the encoded group distance; random features sqrt(2/D) cos(W^T c + b), W ~ N(0, sigma^-2 I), b ~ U(0, 2 pi)",
+  "bandwidth": "sigma = median of the positive distances of 2 000 deterministic train pairs (separately for X and for [X, Z])",
+  "conditioning": "Phi = [linear encoded X coordinates, 128 random X features], standardised on train (constant columns dropped), centred; Q and Psi centred with the train means",
+  "ridge": "lambda = ridge_rel * tr(Phi^T Phi) / p = ridge_rel * n_train (standardised Phi)",
+  "statistic": "T_f = || (1/n_v) Rpsi_v^T Rq_v ||_F^2 / (s_psi s_q), R = validation residuals centred with their validation means, s = mean squared train residual norm (train scale); T_j = sum_f n_f T_f,j / sum_f n_f; score_B = T_0 - max(0, T_1, T_2, T_3)",
+  "zero_scale": "s_q == 0 or s_psi == 0 -> status NO_VARIATION, T = 0 (no hidden epsilon)",
+  "seeds": "random features from SHA-256 of {rule mcmp-rff-1.0, seed, context, fold, part, candidate key}: independent of q"
+ },
+ "v5_diagnostic": {
+  "config": "configs/feature_generators_soft_v5.json (reference / correction / score unchanged)",
+  "context": "BASE25 only (144 cases), the same train / validation samples and shifts",
+  "note": "fitted on 8 192 train rows: the smaller sample changes the behaviour of v5; this does not reproduce the historical v5 pilot"
+ },
+ "pool": {
+  "source": "data/results/featgen/soft_v5/sensitivity/plan.json (plan_key 0f4b69f216b81fe8 = sens5.plan(opt4.shared_start(..., 37, 24)))",
+  "families": ["MA", "ADX", "RP"],
+  "per_family": 24,
+  "subset_per_family": 6,
+  "subset_rule": "numpy default_rng(SeedSequence([37, 20261114, family index])).permutation(24)[:6], before any result, independent of any score"
+ },
+ "contexts": {
+  "rule": "1 = BASE25; 2 / 3 = BASE25 + the prefix of the teacher's historical v5 pilot sequence (accepted configurations in step order) whose column count is closest to 75 / 150 (ties -> smaller); all values recomputed on the repaired input; frozen workload scenarios, not approved selections",
+  "targets": [25, 75, 150]
+ },
+ "subset_variants": {
+  "seeds": [38, 39],
+  "large_sample": true,
+  "repair_seeds": [38, 39],
+  "a_k": [32, 512],
+  "b": ["x_components 64", "x_components 256", "xz_components 16", "xz_components 64", "ridge_rel 1e-4", "ridge_rel 1e-2"]
+ },
+ "scaling": {
+  "rule": "one configuration per family (the first of the subset) on the largest context of the first teacher with all allowed rows of fold 5 (train B0..B4, validation B5); measure batch throughput, time and RAM / VRAM first; NOT_RUN_COST when the full exact neighbour search is infeasible",
+  "gpu_probe": "CuPy float32 / float64 distance + top-k throughput with transfers and synchronisation (measurement only)"
+ },
+ "synthetic": {
+  "rows": 36864,
+  "blocks": 6,
+  "warmup": 0,
+  "seeds": [37, 38, 39],
+  "regimes": ["iid", "persistent_ar1_0.98"],
+  "x_widths": [5, 25, 75, 150],
+  "x_extra": "beyond x1..x5: half correlated copies x_((j mod 5)+1) + 0.5 e, half independent N(0,1)",
+  "v5_widths": [5, 25, 75, 150]
+ },
+ "output": {
+  "root": "data/results/featgen/metric_comparison",
+  "features": "data/results/featgen/metric_comparison/features",
+  "reports": "reports/metric_comparison"
+ }
+}

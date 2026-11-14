@@ -819,3 +819,28 @@ bez zmian modułów score). Dane: development 715 032 min, nauczyciele `f0.25_h0
 - Ocenione i nieużyte: GPU (nie mierzone — jądra korekt są małe, sekwencyjne po drzewach; brak deklaracji
   przyspieszenia); float32 histogramów (nie wprowadzone: float64 dla sum i strat zgodnie z kontraktem).
 - Komendy: `scripts/run_feature_selection_soft.ps1` (`-Base`, `-Sensitivity`, `-Pilot`, `-Verify`, `-Plan`, `-Report`).
+
+## 38. Naprawa luk MC, BASE25-mc i eksperymentalne porównanie metryk (2026-11-14, `repair_mc.py`, `base25mc.py`, `featgen/mcmp*.py`)
+
+Instrukcja `TRILEVELOPTTRADER_NAPRAWA_LUK_POROWNANIE_METRYK_20261114.md` v1; raporty
+`reports/market_gap_repair_mc_20261114.md`, `reports/feature_metric_comparison_20261114.md`. Sprzęt jak w §1
+(i7-13650HX 14 / 20, 63,7 GB, RTX 4060 8 GB), `.venv` (numpy 2.5.4, numba 0.68.1, polars 2.1.0). Komenda:
+`scripts/run_gap_repair_metric_comparison.ps1`.
+
+- **Naprawa** (NumPy; Polars dla odczytu / zapisu, bez pandas): 112 luk pełnego zakresu w 1,6 s (kalibracja per luka
+  z 30 dni = wycinki tablic, histogramy NumPy); pętla Python tylko po minutach syntetycznych (362). Strumień minuta
+  po minucie 850 392 min: 10 s. BASE25-mc: jeden przebieg jąder base-2.0 po 715 032 min 0,2–0,5 s; ścieżka per wiersz
+  (kontrola) 27 s. Numba tu niepotrzebna (koszt pomijalny).
+- **Metoda A** (k-NN): dokładne odległości float64 w jądrze Numba `parallel` (prange po wierszach walidacji,
+  `np.partition` per wiersz, ułamkowe wagi remisów); macierz odległości X współdzielona przez kandydatów; Z dodawane
+  w tym samym jądrze (bez materializacji D_XZ). Próbka 2 048 × 8 192: przygotowanie 0,05–0,18 s / fold, kandydat
+  0,5–1,3 s (20 wywołań). Próbka 8 192 × 32 768: 4–11 s / kandydat. Pełny fold 5 (111 947 × 559 569, 149 + 28 kolumn,
+  porcje 512 wierszy, bez pełnej macierzy N×N): 3 076 s dla 3 konfiguracji, szczyt RAM 11,8 GB (szacunek z pomiaru
+  porcji: 4 297 s).
+- **Metoda B**: BLAS (numpy) dla Φ, ridge (rozwiązanie współdzielone przez kandydatów, niezależne od q), losowe
+  cechy Fouriera; próbka 0,1–0,5 s / kandydat; pełny fold 5: 5,5 s przygotowania + 1,5–1,7 s / konfigurację, 8,4 GB.
+- **v5 na próbce**: 0,06–0,4 s / kandydat + 2 s F0 / kontroli (BASE25).
+- **GPU: niezweryfikowane.** Sonda CuPy (GEMM + `argpartition`) w `.venv` nie wystartowała: `DLL load failed while
+  importing cublas` (brak bibliotek cuBLAS w tym środowisku). Brak deklaracji przyspieszenia; wszystkie wyniki CPU.
+- Równoległość: jedna warstwa (Numba prange 10–16 wątków; BLAS 4 wątki); przebiegi synthetic i compare
+  równolegle tylko podczas pierwszej części (współdzielone 20 wątków logicznych), EcoQoS wyłączone (`high_qos`).

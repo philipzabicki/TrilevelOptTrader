@@ -11,6 +11,11 @@ Skrypt: `scripts/run_feature_selection_soft.ps1`. Testy: `tests/test_feature_gen
 historyczna i niezmieniona; `soft_guard` nadal odmawia targetów soft w starej metryce. Wyniki v4 i v5 nie są
 bezpośrednio porównywalne.
 
+
+> **Uwaga 2026-11-14 (instrukcja NAPRAWA_LUK v1):** eksperymentalne porównanie ocen przyrostu (metody A / B, v5 jako
+> diagnostyka) i wejście na naprawionych lukach: [feature_metric_comparison_contract.md](feature_metric_comparison_contract.md).
+> Ten kontrakt opisuje historyczny pilot / wrażliwość v5 (bez zmian znaczenia).
+
 ## 1. Decyzje użytkownika i wartości startowe
 
 Uzgodnione z użytkownikiem (instrukcja §2): BASE25 (15 + 10 HTF, bez lagów); target = pełny miękki rozkład

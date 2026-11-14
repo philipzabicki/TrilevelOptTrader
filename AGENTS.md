@@ -107,7 +107,35 @@ ustalenia użytkownika, techniczne szczegóły ich wykonania i nieuzgodnione wyb
 wypełniaj własnymi wartościami domyślnymi (w configu `null`, kod bez defaultu) — wykonaj niezależną część pracy, a
 brakujące decyzje przedstaw jako konkretne pytania.
 
+## Naprawa luk wejścia cech + eksperymentalne porównanie metryk (2026-11-14) — NADRZĘDNE w tym zakresie
+
+Instrukcja `TRILEVELOPTTRADER_NAPRAWA_LUK_POROWNANIE_METRYK_20261114.md` v1. Kontrakty
+[docs/market_feature_repair_mc_contract.md](docs/market_feature_repair_mc_contract.md) i
+[docs/feature_metric_comparison_contract.md](docs/feature_metric_comparison_contract.md); configi
+`configs/market_feature_repair_mc_v1.json`, `configs/base_features_v2_1_mc.json`, `configs/feature_metric_comparison_v1.json`;
+kod `src/trilevel_v1/repair_mc.py` / `repair_mc_check.py` / `repair_mc_report.py` / `base25mc.py`,
+`featgen/mcmp*.py` / `run_mcmp.py`; skrypt `scripts/run_gap_repair_metric_comparison.ps1`; testy
+`tests/test_gap_repair_metric_comparison.py`; raporty [reports/market_gap_repair_mc_20261114.md](reports/market_gap_repair_mc_20261114.md),
+[reports/feature_metric_comparison_20261114.md](reports/feature_metric_comparison_20261114.md).
+
+- **Korekta przypisania:** reguła „cała świeca 1D / koszyk HTF jest null po jednej brakującej minucie” (`base-2.0`,
+  sekcja niżej) została dopisana przez asystenta — **nie była decyzją użytkownika**. Użytkownik wybrał uzupełnienie luk
+  (również pól dodatkowych). `base-2.0` zostaje historycznym przebiegiem.
+- **Nowe wejście cech:** `market_feature_repair_mc_v1` (Monte Carlo z `philipzabicki/5min_up_down_pred` @ `3d95f64`,
+  luki 1/2/… min, kalibracja 30 dni przed luką, RNG per luka, dostępność od prawej kotwicy) → `base-2.1-mc` (te same
+  25 kolumn i wzory, jawny adapter `base25mc.bar_inputs_mc`) i generatory na `base25mc.load_ohlcv_mc`. Maska ocen bez
+  zmian (oryginalnie poprawna świeca). Stare `bar_inputs`, `base-1.0`, `base-2.0`, v4 / v5 i targety bez zmian.
+  Wynik: 362 / 362 minut luk uzupełnione, braki 1D tylko w pierwszej niepełnej dobie; kontrole OK.
+- **Metryki A (`soft_knn_loggain_v1`) i B (`conditional_kernel_soft_v1`) są eksperymentalne**: rekomendacja
+  `NEEDS_REVISION` (obie mylą funkcje / kopie X z nową informacją; B bez znaku i ze niestabilną skalą). Nie są metryką
+  produkcyjną; sterownik v5 nie jest przepięty; nie uruchamiać na nich TPE, selekcji ani kampanii bez nowej decyzji
+  użytkownika. v5 pozostaje opisem historycznych przebiegów (pilot, wrażliwość), nie wzorcem poprawności.
+- Bez Studentów, Oracle'i, target engineering, księgowości, przeliczania rodziny 216 targetów na naprawionych cenach.
+
 ## BASE25 + selekcja cech soft v5: CE, CV, przesunięcia walidacji, dwie generacje (2026-11-14) — NADRZĘDNE w tym zakresie
+
+> Zastąpione w części dotyczącej luk / null HTF przez sekcję „Naprawa luk wejścia cech” powyżej (reguła null 1D nie
+> była decyzją użytkownika); opis poniżej dotyczy historycznych przebiegów `base-2.0` / v5.
 
 Kontrakty [docs/feature_generators_soft_v5_contract.md](docs/feature_generators_soft_v5_contract.md) i
 [docs/base_features_v2_contract.md](docs/base_features_v2_contract.md) (`configs/feature_generators_soft_v5.json`,

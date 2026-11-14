@@ -5,6 +5,10 @@ Stan: 2026-11-14. Konfiguracja: [`configs/base_features_v2.json`](../configs/bas
 (weryfikacja na danych, audyt luk, podsumowanie RAW). Raport: [`reports/base25_raw_20261114.md`](../reports/base25_raw_20261114.md).
 Instrukcja: `TRILEVELOPTTRADER_BASE25_SOFT_CE_CV_GENERATORS_V5_20261114.md` v1, §4–§5, §14.1–§14.4, §15.
 
+> **Uwaga 2026-11-14 (instrukcja NAPRAWA_LUK v1):** reguła null koszyka z luką (§3) opisuje historyczny przebieg
+> `base-2.0`; została dopisana przez asystenta, nie była decyzją użytkownika. Wersja na naprawionym wejściu:
+> `base-2.1-mc`, [market_feature_repair_mc_contract.md](market_feature_repair_mc_contract.md). Treść poniżej bez zmian.
+
 ## 1. Zakres (decyzja użytkownika)
 
 - BASE25 = dotychczasowe **15** kolumn `base-1.0` (11 rdzenia + 4 włączone rozszerzenia, ta sama kolejność) +
