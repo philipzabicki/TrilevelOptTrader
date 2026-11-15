@@ -107,6 +107,34 @@ ustalenia użytkownika, techniczne szczegóły ich wykonania i nieuzgodnione wyb
 wypełniaj własnymi wartościami domyślnymi (w configu `null`, kod bez defaultu) — wykonaj niezależną część pracy, a
 brakujące decyzje przedstaw jako konkretne pytania.
 
+## Próba metryki „zysk reguły-świadka” na 72 konfiguracjach (2026-11-15) — ZAKOŃCZONE
+
+Instrukcja `TRILEVELOPTTRADER_PROBA_METRYKI_NA_72_KONFIGURACJACH.md`. Kontrakt
+[docs/feature_rule_gain_trial_contract.md](docs/feature_rule_gain_trial_contract.md), config
+`configs/feature_rule_gain_trial_v1.json`, kod `src/trilevel_v1/featgen/rwg.py` (silnik = port prototypu) /
+`rwg_ref.py` / `rwg_adapter.py` / `rwg_real.py` / `rwg_costs.py` / `rwg_report.py` / `run_rwg.py`, skrypt
+`scripts/run_feature_rule_gain_trial.ps1`, referencja bez zmian w `tests/data/rwg_prototype/` (archiwum SHA-256
+`1e70759c…9391`), testy `tests/test_feature_rule_gain_trial.py`, raport
+[reports/feature_rule_gain_trial_72_20261115.md](reports/feature_rule_gain_trial_72_20261115.md), tabele
+`reports/rule_gain_trial/`, wyniki `data/results/featgen/rule_gain_trial/` (plan `00bc2877537503e0`).
+
+- **Decyzja użytkownika:** generator może dostać dodatni wynik za udostępnienie w użytecznej postaci zależności
+  wyliczalnej z BASE+. Kontrole z funkcji BASE+ pokazują skalę efektu — **nie odejmować ich, nie stawiać na nich
+  progu, nie odrzucać z tego powodu** metody ani konfiguracji. Osobnym problemem jest nagradzanie losowego szumu.
+- Referencją metody jest `proba_repo.py` z `enriched=True`; port musi ją odtwarzać (`run_rwg --reference`: 111
+  przypadków, różnica 0) przed jakąkolwiek oceną rynkową. Adapter rynkowy (`rwg-adapter-1.0`: mediana / IQR z
+  części szukania reguły, brak → 0 + wskaźnik) jest wersjonowany osobno od wzoru (`rwg-1.0`).
+- Wynik = średni przyrost statystyki w natach na minutę, `G0 − max(0, G1, G2, G3)` raz po agregacji foldów. Nie
+  opisywać go jako spadku CE Studenta, procentu poprawy ani dokładnej ilości informacji.
+- **Wynik:** 432 oceny / 2 160 foldów / 8 640 wartości + 324 powtórzenia + 1 881 ocen kontrolnych. `funl_h0`:
+  na BASE25 konfiguracje wyraźnie ponad szumem i powtarzalna kolejność (Spearman 0,83–1,00), na 81 kolumnach słabiej,
+  na 149 nic ponad szum. `f0.25_h0`: wyniki nieodróżnialne od wolnego szumu (rozrzut ±0,007–0,009), kolejność
+  niepowtarzalna. Szum nie jest systematycznie nagradzany, szerokość bloku nie daje premii. Ocena 0,011–0,11 s na
+  konfigurację wobec 0,4–3,0 s generowania kolumn.
+- To próba narzędzia, nie metryka produkcyjna: bez TPE, sekwencyjnej selekcji, Studentów i kampanii 216. Pilot
+  selekcji (proponowany tylko dla `funl_h0` od BASE25) i sposób oceny `f0.25_h0` wymagają **nowej decyzji
+  użytkownika**; nie uruchamiać ich samodzielnie. Sterownik v5 i jego artefakty bez zmian.
+
 ## Naprawa luk wejścia cech + eksperymentalne porównanie metryk (2026-11-14) — NADRZĘDNE w tym zakresie
 
 Instrukcja `TRILEVELOPTTRADER_NAPRAWA_LUK_POROWNANIE_METRYK_20261114.md` v1. Kontrakty

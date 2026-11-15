@@ -1,0 +1,179 @@
+{
+ "config": "aa390ccf622fee98",
+ "family": "MA",
+ "params": {
+  "ma_period": 1737,
+  "ma_type": "WMA",
+  "source": "hl2"
+ },
+ "chosen_by": "largest winning score of a teacher x context x family group",
+ "group": {
+  "teacher": "f0.25_h0",
+  "context": "ctx25",
+  "family": "MA"
+ },
+ "results": [
+  {
+   "teacher": "f0.25_h0",
+   "context": "ctx25",
+   "context_columns": 25,
+   "G": [
+    0.00866434379003771,
+    -0.008460658510360878,
+    -0.010728958126120776,
+    -0.006679708468564785
+   ],
+   "score": 0.00866434379003771,
+   "rank_in_family": 1,
+   "folds_G0": [
+    -0.0015126792891249786,
+    0.005059075135265936,
+    0.01426387604452771,
+    0.016150781587990104,
+    0.009360665471529776
+   ],
+   "rules": [
+    "log_close_over_ma * sign(time_of_day_sin)",
+    "log_close_over_ma * sign(day_of_week#=0)",
+    "log_close_over_ma",
+    "log_close_over_ma",
+    "log_close_over_ma"
+   ]
+  },
+  {
+   "teacher": "f0.25_h0",
+   "context": "ctx75",
+   "context_columns": 73,
+   "G": [
+    -0.00037293177584613615,
+    -0.0037005691637911815,
+    -0.0035897877126293337,
+    -0.00205727643662915
+   ],
+   "score": -0.00037293177584613615,
+   "rank_in_family": 7,
+   "folds_G0": [
+    0.00010659830539398469,
+    0.002525554693480265,
+    0.0033234893831950436,
+    0.0023325884493075794,
+    -0.010152889710607554
+   ],
+   "rules": [
+    "log_close_over_ma * sign(rp_3c66b6de53ef3687_short_resistance_above)",
+    "log_close_over_ma * sign(rp_3c66b6de53ef3687_medium_resistance_center_dist)",
+    "log_close_over_ma * sign(rp_3c66b6de53ef3687_medium_resistance_center_dist)",
+    "log_close_over_ma * sign(rp_3c66b6de53ef3687_medium_resistance_center_dist)",
+    "log_close_over_ma * sign(rp_3c66b6de53ef3687_all_resistance_center_dist)"
+   ]
+  },
+  {
+   "teacher": "f0.25_h0",
+   "context": "ctx150",
+   "context_columns": 149,
+   "G": [
+    -0.001596928726480451,
+    0.0009385572004605078,
+    -0.0008091150230804536,
+    0.0002924775482448374
+   ],
+   "score": -0.0025354859269409585,
+   "rank_in_family": 24,
+   "folds_G0": [
+    0.0005996152623770366,
+    -0.008536808383605834,
+    0.0022964396390747063,
+    -0.0021228237428999484,
+    -0.00022106640734821464
+   ],
+   "rules": [
+    "log_close_over_ma * sign(vp_876021a4d57052c5_short_log_density_ratio_to_current_bin_plus_1)",
+    "log_close_over_ma * sign(rp_d74e618169079a3b_all_imbalance)",
+    "log_close_over_ma * sign(rp_3c66b6de53ef3687_medium_resistance_center_dist)",
+    "log_close_over_ma * sign(vp_876021a4d57052c5_long_log_density_ratio_to_current_bin_minus_3)",
+    "log_close_over_ma * sign(rp_3c66b6de53ef3687_all_imbalance)"
+   ]
+  },
+  {
+   "teacher": "funl_h0",
+   "context": "ctx25",
+   "context_columns": 25,
+   "G": [
+    -0.00037080706451038164,
+    -0.00031729349994741833,
+    -0.0001917699554396376,
+    -0.00012874738628504753
+   ],
+   "score": -0.00037080706451038164,
+   "rank_in_family": 23,
+   "folds_G0": [
+    -0.00041752602843075665,
+    -0.000814336206907758,
+    0.00017738528196136003,
+    -0.0001245164607270001,
+    -0.0006750419084477534
+   ],
+   "rules": [
+    "log_close_over_ma * sign(day_of_week#=4)",
+    "log_close_over_ma * sign(log_volume_change_1m)",
+    "log_close_over_ma * sign(log_volume_change_1m)",
+    "log_close_over_ma * sign(htf_body_log_return_1d)",
+    "log_close_over_ma * sign(candle_close_location)"
+   ]
+  },
+  {
+   "teacher": "funl_h0",
+   "context": "ctx75",
+   "context_columns": 81,
+   "G": [
+    -0.00046555985508922246,
+    -0.0006684443986419715,
+    -0.0002933676530534497,
+    -0.0003210675453195314
+   ],
+   "score": -0.00046555985508922246,
+   "rank_in_family": 21,
+   "folds_G0": [
+    -0.00028313907348077584,
+    -0.0006105183421071958,
+    -0.0008485177309612876,
+    -0.0007330741768243785,
+    0.0001474500479275256
+   ],
+   "rules": [
+    "log_close_over_ma * sign(time_of_day_cos)",
+    "log_close_over_ma * sign(log_volume_change_1m)",
+    "log_close_over_ma * sign(vp_3f0a543407dd373e_short_log_density_ratio_to_current_bin_minus_1)",
+    "log_close_over_ma * sign(rp_3ee20a528b17e689_short_support_center_dist)",
+    "log_close_over_ma * sign(vp_3f0a543407dd373e_long_log_density_ratio_to_current_bin_plus_2)"
+   ]
+  },
+  {
+   "teacher": "funl_h0",
+   "context": "ctx150",
+   "context_columns": 149,
+   "G": [
+    -0.00025912063080652203,
+    -0.0002433618990317541,
+    -0.00045646197017043305,
+    -0.0005292007647099328
+   ],
+   "score": -0.00025912063080652203,
+   "rank_in_family": 16,
+   "folds_G0": [
+    -0.00037155131759330346,
+    -0.00031401384045341414,
+    5.108695749053699e-06,
+    -0.00034810153073093107,
+    -0.0002670451610040153
+   ],
+   "rules": [
+    "log_close_over_ma * sign(time_of_day_cos)",
+    "log_close_over_ma * sign(rp_3ee20a528b17e689_short_support_above)",
+    "log_close_over_ma * sign(rp_9f48d44735339bb7_long_support_center_dist)",
+    "log_close_over_ma * sign(vp_0fecf3a8e81f0af9_medium_current_bin_volume_share_of_local_peak)",
+    "log_close_over_ma * sign(vp_0fecf3a8e81f0af9_short_local_above_below_volume_log_ratio)"
+   ]
+  }
+ ]
+}

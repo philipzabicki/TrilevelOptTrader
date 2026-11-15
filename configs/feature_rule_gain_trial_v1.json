@@ -1,0 +1,114 @@
+{
+ "name": "feature_rule_gain_trial_v1",
+ "version": "1.0",
+ "frozen_at": "2026-11-15",
+ "frozen_before_results": true,
+ "instruction": "TRILEVELOPTTRADER_PROBA_METRYKI_NA_72_KONFIGURACJACH.md",
+ "doc": "docs/feature_rule_gain_trial_contract.md",
+ "report": "reports/feature_rule_gain_trial_72_20261115.md",
+ "status_meaning": "a trial of a measuring tool on a common frozen pool; no TPE, no sequential selection, no Student, no 216-teacher campaign; nothing is selected",
+ "provenance": {
+  "user_decisions": [
+   "reference = proba_repo.py with enriched=True (archive SHA-256 1e70759cdf2b31012ee9d384e94fb40b8751235835cffeb49953706124cb9391)",
+   "a generator may score positively for exposing, in a usable form, a dependence that is computable from BASE+; controls built from functions of BASE+ show the size of that effect and are never subtracted, used as a threshold or as a reason to reject",
+   "systematic reward of random noise would be a separate problem",
+   "inputs: repaired minutes, base-2.1-mc, repair seed 37; teachers f0.25_h0 and funl_h0 (tau 0.001, W 15); their three stored contexts; the 72 configurations (24 MA / 24 ADX / 24 RP) of the previous plan; the previous mask, warm-up and development end 2026-08-01",
+   "main sample: the five chronological folds of the bank, sampling seed 37, stored indices; train sorted in time, first half = rule discovery, second half = estimates from X split in time into two equal parts; larger stored sample keeps the proportions",
+   "three shifts from the plan: the whole Z (with its missing values) rolled circularly inside the full calendar validation block before the evaluated minutes are taken; X, q, thresholds, amplitudes, m and h stay",
+   "score = G0 - max(0, G1, G2, G3), once, after aggregating the minute contributions of all folds",
+   "repeatability: the stored subset of 18 configurations, sampling seeds 38 and 39, and the larger stored sample with seed 37",
+   "scope ends with the report for the two teachers"
+  ],
+  "user_proposal_adopted": "adapter: median / IQR of the first train part, zero IQR -> standard deviation -> 1, missing -> 0 after centring + indicator when the train part has missing values, same treatment in X and Z",
+  "execution_values_20261115": "recorded before any market result; technical details of this finite trial, not earlier user decisions and not an optimum: adapter details (indicator / empty / new-missing / categorical / constant rules below), representation controls (8 deterministic column draws per context), noise controls (3 processes x 24 nested blocks of 28 columns, widths 1 / 5 / 28), width controls (first subset configuration of each family; duplication x2 / x5; 4 / 27 independent noise columns x 8 draws), context-member control, tie rules of the rank statistics"
+ },
+ "source_plan": {
+  "path": "data/results/featgen/metric_comparison/plan.json",
+  "plan_key": "1f2f842ed84aacac",
+  "samples": "data/results/featgen/metric_comparison/samples.npz",
+  "data_key_main": "51e2de98e56ee1ff",
+  "reference_commit": "ac30b7187319df02b00f78ce737538c833396e8d",
+  "expected_context_columns": {"f0.25_h0__tau0.001__W15__tev2": [25, 73, 149], "funl_h0__tau0.001__W15__tev2": [25, 81, 149]},
+  "expected_pool": {"MA": 24, "ADX": 24, "RP": 24}
+ },
+ "teachers": ["f0.25_h0__tau0.001__W15__tev2", "funl_h0__tau0.001__W15__tev2"],
+ "repair_seed": 37,
+ "method": {
+  "id": "rule_witness_gain_v1",
+  "engine": "rwg-1.0 (src/trilevel_v1/featgen/rwg.py)",
+  "reference": "tests/data/rwg_prototype/proba_repo.py, enriched=True",
+  "constants": {"ridge_rel": 0.001, "amp_max": 0.8, "pi_eps": 0.0001, "bins": 64, "bin_prior": 2.0, "x_interactions": 16},
+  "rules": "single Z sign; Z sign x X sign; Z sign x Z sign (signs relative to discovery thresholds); the statistic is the sum over the three classes of v^2 / (pi + 1e-4), first maximum wins",
+  "meaning": "mean increase of the witness statistic in nats per evaluated minute (natural logarithm); not a measured Student cross-entropy decrease, not a percentage, not an exact amount of new information"
+ },
+ "split": {
+  "rule": "train sample of the fold sorted in time; discovery = first floor(n / 2) rows; estimation = the rest (one last row dropped if odd), split in time into two equal parts (fit | check); validation = the stored validation sample",
+  "main": "8192 train -> 4096 + (2048 + 2048); 2048 validation",
+  "large": "32768 train -> 16384 + (8192 + 8192); 8192 validation"
+ },
+ "adapter": {
+  "id": "rwg-adapter-1.0 (src/trilevel_v1/featgen/rwg_adapter.py)",
+  "fit_rows": "the discovery part only (first half of the fold's sorted train sample)",
+  "continuous": "(x - median) / IQR of the finite discovery values; IQR == 0 -> population standard deviation; still 0 -> 1; non-finite -> 0",
+  "indicator": "0 / 1 column when the discovery part of the column has both missing and finite values; identical rule in X and Z",
+  "empty_train": "no finite discovery value: column dropped (no value, no indicator)",
+  "new_missing": "missing value in a column without an indicator (estimation part, validation, shifted Z): coded 0 = discovery median, counted in the record; no refit, no row dropped",
+  "categorical": ["day_of_week"],
+  "categorical_rule": "one 0 / 1 column per level seen in the discovery part, unscaled; unseen level / missing -> zeros",
+  "constant": "an encoded column without two distinct discovery values is dropped in X and in Z; a block with no remaining column scores exactly 0 (status EMPTY_Z / NO_TRAIN_VARIATION); hence no 'constant x X' rule can be chosen"
+ },
+ "aggregation": "G_j = sum of the minute contributions over the five folds / evaluated minutes, j = 0 (true minutes), 1..3 (plan shifts of the teacher, context and fold); score = G_0 - max(0, G_1, G_2, G_3); per-fold sums stored",
+ "variants": {
+  "main": {"seed": 37, "size": "main", "scope": "all"},
+  "seed38": {"seed": 38, "size": "main", "scope": "subset"},
+  "seed39": {"seed": 39, "size": "main", "scope": "subset"},
+  "large": {"seed": 37, "size": "large", "scope": "subset"}
+ },
+ "controls": {
+  "sample": {"seed": 37, "size": "main"},
+  "representation": {
+   "rule": "rwg-ctl-repr-1.0",
+   "draws": 8,
+   "eligible": "context columns that are not categorical, finite on every development row after the warm-up and not constant there",
+   "pick": "three distinct eligible columns c1, c2, c3 from numpy default_rng seeded by SHA-256 of {rule, sorted context column names, draw}: independent of q, of the teacher's targets and of any result",
+   "items": {
+    "copy": "Z = X[c1]",
+    "square": "Z = ((X[c1] - med) / scale)^2 with the fold's discovery median / scale of c1",
+    "sign2": "Z = sign(X[c1] > med1) * sign(X[c2] > med2)",
+    "sign3": "Z = sign(X[c1] > med1) * sign(X[c2] > med2) * sign(X[c3] > med3)"
+   }
+  },
+  "noise": {
+   "rule": "rwg-ctl-noise-1.0",
+   "blocks": 24,
+   "columns": 28,
+   "widths": [1, 5, 28],
+   "nested": "width w = the first w columns of the block",
+   "processes": {
+    "iid": "independent N(0, 1) per minute",
+    "ar98": "stationary AR(1), phi = 0.98 per minute (the prototype's persistent regime)",
+    "arday": "stationary AR(1), half-life 1440 minutes (phi = 0.5^(1/1440))"
+   },
+   "seed": "SHA-256 of {rule, process, block}: independent of q, the market, teacher and context"
+  },
+  "width": {
+   "fixed_candidates": "the first configuration of each family in the stored subset",
+   "duplication": [2, 5],
+   "noise_padding": [4, 27],
+   "padding_draws": 8,
+   "padding_source": "first columns of the iid noise blocks 0..7"
+  },
+  "context_members": "every configuration of the teacher's widest context evaluated as a candidate in the three contexts (in the contexts that contain it, its columns are already in BASE+)"
+ },
+ "ranking": {
+  "groups": "teacher x context x family (24 configurations; 6 on the subset)",
+  "order": "score descending; ties broken by the configuration key (ascending) for top-k lists",
+  "spearman": "Pearson correlation of average ranks (ties share the mean rank); a group with a constant score vector in either sample is marked UNDEFINED",
+  "top3": "size of the intersection of the two top-3 lists of the six subset configurations of a family"
+ },
+ "background": "stored results of methods A, B and v5 (data/results/featgen/metric_comparison/bank) only as background where candidates and scope coincide: within-family rank agreement; scores of different methods are never subtracted",
+ "output": {
+  "root": "data/results/featgen/rule_gain_trial",
+  "reports": "reports/rule_gain_trial"
+ }
+}

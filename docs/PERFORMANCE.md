@@ -844,3 +844,32 @@ Instrukcja `TRILEVELOPTTRADER_NAPRAWA_LUK_POROWNANIE_METRYK_20261114.md` v1; rap
   importing cublas` (brak bibliotek cuBLAS w tym środowisku). Brak deklaracji przyspieszenia; wszystkie wyniki CPU.
 - Równoległość: jedna warstwa (Numba prange 10–16 wątków; BLAS 4 wątki); przebiegi synthetic i compare
   równolegle tylko podczas pierwszej części (współdzielone 20 wątków logicznych), EcoQoS wyłączone (`high_qos`).
+
+## 39. Próba metryki „zysk reguły-świadka” na 72 konfiguracjach (2026-11-15, `featgen/rwg*.py`)
+
+Instrukcja `TRILEVELOPTTRADER_PROBA_METRYKI_NA_72_KONFIGURACJACH.md`; raport
+`reports/feature_rule_gain_trial_72_20261115.md`; pomiar `data/results/featgen/rule_gain_trial/costs.json` (kopia
+`reports/rule_gain_trial/costs.json`). Sprzęt jak w §1 (i7-13650HX 14 / 20, 63,7 GB), `.venv` (numpy 2.5.4,
+scipy 1.18.1, OpenBLAS). Kod na commicie `ac30b71` + zmiany tej próby. Komenda:
+`scripts/run_feature_rule_gain_trial.ps1` (`-Costs` powtarza pomiar).
+
+- **Backend:** NumPy / SciPy na CPU (BLAS GEMM, Cholesky do 518 kolumn projektu, `bincount`); jeden proces, 4 wątki
+  BLAS jako jedyna warstwa równoległości. Numba i GPU nieużyte: jądra to małe operacje macierzowe na 2 048–8 192
+  wierszach, bez własnych pętli; GPU **niemierzone** (brak deklaracji przyspieszenia). Polars tylko do odczytu
+  magazynu cech i zapisu małych tabel; bez pandas.
+- **Zgodność z referencją:** port = prototyp na 111 przypadkach, różnica 0 (2 i 8 wątków BLAS).
+- **Próbka 8 192 / 2 048 minut na fold** (nie pomiar na wszystkich minutach): przygotowanie foldu (adapter X, część
+  X, część q) 0,03 s przy 25 kolumnach, 0,08–0,10 s przy 73–81, 0,17–0,20 s przy 149; współdzielone przez
+  wszystkie konfiguracje i przesunięcia. Ocena konfiguracji (5 foldów × prawdziwe minuty + 3 przesunięcia): MA
+  0,011 / 0,022 / 0,039 s, ADX 0,024 / 0,035 / 0,053 s, RP 0,076 / 0,087 / 0,106 s (mediany dla 25 / 73–81 / 149
+  kolumn; maks. 0,120 s).
+- **Cały bank 432 ocen:** 66–77 s, szczyt RAM 4,4 GB; z tego ocena 21,9 s, odczyt kolumn kandydatów 7,7 s,
+  konteksty 3,4 s, przygotowanie 30 foldów 3,0 s; ok. 40 s to diagnostyka próby (porównanie kolumn kandydata z
+  kontekstem na 672 tys. minut). Większa próba 32 768 / 8 192: 108 ocen w 49 s.
+- **Generowanie kolumn** (poza metryką, 715 032 minuty): MA 0,40 s, ADX 2,98 s, RP 1,94 s na konfigurację — 10–100×
+  więcej niż ocena.
+- **Odtwarzalność:** powtórka banku przerwana po 102 rekordach i wznowiona = 432 / 432 rekordy bitowo równe;
+  trzy pojedyncze oceny od zera (0,8 / 1,9 / 3,9 s łącznie z danymi) równe bankowi.
+- **Prognoza, nie pomiar:** 1,34 mln ocen przy tej próbce i jednym procesie to 4–40 h samej metryki (+ ok. 1 h
+  przygotowań 3 888 study); koszt generowania cech bez zmian. Ograniczenie: pełne minuty i inne rodziny
+  generatorów niemierzone.
