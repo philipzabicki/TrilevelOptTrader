@@ -1,0 +1,11 @@
+[
+ {
+  "recorded_at": "2026-11-15T13:53:23.102823+00:00",
+  "source": "user message",
+  "event": "GPU overclock reduced by user",
+  "old_settings": null,
+  "new_settings": null,
+  "settings_note": "exact OC values not supplied",
+  "causality": "not established; observe later workers, training recipe unchanged"
+ }
+]

@@ -25,8 +25,8 @@ import numpy as np
 
 from . import common as C
 
-MODE = "extopt_fold_teacher_cv_v1"
-VERSION = "xo-features-1.0"
+MODE = "extopt_fold_teacher_cv_v1_1"
+VERSION = "xo-features-1.1"
 
 
 class ExtDev:
@@ -45,10 +45,42 @@ class ExtDev:
         self.n = int(self.base_x.shape[0])
         self.cols = {k: self.ohlcv[k] for k in ("open", "high", "low", "close", "volume")}
         self.available = np.asarray(self.bmeta["features_available"], bool)
+        import polars as pl
+        at = pl.read_parquet(base25mc.out_dir(seed) / "base25.parquet", columns=["row_available_at"])["row_available_at"]
+        if at.null_count():
+            raise RuntimeError("feature availability timestamps contain nulls")
+        self.available_at = at.dt.epoch("ns").to_numpy()
         for a in list(self.cols.values()) + [self.base_x]:
             a.setflags(write=False)
         self.data_key = C.sha_obj({"repair_view": self.ohlcv["repair_view_key"], "base": self.bmeta["base_key"],
                                    "rows": self.n, "v": VERSION})
+
+    def prefix(self, rows: int, end_ns: int):
+        """Input available at a declared training/evaluation end; no later row enters v5 or its RNG fingerprints.
+        A repaired tail whose right anchor is after the cutoff is unknown, including for fingerprinting."""
+        if not 0 < int(rows) <= self.n:
+            raise ValueError("prefix rows outside the input range")
+        e = object.__new__(ExtDev)
+        e.repair_seed, e.base_names = self.repair_seed, self.base_names
+        e.n, e.end_ns = int(rows), int(end_ns)
+        e.available = self.available[:rows]
+        e.available_at = self.available_at[:rows]
+        e.unknown_at_end = e.available_at > int(end_ns)
+        e.base_x = self.base_x[:rows]
+        e.ohlcv = {k: v[:rows] if isinstance(v, np.ndarray) and len(v) == self.n else v
+                   for k, v in self.ohlcv.items()}
+        e.cols = {k: v[:rows] for k, v in self.cols.items()}
+        if e.unknown_at_end.any():
+            e.base_x = e.base_x.copy()
+            e.base_x[e.unknown_at_end] = np.nan
+            e.cols = {k: v.copy() for k, v in e.cols.items()}
+            for v in e.cols.values():
+                v[e.unknown_at_end] = np.nan
+        for a in [e.base_x, *e.cols.values()]:
+            a.setflags(write=False)
+        e.data_key = C.sha_obj({"source": self.data_key, "rows": e.n, "end_ns": e.end_ns,
+                               "unknown": C.sha_obj(np.flatnonzero(e.unknown_at_end).tolist()), "v": VERSION})
+        return e
 
 
 def v5_config(cfg: dict) -> dict:
@@ -96,6 +128,8 @@ def fold_teacher(cfg: dict, dev: ExtDev, tid: str, k: int, q32: np.ndarray, warm
     if np.any(sup & ~fin):
         raise RuntimeError("non-finite q inside the support (input error)")
     mask = sup & dev.ohlcv["valid"] & fin
+    if np.any(mask & ~dev.available):
+        raise RuntimeError("an observed row not yet available would enter v5 fitting")
     edges = inner_edges(warm, L, int(ic["blocks"]))
     sf = mcmp.make_folds(mask, edges, int(ic["sample"]["train"]), int(ic["sample"]["val"]), int(ic["sample"]["seed"]),
                          f"extopt_outer_fold{int(k)}")
@@ -133,6 +167,8 @@ def run_fold(cfg: dict, dev: ExtDev, tid: str, fold: dict, lab: dict, warm: int,
     """The whole two-pass selection of one outer fold (resumable: study and sequence checkpoints of select5)."""
     from ..featgen import metric5, select5
     k = int(fold["fold"])
+    L = int(lab["q"].shape[0])
+    dev = dev.prefix(L, int(fold["train"][1]))
     old = load_selected(cfg, tid, k)
     c5 = v5_config(cfg)
     unit_key = C.sha_obj({"v": VERSION, "labels": lab["manifest"]["key"], "data": dev.data_key, "cfg5": c5,
@@ -146,7 +182,6 @@ def run_fold(cfg: dict, dev: ExtDev, tid: str, fold: dict, lab: dict, warm: int,
     peak = C.Peak()
     t0 = time.perf_counter()
     teacher = fold_teacher(cfg, dev, tid, k, lab["q"], warm, lab["manifest"]["key"])
-    L = int(lab["q"].shape[0])
     te_row = int(lab["manifest"]["period"]["rows"][1])
     if not (L <= te_row - 1 and max(f["val"].max() for f in teacher.folds) < te_row):
         raise RuntimeError("an inner row reaches the outer validation block")
@@ -180,6 +215,8 @@ def run_fold(cfg: dict, dev: ExtDev, tid: str, fold: dict, lab: dict, warm: int,
            "teacher_id": tid, "fold": k, "train_utc": fold["train_utc"], "labels_key": lab["manifest"]["key"],
            "teacher_signature": teacher.signature, "inner_folds": teacher.inner, "mode": MODE,
            "metric": metric5.METRIC5_VERSION, "base": cfg["features"]["base"], "data_key": dev.data_key,
+           "generation_rows": dev.n, "fingerprint_scope": "outer_training_prefix_only",
+           "unavailable_at_train_end_rows": np.flatnonzero(dev.unknown_at_end).tolist(),
            "generations": int(cfg["features"]["n_generations"]), "budget_per_study": int(cfg["features"]["budget_per_study"]),
            "accepted": acc,
            "steps": [{kk: s[kk] for kk in ("step", "generation", "generator", "study_key", "decision", "best_score",
@@ -199,20 +236,46 @@ def run_fold(cfg: dict, dev: ExtDev, tid: str, fold: dict, lab: dict, warm: int,
     return sel
 
 
-def assemble(cfg: dict, sel: dict, base_names: list, base_x: np.ndarray, n_rows: int) -> tuple[np.ndarray, list]:
+def assemble(cfg: dict, sel: dict, base_names: list, base_x: np.ndarray, n_rows: int,
+             return_sources: bool = False):
     """BASE+ of a finished selection on rows [0, n_rows): repaired BASE25 + the stored columns of the accepted
     configurations (read from the feature store by path and sha256; no generator is run, no Optuna needed)."""
     import polars as pl
+    from ..featgen import select5
     parts, names = [np.asarray(base_x[:n_rows], np.float64)], list(base_names)
+    extended = None
+    sources = []
     for a in sel["accepted"]:
         p = C.ROOT / a["store_file"]
         if C.sha_file(p) != a["store_sha256"]:
             raise RuntimeError(f"{p}: stored columns changed after the selection")
         df = pl.read_parquet(p)
-        if df.columns != list(a["columns"]) or df.height < n_rows:
+        if df.columns != list(a["columns"]):
             raise RuntimeError(f"{p}: columns / rows differ from the selection")
-        parts.append(df.slice(0, n_rows).to_numpy().astype(np.float64))
+        if df.height < n_rows:
+            if extended is None:
+                original = ExtDev(cfg)
+                end = int(original.ohlcv["minute_start_ns"][n_rows - 1]) + C.NS_MIN
+                extended = original.prefix(n_rows, end)
+                store = select5.FeatureStore5(C.shared_dir(cfg, "feature_store_eval"), extended.data_key)
+            z = store.get(a["family"], a["params"], extended.cols)
+            prefix = df.to_numpy().astype(np.float64)
+            known = np.ones(df.height, bool)
+            known[np.asarray(sel["unavailable_at_train_end_rows"], np.int64)] = False
+            for j in range(z.shape[1]):
+                if not np.array_equal(z[:df.height, j][known], prefix[:, j][known], equal_nan=True):
+                    raise RuntimeError("causal extension changed a feature known at the training cutoff")
+            ep = store.path(a["family"], a["params"])
+            sources.append({"training_file": C.rel(p), "training_sha256": a["store_sha256"],
+                            "evaluation_file": C.rel(ep), "evaluation_sha256": C.sha_file(ep),
+                            "rows": int(n_rows), "known_training_prefix_equal": True})
+            parts.append(z)
+        else:
+            parts.append(df.slice(0, n_rows).to_numpy().astype(np.float64))
+            sources.append({"evaluation_file": C.rel(p), "evaluation_sha256": a["store_sha256"],
+                            "rows": int(n_rows), "known_training_prefix_equal": True})
         names += list(a["columns"])
     if names != list(sel["final_columns"]):
         raise RuntimeError("assembled columns differ from the selection")
-    return np.ascontiguousarray(np.column_stack(parts)), names
+    result = (np.ascontiguousarray(np.column_stack(parts)), names)
+    return (*result, sources) if return_sources else result

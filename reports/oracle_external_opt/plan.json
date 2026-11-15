@@ -1,14 +1,39 @@
 {
- "t": "2026-11-15T13:15:09.523480+00:00",
+ "t": "2026-11-15T15:03:37.891071+00:00",
  "kind": "extopt_plan",
- "protocol_version": "oracle_external_opt_v1",
- "config": "configs/oracle_external_opt_v1.json",
- "config_sha256": "b6c5b2b7f9fb9509bbb8e2d1bb22d74811c3346141bc2c2b370fe66e64641605",
- "code_hash": "62a08c8bcafe1035",
+ "protocol_version": "oracle_external_opt_v1_1",
+ "config": "configs/oracle_external_opt_v1_1.json",
+ "config_sha256": "dd4e654d349e8fcd613d42b132d013d04c53d52594bf781c59b25fd40d97c1cc",
+ "code_hash": "77c18aeff3172df7",
  "git": {
-  "head": "27279447f861e07dea057c0498825819fc43153d",
+  "head": "db595dae51506693a60182291cd204c0b305b6a1",
   "branch": "perf/polars-numba",
-  "dirty_tracked": []
+  "dirty_tracked": [
+   "M docs/PERFORMANCE.md",
+   " M docs/oracle_external_opt_contract.md",
+   " D reports/oracle_external_opt/calendar.csv",
+   " D reports/oracle_external_opt/calendar.json",
+   " D reports/oracle_external_opt/checks.json",
+   " D reports/oracle_external_opt/environment.json",
+   " D reports/oracle_external_opt/eta.json",
+   " D reports/oracle_external_opt/first_fold.json",
+   " D reports/oracle_external_opt/folds.csv",
+   " D reports/oracle_external_opt/folds.json",
+   " D reports/oracle_external_opt/pending_proposal.json",
+   " D reports/oracle_external_opt/plan.json",
+   " D reports/oracle_external_opt/plan_amendments.json",
+   " D reports/oracle_external_opt/selection.json",
+   " D reports/oracle_external_opt/sessions.json",
+   " D reports/oracle_external_opt/trials.csv",
+   " D reports/oracle_external_opt/trials.json",
+   " M reports/oracle_external_opt_20261115.md",
+   " M src/trilevel_v1/extopt/common.py",
+   " M src/trilevel_v1/extopt/features.py",
+   " M src/trilevel_v1/extopt/report.py",
+   " M src/trilevel_v1/extopt/run.py",
+   " M src/trilevel_v1/extopt/student.py",
+   " M tests/test_oracle_external_opt.py"
+  ]
  },
  "seed": 37,
  "space": {
@@ -616,5 +641,20 @@
   "generator_studies": 1296,
   "generator_configurations": 82944
  },
- "frozen_before_first_result": true
+ "frozen_before_first_result": true,
+ "correction": {
+  "kind": "technical repair, no research parameter change",
+  "supersedes": "run_20261115 (TECHNICAL_INVALID)",
+  "proof": "data/results/extopt/run_20261115/future_identity_check.json",
+  "reason": "full-matrix BASE+ hashing let later validation values influence feature-study RNG",
+  "same_outer_lhs_parameters": true,
+  "reuse": "exact Oracle references and prefix soft targets only; no old feature decisions, model weights or X/Y observations",
+  "frozen_before_results_note": "before corrected-protocol results; the same outer eight proposals were frozen in the original plan before any result",
+  "initial_invalid_execution": {
+   "complete_trials": 2,
+   "complete_folds": 21,
+   "selected_folds": 23
+  }
+ },
+ "original_eight_proposals_identical": true
 }

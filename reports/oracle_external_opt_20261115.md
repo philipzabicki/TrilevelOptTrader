@@ -1,6 +1,6 @@
-Przebieg nieukończony: 1/72 foldów, 0/8 pełnych ocen. Algorytm nie wybrał jeszcze konfiguracji; X/Y i propozycja TPE po ośmiu wynikach nie są dostępne.
+Przebieg nieukończony: 0/72 foldów, 0/8 pełnych ocen. Końcowy wybór konfiguracji nie jest jeszcze dostępny.
 
-Stan: **INCOMPLETE**, 0/8 pełnych ocen, 1/72 foldów. Ostatnia aktualizacja: 2026-11-15T13:28:36.357848+00:00.
+Stan: **INCOMPLETE**, 0/8 pełnych ocen, 0/72 foldów. Ostatnia aktualizacja: 2026-11-15T15:09:36.367663+00:00.
 
 Wynik jest wyborem na developmencie: walidacje zasilają optymalizator. Dane od 2026-08-01 nie były wczytywane. Archiwum 216 nie dostarcza kandydatów, wyników, priorytetów ani siatek. Modele zwycięzcy to dziewięć modeli foldowych, bez modelu końcowego do wdrożenia.
 
@@ -12,33 +12,22 @@ Backend: Polars do selektywnego odczytu i tabel, NumPy i istniejące kernele Num
 
 Ustawienia wykonawcze sesji: `oracle_external_opt/sessions.json`; plan i komenda odtworzenia: `oracle_external_opt/plan.json`, `scripts/run_oracle_external_opt.ps1`. Hash danych rynku jest sprawdzany z istniejącą kalibracją; loader Polars filtruje przed materializacją. Ścieżki sprawdzane replayem, q przez bramkę joint v2; kontrola TPE i wznowienia na taniej funkcji jest testem technicznym, nie wynikiem rynkowym.
 
-Pierwszy rzeczywisty fold pierwszej próby (wchodzi do wyniku):
+Poprawiony protokół v1.1: zwykła v5 otrzymuje wyłącznie prefiks treningowy zewnętrznego foldu, także do hashowania BASE+ i ziarnowania study/przesunięć. Kolumny wybranych konfiguracji są rozszerzane przyczynowo na walidację dopiero po zamrożeniu wyboru; znany prefiks musi być identyczny. Wstępny przebieg v1 jest TECHNICAL_INVALID: hash całego developmentu wpływał na RNG. Jego 2 pełne próby / 21 ukończonych foldów to koszt błędu technicznego, nie obserwacje obecnego optymalizatora. Powtórzono dokładnie te same osiem propozycji LHS, bez zmiany domen, epok ani budżetów. Reużyte są tylko zgodne ścieżki Oracle'a i 62 artefakty miękkich targetów. Dowód błędu i wycofane wyniki: [archiwum](oracle_external_opt_invalid_20261115.md).
 
-| Etap | Sekundy |
-| --- | ---: |
-| solve_s | 0.163 |
-| soft_labels_s | 0.630 |
-| feature_selection_wall_s | 399.068 |
-| column_generation_cpu_s | 661.430 |
-| v5_evaluation_cpu_s | 160.776 |
-| v5_stage_prepare_s | 63.383 |
-| gru_train_s | 19.340 |
-| gru_predict_s | 0.542 |
-| replay_s | 0.398 |
-| student_inputs_s | 3.982 |
+Użytkownik obniżył OC GPU podczas wstępnego wycofanego przebiegu, przed poprawionym v1.1 (czas odnotowania i dostępne dane w `oracle_external_opt/hardware_events.json`; wartości offsetów nie zostały podane). Wcześniej część workerów zgłosiła Windows fast-fail po zapisaniu wyników; rachunki sprawdzono niezależnym replayem. Zmieniono też zakończenie procesu przed zwalnianiem buforów CUDA. Obserwacje nie rozstrzygają, która zmiana usunęła błąd. Ponowna inferencja zapisanych modeli jest dodatkową kontrolą, bez fitów ani nowych X/Y.
 
-Szczyt RSS (GiB): {"teacher": 0.6954803466796875, "features": 2.9519500732421875, "student": 3.02825927734375}; VRAM 0.404 GB. Generowanie i ocena v5 to sumy czasu workerów, nie czasy ścienne. ETA i założenia zapisano w `oracle_external_opt/eta.json`.
+Próbkowanie zasobów od 2026-11-15T15:04:59.713399+00:00: szczyt sumy RSS procesów 1.35 GiB, najmniej wolnego RAM hosta 51.91 GiB, szczyt zajętości całego GPU 802 MiB (łącznie z pulpitem/innymi aplikacjami). RSS co 2 s, VRAM co 10 s; wcześniejsze piki nie są odtwarzane. Szczyty alokacji CUDA treningu/predykcji zapisano też w tabeli foldów; brak historycznego pola oznacza brak pomiaru.
 
 | Próba | f | h_min | τ | W | X | Y | PnL Studenta USDC | Foldy | Stan |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| t00 | 1.0603 | 7 | 0.0049752 | 38 | — | — | — | 1/9 | RUNNING |
-| t01 | 13.343 | 160 | 0.00026737 | 22 | — | — | — | 0/9 | RUNNING |
-| t02 | unlimited | 194 | 0.0024426 | 31 | — | — | — | 0/9 | RUNNING |
-| t03 | 5.2978 | 88 | 0.00012581 | 53 | — | — | — | 0/9 | RUNNING |
-| t04 | 48.061 | 36 | 0.00060578 | 1 | — | — | — | 0/9 | RUNNING |
-| t05 | 0.39508 | 131 | 0.0056257 | 12 | — | — | — | 0/9 | RUNNING |
-| t06 | 5.9955 | 103 | 0.0013545 | 57 | — | — | — | 0/9 | RUNNING |
-| t07 | 1.7065 | 220 | 0.00037945 | 46 | — | — | — | 0/9 | RUNNING |
+| t00 | 1.0603 | 7 | 0.0049752 | 38 | — | — | — | 0/9 | RUNNING |
+| t01 | 13.343 | 160 | 0.00026737 | 22 | — | — | — | 0/9 | PENDING |
+| t02 | unlimited | 194 | 0.0024426 | 31 | — | — | — | 0/9 | PENDING |
+| t03 | 5.2978 | 88 | 0.00012581 | 53 | — | — | — | 0/9 | PENDING |
+| t04 | 48.061 | 36 | 0.00060578 | 1 | — | — | — | 0/9 | PENDING |
+| t05 | 0.39508 | 131 | 0.0056257 | 12 | — | — | — | 0/9 | PENDING |
+| t06 | 5.9955 | 103 | 0.0013545 | 57 | — | — | — | 0/9 | PENDING |
+| t07 | 1.7065 | 220 | 0.00037945 | 46 | — | — | — | 0/9 | PENDING |
 
 Tabele: [próby](oracle_external_opt/trials.csv), [foldy](oracle_external_opt/folds.json), [kalendarz](oracle_external_opt/calendar.json), [wybór](oracle_external_opt/selection.json), [artefakty zwycięzcy](oracle_external_opt/winner.json). Wykresy pokazują rzeczywiste obserwacje; osiem punktów nie daje dokładnej mapy optimum.
 

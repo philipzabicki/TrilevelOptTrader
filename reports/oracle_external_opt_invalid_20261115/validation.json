@@ -1,0 +1,30 @@
+{
+ "t": "2026-11-15T14:26:52.971784+00:00",
+ "cpu": {
+  "command": "pytest tests/test_oracle_external_opt.py tests/test_perf_policy.py tests/test_feature_generators_soft_v5.py tests/test_target_engineering_joint.py",
+  "passed_before_latest_source_guard_test": 65,
+  "skipped": "torch CE comparison in .venv (tested in .venv-nn)"
+ },
+ "cpu_scope_after_source_guard": {
+  "passed": 28,
+  "command": "pytest tests/test_oracle_external_opt.py tests/test_perf_policy.py"
+ },
+ "torch_scope": {
+  "passed": 15,
+  "deselected": "legacy test which loads the full frozen market; replaced by the development-only dynamic-label horizon test"
+ },
+ "execution_cuda_scope": {
+  "passed": 4,
+  "command": ".venv-nn python -m pytest tests/test_oracle_external_opt_nn.py",
+  "actual_cuda_test_passed": true
+ },
+ "first_trial_model_reinference": {
+  "models": 9,
+  "scores_bitwise_equal": 9,
+  "decision_differences": 0
+ },
+ "first_four_account_replays": {
+  "folds": 4,
+  "both_accounts_exact": 4
+ }
+}

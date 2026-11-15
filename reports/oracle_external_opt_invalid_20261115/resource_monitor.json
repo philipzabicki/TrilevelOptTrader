@@ -1,0 +1,63 @@
+{
+ "started_at": "2026-11-15T14:24:09.466709+00:00",
+ "peak_worker_rss_gib": 8.087383270263672,
+ "peak_device_used_mib": 994.0,
+ "min_host_available_gib": 45.413204193115234,
+ "samples": [
+  {
+   "t": "2026-11-15T14:24:09.561188+00:00",
+   "worker_rss_gib": 8.087383270263672,
+   "host_available_gib": 45.413204193115234,
+   "device_used_mib": 994.0,
+   "worker_processes": 16
+  },
+  {
+   "t": "2026-11-15T14:24:40.040081+00:00",
+   "worker_rss_gib": 5.390937805175781,
+   "host_available_gib": 48.18628692626953,
+   "device_used_mib": 803.0,
+   "worker_processes": 14
+  },
+  {
+   "t": "2026-11-15T14:25:10.342232+00:00",
+   "worker_rss_gib": 4.623695373535156,
+   "host_available_gib": 48.94731903076172,
+   "device_used_mib": 804.0,
+   "worker_processes": 14
+  },
+  {
+   "t": "2026-11-15T14:25:40.618762+00:00",
+   "worker_rss_gib": 5.022727966308594,
+   "host_available_gib": 48.56138610839844,
+   "device_used_mib": 814.0,
+   "worker_processes": 14
+  },
+  {
+   "t": "2026-11-15T14:26:10.906353+00:00",
+   "worker_rss_gib": 4.379863739013672,
+   "host_available_gib": 49.1855583190918,
+   "device_used_mib": 803.0,
+   "worker_processes": 14
+  },
+  {
+   "t": "2026-11-15T14:26:41.182310+00:00",
+   "worker_rss_gib": 5.321907043457031,
+   "host_available_gib": 48.25360107421875,
+   "device_used_mib": 813.0,
+   "worker_processes": 14
+  }
+ ],
+ "scope": "sum RSS of extopt processes in this repo; device VRAM includes desktop/other apps",
+ "sampling_seconds": 2,
+ "gpu_sampling_seconds": 10,
+ "limitation": "monitor starts during the run; earlier peaks are not reconstructed",
+ "updated_at": "2026-11-15T14:26:41.182324+00:00",
+ "last": {
+  "t": "2026-11-15T14:26:41.182310+00:00",
+  "worker_rss_gib": 5.321907043457031,
+  "host_available_gib": 48.25360107421875,
+  "device_used_mib": 813.0,
+  "worker_processes": 14
+ },
+ "complete": false
+}

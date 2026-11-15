@@ -957,7 +957,8 @@ Plan przed wynikami w `data/results/extopt/run_20261115/plan.json`, mała kopia 
   ponownie wdrażane: wcześniej zmierzony brak korzyści (§ dotyczące v4); ta kampania nie deklaruje wyniku GPU v5.
 - Student: `.venv-nn`, PyTorch/CUDA, GRU W16 L, 3 epoki przy horyzoncie LR 15; model i preprocessing od zera
   per fold. Faktyczne czasy i pamięć etapu zapisuje `student/result.json`; pierwszy pełny fold oraz ETA
-  `first_fold.json` / `eta.json`. Pominięty test CUDA w `.venv` nie jest testem GPU; wykonanie GRU mierzone w `.venv-nn`.
+  `first_fold.json` / `eta.json`. Porównanie CE z torch pominięte w `.venv` jest testem CPU i zostało wykonane
+  w `.venv-nn`; faktyczne wykonanie GRU na CUDA i osobny test CUDA zostały sprawdzone na urządzeniu.
 - Zasoby są oddzielone od planu samplera; efektywne limity każdej sesji w `sessions.json` i `execution.json`.
   CPU: i7-13650HX (14 rdzeni, 20 wątków), RAM 64 GB, GPU RTX 4060 Laptop 8 GB. Ustawienia można dostosować bez
   zmiany propozycji, budżetów, próbek i kolejności informacji przekazywanej TPE.
@@ -979,3 +980,56 @@ wątki Numby, 1 proces GRU (4 wątki CPU) — główny budżet 20 wątków logic
 Pierwszy worker CUDA zgłosił Windows fast-fail 0xC0000409 po ukończeniu i zapisie wyniku; zapis został niezależnie
 zweryfikowany. Zakończenie workerów po zapisie używa `TerminateProcess` na własnym procesie (CRT `_exit` nadal
 odłącza DLL CUDA); krótka rzeczywista operacja CUDA i zakończenie: exit 0. Nie jest to fallback obliczeń.
+
+Dalszy audyt wykazał, że pierwsze nietypowane wywołanie `TerminateProcess` zwracało błąd 6 (nieważny uchwyt
+Win64). Poprawka używa jawnych typów HANDLE/UINT i kończy worker przed niszczeniem buforów, po trwałym zapisie.
+Rzeczywisty test CUDA z przejęciem blokady po zakończeniu: zaliczony. Pierwotna przyczyna fast-failu nie jest
+ustalona; użytkownik obniżył też OC GPU (dokładne offsety niepodane). Re-inferencja wszystkich 9 zapisanych modeli
+t00 po zmianie OC odtwarza score'y i decyzje bitowo (maksymalna różnica 0), bez treningów. Nowe wyniki zapisują
+szczyt CUDA allocated/reserved również przez predykcję, a nie tylko epoki treningu. Pierwsza wartość 0,404 GB
+wyżej dotyczy treningu; nie jest pełnym szczytem inferencji.
+
+Ostatnia sesja zasobów: 5 procesów cech po 3 workery/3 wątki Numby, solver 4, Student 1 wątek CPU, BLAS 1
+(główne pule łącznie 20). Wagi początkowe GRU CPU 1 vs 4 wątki są identyczne dla 25/155/643 wejść. Historia
+w `sessions.json` / `resource_adjustment.json`, bez zmiany configu badawczego. Niezależny `extopt.monitor`
+próbkuje sumę RSS procesów co 2 s i VRAM urządzenia co 10 s od chwili startu monitora; nie odtwarza wcześniejszych
+szczytów, VRAM urządzenia zawiera pulpit/inne aplikacje. Dane per etap i zakres pomiaru opisuje raport.
+
+### Korekta izolacji RNG — v1.1 (2026-11-15)
+
+Wstępny `run_20261115` został zatrzymany jako **TECHNICAL_INVALID**: pełna macierz BASE+ w fingerprintach
+study zawierała późniejszą walidację. Zmiana tylko wiersza 326232 przy identycznym treningu zmieniła seed
+900447157 → 2900459635. Wycofano 2 pełne wyniki / 21 ukończonych foldów, bez użycia ich do dalszego TPE.
+Archiwum małych wyników: `reports/oracle_external_opt_invalid_20261115/`; nie traktować wcześniejszych
+pomiarów/rezultatów Studentów jako wyniku poprawionego pilota.
+
+Aktualne: `configs/oracle_external_opt_v1_1.json`, `data/results/extopt/run_20261115_causal/`. Ten sam plan ośmiu
+LHS, domeny, seed, budżety i receptury; świeże selekcje/wagi/Optuna. Reużyte są 62 poprawne targety i zgodne
+ścieżki. Silnik v5 bez zmian. Adapter podaje tylko prefiks treningu, także do hashów, seedów, F0 i generowania
+kandydatów; naprawa dostępna po cutoff jest nieznana. Rozszerzenie zaakceptowanych kolumn na walidację następuje
+po zamrożeniu decyzji, z dokładnym porównaniem znanego prefiksu i hashami obu artefaktów. Okno treningowe GRU nie
+może zawierać danych niedostępnych na końcu treningu. Kontrola całych dwóch generacji po zmianie przyszłości /
+późnej naprawy / globalnego fingerprintu i liczby workerów 2→3 daje identyczne propozycje, score'y i wybór.
+
+Benchmark CPU, i7-13650HX / 64 GB, NumPy 2.5.4 / Numba 0.68.1, 4 wątki Numby, 1 OMP, 2 Polars, na kodzie
+`db595da` + poprawka v1.1 (ten sam `metric5/gbdt5/gen3`). Polecenia:
+
+```powershell
+$env:PYTHONPATH='src'; $env:NUMBA_NUM_THREADS='4'; $env:OMP_NUM_THREADS='1'; $env:POLARS_MAX_THREADS='2'
+.venv/Scripts/python.exe benchmarks/benchmark_extopt_prefix.py --variant full --out data/results/extopt/run_20261115_causal/benchmark_full.json
+.venv/Scripts/python.exe benchmarks/benchmark_extopt_prefix.py --variant prefix --out data/results/extopt/run_20261115_causal/benchmark_prefix.json
+```
+
+9 stałych konfiguracji (po jednej na generator, seed 37), 3 rozgrzane powtórzenia, rzeczywiste etykiety pierwszego
+foldu, zawsze ta sama pełna ocena v5 (5 foldów × 4 warianty). Wszystkie straty i score'y dokładnie równe, także
+prefiksy wszystkich dziewięciu generatorów. Mediany i rozrzut w `benchmark_comparison.json`.
+
+| Etap / wejście | Wariant | Bazowy | Nowy | Przyspieszenie | Peak RSS | Zgodność |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| cały harness: przygotowanie, rozgrzanie i 27 ocen | generowanie 715 032 → 326 231 min | 31,35 s | 17,14 s | 1,83× | 1,06 → 0,94 GiB | wszystkie straty dokładnie |
+| RP: generowanie + v5, mediana 3 | pełny / prefiks | 2,053 s | 1,055 s | 1,95× | jak wyżej | dokładnie |
+| VP: generowanie + v5, mediana 3 | pełny / prefiks | 1,108 s | 0,674 s | 1,64× | jak wyżej | dokładnie |
+| MACD: generowanie + v5, mediana 3 | pełny / prefiks | 1,499 s | 0,711 s | 2,11× | jak wyżej | dokładnie |
+
+To pomiar reprezentatywnego etapu na jednym foldzie, nie dowód przyspieszenia całej kampanii ani porównanie
+wyników wycofanego v1 i poprawionego v1.1. Pełny pierwszy fold v1.1 jest mierzony osobno i wchodzi do ośmiu ocen.

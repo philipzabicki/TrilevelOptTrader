@@ -181,7 +181,13 @@ def make_plan(cfg, log=C.log) -> dict:
             "start_plan_coverage": cov, "start_plan_K": ktab, "calendar": cal,
             "counts": {"full_evaluations": b, "student_fits": b * nf, "generator_studies": b * nf * ng * n_gen,
                        "generator_configurations": b * nf * ng * n_gen * int(cfg["features"]["budget_per_study"])},
-            "frozen_before_first_result": True}
+            "frozen_before_first_result": True, "correction": cfg.get("correction")}
+    if cfg.get("correction"):
+        original = C.jread(C.ROOT / "reports/oracle_external_opt_invalid_20261115/plan.json")
+        if original is None or [S.record(S.from_record(p)) for p in original["start_plan"]] != \
+                [t["params"] for t in trials]:
+            raise RuntimeError("corrected plan differs from the original eight outer proposals")
+        plan["original_eight_proposals_identical"] = True
     C.jwrite(plan, rd / "plan.json")
     led = {"version": LEDGER_VERSION, "protocol_version": cfg["protocol_version"], "config_sha256": cfg_sha,
            "created_at": C.now(), "trials": trials,
@@ -197,8 +203,15 @@ def require_plan(cfg) -> tuple[dict, dict]:
     plan, led = C.jread(C.run_dir(cfg) / "plan.json"), load_ledger(cfg)
     if plan is None or led is None:
         raise SystemExit("no frozen plan: run --plan first")
+    if (C.run_dir(cfg) / "protocol_invalid.json").exists():
+        raise SystemExit("this run is technically invalid; use its documented corrected plan")
     if plan["config_sha256"] != C.sha_file(C.CONFIG) or led["config_sha256"] != plan["config_sha256"]:
         raise SystemExit("the config changed after the plan was frozen: refusing (a change needs a new run_label)")
+    if "code_hash" in plan and C.code_hash() != plan["code_hash"]:
+        amendment = C.jread(C.run_dir(cfg) / "plan_amendments.json") or {}
+        if (amendment.get("original_code_hash") != plan["code_hash"]
+                or amendment.get("current_code_hash") != C.code_hash()):
+            raise SystemExit("source changed without a matching documented plan amendment: refusing cached results")
     return plan, led
 
 
@@ -263,9 +276,11 @@ def tell_ready(cfg, led: dict, log=C.log) -> int:
 def worker_env(cfg, stage: str) -> dict:
     ex = cfg["execution"]
     env = dict(os.environ)
-    nt = {"teacher": ex["solver_threads"], "features": ex["numba_threads_per_feature_process"], "student": 4}[stage]
+    nt = {"teacher": ex["solver_threads"], "features": ex["numba_threads_per_feature_process"],
+          "student": ex.get("student_cpu_threads", 4)}[stage]
     env.update(PYTHONPATH="src", PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", NUMBA_NUM_THREADS=str(nt),
-               OMP_NUM_THREADS=str(nt), POLARS_MAX_THREADS=str(nt), TRILEVEL_EXTOPT_CONFIG=str(C.CONFIG))
+               OMP_NUM_THREADS=str(nt), POLARS_MAX_THREADS=str(nt), OPENBLAS_NUM_THREADS="1",
+               TRILEVEL_EXTOPT_CONFIG=str(C.CONFIG))
     return env
 
 
@@ -334,7 +349,9 @@ def run_worker(cfg, stage: str, units: list[tuple[int, int]]) -> int:
         base = (names, bx, np.asarray(meta["features_available"], bool))
         for n, k in units:
             tr = by[n]
-            ST.run_fold(cfg, grid, base, S.from_record(tr["params"]), tr["teacher_id"], folds[k])
+            with C.file_lock(C.run_dir(cfg) / "gpu.lock", wait=True):
+                ST.run_fold(cfg, grid, base, S.from_record(tr["params"]), tr["teacher_id"], folds[k],
+                            after_complete=C.exit_worker if os.name == "nt" else None)
     else:
         raise SystemExit(f"unknown stage {stage!r}")
     return 0
@@ -375,7 +392,7 @@ def schedule(cfg, led: dict, only: list[tuple[int, int]] | None = None, log=C.lo
                     batch = [u for u in todo[st] if u[0] == n0]
                     todo[st] = [u for u in todo[st] if u[0] != n0]
                 else:
-                    batch, todo[st] = todo[st], []
+                    batch = [todo[st].pop(0)]
                 w = launch(cfg, st, batch)
                 running.append(w)
                 free -= 1
@@ -647,14 +664,7 @@ def main(argv=None) -> int:
             for n, k in sorted(units):
                 locks.enter_context(C.file_lock(C.run_dir(cfg) / "locks" / f"{a.worker}_{n}_{k}.lock", wait=True))
             rc = run_worker(cfg, a.worker, units)
-        sys.stdout.flush()
-        sys.stderr.flush()
-        if os.name == "nt":
-            # Windows CRT _exit still detaches CUDA DLLs; that can fast-fail after a successful result.
-            # All artefacts and logs are flushed and worker locks released before terminating this process.
-            import ctypes
-            ctypes.windll.kernel32.TerminateProcess(ctypes.windll.kernel32.GetCurrentProcess(), rc)
-        os._exit(rc)
+        C.exit_worker(rc)
     if not any((a.plan, a.checks, a.first_fold, a.run, a.check_winner, a.report, a.cont, a.fold)):
         print(json.dumps(status(cfg), indent=1))
         return 0

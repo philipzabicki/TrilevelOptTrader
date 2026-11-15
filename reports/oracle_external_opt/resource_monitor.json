@@ -1,0 +1,91 @@
+{
+ "started_at": "2026-11-15T15:04:59.713399+00:00",
+ "peak_worker_rss_gib": 1.3513870239257812,
+ "peak_device_used_mib": 802.0,
+ "min_host_available_gib": 51.913204193115234,
+ "samples": [
+  {
+   "t": "2026-11-15T15:04:59.782318+00:00",
+   "worker_rss_gib": 0.03008270263671875,
+   "host_available_gib": 53.194732666015625,
+   "device_used_mib": 793.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-15T15:05:30.082436+00:00",
+   "worker_rss_gib": 0.6549949645996094,
+   "host_available_gib": 52.591304779052734,
+   "device_used_mib": 797.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-15T15:06:00.258247+00:00",
+   "worker_rss_gib": 0.9762001037597656,
+   "host_available_gib": 52.27778244018555,
+   "device_used_mib": 795.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-15T15:06:30.440177+00:00",
+   "worker_rss_gib": 1.010467529296875,
+   "host_available_gib": 52.264434814453125,
+   "device_used_mib": 795.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-15T15:07:00.630577+00:00",
+   "worker_rss_gib": 0.8381690979003906,
+   "host_available_gib": 52.435638427734375,
+   "device_used_mib": 802.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-15T15:07:30.813210+00:00",
+   "worker_rss_gib": 0.5998001098632812,
+   "host_available_gib": 52.68695068359375,
+   "device_used_mib": 790.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-15T15:08:00.985393+00:00",
+   "worker_rss_gib": 0.7940597534179688,
+   "host_available_gib": 52.47844696044922,
+   "device_used_mib": 800.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-15T15:08:31.178219+00:00",
+   "worker_rss_gib": 1.2445716857910156,
+   "host_available_gib": 52.041439056396484,
+   "device_used_mib": 790.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-15T15:09:01.371750+00:00",
+   "worker_rss_gib": 1.2869644165039062,
+   "host_available_gib": 51.99274444580078,
+   "device_used_mib": 800.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-15T15:09:31.577381+00:00",
+   "worker_rss_gib": 0.9346580505371094,
+   "host_available_gib": 52.334957122802734,
+   "device_used_mib": 791.0,
+   "worker_processes": 4
+  }
+ ],
+ "scope": "sum RSS of extopt processes in this repo; device VRAM includes desktop/other apps",
+ "sampling_seconds": 2,
+ "gpu_sampling_seconds": 10,
+ "limitation": "monitor starts during the run; earlier peaks are not reconstructed",
+ "updated_at": "2026-11-15T15:09:31.577388+00:00",
+ "last": {
+  "t": "2026-11-15T15:09:31.577381+00:00",
+  "worker_rss_gib": 0.9346580505371094,
+  "host_available_gib": 52.334957122802734,
+  "device_used_mib": 791.0,
+  "worker_processes": 4
+ },
+ "complete": false
+}

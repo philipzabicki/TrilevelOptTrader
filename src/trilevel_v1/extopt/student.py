@@ -113,7 +113,8 @@ def load_result(cfg: dict, tid: str, k: int) -> dict | None:
     return r if r and r.get("complete") else None
 
 
-def run_fold(cfg: dict, grid, base: tuple, p: dict, tid: str, fold: dict, device: str = "cuda", log=C.log) -> dict:
+def run_fold(cfg: dict, grid, base: tuple, p: dict, tid: str, fold: dict, device: str = "cuda", log=C.log,
+             after_complete=None) -> dict:
     import torch
     from ..students.market_only import evaluate as EV
     from ..students.market_only import family_eval as FE
@@ -141,12 +142,18 @@ def run_fold(cfg: dict, grid, base: tuple, p: dict, tid: str, fold: dict, device
     te, ve = T.fold_rows(grid, fold)
     g_tr, g_v = ref_tr["g"], ref_va["g"]
     L = int(g_tr.L)
-    X, names = F.assemble(cfg, sel, base_names, base_x, ve)
+    X, names, evaluation_sources = F.assemble(cfg, sel, base_names, base_x, ve, return_sources=True)
     X[np.isinf(X)] = np.nan
     TM["inputs_s"] = time.perf_counter() - t0
     t1 = time.perf_counter()
     rows_all = LB.support_rows(g_tr.n, L, grid.warm)
     rows = rows_all[available[rows_all]]
+    unknown = np.zeros(ve, np.int64)
+    unknown[np.asarray(sel.get("unavailable_at_train_end_rows", []), np.int64)] = 1
+    counts = np.r_[0, np.cumsum(unknown)]
+    W_input = int(cfg["student"]["recipe"]["L"])
+    if np.any(counts[rows + 1] - counts[rows - W_input + 1]):
+        raise RuntimeError("a training window contains a repaired feature unavailable at the training cutoff")
     if not LB.check_label_end(grid.minutes, rows, fold["train"][1]) or int(rows.max()) >= te:
         raise RuntimeError("a training row / label reaches the validation block")
     q = np.ascontiguousarray(lab["q"][rows])
@@ -192,6 +199,8 @@ def run_fold(cfg: dict, grid, base: tuple, p: dict, tid: str, fold: dict, device
         raise RuntimeError(f"{fp}: written prediction differs")
     TM["predict_s"] = time.perf_counter() - t3
     vram = max((e.get("peak_vram_gb") or 0.0) for e in fm.rec["epochs"])
+    vram_total = max(vram, torch.cuda.max_memory_allocated() / 1e9) if str(device).startswith("cuda") else None
+    vram_reserved = torch.cuda.max_memory_reserved() / 1e9 if str(device).startswith("cuda") else None
     params = fm.rec["params"]
     train_ce = [e["train_loss_mean"] for e in fm.rec["epochs"]]
     del d, fm
@@ -224,11 +233,14 @@ def run_fold(cfg: dict, grid, base: tuple, p: dict, tid: str, fold: dict, device
                        "first_validation_decision_row": te, "validation_decision_rows": int(len(rows_va)),
                        "validation_minutes": int(ve - te), "train_valid_disjoint": bool(int(rows[-1]) + 1 < te)},
               "features": {"n_columns": len(names), "n_accepted_configurations": len(sel["accepted"]),
-                           "base_plus_hash": sel["final_base_plus_hash"], "unit_key": sel["unit_key"]},
+                           "base_plus_hash": sel["final_base_plus_hash"], "unit_key": sel["unit_key"],
+                           "evaluation_sources": evaluation_sources},
               "labels_key": lab["manifest"]["key"],
               "model": {"recipe": rcp, "params": params, "epochs": E, "lr_horizon_epochs": es["max_epochs"],
                         "weights": C.rel(wp), "weights_sha256": C.sha_file(wp), "signature": sig,
                         "train_soft_ce_mean": train_ce, "peak_vram_gb": vram,
+                        "peak_vram_allocated_through_prediction_gb": vram_total,
+                        "peak_vram_reserved_through_prediction_gb": vram_reserved,
                         "note": "a fold model of the evaluation, not a final model for deployment"},
               "prediction": pinfo, "oracle": orc, "student": stu, "flat": {"log_equity_ratio": 0.0, "pnl_usdc": 0.0},
               "equity0": float(g_v.equity0), "terminal": "mtm_v2", "timing": TM, "peak_rss_gib": peak.gib(),
@@ -237,6 +249,8 @@ def run_fold(cfg: dict, grid, base: tuple, p: dict, tid: str, fold: dict, device
     log(f"{tid} fold {k}: Oracle log ratio {orc['log_equity_ratio']:.4f}, Student log ratio "
         f"{stu['log_equity_ratio']:.4f} (PnL {stu['pnl_usdc']:.0f} USDC, fees {stu['fees']:.0f}, openings "
         f"{stu['openings']}), train {TM['train_s']:.0f}s")
+    if after_complete is not None:
+        after_complete()
     return result
 
 

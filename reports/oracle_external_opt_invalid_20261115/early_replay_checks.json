@@ -1,0 +1,38 @@
+[
+ {
+  "fold": 0,
+  "student_log_ratio": -1.0859780546006181,
+  "oracle_log_ratio": 1.594233378450752,
+  "student_equal": true,
+  "oracle_equal": true,
+  "student_pnl_usdc": -6624.285389373454,
+  "oracle_pnl_usdc": 39245.52356691337
+ },
+ {
+  "fold": 1,
+  "student_log_ratio": -0.2921566250021142,
+  "oracle_log_ratio": 1.199303963061478,
+  "student_equal": true,
+  "oracle_equal": true,
+  "student_pnl_usdc": -2533.4841749101106,
+  "oracle_pnl_usdc": 23178.06802775788
+ },
+ {
+  "fold": 2,
+  "student_log_ratio": -0.624348069549135,
+  "oracle_log_ratio": 1.1767735197570142,
+  "student_equal": true,
+  "oracle_equal": true,
+  "student_pnl_usdc": -4643.89504485246,
+  "oracle_pnl_usdc": 22438.909499194335
+ },
+ {
+  "fold": 3,
+  "student_log_ratio": -0.6356317042511511,
+  "oracle_log_ratio": 1.9817880377902781,
+  "student_equal": true,
+  "oracle_equal": true,
+  "student_pnl_usdc": -4703.9916847005115,
+  "oracle_pnl_usdc": 62557.04868038614
+ }
+]

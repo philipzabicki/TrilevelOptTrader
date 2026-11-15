@@ -19,7 +19,7 @@ from trilevel_v1.extopt import run as R
 from trilevel_v1.extopt import space as S
 from trilevel_v1.extopt import teacher as T
 
-CFG = json.loads((C.ROOT / "configs" / "oracle_external_opt_v1.json").read_text(encoding="utf-8"))
+CFG = json.loads(C.CONFIG.read_text(encoding="utf-8"))
 DAY = 86_400 * 10 ** 9
 
 
@@ -252,6 +252,7 @@ def test_inner_calendar_lies_inside_the_outer_training():
     class Dev:
         n = 9000
         ohlcv = {"valid": np.ones(9000, bool)}
+        available = np.ones(9000, bool)
     Dev.ohlcv["valid"][::97] = False
     cfg = copy.deepcopy(CFG)
     cfg["features"]["inner_cv"]["sample"].update(train=300, val=100)
@@ -427,3 +428,147 @@ def test_plan_recovers_interruption_before_initial_ledger_write(tmp_path, monkey
     led = R.load_ledger(cfg)
     assert R.authorised(led) == 8 and len(led["trials"]) == 8
     assert [t["params"] for t in led["trials"]] == plan["start_plan"]
+
+
+def test_resume_refuses_unrecorded_source_changes(tmp_path, monkeypatch):
+    cfg = _env(tmp_path, monkeypatch, "source")
+    path = C.run_dir(cfg) / "plan.json"
+    plan = C.jread(path)
+    plan["code_hash"] = "frozen"
+    C.jwrite(plan, path)
+    monkeypatch.setattr(C, "code_hash", lambda: "frozen")
+    R.require_plan(cfg)
+    monkeypatch.setattr(C, "code_hash", lambda: "changed")
+    with pytest.raises(SystemExit, match="amendment"):
+        R.require_plan(cfg)
+    C.jwrite({"original_code_hash": "frozen", "current_code_hash": "changed"},
+             C.run_dir(cfg) / "plan_amendments.json")
+    R.require_plan(cfg)
+
+
+def _prefix_dev(n):
+    from test_feature_generators_soft_v5 import synth_dev
+    d, close = synth_dev(n)
+    out = object.__new__(F.ExtDev)
+    for key in ("n", "ohlcv", "base_names", "base_x", "cols", "data_key"):
+        setattr(out, key, getattr(d, key))
+    out.repair_seed = 37
+    out.available = np.ones(n, bool)
+    out.available_at = np.arange(1, n + 1, dtype=np.int64) * C.NS_MIN
+    return out, close
+
+
+def test_future_values_and_late_repair_cannot_change_studies_or_selected_features(tmp_path):
+    from test_feature_generators_soft_v5 import seq_cfg
+    from trilevel_v1.featgen import metric5, select5
+    c5, n = seq_cfg(tmp_path)
+    d, close = _prefix_dev(n + 1000)
+    # The last synthetic gap of training is repaired only after the outer cutoff.
+    d.ohlcv["valid"][n - 1] = False
+    d.available[n - 1] = False
+    d.available_at[n - 1] = (n + 2) * C.NS_MIN
+    changed = copy.deepcopy(d)
+    changed.base_x[n - 1:] += 123.0
+    for a in changed.cols.values():
+        a[n - 1:] *= 1.37
+    changed.data_key = "different_whole_development_fingerprint"
+    a, b = d.prefix(n, n * C.NS_MIN), changed.prefix(n, n * C.NS_MIN)
+    assert a.n == b.n == n
+    assert np.isnan(a.base_x[-1]).all() and np.isnan(b.base_x[-1]).all()
+    assert np.array_equal(a.base_x, b.base_x, equal_nan=True)
+    assert all(np.array_equal(a.cols[k], b.cols[k], equal_nan=True) for k in a.cols)
+    # Soft targets come only from training, held fixed while validation and its file identity change.
+    cc = np.where(np.isfinite(close[:n]), close[:n], np.nanmean(close[:n]))
+    ma = np.r_[np.full(30, np.nan), np.convolve(cc, np.ones(31) / 31, "valid")]
+    sig = np.nan_to_num(np.log(cc / ma))
+    q = np.column_stack([np.full(n, 0.2), 0.4 + 0.4 * np.tanh(50 * sig), 0.4 - 0.4 * np.tanh(50 * sig)])
+    q = (q / q.sum(1, keepdims=True)).astype(np.float32).astype(np.float64)
+    teacher = metric5.Teacher.from_arrays("causal_prefix", q, a.ohlcv["valid"], c5)
+    runs = []
+    for label, view, workers in (("before", a, 2), ("after", b, 3)):
+        seq = select5.Sequence("causal_prefix", view, c5, tmp_path / label, workers=workers, budget=8,
+                               n_generations=2, teacher=teacher, log=lambda m: None)
+        runs.append(seq.run())
+    assert all(r["status"] == "COMPLETE" for r in runs)
+    assert runs[0]["accepted"] == runs[1]["accepted"]
+    assert [(s["study_key"], s["decision"], s["best_score"]) for s in runs[0]["steps"]] == \
+           [(s["study_key"], s["decision"], s["best_score"]) for s in runs[1]["steps"]]
+    for step in (s["step"] for s in runs[0]["steps"]):
+        x = C.jread(tmp_path / "before" / "studies" / f"{step}.json")
+        y = C.jread(tmp_path / "after" / "studies" / f"{step}.json")
+        assert x["seed"] == y["seed"] and x["shifts"] == y["shifts"]
+        assert [b["proposals"] for b in x["batches"]] == [b["proposals"] for b in y["batches"]]
+        assert {k: e["score"] for k, e in x["evals"].items()} == {k: e["score"] for k, e in y["evals"].items()}
+
+
+def test_all_nine_generators_have_identical_known_prefixes():
+    from trilevel_v1.featgen import gen3, opt4
+    d, _ = _prefix_dev(4000)
+    gcfg = gen3.config()
+    order = F.v5_config(CFG)["flow"]["order"]
+    assert len(order) == 9
+    for family in order:
+        params = opt4.shared_start(family, gcfg, 37, 1)[0]["params"]
+        full = gen3.make(family, params).run(d.cols)
+        prefix = gen3.make(family, params).run({k: a[:3000] for k, a in d.cols.items()})
+        assert np.array_equal(full[:3000], prefix, equal_nan=True), family
+
+
+def test_validation_extension_preserves_known_training_features(tmp_path, monkeypatch):
+    from trilevel_v1.featgen import gen3, opt4, select5
+    d, _ = _prefix_dev(4000)
+    d.available_at[2999] = 3002 * C.NS_MIN
+    d.available[2999] = False
+    prefix = d.prefix(3000, 3000 * C.NS_MIN)
+    params = opt4.shared_start("MA", gen3.config(), 37, 1)[0]["params"]
+    cols = gen3.column_names("MA", params)
+    store = select5.FeatureStore5(tmp_path / "training", prefix.data_key)
+    expected = store.get("MA", params, prefix.cols)
+    path = store.path("MA", params)
+    sel = {"accepted": [{"family": "MA", "params": params, "columns": cols, "store_file": str(path),
+                          "store_sha256": C.sha_file(path)}],
+           "unavailable_at_train_end_rows": [2999], "final_columns": d.base_names + cols}
+    cfg = copy.deepcopy(CFG)
+    cfg["run"] = {"root": str(tmp_path), "run_label": "extend"}
+    def init(self, cfg):
+        self.__dict__.update(copy.deepcopy(d.__dict__))
+    monkeypatch.setattr(F.ExtDev, "__init__", init)
+    X, names, sources = F.assemble(cfg, sel, d.base_names, d.base_x, 4000, return_sources=True)
+    assert X.shape == (4000, len(names)) and names == sel["final_columns"]
+    assert np.array_equal(X[:2999, -len(cols):], expected[:2999], equal_nan=True)
+    assert sources[0]["known_training_prefix_equal"]
+    assert C.sha_file(Path(sources[0]["evaluation_file"])) == sources[0]["evaluation_sha256"]
+
+
+@pytest.mark.skipif(not (C.ROOT / CFG["run"]["root"] / CFG["run"]["run_label"] / "first_fold.json").exists(),
+                    reason="requires the measured real first fold (development data only)")
+def test_real_dynamic_fold_labels_ignore_every_market_value_after_train_end(tmp_path, monkeypatch):
+    from trilevel_v1.extopt.market import DevGrid
+    from trilevel_v1.target_eng import soft_targets
+    # A registry access would fail this test. The dynamic flow must not require the archive.
+    def forbidden(*args, **kwargs):
+        raise AssertionError("216 archive is unavailable in this test")
+    monkeypatch.setattr(soft_targets, "load_registry", forbidden)
+    cfg = C.load_config()
+    led = R.load_ledger(cfg)
+    tr = led["trials"][0]
+    p, tid = S.from_record(tr["params"]), tr["teacher_id"]
+    fold = C.folds(cfg)[0]
+    grid = DevGrid(C.expanding_config(cfg))
+    ref, _ = T.fold_references(cfg, grid, p, fold, 1, compute=False)
+    original = T.load_labels(cfg, tid, 0)
+    tc = C.jread(C.ROOT / "configs/target_engineering_soft_position_v1.json")
+    outcfg = copy.deepcopy(cfg)
+    outcfg["run"] = {"root": str(tmp_path), "run_label": "horizon"}
+    a = T.fold_labels(outcfg, grid, p, tid, fold, ref, tc, force=True, log=lambda m: None)
+    assert np.array_equal(a["q"], original["q"])
+    te = grid.row(fold["train"][1])
+    m = copy.copy(grid.m)
+    for field in ("open", "high", "low", "close", "volume_btc"):
+        values = getattr(grid.m, field).copy()
+        values[te:] *= 1.37
+        setattr(m, field, values)
+    grid.m = m
+    b = T.fold_labels(outcfg, grid, p, tid, fold, ref, tc, force=True, log=lambda m: None)
+    assert np.array_equal(a["q"], b["q"])
+    assert a["manifest"]["key"] == b["manifest"]["key"] == original["manifest"]["key"]

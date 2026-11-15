@@ -5,12 +5,13 @@ import hashlib
 import json
 import os
 import subprocess
+import sys
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-CONFIG = Path(os.environ.get("TRILEVEL_EXTOPT_CONFIG", ROOT / "configs" / "oracle_external_opt_v1.json"))
+CONFIG = Path(os.environ.get("TRILEVEL_EXTOPT_CONFIG", ROOT / "configs" / "oracle_external_opt_v1_1.json"))
 HERE = Path(__file__).resolve().parent
 NS_MIN = 60_000_000_000
 CODE_FILES = ("space.py", "common.py", "market.py", "teacher.py", "features.py", "student.py", "run.py")
@@ -24,7 +25,7 @@ def load_config(path: Path | None = None) -> dict:
     ov = ROOT / cfg["run"]["root"] / cfg["run"]["run_label"] / "execution.json"
     if ov.exists():
         o = json.loads(ov.read_text(encoding="utf-8"))
-        bad = set(o) - set(cfg["execution"])
+        bad = set(o) - (set(cfg["execution"]) | {"student_cpu_threads"})
         if bad:
             raise ValueError(f"execution.json: unknown resource settings {sorted(bad)}")
         cfg["execution"] = dict(cfg["execution"], **o)
@@ -141,6 +142,22 @@ def file_lock(path, wait=False):
 
 def coordinator_lock(cfg):
     return file_lock(run_dir(cfg) / "coordinator.lock")
+
+
+def exit_worker(rc=0):
+    """Exit after durable outputs, before Windows/CUDA object destruction; OS releases worker locks."""
+    sys.stdout.flush()
+    sys.stderr.flush()
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.GetCurrentProcess.restype = wintypes.HANDLE
+        k.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        k.TerminateProcess.restype = wintypes.BOOL
+        if not k.TerminateProcess(k.GetCurrentProcess(), int(rc)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    os._exit(rc)
 
 
 def expanding_config(cfg: dict) -> dict:

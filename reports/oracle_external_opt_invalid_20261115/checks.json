@@ -1,0 +1,35 @@
+{
+ "t": "2026-11-15T13:15:09.648949+00:00",
+ "start_plan_coverage": {
+  "h_min": true,
+  "W": true,
+  "tau": true,
+  "f_finite": true,
+  "one_unlimited": true,
+  "n": true,
+  "distinct_ids": true,
+  "ok": true
+ },
+ "start_plan_reproducible": true,
+ "teacher_ids_outside_216_registry": true,
+ "tpe_phase": {
+  "ninth_is_model_based": true,
+  "random_calls": 0,
+  "ninth_depends_on_values": true,
+  "ninth_reproducible": true,
+  "below_threshold_is_random": true,
+  "below_threshold_independent_of_values": true,
+  "optuna": "5.0.0"
+ },
+ "continuation_cycle": {
+  "trials": 12,
+  "same_proposals_after_restarts": true,
+  "distinct_proposals": true
+ },
+ "unlimited_and_aliases": {
+  "unlimited_has_no_numeric_f": true,
+  "h_min_single_representation": true,
+  "hex_round_trip": true
+ },
+ "ok": true
+}

@@ -1,0 +1,39 @@
+{
+ "t": "2026-11-15T15:03:36.433940+00:00",
+ "corrected_protocol_tests": {
+  "passed": 68,
+  "skipped": [
+   "real corrected first-fold target test pending its plan/first-fold marker",
+   "Torch CE comparison in CPU environment (tested separately)"
+  ],
+  "command": "pytest tests/test_oracle_external_opt.py tests/test_perf_policy.py tests/test_feature_generators_soft_v5.py tests/test_target_engineering_joint.py"
+ },
+ "cuda_execution_tests": {
+  "passed": 4,
+  "actual_device_used": true
+ },
+ "torch_soft_target_tests": {
+  "passed": 15,
+  "deselected": 1
+ },
+ "causal_two_generation_studies": {
+  "future_changes_do_not_change_proposals_shifts_scores_or_selected_features": true,
+  "worker_counts": [
+   2,
+   3
+  ]
+ },
+ "all_nine_generator_prefixes_exact": true,
+ "validation_extension_known_training_prefix_exact": true,
+ "real_paired_prefix_benchmark": {
+  "variants": 2,
+  "families": 9,
+  "warm_repeats": 3,
+  "losses_and_scores_exact": true
+ },
+ "earlier_reinference": {
+  "scope": "backend audit of the invalid v1 execution, not corrected-protocol observations",
+  "models": 9,
+  "score_differences": 0
+ }
+}

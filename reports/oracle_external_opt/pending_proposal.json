@@ -1,1 +1,20 @@
-null
+{
+ "number": 1,
+ "name": "t01",
+ "origin": "lhs",
+ "params": {
+  "f_mode": "finite",
+  "f": 13.342500812591203,
+  "f_hex": "0x1.aaf5c4439dd83p+3",
+  "h_min": 160,
+  "tau": 0.00026737005129090713,
+  "tau_hex": "0x1.185b9a0503c28p-12",
+  "W": 22
+ },
+ "teacher_id": "xo_f6b8eab66fc41c79",
+ "state": "PENDING",
+ "X": null,
+ "Y": null,
+ "proposed_at": "2026-11-15T15:03:37.878445+00:00",
+ "told_at": null
+}

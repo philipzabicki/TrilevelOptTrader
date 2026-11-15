@@ -1,0 +1,14 @@
+{
+ "t": "2026-11-15T14:34:55.670849+00:00",
+ "train_end_row": 326232,
+ "perturbed_row": 326232,
+ "perturbed_only_after_training": true,
+ "training_values_identical": true,
+ "original_full_hash_matches_actual_study": true,
+ "original_seed_matches_actual_study": true,
+ "seed_before": 900447157,
+ "seed_after_future_only_change": 2900459635,
+ "full_base_hash_before": "63fd4340a8c70c5a",
+ "full_base_hash_after": "41b0c2d66f11538a",
+ "finding": "full-matrix BASE+ fingerprint influences the feature-study RNG, although numerical fitting rows are training-only"
+}

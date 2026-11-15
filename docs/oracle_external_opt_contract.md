@@ -1,10 +1,19 @@
-# Kontrakt: zewnętrzny optymalizator parametrów Oracle'a (oracle_external_opt_v1)
+# Kontrakt: zewnętrzny optymalizator parametrów Oracle'a (oracle_external_opt_v1_1)
 
 Stan: 2026-11-15. Instrukcja `TRILEVELOPTTRADER_ZEWNETRZNA_OPTYMALIZACJA_ORACLE.md`. Config
-[`configs/oracle_external_opt_v1.json`](../configs/oracle_external_opt_v1.json) (zamrożony przed pierwszym
-wynikiem). Kod `src/trilevel_v1/extopt/` (`space.py`, `common.py`, `teacher.py`, `features.py`, `student.py`,
+[`configs/oracle_external_opt_v1_1.json`](../configs/oracle_external_opt_v1_1.json) (przed wynikami poprawionego
+protokołu; osiem parametrów jest identycznych z planem pierwotnym zamrożonym przed jakimkolwiek wynikiem).
+Kod `src/trilevel_v1/extopt/` (`space.py`, `common.py`, `teacher.py`, `features.py`, `student.py`,
 `run.py`, `report.py`). Skrypt `scripts/run_oracle_external_opt.ps1`. Testy `tests/test_oracle_external_opt.py`.
 Wyniki `data/results/extopt/<run_label>/` (poza gitem), małe tabele i raport w `reports/`.
+
+**Korekta 2026-11-15:** v1 jest TECHNICAL_INVALID. Hash całego developmentu wpływał na RNG selekcji cech:
+przyszły wiersz 326232 zmienił seed study z 900447157 na 2900459635 mimo identycznego treningu. Zwykła v5
+otrzymuje teraz tylko tablice dostępne do końca treningu zewnętrznego foldu, także dla fingerprintów, study
+i przesunięć. Po zamrożeniu decyzji kolumny są rozszerzane do końca walidacji; znany prefiks jest sprawdzany
+dokładnie. Sama v5 (`select5`, `metric5`, `gbdt5`) nie została zmieniona. Wycofane 2 próby / 21 foldów nie są
+obserwacjami nowej Optuny. Zachowano osiem pierwotnych propozycji i budżety, reużyto 62 poprawne targety oraz
+zgodne ścieżki. Dowód i stan: [wycofane wyniki](../reports/oracle_external_opt_invalid_20261115.md).
 
 ## 1. Zakres i pochodzenie ustawień
 
@@ -88,8 +97,10 @@ Wymieniane są tylko dane, nauczyciel i kalendarz:
   więc każdy nauczyciel tego foldu dostaje te same indeksy;
 - maska: wiersz wsparcia ∧ oryginalnie poprawna świeca 1m ∧ skończone q.
 
-Generatory i BASE25 są przyczynowe od stałego początku historii; dopasowywane i oceniane są tylko wiersze sprzed
-końca treningu zewnętrznego foldu. Zestaw wybrany w foldzie służy wyłącznie temu foldowi. Bez wariantów
+Generatory i BASE25 są przyczynowe od stałego początku historii; v5 otrzymuje tylko prefiks sprzed końca
+treningu zewnętrznego foldu. Wartości naprawy dostępnej dopiero po odcięciu są w tym prefiksie nieznane (NaN),
+również w hashach. Zestaw wybrany w foldzie służy wyłącznie temu foldowi; rozszerzenie do walidacji następuje
+po zamrożeniu wyboru, z porównaniem znanych wartości prefiksu. Bez wariantów
 eksperymentalnych v5, dodatkowego veta i filtrowania nauczycieli wartością v5.
 
 ## 6. Student
@@ -163,3 +174,26 @@ z checkpointu uwzględniają brak `epoch_seconds_total`, który historyczny `Fol
 
 `report.py` zapisuje małe tabele, wykresy i odsyłacze z hashami do artefaktów zwycięzcy. Nieukończone próby mają
 puste X/Y i zbiorcze PnL; ukończone foldy pozostają w osobnej tabeli. Wykresy to obserwacje, bez interpolacji.
+
+`verify_model.py` wykonuje ponowną inferencję zapisanego modelu, bez fitu i bez nowych X/Y. Sprawdza hash wag
+i predykcji oraz identyczność preprocessingu; tolerancja score'ów ustalona przed sprawdzeniem =
+`1e-5 + 1e-5 * abs(saved)`, decyzje muszą być identyczne. Pierwsze dziewięć modeli odtworzyło również score'y
+bitowo (różnica 0). Polecenie: `.venv-nn/Scripts/python.exe -m trilevel_v1.extopt.verify_model --trial N --fold K`.
+Wspólna blokada `gpu.lock` serializuje trening i takie kontrole.
+
+Zakończenie workera Windows następuje po atomowym zapisie i flush logu, przed niszczeniem buforów CUDA;
+`TerminateProcess` ma jawne typy `HANDLE`/`UINT` (bez nich domyślne ctypes dawało błąd Win32 6).
+Test z prawdziwą operacją CUDA, trwałym wynikiem i ponownym przejęciem blokady: zaliczony. Użytkownik obniżył
+OC GPU w trakcie przebiegu; offsety niepodane, zdarzenie w `hardware_events.json`. Nie ustalono przyczyny
+pierwotnego fast-failu podczas zamykania procesu. Wszystkie rachunki pierwszych czterech foldów odtworzono
+niezależnie na CPU, a predykcje dziewięciu modeli pierwszej próby odtworzono bitowo na GPU po zmianie OC.
+
+Efektywne zasoby w ostatniej sesji: 5 procesów cech × 3 workery/3 wątki Numby + solver 4 + Student 1 wątek CPU,
+łącznie do 20. BLAS ma 1 wątek; GPU jeden proces. `student_cpu_threads` jest dozwolonym dodatkowym polem
+wyłącznie pliku zasobów `execution.json`, bez zmiany zamrożonego configu badawczego. Początkowe wagi GRU przy
+1 i 4 wątkach CPU są bitowo identyczne dla 25/155/643 wejść (test). Historię zasobów zapisują sesje i
+`resource_adjustment.json`; nie zmienia ona propozycji samplera.
+
+`monitor.py` niezależnie próbkuje RSS procesów co 2 s i zajętość VRAM urządzenia co 10 s. Rozróżnia pomiar od
+chwili jego startu i wcześniejsze dane per etap; VRAM urządzenia obejmuje także pulpit/inne aplikacje.
+Nowe wyniki Studentów zapisują też szczyt alokacji i rezerwacji CUDA do końca predykcji (nie tylko treningu).

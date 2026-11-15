@@ -1,0 +1,620 @@
+{
+ "t": "2026-11-15T13:15:09.523480+00:00",
+ "kind": "extopt_plan",
+ "protocol_version": "oracle_external_opt_v1",
+ "config": "configs/oracle_external_opt_v1.json",
+ "config_sha256": "b6c5b2b7f9fb9509bbb8e2d1bb22d74811c3346141bc2c2b370fe66e64641605",
+ "code_hash": "62a08c8bcafe1035",
+ "git": {
+  "head": "27279447f861e07dea057c0498825819fc43153d",
+  "branch": "perf/polars-numba",
+  "dirty_tracked": []
+ },
+ "seed": 37,
+ "space": {
+  "f": {
+   "modes": [
+    "finite",
+    "unlimited"
+   ],
+   "finite": {
+    "lo": 0.25,
+    "hi": 64.0,
+    "scale": "log"
+   },
+   "meaning": "maximum number of openings from a budget per day; finite: K = floor(f * D) for the duration D of each horizon (oracle_family.K_of); unlimited: a separate conditional mode without a numeric f"
+  },
+  "h_min": {
+   "lo": 1,
+   "hi": 240,
+   "type": "int",
+   "unit": "minutes",
+   "representation": "the effective physical hold; the repo treats 0 and 1 as the same limit, only 1 is used"
+  },
+  "tau": {
+   "lo": 0.0001,
+   "hi": 0.01,
+   "scale": "log",
+   "unit": "log_growth (target engineering v2)"
+  },
+  "W": {
+   "lo": 1,
+   "hi": 60,
+   "type": "int",
+   "unit": "minutes",
+   "meaning": "radius of the symmetric shift window of the teacher (d_min = -W, d_max = +W)"
+  },
+  "identity": "finite f and tau are identified by the exact float of the sampler (float.hex stored next to the value), never by a shortened decimal print"
+ },
+ "startup": {
+  "n": 8,
+  "method": "latin_hypercube_v1",
+  "rng": "numpy default_rng([seed, 9101]); draw order: h_min values, tau values, W values, unlimited row, f values, permutations h_min / tau / W / f",
+  "integer_axes": "the ordered integers are cut into 8 disjoint groups of (nearly) equal size (numpy array_split), one value drawn uniformly per group",
+  "log_axes": "8 strata equal in the logarithm, one value log-uniform per stratum",
+  "f_axis": "one randomly fixed row is reserved for unlimited; the other seven values come from seven strata equal in the logarithm of [0.25, 64]",
+  "columns": "combined by independent permutations; the whole plan is written before the first result and no row is replaced"
+ },
+ "sampler": {
+  "kind": "optuna.samplers.TPESampler, two objectives, both maximised",
+  "n_startup_trials": 8,
+  "other_settings": "Optuna defaults of the installed version (recorded in the plan)",
+  "conditional": "f is suggested only when f_mode == finite",
+  "determinism": "proposal number n = function of (the told trials in ledger order, seed): a fresh study is rebuilt from the ledger and asked once with the sampler seed SeedSequence([seed, 7301, n]); the proposal is written to the ledger before any evaluation and never drawn again",
+  "persistent_state": "ledger trials.json (authoritative, atomic) + the Optuna RDB study optuna.db mirroring the told trials",
+  "optuna": "5.0.0",
+  "class_defaults": "TPESampler(seed, n_startup_trials); every other argument at the default of the installed version"
+ },
+ "budget": {
+  "full_evaluations": 8,
+  "after_budget": "the next proposal is generated from the results and stored as PENDING (no expensive evaluation); a later explicit budget takes it first"
+ },
+ "pareto": {
+  "module": "trilevel_v1.pareto",
+  "rule": "front of (X, Y) both maximised; knee rule frozen there; no knee -> max Y on the front; ties -> lower trial id"
+ },
+ "start_plan": [
+  {
+   "f_mode": "finite",
+   "f": 1.0603119698059187,
+   "f_hex": "0x1.0f709af1dfaecp+0",
+   "h_min": 7,
+   "tau": 0.004975227354419431,
+   "tau_hex": "0x1.460e76c7036d9p-8",
+   "W": 38,
+   "name": "t00",
+   "teacher_id": "xo_c1098f2bf47d4951"
+  },
+  {
+   "f_mode": "finite",
+   "f": 13.342500812591203,
+   "f_hex": "0x1.aaf5c4439dd83p+3",
+   "h_min": 160,
+   "tau": 0.00026737005129090713,
+   "tau_hex": "0x1.185b9a0503c28p-12",
+   "W": 22,
+   "name": "t01",
+   "teacher_id": "xo_f6b8eab66fc41c79"
+  },
+  {
+   "f_mode": "unlimited",
+   "f": null,
+   "f_hex": null,
+   "h_min": 194,
+   "tau": 0.00244262383575195,
+   "tau_hex": "0x1.4028dafb6258cp-9",
+   "W": 31,
+   "name": "t02",
+   "teacher_id": "xo_74877f1bbc3cef2f"
+  },
+  {
+   "f_mode": "finite",
+   "f": 5.29780740345196,
+   "f_hex": "0x1.530f46c8954d6p+2",
+   "h_min": 88,
+   "tau": 0.00012580946933791958,
+   "tau_hex": "0x1.07d771cd7bde7p-13",
+   "W": 53,
+   "name": "t03",
+   "teacher_id": "xo_dbb7c67fbd2ca986"
+  },
+  {
+   "f_mode": "finite",
+   "f": 48.06050930986156,
+   "f_hex": "0x1.807bec4e17abep+5",
+   "h_min": 36,
+   "tau": 0.000605783574376502,
+   "tau_hex": "0x1.3d9ae51f8a974p-11",
+   "W": 1,
+   "name": "t04",
+   "teacher_id": "xo_c1976246e2f25214"
+  },
+  {
+   "f_mode": "finite",
+   "f": 0.39508204916524614,
+   "f_hex": "0x1.949063819b07ap-2",
+   "h_min": 131,
+   "tau": 0.005625717783123274,
+   "tau_hex": "0x1.70afe1e52158dp-8",
+   "W": 12,
+   "name": "t05",
+   "teacher_id": "xo_59817ce9ce75204b"
+  },
+  {
+   "f_mode": "finite",
+   "f": 5.995542783779131,
+   "f_hex": "0x1.7fb6f91486692p+2",
+   "h_min": 103,
+   "tau": 0.0013545232516754028,
+   "tau_hex": "0x1.631484453d811p-10",
+   "W": 57,
+   "name": "t06",
+   "teacher_id": "xo_6ec2bda984b46276"
+  },
+  {
+   "f_mode": "finite",
+   "f": 1.7064938070664886,
+   "f_hex": "0x1.b4dcc7342d569p+0",
+   "h_min": 220,
+   "tau": 0.0003794485380324447,
+   "tau_hex": "0x1.8de170fb59329p-12",
+   "W": 46,
+   "name": "t07",
+   "teacher_id": "xo_6388d778d1dcabe7"
+  }
+ ],
+ "start_plan_coverage": {
+  "h_min": true,
+  "W": true,
+  "tau": true,
+  "f_finite": true,
+  "one_unlimited": true,
+  "n": true,
+  "distinct_ids": true,
+  "ok": true
+ },
+ "start_plan_K": [
+  {
+   "name": "t00",
+   "teacher_id": "xo_c1098f2bf47d4951",
+   "K_train": [
+    240,
+    272,
+    303,
+    335,
+    367,
+    399,
+    431,
+    462,
+    494
+   ],
+   "K_valid": [
+    31,
+    31,
+    31,
+    31,
+    31,
+    31,
+    31,
+    31,
+    31
+   ]
+  },
+  {
+   "name": "t01",
+   "teacher_id": "xo_f6b8eab66fc41c79",
+   "K_train": [
+    3022,
+    3423,
+    3823,
+    4223,
+    4623,
+    5024,
+    5424,
+    5824,
+    6224
+   ],
+   "K_valid": [
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400
+   ]
+  },
+  {
+   "name": "t02",
+   "teacher_id": "xo_74877f1bbc3cef2f",
+   "K_train": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "K_valid": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "name": "t03",
+   "teacher_id": "xo_dbb7c67fbd2ca986",
+   "K_train": [
+    1200,
+    1359,
+    1518,
+    1677,
+    1835,
+    1994,
+    2153,
+    2312,
+    2471
+   ],
+   "K_valid": [
+    158,
+    158,
+    158,
+    158,
+    158,
+    158,
+    158,
+    158,
+    158
+   ]
+  },
+  {
+   "name": "t04",
+   "teacher_id": "xo_c1976246e2f25214",
+   "K_train": [
+    10888,
+    12329,
+    13771,
+    15213,
+    16655,
+    18097,
+    19539,
+    20980,
+    22422
+   ],
+   "K_valid": [
+    1441,
+    1441,
+    1441,
+    1441,
+    1441,
+    1441,
+    1441,
+    1441,
+    1441
+   ]
+  },
+  {
+   "name": "t05",
+   "teacher_id": "xo_59817ce9ce75204b",
+   "K_train": [
+    89,
+    101,
+    113,
+    125,
+    136,
+    148,
+    160,
+    172,
+    184
+   ],
+   "K_valid": [
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11
+   ]
+  },
+  {
+   "name": "t06",
+   "teacher_id": "xo_6ec2bda984b46276",
+   "K_train": [
+    1358,
+    1538,
+    1718,
+    1897,
+    2077,
+    2257,
+    2437,
+    2617,
+    2797
+   ],
+   "K_valid": [
+    179,
+    179,
+    179,
+    179,
+    179,
+    179,
+    179,
+    179,
+    179
+   ]
+  },
+  {
+   "name": "t07",
+   "teacher_id": "xo_6388d778d1dcabe7",
+   "K_train": [
+    386,
+    437,
+    488,
+    540,
+    591,
+    642,
+    693,
+    744,
+    796
+   ],
+   "K_valid": [
+    51,
+    51,
+    51,
+    51,
+    51,
+    51,
+    51,
+    51,
+    51
+   ]
+  }
+ ],
+ "calendar": [
+  {
+   "fold": 0,
+   "train_utc": [
+    "2025-04-21T10:48:00Z",
+    "2025-11-04T00:00:00Z"
+   ],
+   "valid_utc": [
+    "2025-11-04T00:00:00Z",
+    "2025-12-04T00:00:00Z"
+   ],
+   "history_start_utc": "2025-03-22T10:48:00Z",
+   "train_rows": [
+    0,
+    326232
+   ],
+   "valid_rows": [
+    326232,
+    369432
+   ],
+   "support_first_row": 43200,
+   "train_minutes_after_warmup": 283032,
+   "valid_minutes": 43200,
+   "valid_candles": 43192,
+   "train_valid_candles_after_warmup": 282793
+  },
+  {
+   "fold": 1,
+   "train_utc": [
+    "2025-04-21T10:48:00Z",
+    "2025-12-04T00:00:00Z"
+   ],
+   "valid_utc": [
+    "2025-12-04T00:00:00Z",
+    "2026-01-03T00:00:00Z"
+   ],
+   "history_start_utc": "2025-03-22T10:48:00Z",
+   "train_rows": [
+    0,
+    369432
+   ],
+   "valid_rows": [
+    369432,
+    412632
+   ],
+   "support_first_row": 43200,
+   "train_minutes_after_warmup": 326232,
+   "valid_minutes": 43200,
+   "valid_candles": 43195,
+   "train_valid_candles_after_warmup": 325985
+  },
+  {
+   "fold": 2,
+   "train_utc": [
+    "2025-04-21T10:48:00Z",
+    "2026-01-03T00:00:00Z"
+   ],
+   "valid_utc": [
+    "2026-01-03T00:00:00Z",
+    "2026-02-02T00:00:00Z"
+   ],
+   "history_start_utc": "2025-03-22T10:48:00Z",
+   "train_rows": [
+    0,
+    412632
+   ],
+   "valid_rows": [
+    412632,
+    455832
+   ],
+   "support_first_row": 43200,
+   "train_minutes_after_warmup": 369432,
+   "valid_minutes": 43200,
+   "valid_candles": 43188,
+   "train_valid_candles_after_warmup": 369180
+  },
+  {
+   "fold": 3,
+   "train_utc": [
+    "2025-04-21T10:48:00Z",
+    "2026-02-02T00:00:00Z"
+   ],
+   "valid_utc": [
+    "2026-02-02T00:00:00Z",
+    "2026-03-04T00:00:00Z"
+   ],
+   "history_start_utc": "2025-03-22T10:48:00Z",
+   "train_rows": [
+    0,
+    455832
+   ],
+   "valid_rows": [
+    455832,
+    499032
+   ],
+   "support_first_row": 43200,
+   "train_minutes_after_warmup": 412632,
+   "valid_minutes": 43200,
+   "valid_candles": 43192,
+   "train_valid_candles_after_warmup": 412368
+  },
+  {
+   "fold": 4,
+   "train_utc": [
+    "2025-04-21T10:48:00Z",
+    "2026-03-04T00:00:00Z"
+   ],
+   "valid_utc": [
+    "2026-03-04T00:00:00Z",
+    "2026-04-03T00:00:00Z"
+   ],
+   "history_start_utc": "2025-03-22T10:48:00Z",
+   "train_rows": [
+    0,
+    499032
+   ],
+   "valid_rows": [
+    499032,
+    542232
+   ],
+   "support_first_row": 43200,
+   "train_minutes_after_warmup": 455832,
+   "valid_minutes": 43200,
+   "valid_candles": 43195,
+   "train_valid_candles_after_warmup": 455560
+  },
+  {
+   "fold": 5,
+   "train_utc": [
+    "2025-04-21T10:48:00Z",
+    "2026-04-03T00:00:00Z"
+   ],
+   "valid_utc": [
+    "2026-04-03T00:00:00Z",
+    "2026-05-03T00:00:00Z"
+   ],
+   "history_start_utc": "2025-03-22T10:48:00Z",
+   "train_rows": [
+    0,
+    542232
+   ],
+   "valid_rows": [
+    542232,
+    585432
+   ],
+   "support_first_row": 43200,
+   "train_minutes_after_warmup": 499032,
+   "valid_minutes": 43200,
+   "valid_candles": 43188,
+   "train_valid_candles_after_warmup": 498755
+  },
+  {
+   "fold": 6,
+   "train_utc": [
+    "2025-04-21T10:48:00Z",
+    "2026-05-03T00:00:00Z"
+   ],
+   "valid_utc": [
+    "2026-05-03T00:00:00Z",
+    "2026-06-02T00:00:00Z"
+   ],
+   "history_start_utc": "2025-03-22T10:48:00Z",
+   "train_rows": [
+    0,
+    585432
+   ],
+   "valid_rows": [
+    585432,
+    628632
+   ],
+   "support_first_row": 43200,
+   "train_minutes_after_warmup": 542232,
+   "valid_minutes": 43200,
+   "valid_candles": 43193,
+   "train_valid_candles_after_warmup": 541943
+  },
+  {
+   "fold": 7,
+   "train_utc": [
+    "2025-04-21T10:48:00Z",
+    "2026-06-02T00:00:00Z"
+   ],
+   "valid_utc": [
+    "2026-06-02T00:00:00Z",
+    "2026-07-02T00:00:00Z"
+   ],
+   "history_start_utc": "2025-03-22T10:48:00Z",
+   "train_rows": [
+    0,
+    628632
+   ],
+   "valid_rows": [
+    628632,
+    671832
+   ],
+   "support_first_row": 43200,
+   "train_minutes_after_warmup": 585432,
+   "valid_minutes": 43200,
+   "valid_candles": 43191,
+   "train_valid_candles_after_warmup": 585136
+  },
+  {
+   "fold": 8,
+   "train_utc": [
+    "2025-04-21T10:48:00Z",
+    "2026-07-02T00:00:00Z"
+   ],
+   "valid_utc": [
+    "2026-07-02T00:00:00Z",
+    "2026-08-01T00:00:00Z"
+   ],
+   "history_start_utc": "2025-03-22T10:48:00Z",
+   "train_rows": [
+    0,
+    671832
+   ],
+   "valid_rows": [
+    671832,
+    715032
+   ],
+   "support_first_row": 43200,
+   "train_minutes_after_warmup": 628632,
+   "valid_minutes": 43200,
+   "valid_candles": 43190,
+   "train_valid_candles_after_warmup": 628327
+  }
+ ],
+ "counts": {
+  "full_evaluations": 8,
+  "student_fits": 72,
+  "generator_studies": 1296,
+  "generator_configurations": 82944
+ },
+ "frozen_before_first_result": true
+}

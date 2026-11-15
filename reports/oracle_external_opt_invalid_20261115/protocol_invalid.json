@@ -1,0 +1,10 @@
+{
+ "t": "2026-11-15T14:35:42.413420+00:00",
+ "status": "TECHNICAL_INVALID",
+ "reason": "future BASE+ rows influence the feature-study RNG through the full-matrix hash",
+ "proof": "future_identity_check.json",
+ "complete_trials": 2,
+ "complete_folds": 21,
+ "selected_folds": 23,
+ "correction": "hash only the outer-training prefix for feature-study identity; all eight outer LHS parameter sets remain unchanged; no scores from this invalid run enter the corrected TPE"
+}

@@ -2,10 +2,21 @@
 
 ## Zewnętrzna optymalizacja Oracle'a (2026-11-15) — upoważniony przebieg 8 ocen
 
+**Obowiązuje poprawiony protokół v1.1** (`configs/oracle_external_opt_v1_1.json`, `run_20261115_causal`). Wstępny
+v1 (`run_20261115`) jest TECHNICAL_INVALID: hash BASE+ obejmował późniejszą walidację i wpływał na RNG study.
+Dowód: seed 900447157 → 2900459635 po zmianie wyłącznie wiersza za końcem treningu. Zachowano dokładnie te same
+osiem propozycji LHS; ze starego przebiegu wolno reużyć tylko poprawne ścieżki Oracle'a i targety (62 foldy).
+Nie reużywać jego decyzji cech, wag ani X/Y. Jego 2 pełne próby / 21 foldów to wycofany koszt techniczny.
+v5 dostaje teraz tylko prefiks dostępny na końcu treningu, również do hashów, study i przesunięć; po zamrożeniu
+wyboru generatory są rozszerzane przyczynowo na walidację z dokładną kontrolą znanego prefiksu. Silnik zwykłej v5
+pozostaje bez zmian. Test całych dwóch generacji: przyszłe wartości / metadane i późna naprawa nie zmieniają
+propozycji, przesunięć, score'ów ani wyboru; count workerów 2/3 nie zmienia wyniku.
+
 Instrukcja użytkownika [docs/oracle_external_opt_instruction.md](docs/oracle_external_opt_instruction.md), kontrakt
-[docs/oracle_external_opt_contract.md](docs/oracle_external_opt_contract.md), config `configs/oracle_external_opt_v1.json`,
-kod `src/trilevel_v1/extopt/`, skrypt `scripts/run_oracle_external_opt.ps1`, testy `tests/test_oracle_external_opt.py`.
-Osobny protokół `oracle_external_opt_v1`; wcześniejsze zamknięte eksperymenty nie są wznawiane.
+[docs/oracle_external_opt_contract.md](docs/oracle_external_opt_contract.md), config `configs/oracle_external_opt_v1_1.json`,
+kod `src/trilevel_v1/extopt/`, skrypt `scripts/run_oracle_external_opt.ps1`, testy `tests/test_oracle_external_opt.py`
+i `tests/test_oracle_external_opt_nn.py`. Osobny protokół `oracle_external_opt_v1_1`; wcześniejsze zamknięte
+eksperymenty nie są wznawiane.
 
 - Zgoda na 8 pełnych ocen dynamicznych (f finite/unlimited, h_min, τ, W): LHS seed 37 → dokładny Oracle i joint v2
   osobno na treningu każdego foldu → zwykła v5 od BASE25 `base-2.1-mc`, dwa przejścia, 64 poprawne konfiguracje

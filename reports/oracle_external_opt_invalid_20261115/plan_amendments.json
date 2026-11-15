@@ -1,22 +1,27 @@
 {
  "t": "2026-11-15T13:23:54.417578+00:00",
  "original_code_hash": "62a08c8bcafe1035",
- "current_code_hash": "85f7a3f83dc3ae05",
+ "current_code_hash": "36fddd1a2a4d798b",
  "files": {
   "space.py": "250e0e0889350a95d2138436a31e82753dbce6b7b9441887ae32c2d35c4db356",
-  "common.py": "bfc243850673645a3f26f41523bf88643a38c2241eb9ef131f0fa843925624d1",
+  "common.py": "59a98de7be74058a761512d1eeb0c8fb788c9a9aecc103e97fabb96247ff1724",
   "market.py": "e9afea4bd61d0f55b34ed026abe6bf1677f422cbcb49b5540edd0f086644a9aa",
   "teacher.py": "01f278f4b6c53769349c7c573729ae42dfff7052374223323ce61fe9f4a89ed8",
   "features.py": "ccfd9cf4154a908737e1955a4df6ff139d1b742635cc26a50c640ef9c29c5547",
-  "student.py": "8464c50fb09f30c7c27c7e9ac5d28f186e038d5202c2592d2d44db3b78102116",
-  "run.py": "c4072587456f60a00c8b451782efa9e3a73ee372f977f1959fb24d38de04eaf0"
+  "student.py": "bd95d41e7553e65c9df8f4b6ecb70e1a146b17efe1040c78372b9b7bda52057d",
+  "run.py": "356fc67acbd8bf463d9a8c9d0227fc5860a0aee9b59b8e28e4bf05b11205ad05"
  },
  "changes": [
   "OS coordinator/worker locks and parameter checks of the Optuna mirror",
   "recovery of initial ledger from frozen plan after interrupted write",
   "ETA projection and exit status on failed winner check",
   "Windows worker self-termination after flushed durable outputs (TerminateProcess rather than CRT DLL teardown)",
-  "CPU replay verifier reads and verifies the saved prediction without importing torch"
+  "CPU replay verifier reads and verifies the saved prediction without importing torch",
+  "Exit the GPU worker immediately after durable result and flushed log, before Python frame / CUDA buffer destruction; at most one GPU unit per process; computation unchanged",
+  "shared GPU lock for training and saved-model re-inference",
+  "explicit resource-only student_cpu_threads option; 1-vs-4 CPU-thread initial weights are bitwise equal",
+  "reject resuming changed external optimiser source without the matching documented amendment",
+  "Record allocated and reserved CUDA peaks through prediction in addition to the existing training peak; diagnostics only"
  ],
  "effect": "orchestration and diagnostics only; sampled parameters, data, labels, v5 scores, GRU recipe and replay unchanged; no complete evaluation existed when these changes were written"
 }
