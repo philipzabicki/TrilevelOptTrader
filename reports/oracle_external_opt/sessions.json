@@ -1,0 +1,50 @@
+[
+ {
+  "t": "2026-11-15T15:10:28.648558+00:00",
+  "pid": 20356,
+  "git": {
+   "head": "32965e8b5a4881a4ae863eab2f308acdd9ed6607",
+   "branch": "perf/polars-numba",
+   "dirty_tracked": []
+  },
+  "code_hash": "77c18aeff3172df7",
+  "execution": {
+   "note": "resources only; recorded separately from the plan, never change proposals or results",
+   "solver_threads": 4,
+   "feature_processes": 5,
+   "feature_workers_per_process": 3,
+   "numba_threads_per_feature_process": 3,
+   "gpu_processes": 1,
+   "python": {
+    "cpu": ".venv/Scripts/python.exe",
+    "gpu": ".venv-nn/Scripts/python.exe"
+   },
+   "student_cpu_threads": 1
+  },
+  "cpu_count": 20
+ },
+ {
+  "t": "2026-11-15T15:46:07.362448+00:00",
+  "pid": 12776,
+  "git": {
+   "head": "32965e8b5a4881a4ae863eab2f308acdd9ed6607",
+   "branch": "perf/polars-numba",
+   "dirty_tracked": []
+  },
+  "code_hash": "77c18aeff3172df7",
+  "execution": {
+   "note": "resources only; recorded separately from the plan, never change proposals or results",
+   "solver_threads": 1,
+   "feature_processes": 6,
+   "feature_workers_per_process": 3,
+   "numba_threads_per_feature_process": 3,
+   "gpu_processes": 1,
+   "python": {
+    "cpu": ".venv/Scripts/python.exe",
+    "gpu": ".venv-nn/Scripts/python.exe"
+   },
+   "student_cpu_threads": 1
+  },
+  "cpu_count": 20
+ }
+]

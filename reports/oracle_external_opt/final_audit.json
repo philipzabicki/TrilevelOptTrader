@@ -1,0 +1,18 @@
+{
+ "t": "2026-11-15T17:31:40.906304+00:00",
+ "partial": false,
+ "valid_folds": 72,
+ "studies": 1296,
+ "generator_evaluations": 82944,
+ "exact_known_training_prefixes": 1260,
+ "complete_trials": 8,
+ "max_cuda_allocated_through_prediction_gb": 1.40135936,
+ "max_cuda_reserved_through_prediction_gb": 1.440743424,
+ "code_hash_matches_frozen_plan": true,
+ "original_eight_lhs_identical": true,
+ "ninth_tpe_regenerated_exact": true,
+ "winner_models_bitwise_reproduced": 9,
+ "lineage_and_account_checks_ok": true,
+ "holdout_start": "2026-08-01",
+ "source": "scripts/audit_oracle_external_opt.py (no fits or ledger mutation; final audit reconstructs pending proposal in memory)"
+}

@@ -1,6 +1,9 @@
 # Kontrakt: zewnętrzny optymalizator parametrów Oracle'a (oracle_external_opt_v1_1)
 
-Stan: 2026-11-15. Instrukcja `TRILEVELOPTTRADER_ZEWNETRZNA_OPTYMALIZACJA_ORACLE.md`. Config
+Stan: **COMPLETE, 8/8 ocen, 72/72 foldów**, 2026-11-15. Dziewiąta propozycja pozostaje PENDING bez oceny.
+Raport [reports/oracle_external_opt_20261115.md](../reports/oracle_external_opt_20261115.md),
+audyt `scripts/audit_oracle_external_opt.py`, plan i małe artefakty `reports/oracle_external_opt/`.
+Instrukcja `TRILEVELOPTTRADER_ZEWNETRZNA_OPTYMALIZACJA_ORACLE.md`. Config
 [`configs/oracle_external_opt_v1_1.json`](../configs/oracle_external_opt_v1_1.json) (przed wynikami poprawionego
 protokołu; osiem parametrów jest identycznych z planem pierwotnym zamrożonym przed jakimkolwiek wynikiem).
 Kod `src/trilevel_v1/extopt/` (`space.py`, `common.py`, `teacher.py`, `features.py`, `student.py`,

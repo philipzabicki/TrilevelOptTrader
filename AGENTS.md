@@ -1,6 +1,6 @@
 # AGENTS.md — TrilevelOptTrader
 
-## Zewnętrzna optymalizacja Oracle'a (2026-11-15) — upoważniony przebieg 8 ocen
+## Zewnętrzna optymalizacja Oracle'a (2026-11-15) — ZAKOŃCZONE 8/8, dziewiąta propozycja PENDING
 
 **Obowiązuje poprawiony protokół v1.1** (`configs/oracle_external_opt_v1_1.json`, `run_20261115_causal`). Wstępny
 v1 (`run_20261115`) jest TECHNICAL_INVALID: hash BASE+ obejmował późniejszą walidację i wpływał na RNG study.
@@ -30,6 +30,20 @@ eksperymenty nie są wznawiane.
 - Archiwum 216 nie jest wejściem i nie jest rozszerzane. Holdout od 2026-08-01 nie jest wczytywany.
 - Po 8 ocenach zapisać dziewiątą propozycję z wielokryterialnego TPE jako PENDING, **bez oceny**. Kontynuacja
   z dodatkowym budżetem wymaga nowej jawnej decyzji. Commit/push kodu, planu i małych wyników jest upoważniony.
+- **Wynik v1.1:** 8/8 ocen, 72 modele, 1296 study, 82 944 poprawne oceny konfiguracji. Kolano `pareto.py` = t06:
+  f=5.995542783779131, h_min=103, τ=0.0013545232516754028, W=57; X=2.7547256556919275,
+  Y=−0.9025463968133209. Wszyscy Studenci tracą (0/72 dodatnich foldów). Student t06: −53 041,71 USDC łącznie
+  na dziewięciu osobnych rachunkach po 10 000; FLAT=0. To wybór na developmencie, bez modelu do wdrożenia.
+- **Weryfikacja:** 9/9 modeli t06 odtwarza predykcje bitowo, replaye 9/9 i agregaty dokładnie zgodne, 1260
+  rozszerzeń cech zachowuje znany prefiks. Testy CPU 72 passed / 1 Torch skip (sprawdzony osobno), rzeczywiste
+  testy wykonania CUDA i testy soft CE zaliczone. Raport [reports/oracle_external_opt_20261115.md](reports/oracle_external_opt_20261115.md),
+  audyt `scripts/audit_oracle_external_opt.py`, małe tabele / plan / dziewięć artefaktów zwycięzcy w `reports/oracle_external_opt/`.
+- **Dziewiąta t08:** unlimited, h_min=104, τ=0.0011477306994251864, W=58; TPE po 8 obserwacjach, 0 losowań
+  startup, odtworzenie propozycji identyczne. PENDING, 0 kosztownych etapów; **nie uruchamiać bez nowego budżetu**.
+- Poprawiony przebieg trwał 2,395 h (15:05–17:28 UTC), RSS procesów do 10,75 GiB, CUDA allocated/reserved
+  przez inferencję do 1,401/1,441 GB. Trzy blokady checkpointów WinError 5 wznowiono; poprawka trwałego zapisu
+  `98c9f68` ponawia samo podmienienie pliku z ograniczeniem czasu i zachowaniem błędów. Brak awarii workerów GPU
+  w v1.1; użytkownik wcześniej obniżył OC i poprawiono zamykanie CUDA, przyczyna wcześniejszych awarii nieustalona.
 
 ## Zakres i sposób użycia
 

@@ -1,0 +1,14 @@
+{
+ "t": "2026-11-15T16:39:46.161075+00:00",
+ "kind": "I/O durability only, no numerical or research change",
+ "file": "src/hlhist/io.py",
+ "previous_normalized_sha256": "e176205a01fac0edbaec1b1b0aa637d4c3331213f6ca9d8a49f894c070480251",
+ "new_normalized_sha256": "054eb7853bbd3d55a022edac8ffa725cc730e4e6c983272e4fd75618eecf6990",
+ "reason": "Two real WinError 5 failures of atomic study checkpoint replacement",
+ "policy": "Retry same already-written/fsynced temporary file for Windows errors 5/32/33 only; at most 9 attempts, total sleep 2.55s; then raise. Other failures raise immediately. Never rewrite destination in place.",
+ "existing_workers": "retain imported version; future workers use retry. Finished results remain unchanged.",
+ "tests": "6 passed: atomic failure/retry/original preservation/one writer + performance policy",
+ "computation_code_hash_unchanged": true,
+ "unique_evaluation_budgets_changed": false,
+ "commit": "98c9f68"
+}

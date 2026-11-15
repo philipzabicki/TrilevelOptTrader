@@ -14,6 +14,7 @@ from . import run as R
 
 def small_tables(cfg, led):
     trials, folds = [], []
+    events = C.jread(C.run_dir(cfg) / "execution_events.json") or []
     for t in led["trials"]:
         complete = []
         for k in range(int(cfg["calendar"]["n_folds"])):
@@ -30,6 +31,8 @@ def small_tables(cfg, led):
                    "valid_start": r["valid_utc"][0], "valid_end": r["valid_utc"][1],
                    "n_columns": r["features"]["n_columns"], "training_rows": r["rows"]["training_rows"],
                    "selection_s": fe.get("timing", {}).get("sequence_wall_s"),
+                   "selection_failed_worker_wall_s": sum(e.get("failed_worker_wall_s", 0) for e in events
+                                                         if e["unit"] == [t["number"], k]),
                    "solve_s": te.get("timing", {}).get("solve_wall_s"),
                    "labels_s": te.get("timing", {}).get("labels_wall_s"),
                    "gru_s": r["timing"]["train_s"], "replay_s": r["timing"]["replay_s"],
@@ -55,6 +58,7 @@ def small_tables(cfg, led):
         fs = [f for f in folds if f["trial"] == t["name"]]
         tm = sum(sum(float(f.get(key) or 0) for key in ("solve_s", "labels_s", "selection_s", "student_total_s"))
                  for f in fs)
+        failed_wall = sum(f["selection_failed_worker_wall_s"] for f in fs)
         # Only complete trials have aggregate PnL / objectives. Partial folds stay in folds.csv.
         done = t["state"] == R.COMPLETE
         trials.append({"trial": t["name"], "teacher_id": t["teacher_id"], "origin": t["origin"],
@@ -68,6 +72,8 @@ def small_tables(cfg, led):
                        "student_openings": sum(r["student"]["openings"] for r in complete) if done else None,
                        "student_turnover_usdc": sum(r["student"]["turnover_usdc"] for r in complete) if done else None,
                        "stage_seconds_sum": tm,
+                       "technical_failed_worker_wall_s": failed_wall,
+                       "recorded_stage_and_failed_worker_seconds_sum": tm + failed_wall,
                        "proposal_to_tell_s": (datetime.fromisoformat(t["told_at"]) -
                                               datetime.fromisoformat(t["proposed_at"])).total_seconds() if done else None,
                        "proposed_at": t["proposed_at"], "told_at": t["told_at"]})
@@ -78,6 +84,7 @@ def plots(out: Path, trials: list, sel: dict | None):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from matplotlib.ticker import NullFormatter
     done = [t for t in trials if t["status"] == R.COMPLETE and not t.get("reused_from")]
     if not done:
         return []
@@ -101,9 +108,14 @@ def plots(out: Path, trials: list, sel: dict | None):
         points = [t for t in done if t[key] is not None]
         ax.scatter([t[key] for t in points], [t["Y"] for t in points])
         for t in points:
-            ax.annotate(t["trial"], (t[key], t["Y"]), fontsize=8)
+            ax.annotate(t["trial"], (t[key], t["Y"]), fontsize=8,
+                        xytext=(4, 5 if int(t["trial"][1:]) % 2 == 0 else -10), textcoords="offset points")
         if key in ("f", "tau"):
             ax.set_xscale("log")
+        if key == "tau":
+            ax.set_xticks([1e-4, 3e-4, 1e-3, 3e-3, 1e-2], ["1e-4", "3e-4", "1e-3", "3e-3", "1e-2"])
+            ax.xaxis.set_minor_formatter(NullFormatter())
+        ax.margins(x=0.12, y=0.08)
         ax.set(xlabel=key, ylabel="Y")
         ax.axhline(0, color="grey", linewidth=0.7)
     unl = [t for t in done if t["f_mode"] == "unlimited"]
@@ -239,6 +251,14 @@ def build(cfg):
                      "1e−5 + 1e−5·|score|; decyzje muszą być identyczne. "
                      f"Bitowa równość score'ów: {sum(bool(f['model_scores_bitwise_equal']) for f in verified)}/"
                      f"{len(verified)}. Wyniki w `oracle_external_opt/model_verifications.json`.")
+    audit = C.jread(C.run_dir(cfg) / "final_audit.json")
+    if audit and not audit.get("partial"):
+        lines.append(f"Końcowy audyt: {audit['valid_folds']} foldy, {audit['studies']} study i "
+                     f"{audit['generator_evaluations']} poprawne oceny konfiguracji; "
+                     f"{audit['exact_known_training_prefixes']} rozszerzeń cech z dokładną zgodnością znanego "
+                     "prefiksu. Trwała Optuna zawiera osiem zakończonych par, a dziewiąta propozycja ma zero "
+                     "obliczonych etapów; jej odtworzenie z ledgeru jest identyczne. "
+                     "Dowód: [audyt](oracle_external_opt/final_audit.json).")
     monitoring = C.jread(C.run_dir(cfg) / "resource_monitor.json")
     if monitoring:
         lines.append(f"Próbkowanie zasobów od {monitoring['started_at']}: szczyt sumy RSS procesów "
@@ -264,11 +284,16 @@ def build(cfg):
             finished = max(datetime.fromisoformat(t["told_at"]) for t in done)
             allocated = max(f["vram_allocated_through_prediction_gb"] or 0 for f in folds)
             reserved = max(f["vram_reserved_through_prediction_gb"] or 0 for f in folds)
+            failed_wall = sum(t["technical_failed_worker_wall_s"] for t in done)
             lines.append(f"Pełny poprawiony przebieg: {(finished - started).total_seconds() / 3600:.3f} h czasu "
                          f"ściennego od startu pierwszego foldu do przekazania ósmej pary X/Y "
                          f"({started.isoformat()} → {finished.isoformat()}), ze wznowieniem i współbieżną pracą. "
                          f"Suma czasów etapów wszystkich ośmiu ocen: "
                          f"{sum(t['stage_seconds_sum'] for t in done) / 3600:.3f} h; nie jest czasem ściennym. "
+                         "Wznowione selekcje zapisują czas ostatniej sesji; dodatkowo trzy przerwane sesje "
+                         f"workerów trwały łącznie {failed_wall:.0f} s (zaokrąglone czasy z logu koordynatora, "
+                         "w tym start procesów). Ich koszt jest osobną kolumną tabel prób/foldów; pełny czas "
+                         "ścienny powyżej obejmuje także te awarie i wznowienia. "
                          f"Maksimum CUDA allocated/reserved pojedynczego modelu przez predykcję: "
                          f"{allocated:.3f}/{reserved:.3f} GB. Koszt wycofanego v1 i wcześniejszego obliczenia "
                          "reużytych ścieżek/etykiet jest opisany osobno; nie wchodzi w powyższy przedział v1.1.")
@@ -287,6 +312,7 @@ def build(cfg):
                  "scripts/run_oracle_external_opt.ps1 -Run                # wznowienie w tym samym budżecie\n"
                  f"scripts/run_oracle_external_opt.ps1 -Fold {selected_n},0   # odtworzenie rachunków jednego foldu\n"
                  "scripts/run_oracle_external_opt.ps1 -CheckWinner -Report # ponowne sprawdzenie zwycięzcy\n"
+                 ".venv/Scripts/python.exe scripts/audit_oracle_external_opt.py # audyt budżetu pierwszych 8 ocen\n"
                  "scripts/run_oracle_external_opt.ps1 -Continue 1         # dopiero po nowej jawnej decyzji: próba 9\n"
                  "```\n\nWznowienie treningu/sele­kcji od checkpointu: `-Run`. Brakujące foldy nie są zastępowane zerami. "
                  "Duże artefakty pozostają w `data/results/extopt/` poza Git; małe pliki raportu zawierają ich adresy "

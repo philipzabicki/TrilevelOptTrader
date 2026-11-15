@@ -942,6 +942,9 @@ numba 0.68.1). Kod `f0c13c4`. Komenda: `scripts/run_v5_frozen_forecast.ps1` (`-C
 
 ## 43. Zewnętrzna optymalizacja Oracle'a (2026-11-15, `extopt/`)
 
+**Uwaga historyczna:** poniższy opis v1 do nagłówka „Korekta izolacji RNG” dotyczy wycofanego przebiegu
+TECHNICAL_INVALID. Aktualny wynik i pomiary poprawionego v1.1 są na końcu sekcji, pod „Zakończony przebieg v1.1”.
+
 Instrukcja `docs/oracle_external_opt_instruction.md`, kontrakt `docs/oracle_external_opt_contract.md`, config
 `configs/oracle_external_opt_v1.json`. Kod bazowy `2727944`; nowy sterownik używa istniejących silników bez zmiany
 ich arytmetyki. Komenda: `scripts/run_oracle_external_opt.ps1 -Plan -Checks`, potem `-FirstFold -Run -CheckWinner -Report`.
@@ -1033,3 +1036,57 @@ prefiksy wszystkich dziewięciu generatorów. Mediany i rozrzut w `benchmark_com
 
 To pomiar reprezentatywnego etapu na jednym foldzie, nie dowód przyspieszenia całej kampanii ani porównanie
 wyników wycofanego v1 i poprawionego v1.1. Pełny pierwszy fold v1.1 jest mierzony osobno i wchodzi do ośmiu ocen.
+
+### Zakończony przebieg v1.1 — 8 ocen / 72 foldy
+
+Plan `reports/oracle_external_opt/plan.json`, config `configs/oracle_external_opt_v1_1.json`, wyniki
+`data/results/extopt/run_20261115_causal/`, kod obliczeń `32965e8` (hash planu bez zmian), poprawka wyłącznie I/O
+`98c9f68`. Komenda wykonania: `scripts/run_oracle_external_opt.ps1 -FirstFold -Run -CheckWinner -Report`;
+wznowienie z zapisanych etapów: `-Run -CheckWinner -Report`. Pełny raport i tabele
+`reports/oracle_external_opt_20261115.md`, `reports/oracle_external_opt/`.
+
+- **Rzeczywisty zakres:** 8/8 par X/Y, 72 GRU po 3 epoki, 1296 study, 82 944 poprawne konfiguracje (bez
+  EMPTY_ADD i technicznych powtórzeń). Do Optuny przekazano osiem par w kolejności ledgeru. Dziewiąta propozycja
+  jest z TPE, PENDING, bez wykonania; odtworzenie z ledgeru jest identyczne. Brak holdoutu i danych archiwum 216.
+- **Czas całkowity:** przedział od startu pierwszego foldu do ósmego tell to
+  15:05:00.351–17:28:40.823 UTC, **8620,472 s = 2,395 h**, ze wznowieniem i współbieżnością.
+  Zapisane czasy etapów sumują się do 14,261 h (sumy niezależnych zadań, nie czas ścienny). W trzech wznowionych
+  selekcjach `sequence_wall_s` opisuje ostatnią sesję; dodatkowe przerwane sesje workerów to 146+409+195=750 s
+  z zaokrąglonych logów, wykazane osobno w tabelach. Wcześniejszy koszt wycofanego v1 i obliczenia reużytych
+  ścieżek/62 targetów nie są częścią czasu v1.1.
+- **Pierwszy poprawny fold:** 328,282 s z uruchomieniem procesów; cache ścieżek/etykiet 0,164/0,049 s,
+  oryginalny solve 6,145+0,206 s i joint 0,425 s w manifestach. Selekcja 287,076 s, generowanie 296,417 s
+  i ocena v5 131,727 s sum czasu zadań; 170 kolumn, GRU 18,205 s, inferencja 0,512 s, replay 0,129 s,
+  wejścia/rozszerzenie cech 12,692 s. Pierwszy fold wliczony do końcowych ośmiu ocen.
+- **Rozkład kosztów:** mediana ostatniej sesji selekcji 636,079 s (maks. 816,107 s); GRU 45,142 s
+  (18,205–67,453 s), łącznie 3336,446 s treningu. Zestawy foldowe mają 134–179 kolumn (mediana 163).
+  Zimny start interpreterów/JIT pozostaje w czasach ściennych; benchmark rozgrzany powyżej jest osobny.
+- **Zasoby:** monitor od 15:04:59 UTC do końca kampanii: szczyt sumy RSS **10,746 GiB**, co 2 s;
+  minimum dostępnego RAM hosta 42,929 GiB. GPU całego urządzenia **1593 MiB**, co 10 s, wraz z pulpitem i innymi
+  aplikacjami. PyTorch allocated/reserved pojedynczego modelu przez koniec inferencji maks. **1,401/1,441 GB**.
+  Sam trening pierwszego modelu 0,404 GB nie jest jego pełnym szczytem (inferencja 1,156/1,208 GB).
+- **Efektywne pule:** początkowo 5 procesów cech × 3 workery/3 Numba, solver 4, Student 1 CPU; po ukończeniu
+  wszystkich nauczycieli 6 × 3, rezerwowy solver 1, Student 1 (główne pule maks. 20), BLAS 1. Wyłączono EcoQoS
+  dla workerów, co potwierdziło API Windows. Restart koordynatora zachował osierocone workery dzięki blokadom OS.
+  Historia zasobów i wznowienia w `sessions.json` / `resource_adjustment.json`; nie zmieniają parametrów.
+- **Backend:** Polars/NumPy do odczytu i adapterów, istniejące Numba nopython do Oracle'a, joint v2 i v5,
+  PyTorch 2.14.1+cu130 / CUDA 13.0 na RTX 4060 Laptop 8 GB do GRU. CPU i7-13650HX 14C/20T, 64 GB RAM,
+  NumPy 2.5.4 / Numba 0.68.1, środowiska i sterownik w `environment.json`. GPU v5 nie jest wdrożone ani
+  przedstawiane jako przetestowane; historyczne pomiary nie uzasadniały nowego backendu. Bez nowych zależności.
+- **Zgodność:** 72 testy CPU zaliczone, 1 Torch skip w `.venv` sprawdzony osobno; 15 testów soft targetów
+  w `.venv-nn` zaliczone (1 dawny test pełnego loadera celowo zastąpiony selektywnym), 4 testy wykonania NN/CUDA
+  zaliczone. 1260 rozszerzeń kolumn zachowuje znany prefiks dokładnie. Dziewięć modeli zwycięzcy t06 odtwarza
+  score'y bitowo (różnica 0), decyzje dokładnie; ich oba rachunki i średnie X/Y odtworzone dokładnie.
+- **Trwałość I/O:** trzy WinError 5 przy `os.replace` checkpointu, wszystkie wznowione z trwałego stanu. Dodano
+  maks. 9 prób tego samego zapisanego/fsync pliku dla błędów Windows 5/32/33 (łącznie do 2,55 s oczekiwania);
+  brak zapisu w miejscu docelowym, trwała odmowa nadal zgłaszana. Trzy testy zachowania starego pliku i błędów
+  zaliczone. To poprawka zapisu bez zmian obliczeń; liczba ocen utraconych przed zapisem nie jest znana.
+- **Wynik:** t06, f=5.995542783779131, h_min=103, τ=0.0013545232516754028, W=57; X=2,754726,
+  Y=−0,902546. Wszystkie 72 foldy Studentów tracą; zwycięzca −53 041,71 USDC na 9 rachunkach po 10 000.
+  FLAT ma 0. Wynik wyboru na developmencie, bez modelu do wdrożenia i bez zmiany protokołu po wynikach.
+
+Weryfikacja bez treningu: `scripts/run_oracle_external_opt.ps1 -CheckWinner -Report` i
+`.venv/Scripts/python.exe scripts/audit_oracle_external_opt.py`. Kontrola zapisanych wag:
+`.venv-nn/Scripts/python.exe -m trilevel_v1.extopt.verify_model --trial 6 --fold 0` (foldy 0…8).
+Brak dowodu, że zmiana OC GPU sama usunęła wcześniejszy fast-fail: zmieniono też zakończenie workerów CUDA.
+W poprawionym v1.1 nie wystąpiła awaria workerów GPU. Nie deklarujemy przyspieszenia całej kampanii względem v1.

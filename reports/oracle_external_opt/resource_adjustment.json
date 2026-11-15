@@ -1,0 +1,32 @@
+{
+ "events": [
+  {
+   "t": "2026-11-15T15:45:53.652086+00:00",
+   "reason": "All 72 teachers complete: transfer released CPU capacity to one additional independent selection process. No scientific setting/source/budget change. Existing workers finish under OS locks; new coordinator skips their completed artifacts.",
+   "previous_execution": {
+    "note": "resources only; recorded separately from the plan, never change proposals or results",
+    "solver_threads": 4,
+    "feature_processes": 5,
+    "feature_workers_per_process": 3,
+    "numba_threads_per_feature_process": 3,
+    "gpu_processes": 1,
+    "python": {
+     "cpu": ".venv/Scripts/python.exe",
+     "gpu": ".venv-nn/Scripts/python.exe"
+    },
+    "student_cpu_threads": 1
+   },
+   "new_override": {
+    "feature_processes": 6,
+    "solver_threads": 1
+   },
+   "main_pool_budget": {
+    "feature": 18,
+    "student": 1,
+    "solver_if_needed": 1,
+    "total": 20
+   },
+   "measured_prior_aggregate_rss_peak_gib": 9.725799560546875
+  }
+ ]
+}

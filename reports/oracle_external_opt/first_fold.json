@@ -1,0 +1,38 @@
+{
+ "t": "2026-11-15T15:10:28.633501+00:00",
+ "trial": "t00",
+ "teacher_id": "xo_c1098f2bf47d4951",
+ "fold": 0,
+ "wall_s_this_session": 328.2824499607086,
+ "solve_s": 0.16427119999571005,
+ "soft_labels_s": 0.048634900005708914,
+ "feature_selection_wall_s": 287.07643839999946,
+ "column_generation_cpu_s": 296.416773200006,
+ "v5_evaluation_cpu_s": 131.72654790009256,
+ "v5_stage_prepare_s": 63.32795849999093,
+ "gru_train_s": 18.204687600002217,
+ "gru_predict_s": 0.5118806000027689,
+ "replay_s": 0.1294830999977421,
+ "student_inputs_s": 12.69158590000734,
+ "peak_rss_gib": {
+  "teacher": 0.4618797302246094,
+  "features": 1.5166511535644531,
+  "student": 3.292194366455078
+ },
+ "peak_vram_gb": 0.404472832,
+ "training_rows": 282792,
+ "n_columns": 170,
+ "execution": {
+  "note": "resources only; recorded separately from the plan, never change proposals or results",
+  "solver_threads": 4,
+  "feature_processes": 5,
+  "feature_workers_per_process": 3,
+  "numba_threads_per_feature_process": 3,
+  "gpu_processes": 1,
+  "python": {
+   "cpu": ".venv/Scripts/python.exe",
+   "gpu": ".venv-nn/Scripts/python.exe"
+  },
+  "student_cpu_threads": 1
+ }
+}

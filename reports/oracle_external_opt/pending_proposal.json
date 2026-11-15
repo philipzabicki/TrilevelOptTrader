@@ -1,20 +1,28 @@
 {
- "number": 1,
- "name": "t01",
- "origin": "lhs",
+ "number": 8,
+ "name": "t08",
+ "origin": "tpe",
  "params": {
-  "f_mode": "finite",
-  "f": 13.342500812591203,
-  "f_hex": "0x1.aaf5c4439dd83p+3",
-  "h_min": 160,
-  "tau": 0.00026737005129090713,
-  "tau_hex": "0x1.185b9a0503c28p-12",
-  "W": 22
+  "f_mode": "unlimited",
+  "f": null,
+  "f_hex": null,
+  "h_min": 104,
+  "tau": 0.0011477306994251864,
+  "tau_hex": "0x1.2cdee7464b3cbp-10",
+  "W": 58
  },
- "teacher_id": "xo_f6b8eab66fc41c79",
+ "teacher_id": "xo_f706ecb1967f1c46",
  "state": "PENDING",
  "X": null,
  "Y": null,
- "proposed_at": "2026-11-15T15:03:37.878445+00:00",
- "told_at": null
+ "proposed_at": "2026-11-15T17:28:40.903070+00:00",
+ "told_at": null,
+ "sampler": {
+  "tpe_calls": 4,
+  "random_calls": 0,
+  "model_based": true,
+  "n_told": 8,
+  "optuna": "5.0.0",
+  "sampler_seed": 513168838
+ }
 }
