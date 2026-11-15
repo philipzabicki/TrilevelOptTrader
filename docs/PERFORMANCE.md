@@ -916,3 +916,26 @@ numba 0.68.1). Kod `fd979ef`. Komenda: `scripts/run_v5_prefix_forecast.ps1` (`-C
 - **Całość:** 96 realizacji 587 s (dopasowania bazowe 451 s = 960 foldów × pełny + 3 prefiksy), szczyt RSS 1,16 GB,
   sprawdzenia 51 s. Cache: `cache/base_<key>.npz`, klucz = sygnatura nauczyciela, BASE+, target treningowy, indeksy,
   podział, wersje.
+
+## 42. Mała poprawka do zamrożonej prognozy BASE+ (2026-11-15, `featgen/v5fz*.py`)
+
+Instrukcja `TRILEVELOPTTRADER_TEST_ZAMROZONEJ_PROGNOZY_BASE.md`; raport `reports/v5_frozen_forecast_20261115.md`;
+pomiar `data/results/featgen/v5_frozen_forecast/costs.json`, `real.json`, `stage1_runs.json` (zestawienie
+`reports/v5_frozen_forecast/summary.json`). Sprzęt: i7-13650HX (20 wątków logicznych), 64 GB, `.venv` (numpy 2.5.4,
+numba 0.68.1). Kod `f0c13c4`. Komenda: `scripts/run_v5_frozen_forecast.ps1` (`-Costs`, `-Real` powtarzają pomiar).
+
+- **Backend:** referencja v5 bez zmian (`mch.V5Fold` / `metric5.Stage`, kernele `gbdt5`; F0 `parallel=True`, 8 wątków).
+  Nowy solver małej poprawki to jeden kernel Numba `nopython` / `nogil` z sumami sekwencyjnymi (przyspieszony
+  gradient z rzutem na kulę L1); skalowanie rang przez `np.searchsorted`. Jeden proces, bez puli po jednostkach
+  (cały etap < 10 min). GPU nieużyte i **niemierzone**. Bez pandas.
+- **Zgodność:** v5 odtwarza 72 / 72 zapisanych rekordów dokładnie (ścieżka `full` próby prefiksów i oceny v5
+  z `fdf62d6`) oraz trzy rekordy `v5_base` bloków rzeczywistych. Solver zgodny z SLSQP na małym przykładzie (test).
+  Wznowienie z cache F0 i przebieg bez cache dają wyniki równe bankowi.
+- **Jeden target, 5 foldów:** przygotowanie 0,71 s bez cache (F0 0,60 s, korekta kontrolna 0,05 s, biny 0,05 s),
+  0,12 s z cache; tablice zamrożonej prognozy 0,004 s. Ocena jednokolumnowego kandydata: v5 0,043 s, mała poprawka
+  0,099 s (mediana z 5). Bloki rzeczywiste: MA (1 kolumna) 0,05 / 0,16 s, ADX (5) 0,10 / 0,66 s, RP (28) 0,24 /
+  2,33 s; koszt poprawki rośnie z liczbą wejść (225–278 iteracji po 8 192 × 56 wejść przy RP).
+- **Całość:** 192 realizacje 500 s (przygotowanie 287 s = 1 920 foldów, oceny v5 53 s, poprawki 143 s), szczyt RSS
+  1,16 GB; plan 17 s, kontrole 26 s. Cache: `cache/f0_<key>.npz` na parę (target treningowy, fold).
+- **Ograniczenie:** solver jest jednowątkowy; przy szerokich blokach to on dominuje koszt oceny. Nie był
+  optymalizowany, bo próba zakończyła się na pierwszym Oracle'u.

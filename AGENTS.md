@@ -107,6 +107,24 @@ ustalenia użytkownika, techniczne szczegóły ich wykonania i nieuzgodnione wyb
 wypełniaj własnymi wartościami domyślnymi (w configu `null`, kod bez defaultu) — wykonaj niezależną część pracy, a
 brakujące decyzje przedstaw jako konkretne pytania.
 
+## Mała poprawka do zamrożonej prognozy BASE+ (2026-11-15) — ZAKOŃCZONE, transfer nieuruchomiony
+
+Instrukcja `TRILEVELOPTTRADER_TEST_ZAMROZONEJ_PROGNOZY_BASE.md`. Kontrakt
+[docs/v5_frozen_forecast_contract.md](docs/v5_frozen_forecast_contract.md), config `configs/v5_frozen_forecast_v1.json`,
+kod `src/trilevel_v1/featgen/v5fz.py` / `v5fz_run.py`, skrypt `scripts/run_v5_frozen_forecast.ps1`, testy
+`tests/test_v5_frozen_forecast.py`, raport [reports/v5_frozen_forecast_20261115.md](reports/v5_frozen_forecast_20261115.md),
+tabele `reports/v5_frozen_forecast/`, wyniki `data/results/featgen/v5_frozen_forecast/` (plan `f32b0473a8e59bf8`).
+
+- Dwie kompletne procedury na tej samej referencji `F_ctrl = F0 + D_X`: zwykła v5 (korekta drzewiasta z X i Z)
+  i `fz` (zamrożone F_ctrl + liniowa poprawka z `z` i `z · (p_LONG − p_SHORT)`, rangi w [−1, 1], kara 0,01, Σ|w| ≤
+  0,25 na logit). Jeden wariant, parametry podane w instrukcji, bez strojenia.
+- **Wynik `f0.25_h0`, 192 realizacje:** `Ps` wybór zaszytej cechy ponad szum i zero: `fz` 60 / 192 wobec v5 59 / 192
+  (+0,5 p.p., −3,6…+5,2). `N` szum ponad zero: 55 wobec 49 (+3,1 p.p., −2,6…+8,9). `Pw` 34 wobec 35. `Rs`: odwrócona
+  cecha wybrana 16 wobec 10 razy (+3,1 p.p., +1,0…+5,7). Reguła transferu z planu niespełniona w obu warunkach, więc
+  `funl_h0` nie był liczony. Poprawka uczy się na szumie niemal tak dużych współczynników jak na sygnale.
+- Brak podstawy do zastąpienia v5. Nie stroić po fakcie kary, limitu ani wejść na `f0.25_h0` / `funl_h0`. Kolejny
+  wariant, pilot lub test na rzeczywistych generatorach wymagają **nowej decyzji użytkownika**.
+
 ## v5 z korektą uczoną na prognozach z prefiksów (2026-11-15) — ZAKOŃCZONE, bramka zamknięta
 
 Instrukcja `TRILEVELOPTTRADER_V5_PROGNOZY_Z_WCZESNIEJSZYCH_MINUT.md`. Kontrakt
