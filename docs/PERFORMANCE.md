@@ -898,3 +898,21 @@ pomiar `data/results/featgen/metric_choice/costs.json` (kopia `reports/metric_ch
   (15 dopasowań foldów na realizację zamiast 70).
 - **Całość:** plan 1,7 min, kontrole 3 360 ocen 7,5 min, rynek 1 144 oceny 7,6 min, koszty 1,2 min, uzupełnienie na
   wszystkich minutach 4,5 min. Ograniczenie: trening v5 na 8 192 minutach (ścieżka `mcmp`), nie na wszystkich.
+
+## 41. v5 z korektą uczoną na prognozach z prefiksów (2026-11-15, `featgen/v5pf*.py`)
+
+Instrukcja `TRILEVELOPTTRADER_V5_PROGNOZY_Z_WCZESNIEJSZYCH_MINUT.md`; raport `reports/v5_prefix_forecast_20261115.md`;
+pomiar `data/results/featgen/v5_prefix_forecast/costs.json` i `stage1_runs.json` (zestawienie
+`reports/v5_prefix_forecast/summary.json`). Sprzęt: i7-13650HX (20 wątków logicznych), 64 GB, `.venv` (numpy 2.5.4,
+numba 0.68.1). Kod `fd979ef`. Komenda: `scripts/run_v5_prefix_forecast.ps1` (`-Costs` powtarza pomiar).
+
+- **Backend:** istniejące kernele Numba `gbdt5` bez zmian (F0 `parallel=True` po kolumnach, 8 wątków; korekty
+  jednowątkowe `nogil`), jeden proces, bez puli. Przy 25 kolumnach i ≤ 8 192 wierszach F0 trwa około 0,16 s na fold.
+  Równoległość po jednostkach nie była potrzebna (cała próba < 10 min). GPU nieużyte i **niemierzone**. Bez pandas.
+- **Zgodność:** ścieżka `full` = zapisane rekordy v5 próby `metric_choice` w 48 / 48 (równość dokładna) i
+  `mch.V5Fold` w teście syntetycznym. Wznowienie z cache prognoz bazowych odtwarza wyniki dokładnie.
+- **Jeden target, 5 foldów:** pełny F0 0,81 s, trzy modele prefiksowe 1,55–1,60 s, korekty 0,10–0,20 s na ścieżkę.
+  Ocena kandydata `full` / `ctl6144` / `prefix` 0,041 / 0,026 / 0,005 s (mediana z 5).
+- **Całość:** 96 realizacji 587 s (dopasowania bazowe 451 s = 960 foldów × pełny + 3 prefiksy), szczyt RSS 1,16 GB,
+  sprawdzenia 51 s. Cache: `cache/base_<key>.npz`, klucz = sygnatura nauczyciela, BASE+, target treningowy, indeksy,
+  podział, wersje.

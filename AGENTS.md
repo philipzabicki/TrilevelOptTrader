@@ -107,6 +107,26 @@ ustalenia użytkownika, techniczne szczegóły ich wykonania i nieuzgodnione wyb
 wypełniaj własnymi wartościami domyślnymi (w configu `null`, kod bez defaultu) — wykonaj niezależną część pracy, a
 brakujące decyzje przedstaw jako konkretne pytania.
 
+## v5 z korektą uczoną na prognozach z prefiksów (2026-11-15) — ZAKOŃCZONE, bramka zamknięta
+
+Instrukcja `TRILEVELOPTTRADER_V5_PROGNOZY_Z_WCZESNIEJSZYCH_MINUT.md`. Kontrakt
+[docs/v5_prefix_forecast_contract.md](docs/v5_prefix_forecast_contract.md), config `configs/v5_prefix_forecast_v1.json`,
+kod `src/trilevel_v1/featgen/v5pf.py` / `v5pf_run.py`, skrypt `scripts/run_v5_prefix_forecast.ps1`, testy
+`tests/test_v5_prefix_forecast.py`, raport [reports/v5_prefix_forecast_20261115.md](reports/v5_prefix_forecast_20261115.md),
+tabele `reports/v5_prefix_forecast/`, wyniki `data/results/featgen/v5_prefix_forecast/` (plan `ad498e5122467a18`).
+
+- Trzy ścieżki tej samej v5: `full` (dotychczasowa, odtworzona 48 / 48 dokładnie), `ctl6144` (bez T0), `prefix`
+  (F0(T0)→T1, F0(T0+T1)→T2, F0(T0..T2)→T3). Walidacyjna prognoza F0 jest wspólna. Przypadki `N` / `Pw` / `Ps` / `Rs`,
+  96 nowych realizacji na nauczyciela (rozłączne strumienie RNG).
+- **Wynik `f0.25_h0`:** `Ps` zaszyta > niezależna: `prefix` 54 W / 4 R / 38 P (58,3%, 48,4–67,7) wobec `full` 60 / 0 / 36
+  (62,5%); różnica −4,2 p.p. (−13,5…+4,7). Bramka z planu (dolna granica trafności > 50% i różnicy > 0) **zamknięta**,
+  więc `funl_h0` nie był liczony. `Rs`: ujemny wynik 71 / 96 wobec 89 / 96 (pogorszenie). Szum w `N`: 26 wobec 21,
+  14 wspólnie. Pierwszy model prefiksowy to pniaki (min. 1 000 wierszy w liściu przy 2 048), a CE poza próbą jest
+  o około 0,25 nata wyższe.
+- Brak podstawy do zastąpienia v5. Nie szukać po fakcie innego podziału T0–T3 ani innej głębokości. Dalsza zmiana
+  metryki lub pilot wymagają **nowej decyzji użytkownika**. Próg „odczuwalnego pogorszenia” przy przeniesieniu nie
+  został określony przez użytkownika.
+
 ## Wybór metryki generatorów: RWG vs v5, częstość i bilans (2026-11-15) — ZAKOŃCZONE
 
 Instrukcja `TRILEVELOPTTRADER_WYBOR_METRYKI_GENERATOROW.md`. Kontrakt
