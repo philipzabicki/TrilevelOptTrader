@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -131,7 +131,8 @@ def build(cfg):
             pl.DataFrame(csvrows, infer_schema_length=None).write_csv(out / f"{name}.csv")
     for name in ("plan", "checks", "first_fold", "eta", "winner_check", "sessions", "environment", "plan_amendments",
                  "resource_adjustment", "hardware_events", "early_replay_checks", "resource_monitor", "validation",
-                 "reuse", "benchmark_full", "benchmark_prefix", "benchmark_comparison"):
+                 "reuse", "benchmark_full", "benchmark_prefix", "benchmark_comparison", "final_audit",
+                 "execution_events", "persistence_amendment"):
         value = C.jread(C.run_dir(cfg) / f"{name}.json")
         if value is not None:
             C.jwrite(value, out / f"{name}.json")
@@ -209,6 +210,18 @@ def build(cfg):
                      "optymalizatora. Powtórzono dokładnie te same osiem propozycji LHS, bez zmiany domen, epok ani "
                      "budżetów. Reużyte są tylko zgodne ścieżki Oracle'a i 62 artefakty miękkich targetów. "
                      "Dowód błędu i wycofane wyniki: [archiwum](oracle_external_opt_invalid_20261115.md).")
+    events = C.jread(C.run_dir(cfg) / "execution_events.json") or []
+    if events:
+        units = ", ".join(f"t{e['unit'][0]:02d}/fold{e['unit'][1]}" for e in events)
+        lines.append(f"Zdarzenia techniczne poprawionego przebiegu: {len(events)} "
+                     f"(`oracle_external_opt/execution_events.json`). {units}: Windows odmówił atomowego "
+                     "podmienienia checkpointu study (WinError 5). Automatyczne wznowienie użyło zachowanego "
+                     "stanu i tych samych parametrów; liczba obliczeń utraconych od ostatniego zapisu nie jest "
+                     "znana. Nie zwiększono budżetu unikalnych konfiguracji. Przyczyna blokady pliku nie została "
+                     "ustalona; te logi nie zgłaszają błędu CUDA. Dodano ograniczone ponowienie samego "
+                     "podmienienia pliku dla błędów blokady Windows (maks. 9 prób, łącznie 2,55 s oczekiwania); "
+                     "trwały błąd nadal jest zgłaszany, stary checkpoint pozostaje nienaruszony. Zmiana I/O "
+                     "i testy: `oracle_external_opt/persistence_amendment.json`; kod obliczeń bez zmian.")
     hw = C.jread(C.run_dir(cfg) / "hardware_events.json")
     if hw:
         lines.append("Użytkownik obniżył OC GPU podczas wstępnego wycofanego przebiegu, przed poprawionym v1.1 "
@@ -236,11 +249,29 @@ def build(cfg):
                      "treningu/predykcji zapisano też w tabeli foldów; brak historycznego pola oznacza brak pomiaru.")
     first = C.jread(C.run_dir(cfg) / "first_fold.json")
     if first:
+        fr = C.jread(C.fold_dir(cfg, first["teacher_id"], first["fold"]) / "student" / "result.json") or {}
+        fm = fr.get("model", {})
         lines.append("Pierwszy rzeczywisty fold pierwszej próby (wchodzi do wyniku):\n\n| Etap | Sekundy |\n| --- | ---: |\n" +
                      "\n".join(f"| {k} | {v:.3f} |" for k, v in first.items() if k.endswith("_s") and isinstance(v, (int, float))) +
                      "\n\nSzczyt RSS (GiB): " + json.dumps(first["peak_rss_gib"]) +
-                     f"; VRAM {first['peak_vram_gb']:.3f} GB. Generowanie i ocena v5 to sumy czasu workerów, "
+                     f"; VRAM treningu allocated {first['peak_vram_gb']:.3f} GB, przez koniec predykcji "
+                     f"allocated/reserved {fmt(fm.get('peak_vram_allocated_through_prediction_gb'))}/"
+                     f"{fmt(fm.get('peak_vram_reserved_through_prediction_gb'))} GB. "
+                     "Generowanie i ocena v5 to sumy czasu workerów, "
                      "nie czasy ścienne. ETA i założenia zapisano w `oracle_external_opt/eta.json`.")
+        if full:
+            started = datetime.fromisoformat(first["t"]) - timedelta(seconds=first["wall_s_this_session"])
+            finished = max(datetime.fromisoformat(t["told_at"]) for t in done)
+            allocated = max(f["vram_allocated_through_prediction_gb"] or 0 for f in folds)
+            reserved = max(f["vram_reserved_through_prediction_gb"] or 0 for f in folds)
+            lines.append(f"Pełny poprawiony przebieg: {(finished - started).total_seconds() / 3600:.3f} h czasu "
+                         f"ściennego od startu pierwszego foldu do przekazania ósmej pary X/Y "
+                         f"({started.isoformat()} → {finished.isoformat()}), ze wznowieniem i współbieżną pracą. "
+                         f"Suma czasów etapów wszystkich ośmiu ocen: "
+                         f"{sum(t['stage_seconds_sum'] for t in done) / 3600:.3f} h; nie jest czasem ściennym. "
+                         f"Maksimum CUDA allocated/reserved pojedynczego modelu przez predykcję: "
+                         f"{allocated:.3f}/{reserved:.3f} GB. Koszt wycofanego v1 i wcześniejszego obliczenia "
+                         "reużytych ścieżek/etykiet jest opisany osobno; nie wchodzi w powyższy przedział v1.1.")
     lines.append("| Próba | f | h_min | τ | W | X | Y | PnL Studenta USDC | Foldy | Stan |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |\n" +
                  "\n".join(f"| {t['trial']} | {fmt(t['f']) if t['f'] is not None else 'unlimited'} | {t['h_min']} | "
                             f"{fmt(t['tau'])} | {t['W']} | {fmt(t['X'])} | {fmt(t['Y'])} | "

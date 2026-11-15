@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 from pathlib import Path
 
 import pyarrow as pa
@@ -21,7 +22,16 @@ def _atomic(path: Path, writer) -> None:
         writer(tmp)
         with open(tmp, "rb+") as f:
             os.fsync(f.fileno())
-        os.replace(tmp, path)
+        # A Windows reader can briefly deny rename/delete sharing (including scanners and sync clients).
+        # Retry the same fsynced bytes; never rewrite the destination in place or repeat the writer.
+        for attempt in range(9):
+            try:
+                os.replace(tmp, path)
+                break
+            except OSError as exc:
+                if getattr(exc, "winerror", None) not in (5, 32, 33) or attempt == 8:
+                    raise
+                time.sleep(0.01 * 2**attempt)
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
