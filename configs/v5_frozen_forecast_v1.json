@@ -1,0 +1,78 @@
+{
+ "name": "v5_frozen_forecast_v1",
+ "version": "1.0",
+ "frozen_at": "2026-11-15",
+ "frozen_before_results": true,
+ "instruction": "TRILEVELOPTTRADER_TEST_ZAMROZONEJ_PROGNOZY_BASE.md",
+ "doc": "docs/v5_frozen_forecast_contract.md",
+ "status_meaning": "a trial of one variant of a small correction to the frozen BASE+ forecast against the unchanged v5, on known-answer cases; no Students, no new Oracle targets, no TPE, no 216-teacher campaign, no replacement of the production v5 driver; the rules below spend the budget of this trial and are not a gate for generators",
+ "provenance": {
+  "user_decisions": [
+   "question: can a feature with a known contribution be chosen more often when it competes with independent noise and with adding nothing; the new method keeps the whole ready BASE+ forecast and learns only a small correction that depends on the new generator columns",
+   "reference commit b81aaf9, path full of the previous trial; BASE25 on base-2.1-mc (repair seed 37), tau 0.001, W 15, five chronological folds, the stored 8192 train / 2048 validation minutes per fold, the decision mask, development end 2026-08-01; all the same fit rows as the usual v5 (prefix models are not used)",
+   "frozen forecast = logits of the base model plus its learned correction from BASE+ alone, F_ctrl = F0 + D_X (train F0_tr + ctrl[9][-1], validation F0_v + ctrl[10][-1]), confirmed by reproducing the control sums before use; FLAT = 0, two free logits LONG and SHORT; no parameter of F_ctrl changes between candidates; both paths share the denominator and the forecast of the empty addition",
+   "one variant, proposed as the execution form of this trial and recorded before the first result, no tuning on f0.25_h0 or funl_h0: mid-rank scaling of every Z column to [-1, 1] from its finite train values (2 * (n_less + 0.5 * n_equal) / n_finite - 1), the same map in validation and after shifts, missing coded 0, a missing indicator minus the train share of missing when the train rows hold both, components constant in training skipped also in validation, two identical components of one Z counted once, binary signal and noise treated identically",
+   "two inputs per component z: z and z * (p_LONG - p_SHORT) with probabilities of the frozen F_ctrl in the given minute; no input depends on X alone; the whole block Z at once, no choice of the best column on validation",
+   "per logit the correction is a sum of the inputs times learned coefficients, no intercept; train objective = mean 3-class soft-target cross-entropy of F_ctrl + correction + 0.01 / 2 * sum of squared coefficients; per logit sum of absolute coefficients <= 0.25; coefficients may be zero and of both signs; only training determines them; the validation CE carries no penalty",
+   "a deterministic solver of this small convex problem (e.g. projected gradient onto the L1 ball) with the convergence criterion in the config; agreement with an independent solver on a small example, gradient check, constraint kept, zero correction; an unfinished fit is an error to repair; an empty block and a constant block reproduce exactly the control forecast and score 0; the missing-data test includes the case where only the indicator varies",
+   "validation: the usual v5 score: sums of control CE and candidate CE on the real minutes and three shifts, s_j = (L_ctrl - L_j) / L_ctrl, score = s_0 - max(0, s_1, s_2, s_3) after pooling the folds; the whole Z with its missing values is shifted in the full calendar block before the evaluated minutes are picked; the BASE+ forecast and its p_LONG - p_SHORT stay in the receiving minute; the frozen correction is applied on the shifts; the existing handling of a zero denominator",
+   "scenarios of mch / v5pf: Ps (0.025, main result: embedded score strictly above the independent one and above zero), N (second decision result: at least one of two independent features above zero), Pw (0.008, the same decision), Rs (reversed on validation: negative score of the formerly useful feature; and how often it still beats noise and the empty addition)",
+   "proposed budget 192 paired realisations on f0.25_h0 and, if the condition holds, a second 192 on funl_h0; a new name of the random stream, no repeats against the previous 24 and 96; separate realisations on the second Oracle; the empty addition has score 0 and wins a tie at zero; a positive tie of signal and noise is reported separately and is not a recognition",
+   "numerator and denominator per method, paired differences in percentage points with 95% intervals; in Ps and N: same decision / only new better / only old better; common resampling of whole realisations (e.g. 10000 replicates); also raw CE improvement, score after shifts, wins over noise with a non-positive score, distribution of the fitted correction sizes; in N the median and maximum of positive noise scores; the zero threshold is not changed after the results",
+   "transfer without a further question when on f0.25_h0 the lower 95% bound of the paired difference of the shares of choosing the right feature in Ps is above zero AND the share of noise choices in N is not point-wise higher than in the usual v5; if the interval of the N change admits an increase its upper bound is given; execution rules of this experiment, not a gate for generators; otherwise stop after the first Oracle and say whether signal recognition, noise choice or precision failed",
+   "on funl_h0 only the teacher, its indices and seeds change; the usual v5 recomputed on the same new realisations",
+   "checks: reference agreement of both methods on train and validation; replacing only the validation target leaves the coefficients identical; changing Z leaves F_ctrl unchanged; single evaluation equals the bank; a resume equals a run without cache; tests of duplicates, many columns, missing values, ties, zero and a hand-computable shift example",
+   "F_ctrl prepared once per training target, BASE+ and fold, cached (data, target, indices, version), reused by scenarios with a common training; measured: common preparation, evaluation after preparation, the whole run, peak RAM; one real MA, ADX and 28-column RP block of the existing bank on the original target as a check of function and cost; no new selection"
+  ],
+  "execution_values_20261115": "technical details of this finite trial, recorded before any result; not user decisions and not an optimum: (1) non-finite values (NaN, +-inf) are 'missing'; a component is constant when its minimum equals its maximum on the train rows; identical = byte-equal transformed train components, the first in column order kept (value before missing indicator); the missing indicator is a component like any other and gets both inputs; (2) solver = accelerated projected gradient from zero with gradient restart, step 1 / L, L = 0.5 * max mass * min(trace, max abs row sum) of U'U / n + ridge; stop when L * max |P(Y - G / L) - Y| <= tol; more than max_iter iterations = error (FitNotConverged); sequential sums in one Numba kernel (independent of BLAS threads); (3) bootstrap 10000 replicates (the instruction's example), 95% percentile interval, one matrix of realisation indices per teacher shared by all statistics (seed from SHA-256 of {rule v5fz-pair-1.0, teacher}); (4) reproduction before the new draws: path full of the previous trial on realisations 0..2 of v5pf-proc-1.0 (f0.25_h0; per-fold L_control and L_0..L_3, s_0..s_3, penalty, score exactly) and the stored v5 records of fdf62d6 on realisations 0..2 of mchoice-proc-1.0 (both teachers); (5) after stage 1: realisations listed in 'verify' recomputed from the cache and without any cache and compared with the bank exactly; (6) real blocks = the first MA, ADX and RP configuration in the stored subset order of the comparison plan (chosen by position), on the original soft target of the stage-1 teacher (and of the stage-2 teacher only if the transfer runs), v5 compared with the stored v5_base record; (7) the N condition of the transfer rule compares the counts of realisations in which at least one of the two independent features has a score above zero (new <= old)"
+ },
+ "reference_commit": "b81aaf9",
+ "teachers": {"stage1": "f0.25_h0__tau0.001__W15__tev2", "stage2": "funl_h0__tau0.001__W15__tev2"},
+ "context": "ctx25",
+ "sample": {"seed": 37, "size": "main", "train": 8192, "val": 2048},
+ "methods": ["v5", "fz"],
+ "small_correction": {
+  "version": "v5fz-corr-1.0",
+  "scaling": "train mid-rank to [-1, 1]; missing -> 0; centred missing indicator when train holds both",
+  "inputs": ["z", "z * (p_LONG - p_SHORT) of F_ctrl in the receiving minute"],
+  "intercept": false,
+  "ridge": 0.01,
+  "l1_radius": 0.25,
+  "tol": 1e-11,
+  "max_iter": 20000
+ },
+ "known_answer": {
+  "mix_weight": 0.88,
+  "direction": [0, 1, -1],
+  "scenarios": [
+   {"id": "N",  "train": 0.0,   "val": 0.0,    "role": "no influence of either feature: how often at least one of two independent features scores above zero (second decision result)"},
+   {"id": "Pw", "train": 0.008, "val": 0.008,  "role": "persistent signal, weak"},
+   {"id": "Ps", "train": 0.025, "val": 0.025,  "role": "persistent signal 0.025: main result"},
+   {"id": "Rs", "train": 0.025, "val": -0.025, "role": "direction reversed on validation"}
+  ],
+  "process": {
+   "rule": "v5fz-proc-1.0",
+   "kind": "sign of a stationary AR(1) with half-life 1440 minutes on the full minute grid (mch.ar_sign)",
+   "roles": ["sig", "ctl"],
+   "seed": "SHA-256 of {rule v5fz-proc-1.0, teacher, real, role} (mcmp.rng_from); earlier trials used the rules mchoice-proc-1.0 (24 realisations) and v5pf-proc-1.0 (96 per teacher): different material -> different streams; the plan checks that no feature path repeats",
+   "realizations": 192,
+   "ids": "<teacher>|v5fz-proc-1.0|r<real>, real = 0..191"
+  }
+ },
+ "bootstrap": {"rule": "v5fz-pair-1.0", "replicates": 10000, "level": 0.95, "unit": "whole paired realisation"},
+ "transfer_rule": {
+  "rule": "v5fz-transfer-1.0",
+  "teacher": "f0.25_h0__tau0.001__W15__tev2",
+  "conditions": ["Ps: lower 95% bound of the paired difference (fz - v5) of the share of realisations with embedded score > independent score and > 0 is above zero",
+                 "N: number of realisations with at least one independent feature above zero under fz <= the number under v5"],
+  "meaning": "spend the funl_h0 budget of this trial; not a gate for generators"
+ },
+ "reproduction": {
+  "previous_trial": {"teacher": "f0.25_h0__tau0.001__W15__tev2", "process_rule": "v5pf-proc-1.0", "realizations": [0, 1, 2], "bank": "data/results/featgen/v5_prefix_forecast/bank/stage1.jsonl", "path": "full"},
+  "metric_choice": {"process_rule": "mchoice-proc-1.0", "realizations": [0, 1, 2], "bank": "data/results/featgen/metric_choice/bank/controls.jsonl"}
+ },
+ "target_swap_check": {"teacher": "f0.25_h0__tau0.001__W15__tev2", "fold": 3, "train": 0.025, "realization": 0, "process_rule": "v5pf-proc-1.0"},
+ "verify": {"from_cache": [0, 101], "without_cache": [57]},
+ "real_blocks": {"families": ["MA", "ADX", "RP"], "pick": "first configuration of the family in the stored subset order", "bank": "v5_base of the comparison plan", "repeats": 5},
+ "output": {"root": "data/results/featgen/v5_frozen_forecast", "reports": "reports/v5_frozen_forecast"}
+}
