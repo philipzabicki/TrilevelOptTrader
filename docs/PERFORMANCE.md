@@ -873,3 +873,28 @@ scipy 1.18.1, OpenBLAS). Kod na commicie `ac30b71` + zmiany tej próby. Komenda:
 - **Prognoza, nie pomiar:** 1,34 mln ocen przy tej próbce i jednym procesie to 4–40 h samej metryki (+ ok. 1 h
   przygotowań 3 888 study); koszt generowania cech bez zmian. Ograniczenie: pełne minuty i inne rodziny
   generatorów niemierzone.
+
+## 40. Wybór metryki generatorów: RWG vs v5 z wkładem minutowym (2026-11-15, `featgen/mch*.py`)
+
+Instrukcja `TRILEVELOPTTRADER_WYBOR_METRYKI_GENERATOROW.md`; raport `reports/feature_metric_choice_20261115.md`;
+pomiar `data/results/featgen/metric_choice/costs.json` (kopia `reports/metric_choice/costs.json`). Sprzęt jak w §1,
+`.venv` (numpy 2.5.4, numba 0.68.1). Kod na `0ce437c` + zmiany tej próby. Komenda:
+`scripts/run_feature_metric_choice.ps1` (`-Costs` powtarza pomiar).
+
+- **Backend:** RWG — NumPy / SciPy (jak §39); v5 — istniejące kernele Numba `gbdt5` (F0 równolegle po kolumnach,
+  korekty jednowątkowo), jeden proces, 8 wątków Numby, 4 BLAS. Statystyki dobowe / tygodniowe i bootstrap blokowy
+  (2 000 replik × 2 długości) to `bincount` i indeksowanie tablic, < 0,01 s na ocenę; bez pętli Pythona po
+  wierszach. GPU nieużyte i **niemierzone**. Polars tylko do małych tabel; bez pandas.
+- **Zgodność:** RWG = bank próby 72 konfiguracji w 46 / 46 ocen (różnica 0); v5 = bank `v5_base` w 46 / 46
+  (różnica 0); suma wkładów minutowych = wartość surowa (RWG 0, v5 ≤ 2,6e-8 nata na sumach rzędu 10⁴); `rwg.evaluate`
+  dostał tylko opcjonalne wyjścia, pola i arytmetyka bez zmian (testy próby RWG przechodzą).
+- **Próbka 8 192 / 2 048, 5 foldów × (prawdziwe minuty + 3 przesunięcia):** przygotowanie wspólne RWG 0,3 s (25
+  kolumn) / 1,4 s (149), v5 1,4–1,5 s / 5,8–6,1 s; ocena MA / ADX / RP: RWG 0,017 / 0,03 / 0,08 s i 0,056 / 0,07 /
+  0,13 s, v5 0,09 / 0,15 / 0,38 s i 0,02–0,11 / 0,26–0,38 / 0,63 s.
+- **Wszystkie dozwolone minuty walidacji (559 664), BASE25, te same dopasowania:** przygotowanie RWG 2,2 s, v5
+  1,7–1,8 s; ocena RWG 0,35 / 0,5 / 1,95 s, v5 0,30 / 0,44 / 0,60 s. Szczyt RAM 3,6 GB.
+- **Cache:** F0 metody v5 w `metric_choice/cache`, klucz z identyfikatorem (zmodyfikowanego) targetu, haszem q na
+  wierszach treningu, wierszami treningu i walidacji; dopasowania wspólne dla scenariuszy o tym samym treningu
+  (15 dopasowań foldów na realizację zamiast 70).
+- **Całość:** plan 1,7 min, kontrole 3 360 ocen 7,5 min, rynek 1 144 oceny 7,6 min, koszty 1,2 min, uzupełnienie na
+  wszystkich minutach 4,5 min. Ograniczenie: trening v5 na 8 192 minutach (ścieżka `mcmp`), nie na wszystkich.

@@ -107,6 +107,35 @@ ustalenia użytkownika, techniczne szczegóły ich wykonania i nieuzgodnione wyb
 wypełniaj własnymi wartościami domyślnymi (w configu `null`, kod bez defaultu) — wykonaj niezależną część pracy, a
 brakujące decyzje przedstaw jako konkretne pytania.
 
+## Wybór metryki generatorów: RWG vs v5, częstość i bilans (2026-11-15) — ZAKOŃCZONE
+
+Instrukcja `TRILEVELOPTTRADER_WYBOR_METRYKI_GENERATOROW.md`. Kontrakt
+[docs/feature_metric_choice_contract.md](docs/feature_metric_choice_contract.md), config
+`configs/feature_metric_choice_v1.json`, kod `src/trilevel_v1/featgen/mch.py` / `mch_real.py` / `mch_report.py` /
+`run_mch.py`, skrypt `scripts/run_feature_metric_choice.ps1`, testy `tests/test_feature_metric_choice.py`, raport
+[reports/feature_metric_choice_20261115.md](reports/feature_metric_choice_20261115.md), tabele
+`reports/metric_choice/`, wyniki `data/results/featgen/metric_choice/` (plan `0d520bfcd1a37e2a`).
+
+- **Decyzje użytkownika:** cecha może pomagać w jednych okresach i szkodzić w innych; raport ma pokazać, w ilu
+  okresach pomaga / szkodzi (różnica odsetków dób dodatnich i ujemnych w p.p., remisy zachowane) **i** łączny bilans;
+  nie łączyć ich wagą, nie dobierać progu „dobrych” dni po danych, kara przesunięć jedna na konfigurację (nigdy na
+  dobę). Doba UTC to wybór tej próby, nie definicja przydatności. 95% przedział blokowy (7 dni, wrażliwość 14)
+  opisuje dowody — **nie jest bramką akceptacji** i nie wolno jej dopisywać do sterownika.
+- Wkład minutowy: RWG = wkład reguły ponad X; v5 = CE korekty kontrolnej − CE korekty z X i Z; suma odtwarza wynik
+  natywny (sprawdzone z bankami RWG i `v5_base`, różnica 0). Wyników natywnych RWG i v5 nie porównywać liczbowo.
+- **Wynik:** kontrole ze znaną odpowiedzią 3 360 ocen + rynek 1 144. `funl_h0`: v5 nie gorsza od RWG, lepsza na
+  słabym trwałym sygnale (83% vs 58% ponad cechą niezależną), bez błędnego kierunku częstości (0% vs 8%), rzadziej
+  nazywa szum szkodą; RWG ok. 5× tańsza, oba koszty poniżej generowania kolumn. `f0.25_h0`: żadna metoda nie
+  rozpoznaje zaszytych zależności. „Często mały zysk, rzadko duża szkoda”: bilans rozpoznają obie, częstości żadna
+  (zmierzona częstość jest przesunięta w dół). Próbka 2 048 minut na fold nie wystarcza do znaku dób u `funl_h0`
+  (1/3 dób zmienia znak) — częstość liczyć na wszystkich minutach walidacji. Szum nigdy nie dostał „częściej
+  pomaga” na BASE25; wynik natywny v5 bywa na szumie minimalnie dodatni → bloki szumu jako odniesienie.
+- **Rekomendacja (propozycja, nic nie uruchomiono):** v5 jako metryka i cel wyszukiwania dla `funl_h0`; ranking =
+  wynik natywny po przesunięciach, częstość / bilans / foldy raportowane obok z jawnym oznaczeniem konfliktu. Pilot
+  selekcji, zmiana sterownika i nadanie częstości pierwszeństwa nad wielkością przyrostu wymagają **nowej decyzji
+  użytkownika**. Uzupełnienie „kontrole na wszystkich minutach” dodano po wynikach, poza zamrożonym planem
+  (raportowane osobno).
+
 ## Próba metryki „zysk reguły-świadka” na 72 konfiguracjach (2026-11-15) — ZAKOŃCZONE
 
 Instrukcja `TRILEVELOPTTRADER_PROBA_METRYKI_NA_72_KONFIGURACJACH.md`. Kontrakt

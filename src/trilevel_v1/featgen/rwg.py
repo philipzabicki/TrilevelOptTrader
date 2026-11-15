@@ -94,15 +94,25 @@ class QPrep:
         self.design_columns = int(Db.shape[1])
 
 
-def evaluate(qp: QPrep, Za: np.ndarray, Zb: np.ndarray, Zc: np.ndarray, Zshift: list[np.ndarray]) -> dict:
+def evaluate(qp: QPrep, Za: np.ndarray, Zb: np.ndarray, Zc: np.ndarray, Zshift: list[np.ndarray],
+             rows: bool = False, extra_Qc: list[np.ndarray] | None = None) -> dict:
     """One configuration (the whole block Z) on one fold: the rule found on a, means on b, contributions on c for
     the true minutes and for every shifted Z (thresholds, amplitudes, m and h frozen; the rule value recomputed with
-    the receiver's X). Sums are over the evaluated minutes; an empty block gives exact zeros."""
+    the receiver's X). Sums are over the evaluated minutes; an empty block gives exact zeros.
+
+    Optional outputs (the stored fields and their arithmetic are unchanged): `rows` adds `g_rows` = the per-minute
+    contributions of the true minutes (their sum is g_sum[0]); `extra_Qc` adds `extra` = for every alternative
+    validation target (same rows, same frozen rule / amplitude / m / h) the list of per-minute contribution arrays
+    of the true and the shifted Z."""
     xp = qp.xp
     k = Za.shape[1]
     ns = len(Zshift)
     if k == 0:
-        return {"status": "EMPTY_Z", "n": xp.nc, "g_sum": [0.0] * (ns + 1), "g_mean": [0.0] * (ns + 1), "rules": 0}
+        opt = {"g_rows": np.zeros(xp.nc)} if rows else {}
+        if extra_Qc is not None:
+            opt["extra"] = [[np.zeros(xp.nc) for _ in range(ns + 1)] for _ in extra_Qc]
+        return {**opt, "status": "EMPTY_Z", "n": xp.nc, "g_sum": [0.0] * (ns + 1), "g_mean": [0.0] * (ns + 1),
+                "rules": 0}
     na, p, h = xp.na, xp.p, xp.h
     th = np.median(Za, axis=0)
     hi = np.max(Za, axis=0)
@@ -154,15 +164,21 @@ def evaluate(qp: QPrep, Za: np.ndarray, Zb: np.ndarray, Zc: np.ndarray, Zshift: 
     var = float(np.var(rchk))
     temper = min(1., min(lossr, float(losses[i])) / max(var, VAR_FLOOR))
     amp = amp * temper
-    Qc, M = qp.Qc, qp.M
+    M = qp.M
 
-    def gain(rr):
+    def gain(rr, Qc=qp.Qc):
         t = amp * rr[:, None]
         hh = amp * H[:, None]
         return (Qc * np.log1p(t) - M * t - (Qc - M) * hh).sum(1)
 
-    gs = [gain(rc_)] + [gain(rule(Zs, xp.sxc)) for Zs in Zshift]
-    return {"status": "OK", "n": xp.nc, "g_sum": [float(g.sum()) for g in gs], "g_mean": [float(np.mean(g)) for g in gs],
+    rcs = [rc_] + [rule(Zs, xp.sxc) for Zs in Zshift]
+    gs = [gain(rr) for rr in rcs]
+    opt = {}
+    if rows:
+        opt["g_rows"] = gs[0]
+    if extra_Qc is not None:
+        opt["extra"] = [[gain(rr, Q) for rr in rcs] for Q in extra_Qc]
+    return {**opt, "status": "OK", "n": xp.nc, "g_sum": [float(g.sum()) for g in gs], "g_mean": [float(np.mean(g)) for g in gs],
             "g_sq": [float((g * g).sum()) for g in gs],
             "rule": {"kind": kind, "z": list(cz), "x": cx, "index": ix}, "rules": int(len(stat)),
             "stat": float(stat[ix]), "amp_raw": [float(x) for x in np.clip(v[ix] / (pi + PI_EPS), -AMP_MAX, AMP_MAX)],
