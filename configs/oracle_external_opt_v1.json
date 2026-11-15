@@ -1,0 +1,115 @@
+{
+ "name": "oracle_external_opt",
+ "protocol_version": "oracle_external_opt_v1",
+ "version": "1.0",
+ "frozen_at": "2026-11-15",
+ "frozen_before_results": true,
+ "instruction": "TRILEVELOPTTRADER_ZEWNETRZNA_OPTYMALIZACJA_ORACLE.md",
+ "doc": "docs/oracle_external_opt_contract.md",
+ "provenance": {
+  "agreed_with_user": [
+   "four sampled teacher parameters: f (finite or unlimited), h_min, tau, W",
+   "8 start trials, then multi-objective TPE; budget of this run = 8 full evaluations, the ninth proposal stored as pending",
+   "plain v5 feature selection (soft CE, 5 inner chronological folds, 3 validation shifts, EMPTY_ADD = 0, two passes, own TPE study per generator)",
+   "whole evaluation flow: exact Oracle path -> soft targets (joint v2) -> v5 on repaired BASE25 -> market GRU W16 L -> common replay; X = mean log equity ratio of the Oracle, Y = of the Student over the nine validation blocks",
+   "the 216-teacher archive is not an input (no candidates, start distribution, results, priorities or rounding grids)",
+   "Pareto selection by the existing pareto.py (frozen knee rule, else max Y on the front)"
+  ],
+  "proposed_first_run_settings_of_the_instruction": "the domains of space, the reserved unlimited row of the start plan, 8192 / 2048 sampled inner folds, 64 valid configurations per study, 3 fixed Student epochs with the LR horizon of 15 epochs: proposals of the instruction for the first run, explicit and configurable here; not a proven optimum and not tuned",
+  "execution_details": "everything under 'execution' and the entries marked execution_detail: how the agreed flow is carried out (resources, technical splits, file layout); they never change a proposal of the outer sampler"
+ },
+ "seed": 37,
+ "space": {
+  "f": {"modes": ["finite", "unlimited"], "finite": {"lo": 0.25, "hi": 64.0, "scale": "log"},
+        "meaning": "maximum number of openings from a budget per day; finite: K = floor(f * D) for the duration D of each horizon (oracle_family.K_of); unlimited: a separate conditional mode without a numeric f"},
+  "h_min": {"lo": 1, "hi": 240, "type": "int", "unit": "minutes",
+            "representation": "the effective physical hold; the repo treats 0 and 1 as the same limit, only 1 is used"},
+  "tau": {"lo": 0.0001, "hi": 0.01, "scale": "log", "unit": "log_growth (target engineering v2)"},
+  "W": {"lo": 1, "hi": 60, "type": "int", "unit": "minutes", "meaning": "radius of the symmetric shift window of the teacher (d_min = -W, d_max = +W)"},
+  "identity": "finite f and tau are identified by the exact float of the sampler (float.hex stored next to the value), never by a shortened decimal print"
+ },
+ "startup": {
+  "n": 8,
+  "method": "latin_hypercube_v1",
+  "rng": "numpy default_rng([seed, 9101]); draw order: h_min values, tau values, W values, unlimited row, f values, permutations h_min / tau / W / f",
+  "integer_axes": "the ordered integers are cut into 8 disjoint groups of (nearly) equal size (numpy array_split), one value drawn uniformly per group",
+  "log_axes": "8 strata equal in the logarithm, one value log-uniform per stratum",
+  "f_axis": "one randomly fixed row is reserved for unlimited; the other seven values come from seven strata equal in the logarithm of [0.25, 64]",
+  "columns": "combined by independent permutations; the whole plan is written before the first result and no row is replaced"
+ },
+ "sampler": {
+  "kind": "optuna.samplers.TPESampler, two objectives, both maximised",
+  "n_startup_trials": 8,
+  "other_settings": "Optuna defaults of the installed version (recorded in the plan)",
+  "conditional": "f is suggested only when f_mode == finite",
+  "determinism": "proposal number n = function of (the told trials in ledger order, seed): a fresh study is rebuilt from the ledger and asked once with the sampler seed SeedSequence([seed, 7301, n]); the proposal is written to the ledger before any evaluation and never drawn again",
+  "persistent_state": "ledger trials.json (authoritative, atomic) + the Optuna RDB study optuna.db mirroring the told trials"
+ },
+ "budget": {"full_evaluations": 8, "after_budget": "the next proposal is generated from the results and stored as PENDING (no expensive evaluation); a later explicit budget takes it first"},
+ "calendar": {
+  "expanding_config": "configs/student_expanding_v1.json",
+  "rule": "the nine existing Student folds on the development range: expanding window, initial 180 d, validation 30 d, step 30 d, end_anchored (students/market_only/folds.py)",
+  "n_folds": 9,
+  "development_end": "2026-08-01T00:00:00Z",
+  "holdout": "never read by this run"
+ },
+ "teacher": {
+  "solver": "oracle_budget.solve_family through students/teacher.reference (exact mtm_v2 optimum, replay-checked); path only, no counterfactual action tables",
+  "train_range": "[history start, fold train end): the future of the path ends at the fold's train end",
+  "valid_range": "[fold train end, fold valid end) from FLAT / 10 000 USDC with K of the block length and h_min",
+  "reference_cache_key": "range rows, actual K or unlimited, effective h_min, code hash of the teacher modules, market data hash; tau and W never enter",
+  "inactive_budget_fast_path": "when the unlimited optimum of the same range and h_min uses <= K openings it is the optimum of K (the first branch of solve_family); such references are shared",
+  "soft_targets": {
+   "builder": "target_eng joint v2 (joint_shift.joint_inference, continuous_shift_score_v2, funding_boundary_adverse_order_v2, mtm_v2), d_min = -W, d_max = +W, tau as sampled",
+   "checks_config": "configs/target_engineering_soft_position_v1.json joint.checks (unchanged tolerances)",
+   "chunk_layers_rule": "execution_detail: one chunk unless M * B^2 * 8 bytes > 2 GiB, then 8192 layers (bitwise identical results)",
+   "access": "versioned per trial and fold under the run directory; the closed 216 archive and its registry are neither read nor extended"
+  }
+ },
+ "features": {
+  "base": {"schema_version": "base-2.1-mc", "repair_seed": 37, "loader": "trilevel_v1.base25mc.load / load_ohlcv_mc"},
+  "v5_config": "configs/feature_generators_soft_v5.json",
+  "n_generations": 2,
+  "budget_per_study": 64,
+  "inner_cv": {
+   "blocks": 6,
+   "folds": 5,
+   "range": "support rows of the outer fold's training: [warm-up end, terminal minute of the training path)",
+   "remainder": "execution_detail: minutes left after the division into 6 equal blocks lengthen the first block",
+   "sample": {"train": 8192, "val": 2048, "seed": 37, "rule": "featgen.mcmp.make_folds (one row per equal-count stratum); the material names the outer fold, not the teacher: the same indices for every teacher of that outer fold"},
+   "shifts": 3
+  },
+  "mask": "support row & original valid 1m candle at the decision minute & finite q",
+  "availability": "generators and BASE25 are causal from the fixed start of the history; only rows before the outer train end are fitted or scored"
+ },
+ "student": {
+  "recipe": {"family": "GRU", "L": 16, "width": 456, "depth": 2, "size": "L", "id": "GRU__W16__L"},
+  "recipe_copy": "reports/student_expanding_summary_20261112_selected_recipe.json",
+  "training_config": "configs/student_expanding_v1.json training",
+  "epochs": 3,
+  "lr_horizon_epochs": 15,
+  "seed": 37,
+  "target": "soft_probabilities of the fold (q float32, soft CE, weight 1)",
+  "inputs": "market window of the fold's selected columns only; scaler / imputer fitted on the training rows of the fold",
+  "decision_availability": "execution_detail of the availability rule: a decision row whose repaired features are not yet available (features_available false: inside a gap before its repair) is not a training row, and at prediction it repeats the previous decision (FLAT at the start)",
+  "no_selection": "no epoch, architecture or trading threshold is chosen per Oracle; the weights after epoch 3 are used"
+ },
+ "replay": {
+  "equity0": 10000.0,
+  "terminal": "mtm_v2",
+  "student_executor": "students/market_only/evaluate.evaluate_prediction (unlimited openings, physical hold 1 minute, fills at the open of t + 1); no parameter of the teacher constrains it",
+  "accounts": "every validation block is a separate account from FLAT",
+  "objectives": {"X": "mean over the nine folds of log(E_end / E_start) of the exact Oracle", "Y": "the same mean for the Student"}
+ },
+ "pareto": {"module": "trilevel_v1.pareto", "rule": "front of (X, Y) both maximised; knee rule frozen there; no knee -> max Y on the front; ties -> lower trial id"},
+ "run": {"root": "data/results/extopt", "run_label": "run_20261115"},
+ "execution": {
+  "note": "resources only; recorded separately from the plan, never change proposals or results",
+  "solver_threads": 16,
+  "feature_processes": 3,
+  "feature_workers_per_process": 6,
+  "numba_threads_per_feature_process": 6,
+  "gpu_processes": 1,
+  "python": {"cpu": ".venv/Scripts/python.exe", "gpu": ".venv-nn/Scripts/python.exe"}
+ }
+}

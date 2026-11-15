@@ -1,5 +1,25 @@
 # AGENTS.md — TrilevelOptTrader
 
+## Zewnętrzna optymalizacja Oracle'a (2026-11-15) — upoważniony przebieg 8 ocen
+
+Instrukcja użytkownika [docs/oracle_external_opt_instruction.md](docs/oracle_external_opt_instruction.md), kontrakt
+[docs/oracle_external_opt_contract.md](docs/oracle_external_opt_contract.md), config `configs/oracle_external_opt_v1.json`,
+kod `src/trilevel_v1/extopt/`, skrypt `scripts/run_oracle_external_opt.ps1`, testy `tests/test_oracle_external_opt.py`.
+Osobny protokół `oracle_external_opt_v1`; wcześniejsze zamknięte eksperymenty nie są wznawiane.
+
+- Zgoda na 8 pełnych ocen dynamicznych (f finite/unlimited, h_min, τ, W): LHS seed 37 → dokładny Oracle i joint v2
+  osobno na treningu każdego foldu → zwykła v5 od BASE25 `base-2.1-mc`, dwa przejścia, 64 poprawne konfiguracje
+  na generator → rynkowy GRU W16 L, 3 stałe epoki z horyzontem LR 15 → wspólny replay `mtm_v2`.
+- Dziewięć istniejących foldów 180d/30d/30d do 2026-08-01; wewnętrzne CV tylko w treningu foldu. Łącznie
+  72 modele, 1296 study, 82 944 oceny konfiguracji. Pierwszy rzeczywisty fold jest częścią tego budżetu.
+- Domeny i budżety wewnętrzne są **propozycjami pierwszego przebiegu z instrukcji**, zapisanymi jawnie przed
+  wynikami; nie przypisywać im wcześniejszego uzgodnienia ani statusu optimum.
+- X/Y = średnie logarytmy stosunków equity dokładnego Oracle'a/Studenta na dziewięciu osobnych rachunkach.
+  Wykonawca Studenta nie dziedziczy K/h_min. Wybór przez istniejący `pareto.py`; wynik wyboru na developmencie.
+- Archiwum 216 nie jest wejściem i nie jest rozszerzane. Holdout od 2026-08-01 nie jest wczytywany.
+- Po 8 ocenach zapisać dziewiątą propozycję z wielokryterialnego TPE jako PENDING, **bez oceny**. Kontynuacja
+  z dodatkowym budżetem wymaga nowej jawnej decyzji. Commit/push kodu, planu i małych wyników jest upoważniony.
+
 ## Zakres i sposób użycia
 
 Te zasady obowiązują przy każdej zmianie kodu w repo TrilevelOptTrader. Przy włączaniu tego pliku do istniejącego repo scal go z dotychczasowym AGENTS.md, zachowując niezwiązane instrukcje.

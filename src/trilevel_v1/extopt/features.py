@@ -1,0 +1,218 @@
+"""Plain v5 feature selection of one outer fold of one trial (docs/oracle_external_opt_contract.md §5).
+
+Unchanged v5 engine (featgen.select5.Sequence / metric5.Stage / gbdt5): soft cross-entropy on the fold's soft targets,
+five inner chronological folds on six blocks, three validation shifts inside the score, EMPTY_ADD = 0, an own TPE
+study per generator on the current BASE+, two passes in the order of the v5 config, 64 valid configurations per study.
+What this module supplies instead of the full-development teacher of the historical pilot:
+
+  * data      repaired BASE25 (base-2.1-mc, repair seed of the config) and the repaired OHLCV for the generators;
+  * teacher   the soft targets of THIS outer fold (future ends at the fold's train end);
+  * calendar  six blocks INSIDE the outer training support [warm-up end, terminal minute of the training path);
+              no boundary of the historical development calendar is copied;
+  * sample    the checked sampled path: up to 8192 train / 2048 validation rows per inner fold (featgen.mcmp
+              .make_folds), the same rows for every candidate of a study.
+
+Generators are causal from the fixed start of the history, so their columns on rows before the outer train end do
+not depend on later minutes; only such rows are fitted or scored here."""
+from __future__ import annotations
+
+import copy
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+
+from . import common as C
+
+MODE = "extopt_fold_teacher_cv_v1"
+VERSION = "xo-features-1.0"
+
+
+class ExtDev:
+    """Repaired development inputs shared by every teacher of a process (the fields select5.Sequence reads)."""
+
+    def __init__(self, cfg: dict):
+        from .. import base25mc
+        seed = int(cfg["features"]["base"]["repair_seed"])
+        self.repair_seed = seed
+        self.ohlcv = base25mc.load_ohlcv_mc(seed)
+        self.base_names, self.base_x, self.bmeta = base25mc.load(seed)
+        if self.bmeta["schema_version"] != cfg["features"]["base"]["schema_version"]:
+            raise RuntimeError("BASE25 schema of the store differs from the config")
+        if not np.array_equal(self.bmeta["minute_start_ns"], self.ohlcv["minute_start_ns"]):
+            raise RuntimeError("BASE25-mc grid != repaired OHLCV grid")
+        self.n = int(self.base_x.shape[0])
+        self.cols = {k: self.ohlcv[k] for k in ("open", "high", "low", "close", "volume")}
+        self.available = np.asarray(self.bmeta["features_available"], bool)
+        for a in list(self.cols.values()) + [self.base_x]:
+            a.setflags(write=False)
+        self.data_key = C.sha_obj({"repair_view": self.ohlcv["repair_view_key"], "base": self.bmeta["base_key"],
+                                   "rows": self.n, "v": VERSION})
+
+
+def v5_config(cfg: dict) -> dict:
+    """The v5 config with the sections this run replaces (mode / teacher / base / cv / output / flow budget)."""
+    c5 = copy.deepcopy(json.loads((C.ROOT / cfg["features"]["v5_config"]).read_text(encoding="utf-8")))
+    f = cfg["features"]
+    c5["mode"] = MODE
+    c5["teacher"] = {"kind": "soft_position_probabilities", "source": "extopt fold labels (teacher.fold_labels)",
+                     "label_dependency_end": "train end of the outer fold"}
+    c5["base"] = dict(f["base"])
+    c5["cv"] = dict(f["inner_cv"])
+    c5["flow"] = dict(c5["flow"], n_generations=int(f["n_generations"]), budget_extopt=int(f["budget_per_study"]))
+    c5["output"] = {"features": C.rel(C.shared_dir(cfg, "feature_store")), "cache": None}
+    for k in ("pilot", "sensitivity", "family"):
+        c5.pop(k, None)
+    return c5
+
+
+def inner_edges(warm: int, L: int, blocks: int) -> np.ndarray:
+    """blocks + 1 edges of the outer training support [warm, L): equal blocks, the remainder lengthens the first."""
+    n = int(L) - int(warm)
+    if n < blocks * 2:
+        raise ValueError("training support too short for the inner calendar")
+    b, r = divmod(n, int(blocks))
+    e = [int(warm), int(warm) + b + r]
+    for _ in range(int(blocks) - 1):
+        e.append(e[-1] + b)
+    if e[-1] != int(L):
+        raise AssertionError("inner edges")
+    return np.asarray(e, np.int64)
+
+
+def fold_teacher(cfg: dict, dev: ExtDev, tid: str, k: int, q32: np.ndarray, warm: int, label_key: str):
+    """metric5.Teacher of one outer fold: q on rows [0, L) of the grid (NaN elsewhere), the fixed mask and the inner
+    sampled folds. The sample material names the outer fold only (identical rows for every teacher of that fold)."""
+    from ..featgen import mcmp, metric5
+    ic = cfg["features"]["inner_cv"]
+    L = int(q32.shape[0])
+    n = dev.n
+    q = np.full((n, 3), np.nan)
+    q[:L] = q32.astype(np.float64)                         # exact float32 -> float64, never renormalised
+    sup = np.zeros(n, bool)
+    sup[int(warm):L] = True
+    fin = np.all(np.isfinite(q), axis=1)
+    if np.any(sup & ~fin):
+        raise RuntimeError("non-finite q inside the support (input error)")
+    mask = sup & dev.ohlcv["valid"] & fin
+    edges = inner_edges(warm, L, int(ic["blocks"]))
+    sf = mcmp.make_folds(mask, edges, int(ic["sample"]["train"]), int(ic["sample"]["val"]), int(ic["sample"]["seed"]),
+                         f"extopt_outer_fold{int(k)}")
+    if len(sf) != int(ic["folds"]):
+        raise RuntimeError("inner fold count")
+    for f in sf:
+        if not (f["train"].max() < f["a"] <= f["val"].min() and f["val"].max() < f["b"] <= L):
+            raise RuntimeError("inner fold rows outside their blocks / the outer training")
+    t = metric5.Teacher.__new__(metric5.Teacher)
+    t.sid, t.st, t.q, t.mask, t.edges = tid, None, q, mask, edges
+    t.folds = [{"fold": f["fold"], "train": f["train"], "val_block": (f["a"], f["b"]), "val": f["val"]} for f in sf]
+    t.mask_hash = metric5.col_hash(mask.astype(np.float64))
+    sample = C.sha_obj([[metric5.col_hash(f["train"].astype(np.float64)),
+                         metric5.col_hash(f["val"].astype(np.float64))] for f in sf])
+    t.signature = {"soft_teacher_id": tid, "labels_key": label_key, "mask_hash": t.mask_hash, "mode": MODE,
+                   "outer_fold": int(k), "fold_edges": [int(x) for x in edges], "sample": sample,
+                   "outer_train_end_row": L + 1}
+    t.inner = [{"fold": f["fold"], "block": [int(f["a"]), int(f["b"])], "train_rows": int(len(f["train"])),
+                "val_rows": int(len(f["val"])), "train_allowed": f["train_allowed"],
+                "val_allowed": f["val_allowed"], "last_train_row": int(f["train"].max()),
+                "first_val_row": int(f["val"].min()), "last_val_row": int(f["val"].max())} for f in sf]
+    return t
+
+
+def feat_dir(cfg: dict, tid: str, k: int) -> Path:
+    return C.fold_dir(cfg, tid, k) / "features"
+
+
+def load_selected(cfg: dict, tid: str, k: int) -> dict | None:
+    s = C.jread(feat_dir(cfg, tid, k) / "selected_features.json")
+    return s if s and s.get("complete") else None
+
+
+def run_fold(cfg: dict, dev: ExtDev, tid: str, fold: dict, lab: dict, warm: int, workers: int, log=C.log) -> dict:
+    """The whole two-pass selection of one outer fold (resumable: study and sequence checkpoints of select5)."""
+    from ..featgen import metric5, select5
+    k = int(fold["fold"])
+    old = load_selected(cfg, tid, k)
+    c5 = v5_config(cfg)
+    unit_key = C.sha_obj({"v": VERSION, "labels": lab["manifest"]["key"], "data": dev.data_key, "cfg5": c5,
+                          "v5_modules": select5.module_hash()})
+    if old is not None:
+        if old["unit_key"] != unit_key:
+            raise RuntimeError(f"{tid} fold {k}: finished selection of another key: refusing to mix")
+        return old
+    out = feat_dir(cfg, tid, k)
+    c5["output"]["cache"] = C.rel(out / "f0cache")
+    peak = C.Peak()
+    t0 = time.perf_counter()
+    teacher = fold_teacher(cfg, dev, tid, k, lab["q"], warm, lab["manifest"]["key"])
+    L = int(lab["q"].shape[0])
+    te_row = int(lab["manifest"]["period"]["rows"][1])
+    if not (L <= te_row - 1 and max(f["val"].max() for f in teacher.folds) < te_row):
+        raise RuntimeError("an inner row reaches the outer validation block")
+    seq = select5.Sequence(tid, dev, c5, out, workers=int(workers), budget=int(cfg["features"]["budget_per_study"]),
+                           n_generations=int(cfg["features"]["n_generations"]), log=log, teacher=teacher)
+    r = seq.run()
+    seq_s = time.perf_counter() - t0
+    if r["status"] != "COMPLETE":
+        raise RuntimeError(f"{tid} fold {k}: sequence {r['status']}")
+    X, names = seq._x(r["accepted"])
+    x_hashes = [metric5.col_hash(X[:, j]) for j in range(X.shape[1])]
+    acc = []
+    for a in r["accepted"]:
+        p = seq.store.path(a["family"], a["params"])
+        acc.append(dict(a, store_file=C.rel(p), store_sha256=C.sha_file(p)))
+    gen_s = ev_s = 0.0
+    n_ev = n_fail = 0
+    walls = {}
+    for s in r["steps"]:
+        rec = json.loads((out / "studies" / f"{s['step']}.json").read_text())
+        walls[s["step"]] = rec["wall_s"]
+        for e in rec["evals"].values():
+            if e.get("score") is None:
+                n_fail += 1
+                continue
+            n_ev += 1
+            gen_s += float(e.get("gen_s", 0.0))
+            ev_s += float(sum(e.get("fold_seconds", [])))
+    prep_s = float(sum(s["stage_timing"].get("prepare_s", 0.0) for s in r["steps"]))
+    sel = {"t": C.now(), "kind": "extopt_selected_features", "version": VERSION, "unit_key": unit_key,
+           "teacher_id": tid, "fold": k, "train_utc": fold["train_utc"], "labels_key": lab["manifest"]["key"],
+           "teacher_signature": teacher.signature, "inner_folds": teacher.inner, "mode": MODE,
+           "metric": metric5.METRIC5_VERSION, "base": cfg["features"]["base"], "data_key": dev.data_key,
+           "generations": int(cfg["features"]["n_generations"]), "budget_per_study": int(cfg["features"]["budget_per_study"]),
+           "accepted": acc,
+           "steps": [{kk: s[kk] for kk in ("step", "generation", "generator", "study_key", "decision", "best_score",
+                                           "n_valid", "duplicates", "rejected", "failed", "base_plus_hash_before",
+                                           "x_columns_before", "columns_added", "study_wall_s")} for s in r["steps"]],
+           "final_columns": names, "final_base_plus_hash": metric5.sha([names, x_hashes]), "n_columns": len(names),
+           "n_studies": len(r["steps"]), "valid_evaluations": n_ev, "failed_evaluations": n_fail,
+           "v5_module_hash": select5.module_hash(),
+           "timing": {"sequence_wall_s": seq_s, "study_wall_s": float(sum(walls.values())),
+                      "generation_cpu_s_sum": gen_s, "evaluation_cpu_s_sum": ev_s, "stage_prepare_s_sum": prep_s,
+                      "note": "generation / evaluation are sums of per-task seconds over the worker threads (not "
+                              "wall clock); sequence_wall_s is the wall clock of the whole selection"},
+           "workers": int(workers), "peak_rss_gib": peak.gib(), "complete": True}
+    C.jwrite(sel, out / "selected_features.json")
+    log(f"{tid} fold {k}: selection complete, {len(names)} columns ({len(acc)} accepted configurations), "
+        f"{seq_s:.0f}s wall")
+    return sel
+
+
+def assemble(cfg: dict, sel: dict, base_names: list, base_x: np.ndarray, n_rows: int) -> tuple[np.ndarray, list]:
+    """BASE+ of a finished selection on rows [0, n_rows): repaired BASE25 + the stored columns of the accepted
+    configurations (read from the feature store by path and sha256; no generator is run, no Optuna needed)."""
+    import polars as pl
+    parts, names = [np.asarray(base_x[:n_rows], np.float64)], list(base_names)
+    for a in sel["accepted"]:
+        p = C.ROOT / a["store_file"]
+        if C.sha_file(p) != a["store_sha256"]:
+            raise RuntimeError(f"{p}: stored columns changed after the selection")
+        df = pl.read_parquet(p)
+        if df.columns != list(a["columns"]) or df.height < n_rows:
+            raise RuntimeError(f"{p}: columns / rows differ from the selection")
+        parts.append(df.slice(0, n_rows).to_numpy().astype(np.float64))
+        names += list(a["columns"])
+    if names != list(sel["final_columns"]):
+        raise RuntimeError("assembled columns differ from the selection")
+    return np.ascontiguousarray(np.column_stack(parts)), names

@@ -939,3 +939,43 @@ numba 0.68.1). Kod `f0c13c4`. Komenda: `scripts/run_v5_frozen_forecast.ps1` (`-C
   1,16 GB; plan 17 s, kontrole 26 s. Cache: `cache/f0_<key>.npz` na parę (target treningowy, fold).
 - **Ograniczenie:** solver jest jednowątkowy; przy szerokich blokach to on dominuje koszt oceny. Nie był
   optymalizowany, bo próba zakończyła się na pierwszym Oracle'u.
+
+## 43. Zewnętrzna optymalizacja Oracle'a (2026-11-15, `extopt/`)
+
+Instrukcja `docs/oracle_external_opt_instruction.md`, kontrakt `docs/oracle_external_opt_contract.md`, config
+`configs/oracle_external_opt_v1.json`. Kod bazowy `2727944`; nowy sterownik używa istniejących silników bez zmiany
+ich arytmetyki. Komenda: `scripts/run_oracle_external_opt.ps1 -Plan -Checks`, potem `-FirstFold -Run -CheckWinner -Report`.
+Plan przed wynikami w `data/results/extopt/run_20261115/plan.json`, mała kopia w `reports/oracle_external_opt/`.
+
+- Rynek: nowy selektywny adapter Polars/NumPy (`extopt/market.py`), bez materializacji holdoutu. 715 032 minuty,
+  pierwszy odczyt 0,47 s; pełny hash tablic równy istniejącemu `CAL_DATA_HASH` (`92ba48aab3a8c1d7`). To pomiar
+  odczytu, nie dowód przyspieszenia całej kampanii. Historyczny loader nie jest modyfikowany.
+- Oracle: istniejący dokładny solver Numba, ścieżki bez tabel Q; ścieżka unlimited współdzielona wyłącznie gdy
+  mieści się w K danego horyzontu. Soft: istniejący joint v2 float64, q eksportowane float32 po bramce kontrolnej.
+- v5: istniejące kernele Numba `gbdt5` / `metric5` / `select5`, próbka 8192/2048, pięć wewnętrznych foldów,
+  korekty jednowątkowe równolegle po foldach/kandydatach; F0 równolegle po kolumnach. GPU histogramów nie jest
+  ponownie wdrażane: wcześniej zmierzony brak korzyści (§ dotyczące v4); ta kampania nie deklaruje wyniku GPU v5.
+- Student: `.venv-nn`, PyTorch/CUDA, GRU W16 L, 3 epoki przy horyzoncie LR 15; model i preprocessing od zera
+  per fold. Faktyczne czasy i pamięć etapu zapisuje `student/result.json`; pierwszy pełny fold oraz ETA
+  `first_fold.json` / `eta.json`. Pominięty test CUDA w `.venv` nie jest testem GPU; wykonanie GRU mierzone w `.venv-nn`.
+- Zasoby są oddzielone od planu samplera; efektywne limity każdej sesji w `sessions.json` i `execution.json`.
+  CPU: i7-13650HX (14 rdzeni, 20 wątków), RAM 64 GB, GPU RTX 4060 Laptop 8 GB. Ustawienia można dostosować bez
+  zmiany propozycji, budżetów, próbek i kolejności informacji przekazywanej TPE.
+- Nowe moduły nie importują pandas; istniejący replay nadal korzysta z minimalnych legacy funkcji księgowania
+  wymienionych w `performance_exceptions.md`. Kontrola importów i masowych pętli pozostaje w `test_perf_policy.py`.
+
+Stan i pomiary całego przebiegu są aktualizowane w `reports/oracle_external_opt_20261115.md` i małych tabelach
+`reports/oracle_external_opt/`. Nie zastępować nimi brakujących rzeczywistych foldów; brak ukończenia = INCOMPLETE.
+
+Pierwszy rzeczywisty fold t00/fold0: selekcja 399,07 s (18 study × 64 = 1152 poprawne oceny), generowanie
+661,43 s i oceny v5 160,78 s sum czasu workerów; 170 kolumn, GRU 3 epoki 19,34 s na 282 792 wierszach,
+predykcja 0,54 s, replay 0,40 s, wejścia/preprocessing 3,98 s. RSS teacher/features/student 0,70/2,95/3,03 GiB,
+VRAM treningu 0,404 GB. Ścieżki były w zgodnym cache: odczyt 0,16 s, ich pierwotny solve 6,15 + 0,21 s.
+Pełny fold 448 s obejmuje starty interpreterów i zamykanie procesów, nie tylko sumy etapów. Odtworzenie obu
+rachunków z zapisanych predykcji/ścieżek w `.venv` daje dokładnie te same X/Y foldu (1,59423337845/−1,08597805460).
+
+Po pierwszym foldzie limity wykonania zapisano w `execution.json`: solver 4, 3 procesy cech po 4 workery/4
+wątki Numby, 1 proces GRU (4 wątki CPU) — główny budżet 20 wątków logicznych, bez zmiany planu/propozycji.
+Pierwszy worker CUDA zgłosił Windows fast-fail 0xC0000409 po ukończeniu i zapisie wyniku; zapis został niezależnie
+zweryfikowany. Zakończenie workerów po zapisie używa `TerminateProcess` na własnym procesie (CRT `_exit` nadal
+odłącza DLL CUDA); krótka rzeczywista operacja CUDA i zakończenie: exit 0. Nie jest to fallback obliczeń.

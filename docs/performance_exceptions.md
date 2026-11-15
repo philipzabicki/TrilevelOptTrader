@@ -5,6 +5,10 @@ lokalizacji, powodu i warunku usunięcia; przy migracji modułu usuń go z obu m
 
 ## Adapter
 
+Nowy przebieg `oracle_external_opt_v1` używa selektywnego loadera `trilevel_v1/extopt/market.py` (Polars/NumPy),
+który odtwarza pełny hash istniejącej kalibracji i nie korzysta z adaptera pandas dla rynku. Historyczne wyjątki
+poniżej nadal obowiązują ich dawnych callerów; replay używa istniejących funkcji księgowania.
+
 | Lokalizacja | Powód | Warunek usunięcia |
 | --- | --- | --- |
 | `src/hlhist/pandas_compat.py` (`bars_to_pandas`, `load_bars_pandas`) | jedyna granica Polars → pandas dla modułów legacy; odtwarza dokładnie dawne dtypes `load_bars` (Int64, boolean, str, datetime64[us, UTC]) | gdy ostatni moduł poniżej zostanie zmigrowany |
