@@ -1,8 +1,18 @@
 # AGENTS.md — TrilevelOptTrader
 
+## Aktywne meta-study trilevel (v2)
+
+Uruchomienie lub wznowienie ośmiu prób na maszynie z danymi: `scripts/run_trilevel_study.ps1`. Opcja `-Status` wypisuje stan prób. Sterownik: `src/trilevel_v1/extopt/meta.py`. Poprzednie wyniki v1.1 poniżej opisują historyczny eksperyment.
+
+Dla jednej propozycji Oracle’a wykonujemy jedną selekcję od BASE25. Każda konfiguracja generatora otrzymuje jeden wynik zwykłej v5 z dziewięciu foldów. Jedna sekwencja obejmuje dwa przejścia po dziewięciu generatorach i daje jeden zestaw kolumn. Każdy z dziewięciu treningów kroczących GRU używa tego samego zestawu. Trening używa miękkich targetów. Wspólna średnia walidacyjnego J po każdej epoce wyznacza liczbę epok końcowego treningu. Stosujemy projektową cierpliwość 3 i limit 15. Końcowy model uczymy od zera na całym treningu.
+
+W tym przebiegu trening kończy się 2 lipca 2026 o 00:00 UTC. Okres od tej chwili do 1 sierpnia o 00:00 UTC służy do oceny końcowego modelu w obrębie developmentu. Każda próba ma jeden rachunek studenta od 10 000 USDC i osobny rachunek porównawczy Oracle’a za ten sam okres. Walidacja krocząca służy do wyboru epoki przy już wybranych cechach. Wynik okresu lipcowego służy do porównania propozycji w meta-study.
+
+Rejestr wszystkich propozycji: `data/results/trilevel/trilevel_single_selection_v2/configurations.json`. Obejmuje parametry Oracle’a, kolejność generatorów, ich decyzje, przyjęte parametry i nazwy kolumn oraz ścieżkę do końcowych wag. Próba oczekująca ma zapisane parametry od momentu propozycji. Każda ukończona próba ma również osobne `early_stopping.json` i `final_refit.json`. Wyniki v1.1 nie wchodzą do optymalizatora v2.
+
 ## Zewnętrzna optymalizacja Oracle'a (2026-11-15) — ZAKOŃCZONE 8/8, dziewiąta propozycja PENDING
 
-**Obowiązuje poprawiony protokół v1.1** (`configs/oracle_external_opt_v1_1.json`, `run_20261115_causal`). Wstępny
+**W tym historycznym przebiegu obowiązywał protokół v1.1** (`configs/oracle_external_opt_v1_1.json`, `run_20261115_causal`). Wstępny
 v1 (`run_20261115`) jest TECHNICAL_INVALID: hash BASE+ obejmował późniejszą walidację i wpływał na RNG study.
 Dowód: seed 900447157 → 2900459635 po zmianie wyłącznie wiersza za końcem treningu. Zachowano dokładnie te same
 osiem propozycji LHS; ze starego przebiegu wolno reużyć tylko poprawne ścieżki Oracle'a i targety (62 foldy).
