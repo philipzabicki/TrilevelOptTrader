@@ -1,0 +1,122 @@
+{
+ "at": "2026-11-16T10:45:41.775102+00:00",
+ "merge_commit": "d8308e8",
+ "preservation": {
+  "completed_ledger_rows_exact": 16,
+  "completed_configuration_rows_exact": 16,
+  "unchanged_artifact_files": 1231,
+  "old_optuna_db_unchanged": true,
+  "frozen_plan_unchanged": true,
+  "superseded_pending_preserved": true,
+  "migrated_proposal_preserved": true
+ },
+ "optuna": {
+  "directions": [
+   "MAXIMIZE"
+  ],
+  "observations": 17,
+  "all_values_exact_Y": true,
+  "verified_tpe_proposals": 10
+ },
+ "budget": {
+  "complete": 17,
+  "authorised": 17,
+  "grants": [
+   8,
+   8,
+   1
+  ]
+ },
+ "t16": {
+  "params": {
+   "f_mode": "finite",
+   "f": 0.2552652124282015,
+   "f_hex": "0x1.05643e6cbe12bp-2",
+   "h_min": 97,
+   "tau": 0.0030094405763046606,
+   "tau_hex": "0x1.8a7411b57eea4p-9",
+   "W": 38
+  },
+  "teacher_id": "xo_3b7727b836175976",
+  "state": "COMPLETE",
+  "X": 0.40020676284926654,
+  "Y": -0.2493999798295529,
+  "student_return_pct": -22.07317805283821,
+  "student_pnl_usdc": -2207.3178052838202,
+  "student_equity_final": 7792.68219471618,
+  "oracle_return_pct": 49.213318345696486,
+  "selected_epochs": 2,
+  "calibration_epochs": 5,
+  "n_feature_studies": 18,
+  "valid_feature_evaluations": 1152,
+  "n_columns": 143,
+  "weights": "data/results/trilevel/trilevel_single_selection_v2/teachers/xo_3b7727b836175976/fold9/student/model/ep2_model.pt",
+  "weights_sha256": "6c1bcffcfe7e7053663d6864a953b2c338a2bbe736def77ff2ea2d17d1116883",
+  "replay_check": {
+   "fold": 9,
+   "student_log_ratio": -0.2493999798295529,
+   "oracle_log_ratio": 0.40020676284926654,
+   "student_equal": true,
+   "oracle_equal": true,
+   "student_pnl_usdc": -2207.3178052838202,
+   "oracle_pnl_usdc": 4921.33183456965
+  },
+  "timing": {
+   "inputs_s": 14.064086599988514,
+   "preprocessing_s": 3.703838099987479,
+   "train_s": 28.49085539999942,
+   "train_wall_this_session_s": 28.551033600000665,
+   "predict_s": 0.4535859000025084,
+   "replay_s": 0.09917470000800677,
+   "total_s": 46.91624039999442
+  },
+  "calibration_mean_J": [
+   0.781796320114145,
+   0.7792790416534117,
+   0.7815814672336984,
+   0.780747345316628,
+   0.7797480201759844
+  ],
+  "training_utc": [
+   "2025-04-21T10:48:00Z",
+   "2026-07-02T00:00:00Z"
+  ],
+  "replay_utc": [
+   "2026-07-02T00:00:00Z",
+   "2026-08-01T00:00:00Z"
+  ]
+ },
+ "comparison": {
+  "leader": "t05",
+  "t05_student_return_pct": -18.412951850739077,
+  "t05_student_pnl_usdc": -1841.2951850739082,
+  "t16_minus_t05_return_pp": -3.660226202099132,
+  "t16_minus_t05_pnl_usdc": -366.022620209912
+ },
+ "next_proposal": {
+  "number": 17,
+  "name": "t17",
+  "origin": "tpe",
+  "params": {
+   "f_mode": "finite",
+   "f": 0.2501649488710779,
+   "f_hex": "0x1.002b3d8806f46p-2",
+   "h_min": 96,
+   "tau": 0.0027489875058805597,
+   "tau_hex": "0x1.6850b6dea73adp-9",
+   "W": 35
+  },
+  "teacher_id": "xo_3c706c416706eeed",
+  "state": "PENDING",
+  "X": null,
+  "Y": null,
+  "proposed_at": "2026-11-16T10:44:28.495135+00:00",
+  "told_at": null,
+  "sampler": {
+   "objective": "student_log_equity_ratio",
+   "optuna": "5.0.0",
+   "sampler_seed": 57037791,
+   "n_told": 17
+  }
+ }
+}
