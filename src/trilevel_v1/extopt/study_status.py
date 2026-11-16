@@ -8,6 +8,7 @@ from . import common as C
 from . import meta
 from . import run as R
 from . import space as S
+from . import student_objective as SO
 
 
 def return_pct(log_ratio):
@@ -21,6 +22,8 @@ def status_lines(ledger, equity0):
     if not trials:
         return ["Brak zapisanych prób."]
     lines = [f"Budżet: {R.n_evaluated(ledger)}/{R.authorised(ledger)} pełnych ocen ukończonych."]
+    if ledger.get("objective") == SO.OBJECTIVE:
+        lines.append("Cel TPE: wynik studenta po kosztach. Oracle w tabeli służy do porównania.")
     header = ("Próba", "Stan", "Źródło", "f", "h_min", "τ", "W", "Oracle", "Student", "PnL studenta USDC")
     rows = []
     for t in trials:
@@ -28,7 +31,10 @@ def status_lines(ledger, equity0):
         f = "bez limitu" if p["f_mode"] == "unlimited" else f"{p['f']:.5g}"
         y = t.get("Y")
         pnl = "—" if y is None else f"{equity0 * math.expm1(y):+,.2f}".replace(",", " ")
-        rows.append((t["name"], t["state"], t["origin"].upper(), f, str(p["h_min"]), f"{p['tau']:.6g}",
+        source = t["origin"].upper()
+        if source == "TPE":
+            source = "TPE Student" if t.get("sampler", {}).get("objective") == SO.OBJECTIVE else "TPE Oracle+Student"
+        rows.append((t["name"], t["state"], source, f, str(p["h_min"]), f"{p['tau']:.6g}",
                      str(p["W"]), return_pct(t.get("X")), return_pct(y), pnl))
     widths = [max(len(s) for s in column) for column in zip(header, *rows)]
     for row in [header, *rows]:
@@ -58,10 +64,14 @@ def verify_sampler(cfg, ledger):
             saved_version = t.get("sampler", {}).get("optuna")
             if saved_version and saved_version != optuna.__version__:
                 raise ValueError(f"{t['name']}: zapisana Optuna {saved_version}, zainstalowana {optuna.__version__}")
-            trace = {}
-            proposal = S.propose(cfg, history, i, trace)
-            if not trace["model_based"] or trace["n_told"] != i:
-                raise ValueError(f"{t['name']}: TPE nie użył pełnej historii")
+            if t.get("sampler", {}).get("objective") == SO.OBJECTIVE:
+                observations = [{"params": row["params"], "Y": row["Y"]} for row in history]
+                proposal = SO.propose(cfg, observations, i)
+            else:
+                trace = {}
+                proposal = S.propose(cfg, history, i, trace)
+                if not trace["model_based"] or trace["n_told"] != i:
+                    raise ValueError(f"{t['name']}: TPE nie użył pełnej historii")
             verified += 1
         else:
             raise ValueError(f"{t['name']}: nieznane źródło {t['origin']}")

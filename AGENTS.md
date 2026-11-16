@@ -2,7 +2,9 @@
 
 ## Aktywne meta-study trilevel (v2)
 
-Uruchomienie lub wznowienie ośmiu prób na maszynie z danymi: `scripts/run_trilevel_study.ps1`. Opcja `-Status` wypisuje stan prób. Sterownik: `src/trilevel_v1/extopt/meta.py`. Poprzednie wyniki v1.1 poniżej opisują historyczny eksperyment.
+Aktywne meta-study maksymalizuje jeden wynik: logarytm stosunku końcowego kapitału studenta do jego początkowych 10 000 USDC, po kosztach. Oracle pozostaje w raporcie. Ranking wskazuje największy wynik studenta (przy remisie wcześniejszą próbę). Wyniki historyczne i parametry zmierzonych prób wchodzą do nowej historii bez przeliczania.
+
+Na maszynie z danymi `scripts/run_trilevel_study.ps1 -Migrate` zmienia cel istniejącego study i wyznacza oczekującą propozycję bez treningu. Poprzednia oczekująca propozycja jest zapisana w `trials.json` pod `objective_change.superseded_pending`. Ponowienie migracji zachowuje tę samą propozycję. `-Status` czyta stan, uruchomienie bez opcji wznawia przyznany budżet, a `-Continue N` jawnie przyznaje N nowych ocen. Nowy koordynator to `trilevel_v1.extopt.student_objective`; dotychczasowy moduł `meta` dostarcza selekcję cech, kalibrację i trening. Zamrożony plan treningów jest wspólny. Aktywny wybór zapisuje się do `student_selection.json`, a baza jednocelowa do `student_objective.db`. Poprzednia baza `optuna.db` i dawny `pareto.json` są historyczne.
 
 Dla jednej propozycji Oracle’a wykonujemy jedną selekcję od BASE25. Każda konfiguracja generatora otrzymuje jeden wynik zwykłej v5 z dziewięciu foldów. Jedna sekwencja obejmuje dwa przejścia po dziewięciu generatorach i daje jeden zestaw kolumn. Każdy z dziewięciu treningów kroczących GRU używa tego samego zestawu. Trening używa miękkich targetów. Wspólna średnia walidacyjnego J po każdej epoce wyznacza liczbę epok końcowego treningu. Stosujemy projektową cierpliwość 3 i limit 15. Końcowy model uczymy od zera na całym treningu.
 
