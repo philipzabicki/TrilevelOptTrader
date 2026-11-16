@@ -2,9 +2,15 @@
 
 ## Aktywne meta-study trilevel (v2)
 
-Uruchomienie lub wznowienie zapisanych prób na maszynie z danymi: `scripts/run_trilevel_study.ps1`. Opcja `-Status` wypisuje stan prób i budżet. Sterownik: `src/trilevel_v1/extopt/meta.py`. Poprzednie wyniki v1.1 poniżej opisują historyczny eksperyment.
+Aktywne meta-study maksymalizuje jeden wynik: logarytm stosunku końcowego kapitału studenta do jego początkowych 10 000 USDC, po kosztach. Oracle pozostaje w raporcie. Ranking wskazuje największy wynik studenta (przy remisie wcześniejszą próbę). Wyniki historyczne i parametry zmierzonych prób wchodzą do nowej historii bez przeliczania.
+
+Na maszynie z danymi `scripts/run_trilevel_study.ps1 -Migrate` zmienia cel istniejącego study i wyznacza oczekującą propozycję bez treningu. Poprzednia oczekująca propozycja jest zapisana w `trials.json` pod `objective_change.superseded_pending`. Ponowienie migracji zachowuje tę samą propozycję. `-Status` czyta stan, uruchomienie bez opcji wznawia przyznany budżet, a `-Continue N` jawnie przyznaje N nowych ocen. Nowy koordynator to `trilevel_v1.extopt.student_objective`; dotychczasowy moduł `meta` dostarcza selekcję cech, kalibrację i trening. Zamrożony plan treningów jest wspólny. Aktywny wybór zapisuje się do `student_selection.json`, a baza jednocelowa do `student_objective.db`. Poprzednia baza `optuna.db` i dawny `pareto.json` są historyczne.
+
+Uruchomienie lub wznowienie zapisanych prób na maszynie z danymi: `scripts/run_trilevel_study.ps1`. Opcja `-Status` wypisuje stan prób i budżet. Selekcję, kalibrację i trening dostarcza `src/trilevel_v1/extopt/meta.py`. Poprzednie wyniki v1.1 poniżej opisują historyczny eksperyment.
 
 Decyzja użytkownika 2026-11-16: dokończyć 8 początkowych prób i wykonać 8 kolejnych propozycji samplera, łącznie 16 pełnych ocen v2. `scripts/run_trilevel_study.ps1 -TotalEvaluations 16` zapisuje łączny budżet w ledgerze (ponowienie komendy nie dodaje budżetu); zwykłe wznowienie korzysta z zapisanego limitu. TPE proponuje sekwencyjnie po wynikach wcześniejszych prób, bez nowych losowań startup. Po wyczerpaniu budżetu następna propozycja pozostaje PENDING. Historyczne v1.1 nie jest wznawiane. Zmianę wyłącznie sterowania wznowieniem dokumentuje `driver_amendment.json`; pozostałe pola zamrożonego planu muszą nadal zgadzać się dokładnie.
+
+Decyzja użytkownika 2026-11-16 po zmianie celu: zachować t00–t15 bez przeliczania i wykonać dokładnie jedną nową ocenę t16 (`-Continue 1`, docelowy budżet 17). Po ukończeniu t16 zatrzymać; następna propozycja pozostaje PENDING. Bez push.
 
 Dla jednej propozycji Oracle’a wykonujemy jedną selekcję od BASE25. Każda konfiguracja generatora otrzymuje jeden wynik zwykłej v5 z dziewięciu foldów. Jedna sekwencja obejmuje dwa przejścia po dziewięciu generatorach i daje jeden zestaw kolumn. Każdy z dziewięciu treningów kroczących GRU używa tego samego zestawu. Trening używa miękkich targetów. Wspólna średnia walidacyjnego J po każdej epoce wyznacza liczbę epok końcowego treningu. Stosujemy projektową cierpliwość 3 i limit 15. Końcowy model uczymy od zera na całym treningu.
 
