@@ -2,7 +2,9 @@
 
 ## Aktywne meta-study trilevel (v2)
 
-Uruchomienie lub wznowienie ośmiu prób na maszynie z danymi: `scripts/run_trilevel_study.ps1`. Opcja `-Status` wypisuje stan prób. Sterownik: `src/trilevel_v1/extopt/meta.py`. Poprzednie wyniki v1.1 poniżej opisują historyczny eksperyment.
+Uruchomienie lub wznowienie zapisanych prób na maszynie z danymi: `scripts/run_trilevel_study.ps1`. Opcja `-Status` wypisuje stan prób i budżet. Sterownik: `src/trilevel_v1/extopt/meta.py`. Poprzednie wyniki v1.1 poniżej opisują historyczny eksperyment.
+
+Decyzja użytkownika 2026-11-16: dokończyć 8 początkowych prób i wykonać 8 kolejnych propozycji samplera, łącznie 16 pełnych ocen v2. `scripts/run_trilevel_study.ps1 -TotalEvaluations 16` zapisuje łączny budżet w ledgerze (ponowienie komendy nie dodaje budżetu); zwykłe wznowienie korzysta z zapisanego limitu. TPE proponuje sekwencyjnie po wynikach wcześniejszych prób, bez nowych losowań startup. Po wyczerpaniu budżetu następna propozycja pozostaje PENDING. Historyczne v1.1 nie jest wznawiane. Zmianę wyłącznie sterowania wznowieniem dokumentuje `driver_amendment.json`; pozostałe pola zamrożonego planu muszą nadal zgadzać się dokładnie.
 
 Dla jednej propozycji Oracle’a wykonujemy jedną selekcję od BASE25. Każda konfiguracja generatora otrzymuje jeden wynik zwykłej v5 z dziewięciu foldów. Jedna sekwencja obejmuje dwa przejścia po dziewięciu generatorach i daje jeden zestaw kolumn. Każdy z dziewięciu treningów kroczących GRU używa tego samego zestawu. Trening używa miękkich targetów. Wspólna średnia walidacyjnego J po każdej epoce wyznacza liczbę epok końcowego treningu. Stosujemy projektową cierpliwość 3 i limit 15. Końcowy model uczymy od zera na całym treningu.
 
@@ -795,3 +797,12 @@ Kontrakt: [docs/neural_students_contract.md](docs/neural_students_contract.md)
 - Poprawka kodu po zamrożeniu planu tylko jako udokumentowana poprawka (`plan_amendments.json`: klucze from/to, pliki,
   powód) i wyłącznie gdy nie może zmienić policzonej wartości; inaczej nowy campaign_id. Długi trening uruchamiać
   odłączony od sesji; wznowienie z `last.pt` po restarcie systemu.
+
+
+## Zapis i retencja artefaktów (2026-11-16)
+
+- Nowe duże tabele: Parquet + Zstd przez `hlhist.io.atomic_write_parquet`; floaty bezstratnie byte-stream split. Nie eksportować tych samych danych równolegle do CSV/JSON/NPY.
+- Nowe cache tablic: kompresowany NPZ przez `hlhist.array_cache.write_npz`, atomowo, bez pickle i bez zmiany dtype/precyzji. Nie dodawać `np.savez` bez kompresji; strażnik AST w `tests/test_perf_policy.py`.
+- F0 bieżącej v5 jest cache'em odtwarzalnym. Po trwałym checkpointcie zmieniającym BASE+ usunąć stary F0; po COMPLETE usunąć ostatni. Przy ENOSPC pominąć wyłącznie zapis opcjonalnego cache'u, nigdy checkpointu/wyniku/modelu.
+- Nie kasować źródeł rynku, targetów, wyników, wag, ledgerów ani cech wskazanych przez modele. `scripts/clean_storage.ps1` audytuje jawnie wymienione odtwarzalne cache'e; `-Apply` wymaga zatrzymanych procesów projektu.
+- Małe JSON-y konfiguracyjne/audytowe pozostają czytelne. Nieskompresowane mmap solvera są tylko buforem roboczym, nie trwałym archiwum. Zamrożone ścieżki historyczne mają wyjątki w `docs/performance_exceptions.md`.

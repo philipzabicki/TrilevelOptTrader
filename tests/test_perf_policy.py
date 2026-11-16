@@ -81,3 +81,37 @@ def test_core_paths_are_pandas_free():
 def test_row_iteration_not_growing():
     over = {m: n for m, t in _modules() if (n := _row_iter_calls(t)) > ROW_ITER_ALLOWED.get(m, 0)}
     assert not over, f"row-wise iteration above the recorded allowance: {over}"
+
+
+# Frozen historical paths only; docs/performance_exceptions.md. The active v5
+# path has zero allowance. Never add entries for new code.
+RAW_NPZ_ALLOWED = {
+    'trilevel_v1/repair_mc.py': 1,
+    'trilevel_v1/featgen/gen3.py': 1,
+    'trilevel_v1/featgen/experiments/lgbm_pilot_search.py': 1,
+    'trilevel_v1/featgen/metric3.py': 1,
+    'trilevel_v1/featgen/seqsearch.py': 1,
+    'trilevel_v1/featgen/state.py': 1,
+    'trilevel_v1/featgen/v5pf.py': 1,
+    'trilevel_v1/students/common.py': 1,
+    'trilevel_v1/students/models.py': 1,
+    'trilevel_v1/students/ownstates.py': 2,
+    'trilevel_v1/students/market_only/family_refit.py': 1,
+    'trilevel_v1/students/neural/prep.py': 1,
+    'trilevel_v1/students/tp_models.py': 1,
+    'trilevel_v1/students/tp_run.py': 5,
+}
+
+
+def test_no_new_uncompressed_npz_writers():
+    over = {}
+    for module, tree in _modules():
+        aliases = {a.asname or a.name for n in ast.walk(tree)
+                   if isinstance(n, ast.ImportFrom) and n.module == 'numpy'
+                   for a in n.names if a.name == 'savez'}
+        count = sum(1 for n in ast.walk(tree) if isinstance(n, ast.Call) and (
+            isinstance(n.func, ast.Attribute) and n.func.attr == 'savez' or
+            isinstance(n.func, ast.Name) and n.func.id in aliases))
+        if count > RAW_NPZ_ALLOWED.get(module, 0):
+            over[module] = count
+    assert not over, f'new uncompressed NPZ writer: {over}; use hlhist.array_cache.write_npz'

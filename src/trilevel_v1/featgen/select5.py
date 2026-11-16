@@ -57,7 +57,8 @@ def module_hash() -> str:
         h.update((FEATGEN_DIR / m).read_bytes().replace(b"\r\n", b"\n"))
     from trilevel_v1 import base25
     h.update(Path(base25.__file__).read_bytes().replace(b"\r\n", b"\n"))
-    return h.hexdigest()[:16]
+    from hlhist.array_cache import v5_module_hash
+    return v5_module_hash(h.hexdigest()[:16])
 
 
 def atomic_json(obj, path: Path) -> None:
@@ -429,11 +430,17 @@ class Sequence:
                         step["columns_added"] = 0
                     seq["steps"] = [s for s in seq["steps"] if s["step"] != sk] + [step]
                     atomic_json(seq, self.state_path)
+                    if d["choice"] == "CONFIG":
+                        from hlhist.array_cache import retire_npz
+                        retire_npz(self.cache, stage.f0_key, log=self.log)
                     self.log(f"{self.sid} {sk}: {d['choice']} best {d.get('best_score')} "
                              f"(+{step['columns_added']} cols, study {rec['wall_s']:.0f}s)")
             seq["status"] = "COMPLETE"
             seq["completed_at"] = now()
             atomic_json(seq, self.state_path)
+            if stage is not None:
+                from hlhist.array_cache import retire_npz
+                retire_npz(self.cache, stage.f0_key, log=self.log)
             return seq
         finally:
             pool.shutdown(wait=True)

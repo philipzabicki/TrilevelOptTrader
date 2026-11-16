@@ -47,7 +47,12 @@ def atomic_write_parquet(df, path: Path) -> None:
         table = df.to_arrow(compat_level=pl.CompatLevel.oldest())
     else:
         table = pa.Table.from_pandas(df, preserve_index=False)
-    _atomic(path, lambda t: pq.write_table(table, t, compression="zstd"))
+    # Float dictionaries fall back on large generated columns; byte-stream split
+    # compresses their mantissas/exponents separately without changing any bits.
+    floats = [f.name for f in table.schema if pa.types.is_floating(f.type)]
+    dictionaries = [f.name for f in table.schema if f.name not in floats]
+    _atomic(path, lambda t: pq.write_table(table, t, compression="zstd", compression_level=1,
+                                          use_byte_stream_split=floats, use_dictionary=dictionaries))
 
 
 def atomic_write_json(obj, path: Path) -> None:

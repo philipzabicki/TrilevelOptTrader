@@ -37,3 +37,16 @@ poniżej nadal obowiązują ich dawnych callerów; replay używa istniejących f
 | `trilevel_v1/oracle_action_targets.py` | 1 | `to_dicts` na ≤ 36 wierszach audytu rodziny jednej konfiguracji (porównanie z API `action_values`, raz na partycję); masowe obliczenia targetów są w Numba (`oracle_bnb`) i NumPy (2026-11-04) |
 | `trilevel_v1/oracle_targets_report.py` | 1 | jeden przykładowy wiersz na przypadek w raporcie (≤ 12 × 4 Oracle'e); tabele targetów czytane kolumnowo w Polars (2026-11-04) |
 | `trilevel_v1/students/market_only/{campaign,expanding,profile_es,family_refit,family_eval}.py` | 1 każdy | trafienie nazwy `apply` w `prep.apply(X, pp)` — wektorowy skaler NumPy, nie iteracja po wierszach; wpisy `family_refit` / `family_eval` dopisane 2026-11-13 (strażnik padał od `45e4351`) |
+
+
+## Historyczne zapisy NPZ (2026-11-16)
+
+`RAW_NPZ_ALLOWED` w `tests/test_perf_policy.py` zamraża 19 dotychczasowych wywołań `savez` w `repair_mc`,
+`featgen/{gen3,metric3,seqsearch,state,v5pf,experiments/lgbm_pilot_search}` i
+`students/{common,models,ownstates,tp_models,tp_run,neural/prep,market_only/family_refit}`.
+Powód: stare formaty/checkpointy i hashe zamkniętych eksperymentów; część to małe parametry preprocessingu.
+Nie uruchamiamy tych eksperymentów ponownie i nie przepisujemy ich artefaktów. Warunek usunięcia:
+przy następnej autoryzowanej zmianie danej ścieżki przenieść zapis na kompresowany, atomowy helper,
+zweryfikować odczyt oraz zgodność fingerprintów i zmniejszyć limit. Bieżąca `metric5.Stage` ma limit zero.
+Surowe mmap solvera Oracle pozostają plikami roboczymi, bo skompresowany plik nie obsługuje mmap;
+nie traktować ich jako trwałego archiwum. Małe audytowe/config JSON pozostają czytelne.

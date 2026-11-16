@@ -1,0 +1,6 @@
+{
+  "reason": "Lossless NPZ compression and checkpoint-safe eviction only; no score, RNG, data, budget or model change. Baseline 1187b5846f3c26fc6cde07ef3817945a7740ec5c.",
+  "selector_raw": "6e6a125b8789d3a1",
+  "storage_sha256": "e6e2dfdd795f8e83b9991573ef0eb5cfbb428b850c163dd0430522ced7a7e02e",
+  "compatible_selector": "7a79360e8b3c581b"
+}

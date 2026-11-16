@@ -63,7 +63,11 @@ def plan(cfg, inner, outer):
         raise RuntimeError("expected nine generators and eight startup trials")
     old = C.jread(d / "plan.json")
     if old is not None and old != spec:
-        raise RuntimeError("study plan differs from the saved plan")
+        amendment = C.jread(d / "driver_amendment.json") or {}
+        if (amendment.get("original_driver_sha256") != old.get("driver") or
+                amendment.get("current_driver_sha256") != spec["driver"] or
+                dict(old, driver=spec["driver"]) != spec):
+            raise RuntimeError("study plan differs from the saved plan")
     if old is None:
         C.jwrite(spec, d / "plan.json")
     led = R.load_ledger(cfg)
@@ -72,6 +76,18 @@ def plan(cfg, inner, outer):
                "budget": {"grants": [{"n": cfg["budget"]["full_evaluations"], "reason": "initial run"}]}}
         R.save_ledger(cfg, led)
     return led
+
+
+def authorise_total(cfg, ledger, total):
+    """Persist an explicit total budget; repeating the same command never adds trials."""
+    current = R.authorised(ledger)
+    if total < current or total < cfg["startup"]["n"]:
+        raise ValueError(f"total evaluations must be at least the saved budget ({current}) and startup count")
+    if total > current:
+        ledger["budget"]["grants"].append({"t": C.now(), "n": total - current,
+            "reason": "explicit total budget (--total-evaluations)", "total": total})
+        R.save_ledger(cfg, ledger)
+    C.log(f"authorised {R.authorised(ledger)} full evaluations ({R.n_evaluated(ledger)} complete)")
 
 
 def write_registry(cfg, ledger, final_id):
@@ -198,16 +214,28 @@ def train(cfg, tid, p, inner, outer):
              od / "final_refit.json")
 
 
-def run_study(cfg, inner, outer):
+def run_study(cfg, inner, outer, total_evaluations=None):
     from . import features as F, market as M, student as ST
 
     led = plan(cfg, inner, outer)
+    if total_evaluations is not None:
+        authorise_total(cfg, led, total_evaluations)
     final_id = outer["fold"]
     write_registry(cfg, led, final_id)
     grid, data = M.DevGrid(C.expanding_config(cfg)), F.ExtDev(cfg)
-    for t in led["trials"][:cfg["budget"]["full_evaluations"]]:
-        if t["state"] == R.COMPLETE:
+    guard = 0
+    while True:
+        t = next((t for t in led["trials"] if t["state"] != R.COMPLETE), None)
+        if t is None:
+            guard += 1
+            if guard > 50:
+                raise RuntimeError("50 consecutive proposals without a new evaluation")
+            R.propose_next(cfg, led)
+            write_registry(cfg, led, final_id)
             continue
+        if R.n_evaluated(led) >= R.authorised(led):
+            break
+        guard = 0
         t["state"] = R.RUNNING
         R.save_ledger(cfg, led)
         write_registry(cfg, led, final_id)
@@ -224,12 +252,12 @@ def run_study(cfg, inner, outer):
         t.update(state=R.COMPLETE, X=res["oracle"]["log_equity_ratio"], Y=res["student"]["log_equity_ratio"],
                  told_at=C.now())
         R.save_ledger(cfg, led)
+        R.mirror_optuna(cfg, led)
         write_registry(cfg, led, final_id)
     R.mirror_optuna(cfg, led)
     C.jwrite(R.selection(cfg, led), C.run_dir(cfg) / "pareto.json")
-    if len(led["trials"]) == cfg["budget"]["full_evaluations"]:
-        R.propose_next(cfg, led)
     write_registry(cfg, led, final_id)
+    C.log(f"budget complete: {R.n_evaluated(led)}/{R.authorised(led)} evaluations; {t['name']} stays PENDING")
 
 
 def main():
@@ -237,10 +265,16 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--run", action="store_true")
     group.add_argument("--student", type=int, help=argparse.SUPPRESS)
+    parser.add_argument("--total-evaluations", type=int,
+                        help="explicit total authorised budget, persisted across restarts (requires --run)")
     args = parser.parse_args()
+    if args.total_evaluations is not None and not args.run:
+        parser.error("--total-evaluations requires --run")
     cfg = config()
     if not args.run and args.student is None:
         led = R.load_ledger(cfg) or {"trials": []}
+        if "budget" in led:
+            print(f"Budget: {R.n_evaluated(led)}/{R.authorised(led)} full evaluations complete")
         for t in led["trials"]:
             print(t["name"], t["state"], t["params"], t["X"], t["Y"])
         if not led["trials"]:
@@ -252,7 +286,7 @@ def main():
         train(cfg, tr["teacher_id"], S.from_record(tr["params"]), inner, outer)
         C.exit_worker()
     with C.coordinator_lock(cfg):
-        run_study(cfg, inner, outer)
+        run_study(cfg, inner, outer, args.total_evaluations)
 
 
 if __name__ == "__main__":

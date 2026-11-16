@@ -257,9 +257,8 @@ class Stage:
                                    "Kx_v": Kx_v, "F0_tr": F0_tr, "F0_v": F0_v})
             if cache is not None and new_cache:
                 cache.parent.mkdir(parents=True, exist_ok=True)
-                tmp = cache.with_name(cache.name + ".tmp.npz")
-                np.savez(tmp, **new_cache)
-                os.replace(tmp, cache)
+                from hlhist.array_cache import write_npz
+                write_npz(cache, new_cache, log=log)
             tc = time.perf_counter()
             c = self.cc
 

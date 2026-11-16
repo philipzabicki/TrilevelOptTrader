@@ -1,6 +1,9 @@
-# Start or resume the eight-trial meta-study. With -Status, only print recorded trials.
-param([switch]$Status)
+# Resume the saved budget. -TotalEvaluations sets an explicit total, never an increment.
+param([switch]$Status, [ValidateRange(8, 2147483647)][int]$TotalEvaluations)
 $ErrorActionPreference = "Stop"
+if ($Status -and $PSBoundParameters.ContainsKey('TotalEvaluations')) {
+    throw '-TotalEvaluations cannot be combined with -Status'
+}
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $env:PYTHONPATH = "src"
 $env:PYTHONUNBUFFERED = "1"
@@ -11,6 +14,10 @@ $py = ".venv\Scripts\python.exe"
 if ($Status) {
     & $py -m trilevel_v1.extopt.meta
 } else {
-    & $py -u -m trilevel_v1.extopt.meta --run
+    $studyArgs = @('-u', '-m', 'trilevel_v1.extopt.meta', '--run')
+    if ($PSBoundParameters.ContainsKey('TotalEvaluations')) {
+        $studyArgs += @('--total-evaluations', [string]$TotalEvaluations)
+    }
+    & $py @studyArgs
 }
 exit $LASTEXITCODE

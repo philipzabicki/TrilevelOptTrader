@@ -1090,3 +1090,110 @@ Weryfikacja bez treningu: `scripts/run_oracle_external_opt.ps1 -CheckWinner -Rep
 `.venv-nn/Scripts/python.exe -m trilevel_v1.extopt.verify_model --trial 6 --fold 0` (foldy 0…8).
 Brak dowodu, że zmiana OC GPU sama usunęła wcześniejszy fast-fail: zmieniono też zakończenie workerów CUDA.
 W poprawionym v1.1 nie wystąpiła awaria workerów GPU. Nie deklarujemy przyspieszenia całej kampanii względem v1.
+
+
+## 44. Storage and retention (2026-11-16)
+
+Baseline: 1187b5846f3c26fc6cde07ef3817945a7740ec5c; Windows 11, i7-13650HX / 64 GB,
+Python 3.14.5, NumPy 2.5.4, Arrow 26.0.1. NumPy/zipfile DEFLATE6 for array caches;
+Arrow Parquet Zstd1 + byte-stream split for floats. No new dependencies or pandas.
+GPU, Numba or Polars GPU do not apply to file compression; no production study/training run.
+
+Initial audit: repository ~196.4 GiB logical; data 191.499 GiB; D: initially 0 bytes free.
+Results: extopt 97.840 GiB (training features 52.290, evaluation features 37.999);
+featgen 23.175; students 16.649; oracle_targets 13.703; active trilevel 12.045.
+Repository size explains only part of the full drive (~953.87 GiB).
+
+Conservative cleanup plan: 5867 files / 20.633 GiB of reproducible caches:
+old solver mmap 7.644 GiB, F0/prefix logits 3.490 GiB, completed metric_comparison
+diagnostic columns 9.499 GiB. Excludes raw market, exported targets, models,
+checkpoints, ledgers, evaluation banks and features referenced by models.
+Regenerating a deleted cache on a later authorized rerun incurs computation.
+
+Initial deletion commands were rejected by automatic review (blocked by policy);
+no space was reclaimed by those commands. Implementation and initial tests were
+prepared on C:. Later D: gained 45.6 GiB externally, allowing deployment.
+Final cleanup outcome is recorded in reports/storage_cleanup_20261116.md.
+
+Changes:
+- Atomic compressed NPZ streams arrays without pickle; fsync/replace uses existing
+  bounded Windows retry. Failed writes remove their temporary file. ENOSPC skips
+  only the disposable cache with an explicit warning, preserving computed arrays
+  in RAM. Other errors propagate. Durable checkpoints still require free space.
+- Sequence retires previous F0 only after durable CONFIG checkpoint, and the last
+  F0 after COMPLETE. Incomplete study/checkpoint preserves the current cache.
+- Parquet floats: lossless byte-stream split, no float dictionaries, Zstd1;
+  other types retain dictionaries. Existing files are not re-encoded, preserving
+  all their recorded SHA checksums.
+- Exact storage revision witness array_cache_compat.json registers the new full
+  selector digest AND helper SHA as equivalent to selector 7a79360e8b3c581b.
+  Any unregistered engine/helper edit changes the identity. Existing plan,
+  seeds, budgets, selection keys and completed results remain compatible.
+- AST policy forbids new raw savez writers. Frozen legacy exceptions are listed
+  in performance_exceptions.md. Small audit/config JSON stays readable;
+  necessary uncompressed solver mmap is temporary, not an archive.
+
+Real-artifact benchmark: nine-fold F0 (18 arrays), full generated VP Parquet.
+Five complete write/read repetitions; scratch C:, source D:. Every roundtrip
+compares dtype, shape and exact float bits, including no precision reduction.
+Raw measurements, ranges, versions and NPZ SHA: reports/storage_benchmark_20261116.json.
+
+| Artifact | Variant | Bytes | Median write | Median read |
+| --- | --- | ---: | ---: | ---: |
+| npz | stored | 1,478,992 | 0.0017 s | 0.0101 s |
+| npz | deflate6 | 1,348,437 | 0.0316 s | 0.0146 s |
+| npz | deflate6_atomic | 1,348,437 | 0.0434 s | 0.0068 s |
+| parquet | default | 203,407,925 | 0.8500 s | 0.0665 s |
+| parquet | float_bss | 178,621,826 | 0.3536 s | 0.0540 s |
+| parquet | float_bss_zstd3 | 177,807,204 | 0.4314 s | 0.0570 s |
+
+
+Selected BSS/Zstd1: 12.2% smaller, 2.40x faster write on this actual feature file.
+Zstd3 only saves another 0.46% and was slower in the repeated comparison.
+NPZ DEFLATE6 saves 8.83%, costing ~42 ms extra; DEFLATE1 initially enlarged the
+file to 1,487,628 B and was rejected. F0 retention is the larger saving.
+Harness peak RSS 1.07 GB (not per-variant memory). This measures full artifact
+write/read, not an entire campaign speedup. C:/D: may be different devices;
+OS cache was not flushed. No JIT or GPU benchmark applies.
+
+Validation: exact old/new two-generation selection comparison, four studies x
+eight configurations, different worker counts. All proposals, L/L_control/s/score,
+decisions and accepted columns match exactly. Completed F0 cache files: 4 to 0.
+Read-only verification of the saved active v2 plan passes without modifying it.
+Tests cover ENOSPC and other errors, atomicity, cache preservation on failed
+checkpoint, retention/resume, float bits, empty/strided arrays, dtypes, UTC/nulls.
+Initial isolated suite: 58 passed, 3 skipped (Torch absent and two real-data cases
+not available in the isolated copy). Final repository suite: 60 passed, 1 skipped
+(Torch absent in CPU venv), 45.13 s; git diff --check passes.
+
+Reproduction:
+
+    $env:PYTHONPATH='src'
+    .venv/Scripts/python.exe benchmarks/benchmark_storage.py --npz <F0.npz> --parquet <VP.parquet> --scratch C:/Users/philipz/AppData/Local/Temp --out reports/storage_benchmark_20261116.json
+    .venv/Scripts/python.exe -m pytest tests/test_storage.py tests/test_feature_generators_soft_v5.py tests/test_oracle_external_opt.py tests/test_trilevel_meta.py tests/test_atomic_io.py tests/test_perf_policy.py -q
+    ./scripts/clean_storage.ps1
+    # Apply only while project processes are stopped:
+    ./scripts/clean_storage.ps1 -Apply
+
+## 45. Resume and explicit v2 budget (2026-11-16)
+
+User authorised completing the initial eight v2 trials and eight further TPE
+evaluations (16 total). `scripts/run_trilevel_study.ps1 -TotalEvaluations 16`
+persists only the difference from the ledger's current grant. Repeating this
+command is idempotent; ordinary resume uses the saved grants. The coordinator
+skips completed trials, resumes the first unfinished trial, and asks TPE only
+after all earlier results are told. The next proposal after the budget is saved
+PENDING. Historical v1.1 remains untouched.
+
+Only orchestration changed: nine-fold v5, selected columns, soft targets, GRU,
+stopping, refit, accounts and CPU/CUDA backends retain their existing contracts.
+No performance claim or computational benchmark applies to this control-flow
+change. The frozen plan is preserved; an exact old/new driver SHA amendment is
+required, while every other plan field must match. Tests cover interruption
+during TPE, proposal reuse after restart, result ordering, budget persistence,
+idempotence, rejection of reduced budgets and unrelated plan changes.
+
+Validation: 63 passed / 1 skipped (Torch absent in CPU venv), 188.10 s;
+separate CUDA tensor computation passed on RTX 4060 Laptop GPU. Production
+resumed in the background at 03:26 CET; t05 advanced past g2_MACD at 03:28.
+Details and exact driver SHA amendment: `reports/trilevel_resume_20261116.md`.
