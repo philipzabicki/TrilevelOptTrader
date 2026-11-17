@@ -16,5 +16,15 @@
  "resume_command": "scripts/run_trilevel_ninefold.ps1",
  "frozen_plan_sha256": "e50cc6191e4f6ee23245ea75ec57d81a169173f4f05a6c3f88e99f3feb3632a0",
  "pending_proposal_reproduced": true,
- "state": "APPROVED_NOT_STARTED"
+ "state": "RUNNING",
+ "verified_at": "2026-11-17T16:57:28.983798+00:00",
+ "grant": {
+  "n": 4,
+  "t": "2026-11-17T16:57:11.546631+00:00",
+  "reason": "explicit continuation"
+ },
+ "authorised_evaluations": 38,
+ "completed_at_start": 34,
+ "running_trial": "t34",
+ "implementation_commit": "86f30dac8c22f2bf37d09beec31ed1bd596a300f"
 }
