@@ -13,6 +13,33 @@ Nie dodano wyjątków pandas ani masowych pętli Python; skaler jest istniejąc�
 Rzeczywiste czasy, zakresy sesji i pamięć nowego przebiegu zapisuje raport
 `reports/trilevel_ninefold_v3.md`; nie porównywać jego wyniku z historycznym celem jednego rachunku.
 
+Wykonanie v3 ukończone 2026-11-17 na kodzie `4ce8b70752a6d722168f5b54a24af8eeb87e6ba2`:
+00:59:33.827–03:49:02.364 UTC, 10 168,537 s (2,825 h), jedna nieprzerwana sesja, 10 nowych ocen,
+90 GRU i 90 osobnych rachunków, 20 480 poprawnych unikalnych ocen generatorów. Start i plan
+zacommitowane przed obliczeniami; `sessions.json` potwierdza czysty kod na starcie.
+Zewnętrzny audyt 90 replayów powtórzył księgowanie zapisanych predykcji bez nowych treningów;
+agregaty z kapitałów zgodne (niezależne fsum vs natywna suma: tolerancja 2e-15 ustalona przed audytem).
+Epoki wspólne t00–t09: 6/3/1/4/1/4/1/1/1/1. Każdy replay odtwarza dokładnie J wybranej epoki.
+
+| Etap | Rozmiar | Backend | Czas rzeczywisty | Peak RAM / VRAM | Kontrola |
+| --- | --- | --- | ---: | --- | --- |
+| Pełny start v3 | 10 × 2048 ocen, 90 GRU | Polars/NumPy/Numba + PyTorch CUDA | 10168,537 s | suma RSS 7,161 GiB; urządzenie 2901 MiB | 90/90 replayów, 20480 ocen |
+| Inferencja/trening | dziewięć modeli jednego triala | CUDA 13.0, bf16/device_fused | w czasach prób | allocated/reserved maks. 1,690/1,898 GB | J z dokładnej wspólnej epoki |
+
+Windows 11, i7-13650HX 14C/20T, 64 GB, RTX 4060 Laptop 8 GB; Python 3.14.5,
+NumPy 2.5.4, Numba 0.68.1, Polars 2.1.0, Arrow 26.0.1, PyTorch 2.14.1+cu130,
+Optuna 5.0.0. Efektywnie jeden proces selekcji (pula 12), Numba/OMP koordynatora 4,
+Polars 2, BLAS 1; jeden worker CUDA z 1 wątkiem CPU. Historyczne `feature_processes=5`
+i `numba_threads_per_feature_process=3` odziedziczone w zapisie configu nie uruchamiają dodatkowych
+procesów w koordynatorze v3. RSS próbkowane co 2 s, VRAM urządzenia co 10 s, obejmuje pulpit/inne aplikacje.
+Nie jest to porównanie przyspieszenia względem odmiennego protokołu v2. Brak nowych wyjątków pandas.
+
+Weryfikacja końcowa CPU: 67 passed / 2 skipped, 25,63 s. Oddzielne testy Torch: 35 passed,
+w tym rzeczywista operacja CUDA i wyjście workera. Pominięte testy Torch w środowisku CPU
+sprawdzono w `.venv-nn`; środowisko GPU nie wymaga Optuny do treningu.
+Szczegóły: `reports/trilevel_ninefold_v3/verification.md`, `environment.json`, `resource_monitor.json`,
+`audit.json`, `sessions.json`. Ledger źródłowych 37 prób pozostał identyczny z zamrożonym SHA.
+
 Stan: 2026-11-04, gałąź `perf/polars-numba`, punkt odniesienia: commit `a1054b1` (implementacja pandas).
 Instrukcja przebudowy: [PERFORMANCE_REFACTOR.md](PERFORMANCE_REFACTOR.md). Wyjątki: [performance_exceptions.md](performance_exceptions.md).
 

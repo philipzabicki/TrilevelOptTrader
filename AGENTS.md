@@ -30,6 +30,11 @@ skrypt `scripts/run_trilevel_ninefold.ps1`. Osobny protokół/katalog/plan/ledge
 - `-Plan` zamraża propozycje i przydziały przed obliczeniami, `-Status` czyta stan, bez opcji wznawia tylko
   budżet v3, `-Report` odtwarza raport. Przed długim startem commit przetestowanego kodu i planu;
   po etapie startowym commit małych wyników i push właściwej gałęzi jest upoważniony.
+- **Etap startowy ukończony 2026-11-17:** 10/10 nowych ocen, 90/90 replayów, 20 480 poprawnych konfiguracji
+  generatorów. Lider t05 (random): Y=-0.3812452794759209, geometryczny średni zwrot -31,6990%, wspólna epoka 4;
+  wszystkie 90 foldów ujemne. t10 z jednocelowego TPE po 10 nowych obserwacjach pozostaje PENDING, bez oceny.
+  Raport [reports/trilevel_ninefold_v3.md](reports/trilevel_ninefold_v3.md), audyt
+  `scripts/audit_trilevel_ninefold.py`. Wyszukiwanie pozostaje otwarte; dalszy budżet nieprzyznany.
 
 ## Historyczne meta-study trilevel (v2; zatrzymane, nie wznawiać)
 

@@ -1,0 +1,19 @@
+{
+ "platform": "Windows-11-10.0.26300-SP0",
+ "python": "3.14.5",
+ "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+ "logical_cpus": 20,
+ "physical_cpus": 14,
+ "ram_gib": 63.671573638916016,
+ "versions": {
+  "numpy": "2.5.4",
+  "numba": "0.68.1",
+  "polars": "2.1.0",
+  "pyarrow": "26.0.1",
+  "torch": "2.14.1+cu130"
+ },
+ "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+ "cuda": "13.0",
+ "vram_gib": 7.99560546875,
+ "backend": "CPU Polars/NumPy/Numba; CUDA PyTorch GRU, existing bf16/device_fused recipe"
+}
