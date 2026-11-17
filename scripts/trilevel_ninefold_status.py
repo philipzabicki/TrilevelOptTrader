@@ -110,19 +110,20 @@ def render(cfg, ledger=None, trial_name=None):
         estimate = remaining * sum(times) / len(times)
         out += [f"  Orientacyjnie pozostało: {duration(estimate)} (średni czas ukończonych ocen)."]
     out += ["", "WYNIKI — najlepszy zwrot na górze", "",
-            f"{'#':>2} {'Próba':<5} {'Źródło':<6} {'f':>8} {'h':>4} {'tau':>8} {'W':>3}"
-            f" {'Ep.':>3} {'Zwrot geom.':>12} {'Min. fold':>10} {'+/9':>4}", "-" * 75]
+            f"{'Poz.':>4} {'Próba':<5} {'Źródło':<6} {'f':>8} {'h':>4} {'tau':>8} {'W':>3}"
+            f" {'Ep.':>3} {'Zwrot geom.':>12} {'Min. fold':>10} {'+/9':>4}", "-" * 77]
     for rank, trial in enumerate(N.ranking(ledger["trials"]), 1):
         s, p = trial["summary"], trial["params"]
         f = "bez lim." if p["f_mode"] == "unlimited" else number(p["f"], 4)
         worst = min(s["fold_returns"])
-        out.append(f"{rank:>2} {trial['name']:<5} {ORIGINS.get(trial['origin'], trial['origin']):<6}"
+        out.append(f"{rank:>4} {trial['name']:<5} {ORIGINS.get(trial['origin'], trial['origin']):<6}"
                    f" {f:>8} {p['h_min']:>4} {number(p['tau']):>8} {p['W']:>3}"
                    f" {s['selected_epochs']:>3} {percent(s['geometric_return']):>12}"
                    f" {percent(worst):>10} {s['positive_folds']:>2}/9")
     if not complete:
         out.append("Brak ukończonych ocen.")
-    out += ["", "Zwrot geom. = średni geometryczny zwrot 9 osobnych rachunków po 10 000 USDC.",
+    out += ["", "Poz. = miejsce w rankingu; Próba = stały identyfikator tXX.",
+            "Zwrot geom. = średni geometryczny zwrot 9 osobnych rachunków po 10 000 USDC.",
             "Ep. = wspólna epoka po J | Min. fold = najgorszy zwrot | +/9 = dodatnie foldy.",
             "Parametry w tabeli są skrócone. Pełne wartości i foldy: -Status -Trial t05."]
     return out

@@ -28,11 +28,13 @@ def test_compact_sorted_status_does_not_mutate_or_read_finished_studies(tmp_path
     assert ledger == before
     write.assert_not_called()
     assert lines[0] == "TRILEVEL v3 | ukończone 10/24 | pozostało 14"
-    table = [line for line in lines if line[:2].strip().isdigit()]
+    table = [line for line in lines if line.split() and line.split()[0].isdigit()]
     assert len(table) == 10 and "t05" in table[0]
     assert all(len(line) <= 80 for line in lines)
     assert not any("f_hex" in line or "{" in line or "COMPLETE" in line for line in lines)
     assert "-31,70%" in table[0]
+    assert any(line.startswith("Poz.") and "Próba" in line for line in lines)
+    assert "Poz. = miejsce w rankingu; Próba = stały identyfikator tXX." in lines
 
 
 def test_details_show_nine_folds_and_full_parameters(tmp_path):
