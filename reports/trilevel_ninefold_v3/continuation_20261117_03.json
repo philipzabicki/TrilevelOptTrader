@@ -1,0 +1,20 @@
+{
+ "decision_date": "2026-11-17",
+ "user_request": "4 kolejne triale (explicit clarification)",
+ "previous_authorised": 34,
+ "source_completed": 34,
+ "additional_evaluations": 4,
+ "target_authorised": 38,
+ "evaluation_trial_numbers": [
+  34,
+  37
+ ],
+ "next_pending_trial": 38,
+ "budget_unit": "full evaluations, not hours",
+ "estimated_wall_s_from_previous_10": 4632.530166599999,
+ "execution_command": "scripts/run_trilevel_ninefold.ps1 -Continue 4",
+ "resume_command": "scripts/run_trilevel_ninefold.ps1",
+ "frozen_plan_sha256": "e50cc6191e4f6ee23245ea75ec57d81a169173f4f05a6c3f88e99f3feb3632a0",
+ "pending_proposal_reproduced": true,
+ "state": "APPROVED_NOT_STARTED"
+}

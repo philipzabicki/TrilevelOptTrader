@@ -46,6 +46,8 @@ skrypt `scripts/run_trilevel_ninefold.ps1`. Osobny protokół/katalog/plan/ledge
 - Kolejna decyzja 2026-11-17 po ukończeniu 24/24: dalsze około 4 h. Ostatnie 14 ocen trwało
   19 439,478 s (średnio 23 min 9 s), więc przyznano **10 nowych ocen TPE**, t24–t33, łącznie **34**;
   szacunek 3 h 51 min 25 s. Po t33 zapisać t34 PENDING. Plan i silniki bez zmian, bez timeoutu modelu.
+- Po ukończeniu 34/34 użytkownik doprecyzował 2026-11-17: **4 kolejne triale**. Przyznano t34–t37,
+  łącznie **38 ocen**; następna t38 pozostaje PENDING. To grant czterech ocen, nie czterech godzin.
 
 ## Historyczne meta-study trilevel (v2; zatrzymane, nie wznawiać)
 

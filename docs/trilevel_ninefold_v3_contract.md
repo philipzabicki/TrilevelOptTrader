@@ -117,3 +117,7 @@ Kolejna zgoda użytkownika 2026-11-17, po ukończeniu 24/24: kolejne około czte
 Poprzednie 14 ocen zajęło 19 439,478 s, średnio 1388,534 s na ocenę. Przyznajemy zatem
 10 nowych pełnych ocen TPE (szacunek 13 885,341 s = 3 h 51 min 25 s), łącznie 34:
 t24–t33, następna t34 PENDING. Bez zmian zamrożonych parametrów i silników; czas orientacyjny.
+
+Po ukończeniu 34/34 użytkownik 2026-11-17 wyraźnie doprecyzował następny grant: cztery kolejne
+triale. Wykonać t34–t37 w dotychczasowym jednocelowym TPE, razem 38 pełnych ocen, a t38 zapisać
+PENDING. Przyznane są cztery oceny, nie czterogodzinny limit. Plan i silniki pozostają bez zmian.
