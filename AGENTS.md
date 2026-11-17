@@ -1,6 +1,37 @@
 # AGENTS.md — TrilevelOptTrader
 
-## Aktywne meta-study trilevel (v2)
+## Aktywne meta-study dziewięciu foldów (v3, 2026-11-17)
+
+Instrukcja [docs/trilevel_ninefold_v3_instruction.md](docs/trilevel_ninefold_v3_instruction.md), kontrakt
+[docs/trilevel_ninefold_v3_contract.md](docs/trilevel_ninefold_v3_contract.md), config
+`configs/trilevel_ninefold_v3.json`, koordynator `extopt/ninefold.py`, trening `extopt/ninefold_student.py`,
+skrypt `scripts/run_trilevel_ninefold.ps1`. Osobny protokół/katalog/plan/ledger/Optuna:
+`data/results/trilevel/trilevel_ninefold_student_v3/`. Nie migrować ani nie wznawiać starego study.
+
+- Decyzja użytkownika 2026-11-17: pozostawić stare study zatrzymane przy 37 ukończonych ocenach; pięć najlepszych
+  unikalnych konfiguracji wybrać z tych 37 według aktywnego Y studenta. Ledger i ranking zamrożone
+  w `source_pilot.json`. Przechodzą wyłącznie parametry i pochodzenie, nigdy stare cele, cechy ani wagi.
+- Jedna selekcja v5 od BASE25 na konfigurację Oracle’a, dwa przejścia; jedna liczba
+  `generator_budget_per_generation=1024`. Wagi RP/VP/ADX/MACD/CHAIKIN/KC/BB/STOCH/MA =
+  170/320/630/1000/1180/1200/1200/1290/1460. Największe reszty, całkowitoliczbowo, remisy kolejnością:
+  **21/39/76/121/143/146/145/156/177** w każdym przejściu, 2048 poprawnych unikalnych ocen na trial.
+  EMPTY_ADD poza budżetem; duplikaty/błędy nie zużywają ocen, poprawne zera/ujemne zużywają.
+  Bez zaokrąglania partii/startupu. Silnik v5, score, soft targety i seedy bez zmian.
+- GRU W16 L, własny model/preprocessing/optimizer każdego z dziewięciu foldów `meta.calendar(...)`.
+  Walidacje **2025-10-05 → 2026-07-02**, dokładne granice w planie. Wspólne ES: średnie J, patience 3,
+  min_delta 0, limit 15. Replay wyłącznie wag wybranej wspólnej epoki; brak refitu i replayu lipcowego.
+- Jedyny cel: **Y = średnia dziewięciu log(E_final/10000)**; raport = expm1(Y), równe wagi, remisy wcześniejszym
+  trialem. Dziewięć osobnych rachunków FLAT / 10 000, mtm_v2, bez K/h_min studenta. Zero equity → -inf;
+  ujemne/NaN/inf są błędem. COMPLETE dopiero po dziewięciu replayach i ich kontroli.
+  Strojenie na developmencie ze świadomie współdzielonymi walidacjami ES i celu; holdout bez odczytu.
+- Przyznany start: **5 pilot_recomputed → 5 random (seed 37, unikalne) → jedenasta propozycja TPE PENDING**.
+  Dziesięć nowych wyników w nowej historii, bez ukrytego startupu. Dalszy budżet nieustalony (`null`);
+  kontynuacja wyłącznie `scripts/run_trilevel_ninefold.ps1 -Continue N` po jawnej decyzji.
+- `-Plan` zamraża propozycje i przydziały przed obliczeniami, `-Status` czyta stan, bez opcji wznawia tylko
+  budżet v3, `-Report` odtwarza raport. Przed długim startem commit przetestowanego kodu i planu;
+  po etapie startowym commit małych wyników i push właściwej gałęzi jest upoważniony.
+
+## Historyczne meta-study trilevel (v2; zatrzymane, nie wznawiać)
 
 Aktywne meta-study maksymalizuje jeden wynik: logarytm stosunku końcowego kapitału studenta do jego początkowych 10 000 USDC, po kosztach. Oracle pozostaje w raporcie. Ranking wskazuje największy wynik studenta (przy remisie wcześniejszą próbę). Wyniki historyczne i parametry zmierzonych prób wchodzą do nowej historii bez przeliczania.
 

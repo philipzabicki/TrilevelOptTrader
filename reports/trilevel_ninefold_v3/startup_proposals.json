@@ -1,0 +1,290 @@
+{
+ "protocol_version": "trilevel_ninefold_student_v3",
+ "objective": "student_mean_ninefold_log_equity_ratio",
+ "trials": [
+  {
+   "number": 0,
+   "name": "t00",
+   "origin": "pilot_recomputed",
+   "params": {
+    "f_mode": "finite",
+    "f": 0.7038777862436769,
+    "f_hex": "0x1.6862ab50984e2p-1",
+    "h_min": 71,
+    "tau": 0.0032339125727862124,
+    "tau_hex": "0x1.a7e01979fa97fp-9",
+    "W": 12
+   },
+   "teacher_id": "xo_35727fa8bf37d660",
+   "state": "PENDING",
+   "X": null,
+   "Y": null,
+   "proposed_at": "2026-11-17T00:58:12.571096+00:00",
+   "told_at": null,
+   "source": {
+    "name": "t19",
+    "number": 19,
+    "params": {
+     "f_mode": "finite",
+     "f": 0.7038777862436769,
+     "f_hex": "0x1.6862ab50984e2p-1",
+     "h_min": 71,
+     "tau": 0.0032339125727862124,
+     "tau_hex": "0x1.a7e01979fa97fp-9",
+     "W": 12
+    },
+    "teacher_id": "xo_35727fa8bf37d660",
+    "origin": "tpe"
+   }
+  },
+  {
+   "number": 1,
+   "name": "t01",
+   "origin": "pilot_recomputed",
+   "params": {
+    "f_mode": "finite",
+    "f": 0.7175050465749602,
+    "f_hex": "0x1.6f5cd24b82422p-1",
+    "h_min": 31,
+    "tau": 0.004189421620771455,
+    "tau_hex": "0x1.128ed4d9b1c39p-8",
+    "W": 23
+   },
+   "teacher_id": "xo_2f29fa2f76021236",
+   "state": "PENDING",
+   "X": null,
+   "Y": null,
+   "proposed_at": "2026-11-17T00:58:12.571119+00:00",
+   "told_at": null,
+   "source": {
+    "name": "t30",
+    "number": 30,
+    "params": {
+     "f_mode": "finite",
+     "f": 0.7175050465749602,
+     "f_hex": "0x1.6f5cd24b82422p-1",
+     "h_min": 31,
+     "tau": 0.004189421620771455,
+     "tau_hex": "0x1.128ed4d9b1c39p-8",
+     "W": 23
+    },
+    "teacher_id": "xo_2f29fa2f76021236",
+    "origin": "tpe"
+   }
+  },
+  {
+   "number": 2,
+   "name": "t02",
+   "origin": "pilot_recomputed",
+   "params": {
+    "f_mode": "finite",
+    "f": 0.7066289289487989,
+    "f_hex": "0x1.69cb44587c35fp-1",
+    "h_min": 53,
+    "tau": 0.00491149579864576,
+    "tau_hex": "0x1.41e139d4624cdp-8",
+    "W": 20
+   },
+   "teacher_id": "xo_424346ff189df42a",
+   "state": "PENDING",
+   "X": null,
+   "Y": null,
+   "proposed_at": "2026-11-17T00:58:12.571130+00:00",
+   "told_at": null,
+   "source": {
+    "name": "t31",
+    "number": 31,
+    "params": {
+     "f_mode": "finite",
+     "f": 0.7066289289487989,
+     "f_hex": "0x1.69cb44587c35fp-1",
+     "h_min": 53,
+     "tau": 0.00491149579864576,
+     "tau_hex": "0x1.41e139d4624cdp-8",
+     "W": 20
+    },
+    "teacher_id": "xo_424346ff189df42a",
+    "origin": "tpe"
+   }
+  },
+  {
+   "number": 3,
+   "name": "t03",
+   "origin": "pilot_recomputed",
+   "params": {
+    "f_mode": "finite",
+    "f": 0.7819606914294372,
+    "f_hex": "0x1.905d26d8e4daap-1",
+    "h_min": 18,
+    "tau": 0.0017179107542115383,
+    "tau_hex": "0x1.c2570a06f2b68p-10",
+    "W": 33
+   },
+   "teacher_id": "xo_31c4982fec2c7666",
+   "state": "PENDING",
+   "X": null,
+   "Y": null,
+   "proposed_at": "2026-11-17T00:58:12.571142+00:00",
+   "told_at": null,
+   "source": {
+    "name": "t27",
+    "number": 27,
+    "params": {
+     "f_mode": "finite",
+     "f": 0.7819606914294372,
+     "f_hex": "0x1.905d26d8e4daap-1",
+     "h_min": 18,
+     "tau": 0.0017179107542115383,
+     "tau_hex": "0x1.c2570a06f2b68p-10",
+     "W": 33
+    },
+    "teacher_id": "xo_31c4982fec2c7666",
+    "origin": "tpe"
+   }
+  },
+  {
+   "number": 4,
+   "name": "t04",
+   "origin": "pilot_recomputed",
+   "params": {
+    "f_mode": "finite",
+    "f": 0.39508204916524614,
+    "f_hex": "0x1.949063819b07ap-2",
+    "h_min": 131,
+    "tau": 0.005625717783123274,
+    "tau_hex": "0x1.70afe1e52158dp-8",
+    "W": 12
+   },
+   "teacher_id": "xo_59817ce9ce75204b",
+   "state": "PENDING",
+   "X": null,
+   "Y": null,
+   "proposed_at": "2026-11-17T00:58:12.571153+00:00",
+   "told_at": null,
+   "source": {
+    "name": "t05",
+    "number": 5,
+    "params": {
+     "f_mode": "finite",
+     "f": 0.39508204916524614,
+     "f_hex": "0x1.949063819b07ap-2",
+     "h_min": 131,
+     "tau": 0.005625717783123274,
+     "tau_hex": "0x1.70afe1e52158dp-8",
+     "W": 12
+    },
+    "teacher_id": "xo_59817ce9ce75204b",
+    "origin": "lhs"
+   }
+  },
+  {
+   "number": 5,
+   "name": "t05",
+   "origin": "random",
+   "params": {
+    "f_mode": "finite",
+    "f": 0.7281765728006747,
+    "f_hex": "0x1.74d38f4bc8d67p-1",
+    "h_min": 140,
+    "tau": 0.0017384748823921017,
+    "tau_hex": "0x1.c7bb130f25825p-10",
+    "W": 42
+   },
+   "teacher_id": "xo_6110d4bab8d98910",
+   "state": "PENDING",
+   "X": null,
+   "Y": null,
+   "proposed_at": "2026-11-17T00:58:12.571165+00:00",
+   "told_at": null
+  },
+  {
+   "number": 6,
+   "name": "t06",
+   "origin": "random",
+   "params": {
+    "f_mode": "unlimited",
+    "f": null,
+    "f_hex": null,
+    "h_min": 68,
+    "tau": 0.003212544663350563,
+    "tau_hex": "0x1.a5131c8835158p-9",
+    "W": 48
+   },
+   "teacher_id": "xo_6acfc1c436b6f1c9",
+   "state": "PENDING",
+   "X": null,
+   "Y": null,
+   "proposed_at": "2026-11-17T00:58:12.571176+00:00",
+   "told_at": null
+  },
+  {
+   "number": 7,
+   "name": "t07",
+   "origin": "random",
+   "params": {
+    "f_mode": "finite",
+    "f": 52.26317329715208,
+    "f_hex": "0x1.a21afa9a0396ep+5",
+    "h_min": 216,
+    "tau": 0.00024751901959927237,
+    "tau_hex": "0x1.038ae1825264cp-12",
+    "W": 36
+   },
+   "teacher_id": "xo_3aec12413f167915",
+   "state": "PENDING",
+   "X": null,
+   "Y": null,
+   "proposed_at": "2026-11-17T00:58:12.571186+00:00",
+   "told_at": null
+  },
+  {
+   "number": 8,
+   "name": "t08",
+   "origin": "random",
+   "params": {
+    "f_mode": "unlimited",
+    "f": null,
+    "f_hex": null,
+    "h_min": 224,
+    "tau": 0.00012660756545015815,
+    "tau_hex": "0x1.0983eb4c0f3c6p-13",
+    "W": 9
+   },
+   "teacher_id": "xo_ee28d45a2f466b7b",
+   "state": "PENDING",
+   "X": null,
+   "Y": null,
+   "proposed_at": "2026-11-17T00:58:12.571194+00:00",
+   "told_at": null
+  },
+  {
+   "number": 9,
+   "name": "t09",
+   "origin": "random",
+   "params": {
+    "f_mode": "unlimited",
+    "f": null,
+    "f_hex": null,
+    "h_min": 193,
+    "tau": 0.00871937671984253,
+    "tau_hex": "0x1.1db76eed368e6p-7",
+    "W": 20
+   },
+   "teacher_id": "xo_d17fdfb5c407c9c2",
+   "state": "PENDING",
+   "X": null,
+   "Y": null,
+   "proposed_at": "2026-11-17T00:58:12.571202+00:00",
+   "told_at": null
+  }
+ ],
+ "budget": {
+  "grants": [
+   {
+    "n": 10,
+    "reason": "approved five pilot recomputations + five random"
+   }
+  ]
+ },
+ "updated_at": "2026-11-17T00:58:12.571206+00:00"
+}

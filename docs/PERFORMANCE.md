@@ -1,5 +1,18 @@
 # Wydajność — architektura, pomiary, decyzje
 
+## Meta-study dziewięciu foldów v3 (2026-11-17)
+
+Nowy kontrakt: [trilevel_ninefold_v3_contract.md](trilevel_ninefold_v3_contract.md).
+Zmiana protokołu badawczego, nie deklaracja przyspieszenia: 1024 ocen na generację,
+2048 na Oracle’a; replay dziewięciu modeli wspólnej epoki zamiast dodatkowego refitu.
+Istniejące Polars/NumPy/Numba i CUDA GRU, bez nowych zależności/frameworków ani zmiany precyzji.
+Jedna sekwencja cech współdzieli rynek w RAM i wyniki v5; osobne preprocessing/optimizer/model foldu.
+Generator ma jedną pulę wątków, CUDA jeden proces. Zgodne referencje cache sprawdzane pełnym kluczem.
+Numba/GPU nie mają zastosowania do dziewięcioelementowej alokacji całkowitoliczbowej i agregacji.
+Nie dodano wyjątków pandas ani masowych pętli Python; skaler jest istniejącą wektoryzacją NumPy.
+Rzeczywiste czasy, zakresy sesji i pamięć nowego przebiegu zapisuje raport
+`reports/trilevel_ninefold_v3.md`; nie porównywać jego wyniku z historycznym celem jednego rachunku.
+
 Stan: 2026-11-04, gałąź `perf/polars-numba`, punkt odniesienia: commit `a1054b1` (implementacja pandas).
 Instrukcja przebudowy: [PERFORMANCE_REFACTOR.md](PERFORMANCE_REFACTOR.md). Wyjątki: [performance_exceptions.md](performance_exceptions.md).
 
@@ -1197,3 +1210,11 @@ Validation: 63 passed / 1 skipped (Torch absent in CPU venv), 188.10 s;
 separate CUDA tensor computation passed on RTX 4060 Laptop GPU. Production
 resumed in the background at 03:26 CET; t05 advanced past g2_MACD at 03:28.
 Details and exact driver SHA amendment: `reports/trilevel_resume_20261116.md`.
+
+Walidacja v3 przed startem: pe?ny dotkni?ty zestaw CPU 66 passed / 2 skipped (38,64 s);
+po dodaniu kontroli zamro?onego planu 13 passed / 1 skipped (10,82 s).
+Torch: 35 passed (24,57 s), w tym soft CE, wsp?lne epoki, resume i rzeczywista operacja CUDA
+oraz wyj?cie workera. Skip CPU oznacza brak Torch w .venv, nie zaliczenie testu GPU.
+Testy optimizer?w wymagaj? .venv (Optuna); testy Torch .venv-nn.
+Worktree zachowuje bajty niezmienionych plik?w ?r?d?a: konwersja LF/CRLF pliku op?at zmienia
+pe?ny klucz referencji mimo identycznego JSON. Test realnej przyczynowo?ci po zachowaniu bajt?w zaliczony.

@@ -1,0 +1,14 @@
+{
+ "protocol_version": "trilevel_ninefold_student_v3",
+ "source_pilot": "data/results/trilevel/trilevel_single_selection_v2",
+ "source_decision": "2026-11-17: leave the old study stopped; use its current 37 completed trials",
+ "source_completed_trials": 37,
+ "generator_budget_per_generation": 1024,
+ "startup": {"pilot_recomputed": 5, "random": 5, "full_evaluations": 10},
+ "seed": 37,
+ "run": {"root": "data/results/trilevel", "run_label": "trilevel_ninefold_student_v3"},
+ "objective": "mean of nine Student log terminal/initial equity ratios; equal folds; maximise",
+ "validation_reuse": "development tuning: the same meta.calendar folds determine common-J stopping and economics",
+ "refit": false,
+ "further_tpe_evaluations": null
+}

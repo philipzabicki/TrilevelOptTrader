@@ -92,11 +92,19 @@ def v5_config(cfg: dict) -> dict:
                      "label_dependency_end": "train end of the outer fold"}
     c5["base"] = dict(f["base"])
     c5["cv"] = dict(f["inner_cv"])
-    c5["flow"] = dict(c5["flow"], n_generations=int(f["n_generations"]), budget_extopt=int(f["budget_per_study"]))
+    c5["flow"] = dict(c5["flow"], n_generations=int(f["n_generations"]), budget_extopt=study_budget(cfg))
     c5["output"] = {"features": C.rel(C.shared_dir(cfg, "feature_store")), "cache": None}
     for k in ("pilot", "sensitivity", "family"):
         c5.pop(k, None)
     return c5
+
+
+def study_budget(cfg: dict):
+    f = cfg["features"]
+    if "generator_budget_per_generation" in f:
+        from .generator_budget import allocate
+        return allocate(f["generator_budget_per_generation"])
+    return int(f["budget_per_study"])
 
 
 def inner_edges(warm: int, L: int, blocks: int) -> np.ndarray:
@@ -185,7 +193,7 @@ def run_fold(cfg: dict, dev: ExtDev, tid: str, fold: dict, lab: dict, warm: int,
     te_row = int(lab["manifest"]["period"]["rows"][1])
     if not (L <= te_row - 1 and max(f["val"].max() for f in teacher.folds) < te_row):
         raise RuntimeError("an inner row reaches the outer validation block")
-    seq = select5.Sequence(tid, dev, c5, out, workers=int(workers), budget=int(cfg["features"]["budget_per_study"]),
+    seq = select5.Sequence(tid, dev, c5, out, workers=int(workers), budget=study_budget(cfg),
                            n_generations=int(cfg["features"]["n_generations"]), log=log, teacher=teacher)
     r = seq.run()
     seq_s = time.perf_counter() - t0
@@ -217,7 +225,7 @@ def run_fold(cfg: dict, dev: ExtDev, tid: str, fold: dict, lab: dict, warm: int,
            "metric": metric5.METRIC5_VERSION, "base": cfg["features"]["base"], "data_key": dev.data_key,
            "generation_rows": dev.n, "fingerprint_scope": "outer_training_prefix_only",
            "unavailable_at_train_end_rows": np.flatnonzero(dev.unknown_at_end).tolist(),
-           "generations": int(cfg["features"]["n_generations"]), "budget_per_study": int(cfg["features"]["budget_per_study"]),
+           "generations": int(cfg["features"]["n_generations"]), "budget_per_study": study_budget(cfg),
            "accepted": acc,
            "steps": [{kk: s[kk] for kk in ("step", "generation", "generator", "study_key", "decision", "best_score",
                                            "n_valid", "duplicates", "rejected", "failed", "base_plus_hash_before",

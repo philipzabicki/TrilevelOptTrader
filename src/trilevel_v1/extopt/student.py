@@ -83,9 +83,14 @@ ECON_KEYS = ("pnl_usdc", "equity_final", "fees", "funding", "turnover_usdc", "tu
 
 
 def account(econ: dict, equity0: float) -> dict:
+    if not math.isfinite(equity0) or equity0 <= 0:
+        raise ValueError("initial equity must be finite and positive")
+    end = float(econ["equity_final"])
+    if not math.isfinite(end) or end < 0:
+        raise ValueError("invalid terminal equity: inspect the booking contract")
     out = {k: econ[k] for k in ECON_KEYS if k in econ}
-    out["equity_ratio"] = float(econ["equity_final"]) / float(equity0)
-    out["log_equity_ratio"] = math.log(out["equity_ratio"])
+    out["equity_ratio"] = end / float(equity0)
+    out["log_equity_ratio"] = math.log(out["equity_ratio"]) if end else -math.inf
     out["costs_usdc"] = float(econ["fees"]) - float(econ["funding"])      # fees paid + net funding paid
     return out
 

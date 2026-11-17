@@ -10,7 +10,15 @@ from . import common as C
 
 
 def main():
-    cfg = C.load_config()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ninefold", action="store_true")
+    args = parser.parse_args()
+    if args.ninefold:
+        from .ninefold import config
+        cfg = config()
+    else:
+        cfg = C.load_config()
     path = C.run_dir(cfg) / "resource_monitor.json"
     r = C.jread(path) or {"started_at": C.now(), "peak_worker_rss_gib": 0.0, "peak_device_used_mib": 0.0,
                          "min_host_available_gib": psutil.virtual_memory().available / 2**30, "samples": [],
@@ -26,7 +34,8 @@ def main():
                 continue
             try:
                 cmd = p.cmdline()
-                if not any(x in cmd for x in ("trilevel_v1.extopt.run", "trilevel_v1.extopt.verify_model")):
+                if not any(x in cmd for x in ("trilevel_v1.extopt.run", "trilevel_v1.extopt.verify_model",
+                                              "trilevel_v1.extopt.ninefold")):
                     continue
                 if p.cwd().casefold() != str(C.ROOT).casefold():
                     continue
@@ -50,7 +59,7 @@ def main():
             except (FileNotFoundError, subprocess.TimeoutExpired):
                 pass
         s = C.jread(C.run_dir(cfg) / "status.json") or {}
-        done = s.get("phase") == "budget_complete"
+        done = s.get("phase") in ("budget_complete", "interrupted")
         if time.monotonic() - last_save >= 30 or done:
             last_save = time.monotonic()
             sample = {"t": C.now(), "worker_rss_gib": rss, "host_available_gib": available,
