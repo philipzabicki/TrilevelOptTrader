@@ -19,6 +19,16 @@
  "execution_command": "scripts/run_trilevel_ninefold.ps1 -Continue 10",
  "resume_command": "scripts/run_trilevel_ninefold.ps1",
  "frozen_plan_sha256": "e50cc6191e4f6ee23245ea75ec57d81a169173f4f05a6c3f88e99f3feb3632a0",
- "state": "APPROVED_NOT_STARTED",
- "validation": "Frozen plan verified; 14 completed aggregates equal independently rederived values from 126 fold equities; pending t24 reproduced from 24 observations; old pilot ledger unchanged"
+ "state": "RUNNING",
+ "validation": "Frozen plan verified; 14 completed aggregates equal independently rederived values from 126 fold equities; pending t24 reproduced from 24 observations; old pilot ledger unchanged",
+ "verified_at": "2026-11-17T12:51:40.009639+00:00",
+ "grant": {
+  "n": 10,
+  "t": "2026-11-17T12:51:14.886178+00:00",
+  "reason": "explicit continuation"
+ },
+ "authorised_evaluations": 34,
+ "completed_at_start": 24,
+ "running_trial": "t24",
+ "implementation_commit": "06238df9f3cb5c1b46c98e469154682ee8bd2521"
 }
