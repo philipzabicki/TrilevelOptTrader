@@ -46,5 +46,29 @@
   "status": "budget_exhausted",
   "ended_at": "2026-11-17T12:43:28.451098+00:00",
   "wall_s": 19439.477831800003
+ },
+ {
+  "started_at": "2026-11-17T12:51:14.378266+00:00",
+  "git": {
+   "head": "06238df9f3cb5c1b46c98e469154682ee8bd2521",
+   "branch": "study/nine-fold-v3",
+   "dirty_tracked": []
+  },
+  "execution": {
+   "note": "resources only; recorded separately from the plan, never change proposals or results",
+   "solver_threads": 4,
+   "feature_processes": 5,
+   "feature_workers_per_process": 12,
+   "numba_threads_per_feature_process": 3,
+   "gpu_processes": 1,
+   "python": {
+    "cpu": ".venv/Scripts/python.exe",
+    "gpu": ".venv-nn/Scripts/python.exe"
+   },
+   "student_cpu_threads": 1
+  },
+  "status": "budget_exhausted",
+  "ended_at": "2026-11-17T16:04:15.703668+00:00",
+  "wall_s": 11581.325416499996
  }
 ]
