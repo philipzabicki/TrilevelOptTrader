@@ -19,7 +19,7 @@
  "execution_command": "scripts/run_trilevel_ninefold.ps1 -Continue 14",
  "resume_command": "scripts/run_trilevel_ninefold.ps1",
  "frozen_plan_sha256": "e50cc6191e4f6ee23245ea75ec57d81a169173f4f05a6c3f88e99f3feb3632a0",
- "state": "RUNNING",
+ "state": "COMPLETE",
  "tests": "16 passed / 1 CPU Torch skip; status tests repeated after 80-column formatting: 3 passed",
  "verified_at": "2026-11-17T07:19:43.384819+00:00",
  "grant": {
@@ -30,5 +30,11 @@
  "authorised_evaluations": 24,
  "completed_at_start": 10,
  "running_trial": "t10",
- "implementation_commit": "925c28e990435f42049975019fb9bd8e21dfcaf5"
+ "implementation_commit": "925c28e990435f42049975019fb9bd8e21dfcaf5",
+ "ended_at": "2026-11-17T12:43:28.451098+00:00",
+ "actual_wall_s": 19439.477831800003,
+ "completed_after": 24,
+ "next_pending": "t24",
+ "new_fold_replays": 126,
+ "new_generator_evaluations": 28672
 }

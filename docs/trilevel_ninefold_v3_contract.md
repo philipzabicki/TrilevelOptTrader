@@ -112,3 +112,8 @@ nie przerywamy modelu/foldu po upływie czterech godzin. Bez zmian zamrożonego 
 `-Status` używa osobnego, czytelnego widoku: jedna tabela rankingu, procenty i krótki postęp bieżącej
 próby. `-Status -Trial t05` pokazuje pełne parametry i dziewięć foldów tylko wskazanej próby.
 Widok jest wyłącznie odczytem; nie skanuje historii ukończonych study generatorów ani nie importuje Torch.
+
+Kolejna zgoda użytkownika 2026-11-17, po ukończeniu 24/24: kolejne około cztery godziny.
+Poprzednie 14 ocen zajęło 19 439,478 s, średnio 1388,534 s na ocenę. Przyznajemy zatem
+10 nowych pełnych ocen TPE (szacunek 13 885,341 s = 3 h 51 min 25 s), łącznie 34:
+t24–t33, następna t34 PENDING. Bez zmian zamrożonych parametrów i silników; czas orientacyjny.

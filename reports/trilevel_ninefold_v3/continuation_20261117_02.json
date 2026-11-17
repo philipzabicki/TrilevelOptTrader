@@ -1,0 +1,24 @@
+{
+ "decision_date": "2026-11-17",
+ "user_request": "Run further trials for about four hours",
+ "previous_authorised": 24,
+ "source_completed": 24,
+ "additional_evaluations": 10,
+ "target_authorised": 34,
+ "evaluation_trial_numbers": [
+  24,
+  33
+ ],
+ "next_pending_trial": 34,
+ "measured_previous_session_s": 19439.477831800003,
+ "measured_previous_session_evaluations": 14,
+ "mean_evaluation_s": 1388.5341308428574,
+ "estimated_continuation_s": 13885.341308428575,
+ "target_wall_s": 14400,
+ "time_policy": "approximate duration; complete every granted evaluation, no wall-clock kill",
+ "execution_command": "scripts/run_trilevel_ninefold.ps1 -Continue 10",
+ "resume_command": "scripts/run_trilevel_ninefold.ps1",
+ "frozen_plan_sha256": "e50cc6191e4f6ee23245ea75ec57d81a169173f4f05a6c3f88e99f3feb3632a0",
+ "state": "APPROVED_NOT_STARTED",
+ "validation": "Frozen plan verified; 14 completed aggregates equal independently rederived values from 126 fold equities; pending t24 reproduced from 24 observations; old pilot ledger unchanged"
+}

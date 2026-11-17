@@ -43,6 +43,9 @@ skrypt `scripts/run_trilevel_ninefold.ps1`. Osobny protokół/katalog/plan/ledge
 - Czytelny `-Status` pokazuje ranking w jednej tabeli i postęp bieżącej próby. Szczegóły:
   `-Status -Trial t05` (albo inny numer). Widok `scripts/trilevel_ninefold_status.py` pozostaje poza
   zamrożonymi silnikami; jego zmiany nie zmieniają planu, propozycji ani wyników.
+- Kolejna decyzja 2026-11-17 po ukończeniu 24/24: dalsze około 4 h. Ostatnie 14 ocen trwało
+  19 439,478 s (średnio 23 min 9 s), więc przyznano **10 nowych ocen TPE**, t24–t33, łącznie **34**;
+  szacunek 3 h 51 min 25 s. Po t33 zapisać t34 PENDING. Plan i silniki bez zmian, bez timeoutu modelu.
 
 ## Historyczne meta-study trilevel (v2; zatrzymane, nie wznawiać)
 

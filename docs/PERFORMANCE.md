@@ -2,6 +2,12 @@
 
 ## Meta-study dziewięciu foldów v3 (2026-11-17)
 
+Pierwsza kontynuacja ukończona 24/24: t10–t23 w 19 439,478 s (5 h 23 min 59 s),
+126 nowych replayów, 28 672 ocen generatorów. Wszystkie 14 agregatów ponownie zgodne z zapisanymi
+kapitałami foldów; t24 odtwarza się z 24 obserwacji TPE bez losowego startupu. Użytkownik następnie
+przyznał kolejne około 4 h: 10 nowych ocen według średniego kosztu tej sesji, szacunek 3 h 51 min 25 s,
+łączny budżet 34, t34 PENDING po jego wykonaniu. Wyłącznie grant i dokumentacja, bez zmian obliczeń.
+
 Kontynuacja 2026-11-17: użytkownik zlecił około 4 h dalszych obliczeń; pomiar 10168,537 s / 10
 przekłada się na 14 nowych ocen (szacunek 3 h 57 min 16 s), łączny budżet 24. Jedyny zmieniony
 kod dotyczy odczytu statusu w `scripts/trilevel_ninefold_status.py` oraz routingu skryptu PowerShell:
