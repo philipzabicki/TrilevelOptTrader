@@ -55,3 +55,12 @@ def test_active_training_and_selected_epoch_progress(tmp_path):
     with patch.object(C, "run_dir", return_value=tmp_path), patch.object(view.ST, "load_result", return_value={"complete": True}), \
             patch.object(C, "jread", side_effect=[{"selected_epochs": 3}, None]):
         assert "9/9 foldów | wybrana wspólna epoka 3" in view.progress({}, trial)[0]
+
+
+def test_preparing_teacher_is_not_reported_as_feature_search(tmp_path):
+    trial = sample()["trials"][-1]
+    with patch.object(C, "run_dir", return_value=tmp_path), patch.object(C, "jread", return_value=None), \
+            patch.object(view.ST, "load_result", return_value=None):
+        lines = view.progress({"features": {"generator_budget_per_generation": 1024}}, trial)
+    assert "Przygotowanie ścieżek Oracle’a" in lines[0]
+    assert "generacja" not in lines[0]

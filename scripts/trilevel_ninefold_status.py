@@ -42,14 +42,18 @@ def progress(cfg, trial):
     budgets = allocate(cfg["features"]["generator_budget_per_generation"])
     total = 0
     current = None
+    any_study = False
     for generation in (1, 2):
         for name, limit in budgets.items():
             rec = C.jread(C.fold_dir(cfg, tid, 9) / "features/studies" / f"g{generation}_{name}.json")
+            any_study = any_study or rec is not None
             count = sum(e.get("score") is not None for e in rec.get("evals", {}).values()) if rec else 0
             total += count
             if current is None and (rec is None or rec.get("status") != "COMPLETE"):
                 current = (generation, name, count, limit)
     limit = 2 * sum(budgets.values())
+    if not any_study:
+        return ["  Przygotowanie ścieżek Oracle’a i miękkich targetów do selekcji cech."]
     if current:
         generation, name, count, share = current
         return [f"  Cechy: {total}/{limit} ({total / limit:.0%}) | generacja {generation}/2"
