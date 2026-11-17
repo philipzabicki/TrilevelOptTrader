@@ -100,3 +100,15 @@ Duże dane, wagi i predykcje poza Git. Małe wyniki i raport w `reports/trilevel
 
 Polecenia `scripts/run_trilevel_ninefold.ps1`: `-Plan` zamraża, `-Status` czyta, bez opcji start/wznowienie v3,
 `-Continue N` przyznaje dodatkowy budżet (grant nie jest idempotentny), `-Report` odtwarza raport.
+
+## Kontynuacja około czterech godzin (2026-11-17)
+
+Użytkownik upoważnił dalsze oceny TPE na około 4 h. Na podstawie rzeczywistej sesji startowej
+10 168,537 s / 10 ocen przyznajemy 14 kolejnych pełnych ocen: szacunek 14 235,952 s = 3 h 57 min 16 s.
+Łączny ledgerowy budżet 24; t10–t23 oceniane sekwencyjnie po wynikach poprzedników, t24 PENDING.
+Wyznaczenie liczby ocen to przeliczenie uzgodnionego czasu po zmierzonym koszcie. Czas jest orientacyjny;
+nie przerywamy modelu/foldu po upływie czterech godzin. Bez zmian zamrożonego planu, silników i parametrów.
+
+`-Status` używa osobnego, czytelnego widoku: jedna tabela rankingu, procenty i krótki postęp bieżącej
+próby. `-Status -Trial t05` pokazuje pełne parametry i dziewięć foldów tylko wskazanej próby.
+Widok jest wyłącznie odczytem; nie skanuje historii ukończonych study generatorów ani nie importuje Torch.

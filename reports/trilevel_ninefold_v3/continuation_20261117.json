@@ -1,0 +1,24 @@
+{
+ "decision_date": "2026-11-17",
+ "user_request": "Run further evaluations for about four hours; make terminal status readable",
+ "source_completed": 10,
+ "previous_authorised": 10,
+ "additional_evaluations": 14,
+ "target_authorised": 24,
+ "evaluation_trial_numbers": [
+  10,
+  23
+ ],
+ "next_pending_trial": 24,
+ "measured_startup_wall_s": 10168.5370114,
+ "measured_evaluations": 10,
+ "mean_evaluation_s": 1016.85370114,
+ "estimated_continuation_s": 14235.951815960001,
+ "target_wall_s": 14400,
+ "time_policy": "approximate duration; complete every granted evaluation, no wall-clock kill",
+ "execution_command": "scripts/run_trilevel_ninefold.ps1 -Continue 14",
+ "resume_command": "scripts/run_trilevel_ninefold.ps1",
+ "frozen_plan_sha256": "e50cc6191e4f6ee23245ea75ec57d81a169173f4f05a6c3f88e99f3feb3632a0",
+ "state": "APPROVED_NOT_STARTED",
+ "tests": "16 passed / 1 CPU Torch skip; status tests repeated after 80-column formatting: 3 passed"
+}

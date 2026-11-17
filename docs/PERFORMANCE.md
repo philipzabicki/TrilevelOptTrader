@@ -2,6 +2,13 @@
 
 ## Meta-study dziewięciu foldów v3 (2026-11-17)
 
+Kontynuacja 2026-11-17: użytkownik zlecił około 4 h dalszych obliczeń; pomiar 10168,537 s / 10
+przekłada się na 14 nowych ocen (szacunek 3 h 57 min 16 s), łączny budżet 24. Jedyny zmieniony
+kod dotyczy odczytu statusu w `scripts/trilevel_ninefold_status.py` oraz routingu skryptu PowerShell:
+tabela zamiast słowników/hex i surowych list, szczegóły tylko przez `-Trial`. Widok czyta mały ledger
+i checkpointy tylko bieżącej próby; nie otwiera study generatorów ukończonych prób.
+Bez zmiany ścieżki obliczeniowej ani hashów zamrożonych silników; benchmark obliczeń nie dotyczy.
+
 Nowy kontrakt: [trilevel_ninefold_v3_contract.md](trilevel_ninefold_v3_contract.md).
 Zmiana protokołu badawczego, nie deklaracja przyspieszenia: 1024 ocen na generację,
 2048 na Oracle’a; replay dziewięciu modeli wspólnej epoki zamiast dodatkowego refitu.

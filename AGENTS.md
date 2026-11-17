@@ -35,6 +35,14 @@ skrypt `scripts/run_trilevel_ninefold.ps1`. Osobny protokół/katalog/plan/ledge
   wszystkie 90 foldów ujemne. t10 z jednocelowego TPE po 10 nowych obserwacjach pozostaje PENDING, bez oceny.
   Raport [reports/trilevel_ninefold_v3.md](reports/trilevel_ninefold_v3.md), audyt
   `scripts/audit_trilevel_ninefold.py`. Wyszukiwanie pozostaje otwarte; dalszy budżet nieprzyznany.
+- Decyzja użytkownika 2026-11-17 po starcie: uruchomić kolejne oceny na około 4 godziny. Przeliczenie
+  z pomiaru 10 168,537 s / 10 ocen daje **14 dodatkowych ocen TPE**, szacunek 3 h 57 min 16 s;
+  docelowo **24 ukończone próby**, t10–t23, potem t24 PENDING. To budżet pełnych ocen, nie timeout
+  treningu. Czas zależy od solvera i wspólnego ES. Zwykłe wznowienie korzysta z zapisanego grantu;
+  nie powtarzać `-Continue 14`, bo dodaje kolejny grant.
+- Czytelny `-Status` pokazuje ranking w jednej tabeli i postęp bieżącej próby. Szczegóły:
+  `-Status -Trial t05` (albo inny numer). Widok `scripts/trilevel_ninefold_status.py` pozostaje poza
+  zamrożonymi silnikami; jego zmiany nie zmieniają planu, propozycji ani wyników.
 
 ## Historyczne meta-study trilevel (v2; zatrzymane, nie wznawiać)
 
