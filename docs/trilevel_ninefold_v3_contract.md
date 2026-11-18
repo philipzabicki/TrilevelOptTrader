@@ -121,3 +121,7 @@ t24–t33, następna t34 PENDING. Bez zmian zamrożonych parametrów i silników
 Po ukończeniu 34/34 użytkownik 2026-11-17 wyraźnie doprecyzował następny grant: cztery kolejne
 triale. Wykonać t34–t37 w dotychczasowym jednocelowym TPE, razem 38 pełnych ocen, a t38 zapisać
 PENDING. Przyznane są cztery oceny, nie czterogodzinny limit. Plan i silniki pozostają bez zmian.
+
+2026-11-18 użytkownik przyznał osiem następnych triali po ukończeniu 38/38. Wykonać t38–t45,
+łącznie 46 pełnych ocen w tej samej historii jednocelowego TPE, po czym pozostawić t46 PENDING.
+Zmienia się wyłącznie grant w ledgerze; plan, seedy, parametry procedury i silniki pozostają zamrożone.

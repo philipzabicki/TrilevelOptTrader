@@ -1,0 +1,21 @@
+{
+ "decision_date": "2026-11-18",
+ "user_request": "Dobra dawaj jeszcze z 8 (eight further trials)",
+ "previous_authorised": 38,
+ "source_completed": 38,
+ "additional_evaluations": 8,
+ "target_authorised": 46,
+ "evaluation_trial_numbers": [
+  38,
+  45
+ ],
+ "next_pending_trial": 46,
+ "budget_unit": "full evaluations",
+ "estimated_wall_s_from_previous_4": 8213.845778200004,
+ "execution_command": "scripts/run_trilevel_ninefold.ps1 -Continue 8",
+ "resume_command": "scripts/run_trilevel_ninefold.ps1",
+ "frozen_plan_sha256": "e50cc6191e4f6ee23245ea75ec57d81a169173f4f05a6c3f88e99f3feb3632a0",
+ "pending_proposal_reproduced": true,
+ "validation": "Frozen plan unchanged; four previous aggregates match 36 saved fold equities; pending t38 reproduced from 38 observations; old pilot ledger unchanged",
+ "state": "APPROVED_NOT_STARTED"
+}

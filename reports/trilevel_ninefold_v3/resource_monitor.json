@@ -1,8 +1,8 @@
 {
  "started_at": "2026-11-17T00:59:32.989152+00:00",
- "peak_worker_rss_gib": 7.160968780517578,
+ "peak_worker_rss_gib": 7.419044494628906,
  "peak_device_used_mib": 2902.0,
- "min_host_available_gib": 44.69654846191406,
+ "min_host_available_gib": 44.65171432495117,
  "samples": [
   {
    "t": "2026-11-17T00:59:33.050426+00:00",
@@ -9544,18 +9544,977 @@
    "host_available_gib": 51.41536331176758,
    "device_used_mib": 2520.0,
    "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T16:57:29.563467+00:00",
+   "worker_rss_gib": 0.8678474426269531,
+   "host_available_gib": 51.01376724243164,
+   "device_used_mib": 1019.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T16:57:59.846392+00:00",
+   "worker_rss_gib": 1.5634613037109375,
+   "host_available_gib": 50.290184020996094,
+   "device_used_mib": 1006.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T16:58:30.059616+00:00",
+   "worker_rss_gib": 0.8201179504394531,
+   "host_available_gib": 51.073177337646484,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T16:59:00.261833+00:00",
+   "worker_rss_gib": 1.7494239807128906,
+   "host_available_gib": 50.212955474853516,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T16:59:30.477262+00:00",
+   "worker_rss_gib": 0.84136962890625,
+   "host_available_gib": 51.12464904785156,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:00:00.691731+00:00",
+   "worker_rss_gib": 0.7946701049804688,
+   "host_available_gib": 51.15060806274414,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:00:30.906362+00:00",
+   "worker_rss_gib": 1.739166259765625,
+   "host_available_gib": 50.211830139160156,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:01:01.164796+00:00",
+   "worker_rss_gib": 1.9057540893554688,
+   "host_available_gib": 50.058441162109375,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:01:31.417151+00:00",
+   "worker_rss_gib": 1.3575363159179688,
+   "host_available_gib": 50.609256744384766,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:02:01.642610+00:00",
+   "worker_rss_gib": 1.3658447265625,
+   "host_available_gib": 50.60874938964844,
+   "device_used_mib": 933.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:02:31.850662+00:00",
+   "worker_rss_gib": 1.920928955078125,
+   "host_available_gib": 50.05786895751953,
+   "device_used_mib": 933.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:03:02.051339+00:00",
+   "worker_rss_gib": 0.7736091613769531,
+   "host_available_gib": 51.2123908996582,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:03:32.250589+00:00",
+   "worker_rss_gib": 1.9973220825195312,
+   "host_available_gib": 49.972259521484375,
+   "device_used_mib": 933.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:04:02.452756+00:00",
+   "worker_rss_gib": 0.8558006286621094,
+   "host_available_gib": 51.12712478637695,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:04:32.669824+00:00",
+   "worker_rss_gib": 1.8670730590820312,
+   "host_available_gib": 50.097442626953125,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:05:02.889329+00:00",
+   "worker_rss_gib": 1.1681327819824219,
+   "host_available_gib": 50.81523895263672,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:05:33.097657+00:00",
+   "worker_rss_gib": 1.2494964599609375,
+   "host_available_gib": 50.72682189941406,
+   "device_used_mib": 933.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:06:03.321658+00:00",
+   "worker_rss_gib": 2.4944610595703125,
+   "host_available_gib": 49.451297760009766,
+   "device_used_mib": 933.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:06:33.574359+00:00",
+   "worker_rss_gib": 3.7705955505371094,
+   "host_available_gib": 48.1384162902832,
+   "device_used_mib": 2175.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:07:03.819313+00:00",
+   "worker_rss_gib": 3.7702865600585938,
+   "host_available_gib": 48.09193801879883,
+   "device_used_mib": 2755.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:07:34.060745+00:00",
+   "worker_rss_gib": 3.7705535888671875,
+   "host_available_gib": 48.10404968261719,
+   "device_used_mib": 2765.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:08:04.333885+00:00",
+   "worker_rss_gib": 3.7715225219726562,
+   "host_available_gib": 47.98875045776367,
+   "device_used_mib": 2765.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:08:34.565110+00:00",
+   "worker_rss_gib": 3.7715225219726562,
+   "host_available_gib": 48.072269439697266,
+   "device_used_mib": 2765.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:09:04.771841+00:00",
+   "worker_rss_gib": 3.771587371826172,
+   "host_available_gib": 48.11332702636719,
+   "device_used_mib": 2765.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:09:35.008376+00:00",
+   "worker_rss_gib": 3.9873313903808594,
+   "host_available_gib": 47.88840866088867,
+   "device_used_mib": 2767.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:10:05.226071+00:00",
+   "worker_rss_gib": 5.81658935546875,
+   "host_available_gib": 46.05693054199219,
+   "device_used_mib": 2767.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:10:35.482587+00:00",
+   "worker_rss_gib": 3.771770477294922,
+   "host_available_gib": 48.10252380371094,
+   "device_used_mib": 2767.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:11:05.709381+00:00",
+   "worker_rss_gib": 3.772125244140625,
+   "host_available_gib": 48.07011032104492,
+   "device_used_mib": 2767.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:11:35.957957+00:00",
+   "worker_rss_gib": 3.7721900939941406,
+   "host_available_gib": 48.096824645996094,
+   "device_used_mib": 2767.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:12:06.232392+00:00",
+   "worker_rss_gib": 3.7652664184570312,
+   "host_available_gib": 48.11216354370117,
+   "device_used_mib": 2767.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:12:36.477314+00:00",
+   "worker_rss_gib": 1.3213043212890625,
+   "host_available_gib": 50.652095794677734,
+   "device_used_mib": 933.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:13:06.723516+00:00",
+   "worker_rss_gib": 1.5368194580078125,
+   "host_available_gib": 50.42433547973633,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:13:36.939466+00:00",
+   "worker_rss_gib": 0.9553375244140625,
+   "host_available_gib": 51.015872955322266,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:14:07.140148+00:00",
+   "worker_rss_gib": 0.8308296203613281,
+   "host_available_gib": 51.13767623901367,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:14:37.379217+00:00",
+   "worker_rss_gib": 1.3340911865234375,
+   "host_available_gib": 50.6191291809082,
+   "device_used_mib": 933.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:15:07.591319+00:00",
+   "worker_rss_gib": 1.2938079833984375,
+   "host_available_gib": 50.6739616394043,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:15:37.786081+00:00",
+   "worker_rss_gib": 1.2895660400390625,
+   "host_available_gib": 50.693077087402344,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:16:08.005866+00:00",
+   "worker_rss_gib": 1.2788429260253906,
+   "host_available_gib": 50.69463348388672,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:16:38.231716+00:00",
+   "worker_rss_gib": 2.0811920166015625,
+   "host_available_gib": 49.91372299194336,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:17:08.482292+00:00",
+   "worker_rss_gib": 2.032695770263672,
+   "host_available_gib": 49.935577392578125,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:17:38.683069+00:00",
+   "worker_rss_gib": 0.9154319763183594,
+   "host_available_gib": 51.06776428222656,
+   "device_used_mib": 924.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:18:08.880697+00:00",
+   "worker_rss_gib": 2.068927764892578,
+   "host_available_gib": 50.00584030151367,
+   "device_used_mib": 900.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:18:39.109073+00:00",
+   "worker_rss_gib": 2.1390304565429688,
+   "host_available_gib": 49.98850631713867,
+   "device_used_mib": 909.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:19:09.322458+00:00",
+   "worker_rss_gib": 0.8368453979492188,
+   "host_available_gib": 51.326499938964844,
+   "device_used_mib": 900.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:19:39.529990+00:00",
+   "worker_rss_gib": 0.8589019775390625,
+   "host_available_gib": 51.32333755493164,
+   "device_used_mib": 900.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:20:09.722671+00:00",
+   "worker_rss_gib": 0.8292198181152344,
+   "host_available_gib": 51.34355163574219,
+   "device_used_mib": 909.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:20:39.947140+00:00",
+   "worker_rss_gib": 1.22308349609375,
+   "host_available_gib": 50.96006774902344,
+   "device_used_mib": 909.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:21:10.143860+00:00",
+   "worker_rss_gib": 1.1761360168457031,
+   "host_available_gib": 51.00110626220703,
+   "device_used_mib": 909.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:21:40.361997+00:00",
+   "worker_rss_gib": 1.3034210205078125,
+   "host_available_gib": 50.896854400634766,
+   "device_used_mib": 909.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:22:10.583481+00:00",
+   "worker_rss_gib": 2.771595001220703,
+   "host_available_gib": 49.36302947998047,
+   "device_used_mib": 1029.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:22:40.801688+00:00",
+   "worker_rss_gib": 3.908336639404297,
+   "host_available_gib": 48.1846809387207,
+   "device_used_mib": 2775.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:23:11.034607+00:00",
+   "worker_rss_gib": 3.908538818359375,
+   "host_available_gib": 48.153194427490234,
+   "device_used_mib": 2785.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:23:41.286664+00:00",
+   "worker_rss_gib": 3.9086952209472656,
+   "host_available_gib": 48.17478561401367,
+   "device_used_mib": 2797.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:24:11.532873+00:00",
+   "worker_rss_gib": 3.9097557067871094,
+   "host_available_gib": 48.17094802856445,
+   "device_used_mib": 2797.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:24:41.758648+00:00",
+   "worker_rss_gib": 3.9098434448242188,
+   "host_available_gib": 48.18984603881836,
+   "device_used_mib": 2801.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:25:12.007539+00:00",
+   "worker_rss_gib": 6.610599517822266,
+   "host_available_gib": 45.476078033447266,
+   "device_used_mib": 2801.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:25:42.271404+00:00",
+   "worker_rss_gib": 3.9101409912109375,
+   "host_available_gib": 48.14680480957031,
+   "device_used_mib": 2801.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:26:12.518050+00:00",
+   "worker_rss_gib": 3.910198211669922,
+   "host_available_gib": 48.16178512573242,
+   "device_used_mib": 2801.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:26:42.770792+00:00",
+   "worker_rss_gib": 3.9101181030273438,
+   "host_available_gib": 48.08157730102539,
+   "device_used_mib": 2846.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:27:13.015199+00:00",
+   "worker_rss_gib": 3.9102706909179688,
+   "host_available_gib": 48.0968132019043,
+   "device_used_mib": 2846.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:27:43.246658+00:00",
+   "worker_rss_gib": 3.9103469848632812,
+   "host_available_gib": 48.06742858886719,
+   "device_used_mib": 2846.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:28:13.468725+00:00",
+   "worker_rss_gib": 3.9081954956054688,
+   "host_available_gib": 48.01218795776367,
+   "device_used_mib": 2846.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:28:43.751510+00:00",
+   "worker_rss_gib": 3.9109420776367188,
+   "host_available_gib": 48.05802917480469,
+   "device_used_mib": 2846.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:29:13.968092+00:00",
+   "worker_rss_gib": 3.910991668701172,
+   "host_available_gib": 48.12610626220703,
+   "device_used_mib": 2846.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:29:44.187472+00:00",
+   "worker_rss_gib": 3.9269180297851562,
+   "host_available_gib": 48.12867736816406,
+   "device_used_mib": 1498.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:30:14.400912+00:00",
+   "worker_rss_gib": 1.0357627868652344,
+   "host_available_gib": 51.1182861328125,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:30:44.634356+00:00",
+   "worker_rss_gib": 1.2639808654785156,
+   "host_available_gib": 50.887577056884766,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:31:14.833654+00:00",
+   "worker_rss_gib": 0.8377571105957031,
+   "host_available_gib": 51.31452560424805,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:31:45.038628+00:00",
+   "worker_rss_gib": 1.3246574401855469,
+   "host_available_gib": 50.83183288574219,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:32:15.245261+00:00",
+   "worker_rss_gib": 0.8589820861816406,
+   "host_available_gib": 51.30236053466797,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:32:45.481965+00:00",
+   "worker_rss_gib": 0.8254051208496094,
+   "host_available_gib": 51.353816986083984,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:33:15.701520+00:00",
+   "worker_rss_gib": 0.837310791015625,
+   "host_available_gib": 51.3212890625,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:33:45.922574+00:00",
+   "worker_rss_gib": 1.8957366943359375,
+   "host_available_gib": 50.272705078125,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:34:16.157806+00:00",
+   "worker_rss_gib": 1.2826499938964844,
+   "host_available_gib": 50.878421783447266,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:34:46.379705+00:00",
+   "worker_rss_gib": 1.2923049926757812,
+   "host_available_gib": 50.85248565673828,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:35:16.605543+00:00",
+   "worker_rss_gib": 2.158843994140625,
+   "host_available_gib": 49.99267578125,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:35:46.820686+00:00",
+   "worker_rss_gib": 1.4181480407714844,
+   "host_available_gib": 50.73875427246094,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:36:17.069044+00:00",
+   "worker_rss_gib": 1.6103630065917969,
+   "host_available_gib": 50.54570770263672,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:36:47.283601+00:00",
+   "worker_rss_gib": 0.8470268249511719,
+   "host_available_gib": 51.317230224609375,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:37:17.495293+00:00",
+   "worker_rss_gib": 0.8218231201171875,
+   "host_available_gib": 51.352874755859375,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:37:47.731106+00:00",
+   "worker_rss_gib": 1.03326416015625,
+   "host_available_gib": 51.14289855957031,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:38:17.964769+00:00",
+   "worker_rss_gib": 1.3671112060546875,
+   "host_available_gib": 50.700504302978516,
+   "device_used_mib": 953.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:38:48.170516+00:00",
+   "worker_rss_gib": 2.4958229064941406,
+   "host_available_gib": 49.58150863647461,
+   "device_used_mib": 953.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:39:18.374541+00:00",
+   "worker_rss_gib": 5.031871795654297,
+   "host_available_gib": 47.11050796508789,
+   "device_used_mib": 1136.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:39:48.624170+00:00",
+   "worker_rss_gib": 3.9828720092773438,
+   "host_available_gib": 48.0680046081543,
+   "device_used_mib": 2856.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:40:18.861853+00:00",
+   "worker_rss_gib": 3.981964111328125,
+   "host_available_gib": 48.047386169433594,
+   "device_used_mib": 2866.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:40:49.085621+00:00",
+   "worker_rss_gib": 4.393150329589844,
+   "host_available_gib": 47.63529968261719,
+   "device_used_mib": 2876.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:41:19.344544+00:00",
+   "worker_rss_gib": 3.9829635620117188,
+   "host_available_gib": 48.03335952758789,
+   "device_used_mib": 2876.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:41:49.589459+00:00",
+   "worker_rss_gib": 3.9830055236816406,
+   "host_available_gib": 48.04413604736328,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:42:19.858344+00:00",
+   "worker_rss_gib": 4.893890380859375,
+   "host_available_gib": 47.11531066894531,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:42:50.137166+00:00",
+   "worker_rss_gib": 3.9831161499023438,
+   "host_available_gib": 48.0538330078125,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:43:20.378040+00:00",
+   "worker_rss_gib": 3.983165740966797,
+   "host_available_gib": 48.053993225097656,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:43:50.609378+00:00",
+   "worker_rss_gib": 3.9834861755371094,
+   "host_available_gib": 48.0572395324707,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:44:20.874774+00:00",
+   "worker_rss_gib": 3.9835586547851562,
+   "host_available_gib": 48.05314636230469,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:44:51.121540+00:00",
+   "worker_rss_gib": 3.983612060546875,
+   "host_available_gib": 48.052433013916016,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:45:21.353531+00:00",
+   "worker_rss_gib": 3.978363037109375,
+   "host_available_gib": 48.076534271240234,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:45:51.561547+00:00",
+   "worker_rss_gib": 1.2935676574707031,
+   "host_available_gib": 50.837799072265625,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:46:21.782003+00:00",
+   "worker_rss_gib": 0.9308815002441406,
+   "host_available_gib": 51.20658874511719,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:46:52.037192+00:00",
+   "worker_rss_gib": 1.2887992858886719,
+   "host_available_gib": 50.841487884521484,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:47:22.286396+00:00",
+   "worker_rss_gib": 0.8177528381347656,
+   "host_available_gib": 51.31666564941406,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:47:52.525625+00:00",
+   "worker_rss_gib": 0.8682670593261719,
+   "host_available_gib": 51.26253890991211,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:48:22.771162+00:00",
+   "worker_rss_gib": 0.9289894104003906,
+   "host_available_gib": 51.090091705322266,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:48:52.993778+00:00",
+   "worker_rss_gib": 0.8905143737792969,
+   "host_available_gib": 51.153175354003906,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:49:23.235239+00:00",
+   "worker_rss_gib": 0.8217582702636719,
+   "host_available_gib": 51.315711975097656,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:49:53.477931+00:00",
+   "worker_rss_gib": 1.6037750244140625,
+   "host_available_gib": 50.52126693725586,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:50:23.719801+00:00",
+   "worker_rss_gib": 0.8457183837890625,
+   "host_available_gib": 51.2904167175293,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:50:53.937813+00:00",
+   "worker_rss_gib": 2.2091636657714844,
+   "host_available_gib": 49.932464599609375,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:51:24.192625+00:00",
+   "worker_rss_gib": 2.2788429260253906,
+   "host_available_gib": 49.862640380859375,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:51:54.401667+00:00",
+   "worker_rss_gib": 2.2379913330078125,
+   "host_available_gib": 49.8927001953125,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:52:24.617571+00:00",
+   "worker_rss_gib": 2.396453857421875,
+   "host_available_gib": 49.74006271362305,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:52:54.865484+00:00",
+   "worker_rss_gib": 2.1733322143554688,
+   "host_available_gib": 49.97144317626953,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:53:25.114031+00:00",
+   "worker_rss_gib": 1.1481552124023438,
+   "host_available_gib": 51.00133514404297,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:53:55.316127+00:00",
+   "worker_rss_gib": 0.7726058959960938,
+   "host_available_gib": 51.374603271484375,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:54:25.546018+00:00",
+   "worker_rss_gib": 1.4987754821777344,
+   "host_available_gib": 50.64353942871094,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:54:55.775878+00:00",
+   "worker_rss_gib": 1.123199462890625,
+   "host_available_gib": 51.02089309692383,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:55:25.997889+00:00",
+   "worker_rss_gib": 1.2765541076660156,
+   "host_available_gib": 50.86143493652344,
+   "device_used_mib": 959.0,
+   "worker_processes": 2
+  },
+  {
+   "t": "2026-11-17T17:55:56.215568+00:00",
+   "worker_rss_gib": 2.6698837280273438,
+   "host_available_gib": 49.43487548828125,
+   "device_used_mib": 959.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:56:26.424154+00:00",
+   "worker_rss_gib": 3.934429168701172,
+   "host_available_gib": 48.163238525390625,
+   "device_used_mib": 1559.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:56:56.667091+00:00",
+   "worker_rss_gib": 3.992572784423828,
+   "host_available_gib": 48.0294189453125,
+   "device_used_mib": 2863.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:57:26.898392+00:00",
+   "worker_rss_gib": 3.992034912109375,
+   "host_available_gib": 48.04404830932617,
+   "device_used_mib": 2873.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:57:57.132024+00:00",
+   "worker_rss_gib": 3.9929580688476562,
+   "host_available_gib": 48.024139404296875,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:58:27.427272+00:00",
+   "worker_rss_gib": 3.993183135986328,
+   "host_available_gib": 47.914588928222656,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:58:57.673037+00:00",
+   "worker_rss_gib": 3.9932403564453125,
+   "host_available_gib": 47.96832275390625,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:59:27.908868+00:00",
+   "worker_rss_gib": 3.993297576904297,
+   "host_available_gib": 48.003173828125,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T17:59:58.163892+00:00",
+   "worker_rss_gib": 3.9933433532714844,
+   "host_available_gib": 48.026424407958984,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T18:00:28.426718+00:00",
+   "worker_rss_gib": 3.9934120178222656,
+   "host_available_gib": 48.02677917480469,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T18:00:58.651856+00:00",
+   "worker_rss_gib": 3.9937477111816406,
+   "host_available_gib": 48.013893127441406,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T18:01:28.885551+00:00",
+   "worker_rss_gib": 3.993804931640625,
+   "host_available_gib": 48.02627182006836,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T18:01:59.135167+00:00",
+   "worker_rss_gib": 3.993854522705078,
+   "host_available_gib": 48.0374641418457,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T18:02:29.364498+00:00",
+   "worker_rss_gib": 3.9895706176757812,
+   "host_available_gib": 48.02832794189453,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T18:02:59.628516+00:00",
+   "worker_rss_gib": 3.9895782470703125,
+   "host_available_gib": 48.045047760009766,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T18:03:29.886417+00:00",
+   "worker_rss_gib": 3.9896316528320312,
+   "host_available_gib": 48.0196533203125,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T18:04:00.122553+00:00",
+   "worker_rss_gib": 4.954074859619141,
+   "host_available_gib": 47.037410736083984,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T18:04:30.369814+00:00",
+   "worker_rss_gib": 3.9897308349609375,
+   "host_available_gib": 48.024532318115234,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T18:05:00.657454+00:00",
+   "worker_rss_gib": 3.9897918701171875,
+   "host_available_gib": 48.03121566772461,
+   "device_used_mib": 2881.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T18:05:30.905524+00:00",
+   "worker_rss_gib": 4.863430023193359,
+   "host_available_gib": 47.17646789550781,
+   "device_used_mib": 1505.0,
+   "worker_processes": 4
+  },
+  {
+   "t": "2026-11-17T18:05:38.941033+00:00",
+   "worker_rss_gib": 0.44317626953125,
+   "host_available_gib": 51.63056564331055,
+   "device_used_mib": 1505.0,
+   "worker_processes": 2
   }
  ],
  "scope": "sum RSS of extopt processes in this repo; device VRAM includes desktop/other apps",
  "sampling_seconds": 2,
  "gpu_sampling_seconds": 10,
  "limitation": "monitor starts during the run; earlier peaks are not reconstructed",
- "updated_at": "2026-11-17T16:04:16.022624+00:00",
+ "updated_at": "2026-11-17T18:05:38.941042+00:00",
  "last": {
-  "t": "2026-11-17T16:04:16.022615+00:00",
-  "worker_rss_gib": 0.4623985290527344,
-  "host_available_gib": 51.41536331176758,
-  "device_used_mib": 2520.0,
+  "t": "2026-11-17T18:05:38.941033+00:00",
+  "worker_rss_gib": 0.44317626953125,
+  "host_available_gib": 51.63056564331055,
+  "device_used_mib": 1505.0,
   "worker_processes": 2
  },
  "complete": true

@@ -48,6 +48,8 @@ skrypt `scripts/run_trilevel_ninefold.ps1`. Osobny protokół/katalog/plan/ledge
   szacunek 3 h 51 min 25 s. Po t33 zapisać t34 PENDING. Plan i silniki bez zmian, bez timeoutu modelu.
 - Po ukończeniu 34/34 użytkownik doprecyzował 2026-11-17: **4 kolejne triale**. Przyznano t34–t37,
   łącznie **38 ocen**; następna t38 pozostaje PENDING. To grant czterech ocen, nie czterech godzin.
+- Decyzja 2026-11-18 po ukończeniu 38/38: **8 kolejnych triali TPE**, t38–t45, razem **46 ocen**;
+  t46 zapisać PENDING. Bez zmian zamrożonego planu i silników. Wznowienie bez nowego grantu.
 
 ## Historyczne meta-study trilevel (v2; zatrzymane, nie wznawiać)
 
