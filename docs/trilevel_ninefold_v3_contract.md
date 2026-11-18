@@ -128,3 +128,13 @@ Zmienia się wyłącznie grant w ledgerze; plan, seedy, parametry procedury i si
 
 Kolejna decyzja 2026-11-18 po ukończeniu 46/46: cztery kolejne triale TPE, t46–t49,
 łącznie 50 pełnych ocen. Po wyczerpaniu grantu t50 pozostaje PENDING. Bez zmian planu i silników.
+
+Następna zgoda 2026-11-18 po ukończeniu 50/50: osiem kolejnych ocen TPE, t50–t57,
+łącznie 58, następna t58 PENDING. Zmiana wyłącznie budżetu w ledgerze.
+
+Techniczna relokacja magazynu 2026-11-18: przy 9,3 GB wolnego na D: ukończony katalog `teachers`
+przeniesiono na `C:/Users/philipz/TrilevelOptTrader-data/trilevel_ninefold_student_v3/teachers`.
+Pod dotychczasową ścieżką pozostaje junction. Każdy plik sprawdzany SHA-256 przed usunięciem redundantnej
+kopii na D:, bez utraty artefaktów. Koordynator nie działa podczas przenosin; blokada chroni katalog.
+Ścieżki logiczne, zawartość i klucze cache pozostają identyczne. Pełny manifest w katalogu wyników
+`storage_relocation_20261118.json`; małe podsumowanie w raporcie. Nie zmieniono zamrożonego planu.

@@ -52,6 +52,12 @@ skrypt `scripts/run_trilevel_ninefold.ps1`. Osobny protokół/katalog/plan/ledge
   t46 zapisać PENDING. Bez zmian zamrożonego planu i silników. Wznowienie bez nowego grantu.
 - Następny grant 2026-11-18 po 46/46: **4 kolejne próby TPE**, t46–t49, łącznie **50 ocen**;
   następna t50 PENDING. Parametry procedury, plan i silniki pozostają zamrożone.
+- Następny grant 2026-11-18 po 50/50: **8 kolejnych prób TPE**, t50–t57, łącznie **58 ocen**;
+  następna t58 PENDING. Bez zmian planu, parametrów i silników.
+- Ze względu na miejsce na D: katalog `data/results/trilevel/trilevel_ninefold_student_v3/teachers`
+  przeniesiony na C: przez `scripts/relocate_trilevel_teachers.ps1`, z weryfikacją SHA-256 wszystkich
+  plików i junctionem pod dotychczasową ścieżką. Publiczne ścieżki artefaktów i ich hashe pozostają
+  identyczne; nie odłączać katalogu `C:/Users/philipz/TrilevelOptTrader-data/trilevel_ninefold_student_v3/teachers`.
 
 ## Historyczne meta-study trilevel (v2; zatrzymane, nie wznawiać)
 

@@ -1,0 +1,18 @@
+{
+ "Source": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader\\data\\results\\trilevel\\trilevel_ninefold_student_v3\\teachers",
+ "Destination": "C:\\Users\\philipz\\TrilevelOptTrader-data\\trilevel_ninefold_student_v3\\teachers",
+ "Files": 8496,
+ "Bytes": 40081591267,
+ "JunctionVerified": true,
+ "CopySHA256Verified": true,
+ "State": "COMPLETE",
+ "At": "2026-11-18T10:31:27.0753860Z",
+ "Seconds": 258.5967658,
+ "full_manifest": "data/results/trilevel/trilevel_ninefold_student_v3/storage_relocation_20261118.json",
+ "full_manifest_sha256": "81cc186b048fe647d19a10b1bae5dffe69d4db3cff89ab5c0aaf71ea3e59afe0",
+ "relocation_script_sha256": "2c8dee52112281dc9e5f164ee0c594eb8e8aa93f967a95d09201da2b37952876",
+ "old_checkpoint_sha256_verified": true,
+ "old_prediction_sha256_verified": true,
+ "frozen_plan_verified": true,
+ "old_pilot_ledger_unchanged": true
+}

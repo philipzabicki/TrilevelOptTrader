@@ -2,6 +2,19 @@
 
 ## Meta-study dziewięciu foldów v3 (2026-11-17)
 
+Relokacja magazynu 2026-11-18 przed grantem t50–t57: przy 9,286 GB wolnego na D: przeniesiono
+8496 plików katalogu `teachers` (37,329 GiB) na C:, pod
+`C:/Users/philipz/TrilevelOptTrader-data/trilevel_ninefold_student_v3/teachers`.
+`scripts/relocate_trilevel_teachers.ps1` utrzymuje blokadę koordynatora, odmawia zagnieżdżonych linków
+i istniejącego celu, kopiuje, sprawdza każdy SHA-256 i rozmiar, dopiero potem tworzy junction pod
+oryginalną ścieżką i usuwa redundantną kopię z D:. Wszystkie artefakty zachowane, hashe identyczne,
+czas 258,6 s; wolne D: 49,384 GB po operacji. Dalsze modele/checkpointy/targety triali zapisują się
+przez ten sam logiczny katalog do C:, wspólny magazyn cech i referencje pozostają na D:.
+Bez zmian obliczeń, cache identity i zamrożonego planu; bez deklaracji przyspieszenia.
+Pełny manifest SHA-256 poza Git w katalogu wyników; podsumowanie
+`reports/trilevel_ninefold_v3/storage_relocation_20261118.json`. Funkcjonalnie sprawdzono
+stary checkpoint i zapisane predykcje t24/fold8 pod dotychczasowymi ścieżkami.
+
 Pierwsza kontynuacja ukończona 24/24: t10–t23 w 19 439,478 s (5 h 23 min 59 s),
 126 nowych replayów, 28 672 ocen generatorów. Wszystkie 14 agregatów ponownie zgodne z zapisanymi
 kapitałami foldów; t24 odtwarza się z 24 obserwacji TPE bez losowego startupu. Użytkownik następnie

@@ -1,0 +1,22 @@
+{
+ "decision_date": "2026-11-18",
+ "user_request": "dobra puszczaj kolejne 8",
+ "previous_authorised": 50,
+ "source_completed": 50,
+ "additional_evaluations": 8,
+ "target_authorised": 58,
+ "evaluation_trial_numbers": [
+  50,
+  57
+ ],
+ "next_pending_trial": 58,
+ "budget_unit": "full evaluations",
+ "estimated_wall_s_from_previous_4": 9510.678491800005,
+ "execution_command": "scripts/run_trilevel_ninefold.ps1 -Continue 8",
+ "resume_command": "scripts/run_trilevel_ninefold.ps1",
+ "frozen_plan_sha256": "e50cc6191e4f6ee23245ea75ec57d81a169173f4f05a6c3f88e99f3feb3632a0",
+ "pending_proposal_reproduced": true,
+ "storage_preparation": "COMPLETE: 8496 files relocated to C; all SHA256 hashes identical; original teacher paths preserved by junction",
+ "state": "APPROVED_NOT_STARTED",
+ "storage_manifest_sha256": "81cc186b048fe647d19a10b1bae5dffe69d4db3cff89ab5c0aaf71ea3e59afe0"
+}
