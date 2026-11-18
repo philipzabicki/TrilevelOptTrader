@@ -17,6 +17,16 @@
  "frozen_plan_sha256": "e50cc6191e4f6ee23245ea75ec57d81a169173f4f05a6c3f88e99f3feb3632a0",
  "pending_proposal_reproduced": true,
  "storage_preparation": "COMPLETE: 8496 files relocated to C; all SHA256 hashes identical; original teacher paths preserved by junction",
- "state": "APPROVED_NOT_STARTED",
- "storage_manifest_sha256": "81cc186b048fe647d19a10b1bae5dffe69d4db3cff89ab5c0aaf71ea3e59afe0"
+ "state": "RUNNING",
+ "storage_manifest_sha256": "81cc186b048fe647d19a10b1bae5dffe69d4db3cff89ab5c0aaf71ea3e59afe0",
+ "verified_at": "2026-11-18T10:32:39.413256+00:00",
+ "grant": {
+  "n": 8,
+  "t": "2026-11-18T10:32:14.121915+00:00",
+  "reason": "explicit continuation"
+ },
+ "authorised_evaluations": 58,
+ "completed_at_start": 50,
+ "running_trial": "t50",
+ "implementation_commit": "81a4c7cb1ce696360bede2547ece953d21aa345b"
 }
