@@ -125,3 +125,6 @@ PENDING. Przyznane są cztery oceny, nie czterogodzinny limit. Plan i silniki po
 2026-11-18 użytkownik przyznał osiem następnych triali po ukończeniu 38/38. Wykonać t38–t45,
 łącznie 46 pełnych ocen w tej samej historii jednocelowego TPE, po czym pozostawić t46 PENDING.
 Zmienia się wyłącznie grant w ledgerze; plan, seedy, parametry procedury i silniki pozostają zamrożone.
+
+Kolejna decyzja 2026-11-18 po ukończeniu 46/46: cztery kolejne triale TPE, t46–t49,
+łącznie 50 pełnych ocen. Po wyczerpaniu grantu t50 pozostaje PENDING. Bez zmian planu i silników.

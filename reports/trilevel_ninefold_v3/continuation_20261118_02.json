@@ -1,0 +1,21 @@
+{
+ "decision_date": "2026-11-18",
+ "user_request": "Pusc kolejne 4",
+ "previous_authorised": 46,
+ "source_completed": 46,
+ "additional_evaluations": 4,
+ "target_authorised": 50,
+ "evaluation_trial_numbers": [
+  46,
+  49
+ ],
+ "next_pending_trial": 50,
+ "budget_unit": "full evaluations",
+ "estimated_wall_s_from_previous_8": 4661.96109415,
+ "execution_command": "scripts/run_trilevel_ninefold.ps1 -Continue 4",
+ "resume_command": "scripts/run_trilevel_ninefold.ps1",
+ "frozen_plan_sha256": "e50cc6191e4f6ee23245ea75ec57d81a169173f4f05a6c3f88e99f3feb3632a0",
+ "pending_proposal_reproduced": true,
+ "validation": "Frozen plan unchanged; eight preceding aggregates rederived from 72 saved fold equities; t46 reproduced from 46 observations; old pilot ledger unchanged",
+ "state": "APPROVED_NOT_STARTED"
+}

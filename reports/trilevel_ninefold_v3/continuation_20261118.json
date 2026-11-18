@@ -17,7 +17,7 @@
  "frozen_plan_sha256": "e50cc6191e4f6ee23245ea75ec57d81a169173f4f05a6c3f88e99f3feb3632a0",
  "pending_proposal_reproduced": true,
  "validation": "Frozen plan unchanged; four previous aggregates match 36 saved fold equities; pending t38 reproduced from 38 observations; old pilot ledger unchanged",
- "state": "RUNNING",
+ "state": "COMPLETE",
  "verified_at": "2026-11-18T03:46:53.559130+00:00",
  "grant": {
   "n": 8,
@@ -27,5 +27,11 @@
  "authorised_evaluations": 46,
  "completed_at_start": 38,
  "running_trial": "t38",
- "implementation_commit": "483d46accb806d9eb1661d6385901e91f13f83d2"
+ "implementation_commit": "483d46accb806d9eb1661d6385901e91f13f83d2",
+ "ended_at": "2026-11-18T06:21:58.857189+00:00",
+ "actual_wall_s": 9323.9221883,
+ "completed_after": 46,
+ "next_pending": "t46",
+ "new_fold_replays": 72,
+ "new_generator_evaluations": 16384
 }

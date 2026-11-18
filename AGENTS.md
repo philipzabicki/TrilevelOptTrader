@@ -50,6 +50,8 @@ skrypt `scripts/run_trilevel_ninefold.ps1`. Osobny protokół/katalog/plan/ledge
   łącznie **38 ocen**; następna t38 pozostaje PENDING. To grant czterech ocen, nie czterech godzin.
 - Decyzja 2026-11-18 po ukończeniu 38/38: **8 kolejnych triali TPE**, t38–t45, razem **46 ocen**;
   t46 zapisać PENDING. Bez zmian zamrożonego planu i silników. Wznowienie bez nowego grantu.
+- Następny grant 2026-11-18 po 46/46: **4 kolejne próby TPE**, t46–t49, łącznie **50 ocen**;
+  następna t50 PENDING. Parametry procedury, plan i silniki pozostają zamrożone.
 
 ## Historyczne meta-study trilevel (v2; zatrzymane, nie wznawiać)
 
