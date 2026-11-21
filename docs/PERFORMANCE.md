@@ -1197,3 +1197,261 @@ Validation: 63 passed / 1 skipped (Torch absent in CPU venv), 188.10 s;
 separate CUDA tensor computation passed on RTX 4060 Laptop GPU. Production
 resumed in the background at 03:26 CET; t05 advanced past g2_MACD at 03:28.
 Details and exact driver SHA amendment: `reports/trilevel_resume_20261116.md`.
+
+## 46. Profil aktywnego meta-study dziewięciu foldów v3 (2026-11-18)
+
+Profil obejmuje **58 ukończonych prób v3**, t00–t57, z `trilevel_ninefold_student_v3`. t58 jest PENDING.
+Każda próba używa jednej selekcji v5 (2048 konfiguracji, dziewięć foldów na konfigurację), dziewięciu modeli GRU
+W16 L, wspólnego early stopping i replayu wybranej epoki na dziewięciu rachunkach. Wyniki v2 są historyczne.
+Źródła danych v3 z planu to `features=01ea34f890f28f94`, `reference=40446336d1aa1824` i selektor `7a79360e8b3c581b`.
+Ostatnia sesja t50–t57 używała commitu `81a4c7c`, 12 workerów selekcji, czterech wątków solvera i jednego
+workera PyTorch CUDA z jednym wątkiem CPU. System Windows 11, i7-13650HX (14 rdzeni, 20 wątków), 64 GB RAM,
+RTX 4060 Laptop 8188 MiB, sterownik 621.24, Python 3.14.5, NumPy 2.5.4, Polars 2.1.0, Numba 0.68.1,
+Optuna 5.0.0, PyTorch 2.14.1+cu130.
+
+| Etap | Mediana 58 prób | Mediana ostatnich 8 | Mediana udziału w czasie ostatnich 8 |
+| --- | ---: | ---: | ---: |
+| Cała ocena | 18 min 54 s | 21 min 07 s | 100% |
+| Kalibracja GRU z przygotowaniem wejść i walidacją | 8 min 16 s | 11 min 07 s | 54% |
+| Selekcja cech v5 | 7 min 26 s | 8 min 16 s | 38% |
+| Referencje Oracle’a i miękkie targety | 1 min 27 s | 1 min 34 s | 8% |
+| Replay wybranej epoki, kontrola rachunków i domknięcie oceny | 15 s | 15 s | 1% |
+
+Czas całej oceny pochodzi z zegara monotonicznego koordynatora, a czas selekcji ze znacznika w artefakcie v5.
+Granicę pozostałych etapów odtworzono z logów, manifestów i ledgeru, zwykle z rozdzielczością około 1 s.
+`log_selection_interval_s` w CSV obejmuje też czynności przed i po liczniku selekcji, więc to jego używa się
+do sumowania przedziałów. Każda kolumna tabeli zawiera mediany liczone osobno. Z sum czasów zadań generowania
+i scoringu nie można wyliczyć czasu ściennego, bo zadania zachodzą na siebie. Czasy epok są z checkpointów,
+których krzywe J sprawdzono dokładnie względem `early_stopping.json` we wszystkich 58 próbach. Checkpoint zapisuje
+czas zapisu poprzednich epok, więc dla ostatniej epoki każdego foldu ta składowa nie jest dostępna.
+
+- Kalibracja była najdłuższym etapem w 39/58 prób, selekcja w 15/58, a referencje i etykiety w 4/58.
+  Ostatnie osiem trwało od 16 min 28 s do 24 min 55 s. W t23 kalibracja dochodzi do 22 min 31 s przy 15 epokach.
+  W najdłuższej t20 referencje i targety zajęły ok. 28 min 47 s z 42 min 37 s.
+- W ostatniej ósemce same kroki treningowe GRU zajmowały medianę 556 s, walidacje J 25 s. Różnica do czasu
+  kalibracji wynosiła medianę 83 s. Obejmuje między innymi start workera, złożenie BASE+, dopasowanie scalerów,
+  przebudowę wejść w każdej epoce i zapis. Zmierzony szczyt pamięci w kampanii to 7,42 GiB sumy RSS procesów
+  i 3443 MiB użycia całego GPU razem z pulpitem i innymi aplikacjami (próbki odpowiednio co 2 s i co 10 s).
+- W v5 najdroższe study w ostatniej ósemce to STOCH (66 s w dwóch przejściach), MACD (48 s), KC (48 s),
+  CHAIKIN i ADX (po 45 s). Samo dopasowanie bazowego modelu drzew F0 w kolejnych etapach daje około 73 s.
+  RP i VP zajmują po ok. 22 s przy aktualnym przydziale konfiguracji.
+
+**Benchmark ponownego użycia wejść GRU.** Na istniejącym t57 (163 kolumny, 326 232–671 832 wierszy na fold)
+odtworzono dziewięć wejść z zapisanymi scalerami i targetami. Pomiar obejmuje bieżące `prep.apply`, walidację
+etykiet z `TrainData` i transfer na CUDA, z synchronizacją przed i po przebiegu. Po rozgrzaniu (10,43 s)
+czasy pięciu przebiegów bazowych to 9,056 / 8,807 / 10,170 / 8,285 / 8,756 s. Jednorazowe utworzenie
+dziewięciu wejść w pamięci GPU zajęło 9,344 s, a ich kolejne pobranie 3–6 µs. `X`, `rows` i `y` były bitowo
+identyczne w dziewięciu foldach. Szczyt zaalokowanej pamięci samych wejść wzrósł z 0,450 do 3,006 GB
+(3,022 GB zarezerwowane przez alokator w wariancie z cache). Pomiary nie obejmują pamięci modeli i optymalizatorów.
+Przy sześciu epokach t57 i późniejszym replayu różnica kosztu przygotowania to prognozowane **52 s, ok. 4% całej
+oceny t57**. Pełny trening z tym wariantem i szczyt VRAM podczas współistnienia z modelami wymagają osobnego pomiaru.
+
+Opcje według zmierzonego kosztu:
+
+1. Utrzymywać raz zbudowane wejścia foldów w GPU do końca kalibracji i replayu. Rezerwę sprawdzić podczas
+   rzeczywistego treningu, porównując per fold krzywe J, wspólną epokę, predykcje i wyniki rachunków.
+   Drugim wariantem jest cache macierzy po skalowaniu w RAM i pomiar samego transferu. Po wydzieleniu przygotowania
+   największym kosztem pozostaje przejście treningowe. Pomiar CUDA powinien rozdzielić GRU, przygotowanie okien,
+   funkcję straty oraz aktualizację wag, zanim zmieni się którąkolwiek operację.
+2. Porównać 8/12/16 workerów na tych samych archiwalnych partiach STOCH, MACD i KC, z niezmienionym score.
+   Osobno zmierzyć odczyt i ponowne składanie BASE+ oraz binning niezmienionych kolumn. F0 zależy od targetów
+   i bieżącego zestawu kolumn, więc każda próba ponownego użycia wymaga identycznych wejść danego foldu.
+3. Dla skrajnych czasów Oracle’a porównać 4/8/12 wątków Numba na zapisanym problemie z dużym K, z dokładną
+   zgodnością ścieżki i kapitału. Dopiero potem porównać ograniczoną współbieżność niezależnych foldów,
+   kontrolując łączny RAM i rozmiary checkpointów solvera. Nie zmienia to budżetu ani granic foldów.
+
+Czasy per próba są w [CSV](../reports/trilevel_v3_trial_profile_20261118.csv). Polecenia z katalogu tego worktree:
+
+```powershell
+$env:OPENBLAS_NUM_THREADS = '1'
+.venv-nn/Scripts/python.exe benchmarks/profile_trilevel_trials.py --checkpoints --csv reports/trilevel_v3_trial_profile_20261118.csv
+$env:PYTHONPATH = (Resolve-Path '../TrilevelOptTrader-ninefold/src').Path
+$env:PYTHONDONTWRITEBYTECODE = '1'
+$env:NUMBA_CACHE_DIR = Join-Path (Get-Location) 'data/.trilevel-benchmark-numba'
+$env:NUMBA_NUM_THREADS = '1'
+$env:POLARS_MAX_THREADS = '1'
+.venv-nn/Scripts/python.exe benchmarks/benchmark_trilevel_fold_inputs.py --trial t57
+```
+
+Pomiary oparto na istniejących artefaktach. Benchmark wejść uruchamia tylko przygotowanie macierzy i tensorów.
+
+## 47. Selekcja v5: wczytanie i hashowanie BASE+ raz na kolumnę (2026-11-18)
+
+Poprzednio `Sequence` przed każdym generatorem wczytywał ponownie zaakceptowane bloki z Parquet i składał z nich
+macierz. Każdy nowy `Stage` ponownie hashował wszystkie kolumny. Teraz `Sequence` przechowuje zaakceptowane bloki
+w pamięci i zapamiętuje ich hashe. `Stage` pobiera potrzebne wiersze bezpośrednio z kolumn. Przy wznowieniu bloki
+są odtwarzane z listy już zaakceptowanych konfiguracji. Archiwalne selekcje zachowują swój identyfikator silnika.
+
+Pomiar na `t57` v3, w istniejącej sekwencji `xo_298f6744121d566e`, dane i środowisko jak w §46. 671 831 wierszy,
+od 25 do 163 kolumn, 18 etapów i końcowy BASE+. Pomiar obejmuje wczytanie źródeł i obliczenie hashów, z rozgrzanym
+cache systemu plików. Pięć powtórzeń po jednym rozgrzewkowym, naprzemienna kolejność. Polars 2 wątki,
+Numba i OMP po 4, OpenBLAS 1. Zapisane hashe BASE+ wszystkich 19 zestawów zgodziły się dokładnie.
+
+| Przygotowanie BASE+ | Mediana [min–max] | Szczyt RSS w pomiarze |
+| --- | ---: | ---: |
+| Odczyt i składanie macierzy od nowa | 37,14 s [36,97–37,37] | 2,59 GiB |
+| Kolumny i hashe przechowywane między etapami | 1,89 s [1,81–1,92] | 1,62 GiB |
+
+W osobnej sesji gotowy kod `BasePlusColumns` uzyskał 1,79 s [1,73–1,86], maksimum 1,51 GiB RSS, przy
+pięciu powtórzeniach i tej samej kontroli hashów. Odtworzył również straty i score 24 archiwalnych konfiguracji
+na 12 workerach. Regresja na dwóch pełnych generacjach syntetycznych porównała z macierzą C kolejność, tożsamość,
+score wszystkich propozycji i zaakceptowane parametry. Pula selekcji, cache F0 i logika wznowienia pozostały te same.
+Punkt odniesienia v3 ma identyfikator `7a79360e8b3c581b`, bieżący selektor `e718c4cab20a3613`.
+
+Oszczędność wyniosła ok. 35 s dla badanego komponentu. To odtworzenie całej sekwencji przygotowania BASE+,
+z zapisanymi decyzjami. Nie mierzy ponownego wyszukiwania, czasu pełnego triala ani szczytu pamięci w trakcie
+jednoczesnej oceny kandydatów. Przechowywane bloki są nadal w pamięci podczas oceny kandydatów, więc do pomiaru
+szczytu RAM kolejnego pełnego przebiegu trzeba wliczyć ten czas życia danych.
+
+Osobno porównano trzy pule na pierwszych zapisanych partiach `g1_STOCH`, `g1_MACD` i `g1_KC` z t57.
+Każda partia obejmowała osiem konfiguracji, każda konfiguracja dziewięć foldów. Po rozgrzaniu wykonano po pięć
+powtórzeń. Czasy dotyczą wykonania partii. Lossy i score każdej z 24 konfiguracji zgodziły się dokładnie z archiwum.
+
+| Workery | STOCH [s] | MACD [s] | KC [s] | Suma na powtórzenie, mediana [min–max] |
+| ---: | ---: | ---: | ---: | ---: |
+| 8 | 2,26 | 1,86 | 1,02 | 5,20 s [3,87–5,34] |
+| 12 | 2,28 | 1,54 | 1,07 | 4,89 s [3,63–5,24] |
+| 16 | 2,25 | 1,40 | 1,08 | 4,78 s [4,72–4,88] |
+
+16 workerów pomagało w MACD. Dla kompletu trzech partii przewaga mediany wobec 12 to 0,12 s, a zakresy są
+nałożone. Na podstawie tego pomiaru nie zmieniono liczby workerów w konfiguracji.
+
+Odtworzenie z katalogu repo, na zachowanych artefaktach v3:
+
+```powershell
+$env:PYTHONPATH = 'src'
+$env:NUMBA_NUM_THREADS = '4'
+$env:OMP_NUM_THREADS = '4'
+$env:POLARS_MAX_THREADS = '2'
+$env:OPENBLAS_NUM_THREADS = '1'
+.venv/Scripts/python.exe benchmarks/benchmark_trilevel_v5.py assembly
+.venv/Scripts/python.exe benchmarks/benchmark_trilevel_v5.py workers
+```
+
+Walidacja kodu: 61 testów zaliczonych, jeden pominięty z powodu niedostępnego archiwum rodziny soft Oracle.
+Obejmuje zestawy `test_feature_generators_soft_v5`, `test_storage`, `test_perf_policy`, `test_oracle_external_opt`
+i `test_trilevel_meta`. SHA-256 planu i ledgeru v3 zgodne ze stanem sprzed pomiarów.
+
+## 48. Ścieżka pojedynczej próby v4 (2026-11-18)
+
+[Protokół v4](trilevel_full_oracle_v4.md) liczy jedną ścieżkę Oracle’a i jeden eksport joint v2 na development.
+Selekcja v5 na CPU używa 12 workerów oraz pamięci kolumn BASE+ opisanej w §47. Liczba foldów spada
+z dziewięciu do trzech. Łączna liczba wierszy treningowych próbkowanych na konfigurację wynosi 73 728
+w obu protokołach. Liczba próbkowanych wierszy walidacji wynosi 12 288 w v4 wobec 18 432 w v3.
+
+Student składa BASE+ raz. Dla każdego z dwóch treningów osobno dopasowuje scaler i tworzy na GPU zestaw
+tensorów, używany przez wszystkie epoki. Dwa treningi trzymają zestawy kolejno. Kalibracja i końcowy
+trening zapisują czasy epok oraz szczyt alokacji CUDA. `final_refit.json` zapisuje również czas
+przygotowania wejść, czasy etapów danej sesji i szczyt pamięci zarezerwowanej przez CUDA po reficie.
+Selekcja, eksport etykiet, referencja i replay mają własne liczniki czasu.
+
+Kontrola na rzeczywistym kalendarzu odczytała 715 032 minut developmentu i potwierdziła komplet próbek
+we wszystkich trzech foldach oraz 43 200 minut replayu. Test na 128 syntetycznych minutach wykonał dokładne
+rozwiązanie Oracle’a, joint v2, dwa treningi i replay na CPU oraz z treningiem na RTX 4060 Laptop.
+Weryfikacja porównała źródła etykiet i referencji oraz sprawdziła jednorazowe tworzenie tensorów per trening.
+Podgląd planu nie wykonuje selekcji ani treningu. Pełny czas i szczyt pamięci triala v4 są do pomiaru po starcie study.
+
+Korekta próbkowania v5 zastępuje pojedyncze minuty całymi sekwencjami. Sprawdzenie na masce prawidłowych
+minut i rzeczywistych granicach trzech foldów potwierdziło pełne budżety, ciągłość sekwencji i zachowanie
+granic dla długości 32, 64 i 128 minut. NumPy, `.venv`, sprzęt jak w §46. Pomiar wywołania
+`featgen.mcmp.make_folds` po wczytaniu maski, z budżetami 24 576 i 4096 oraz seedem 37.
+Siedem powtórzeń po rozgrzewce dało odpowiednio 12,2 ms [11,3–13,7], 10,4 ms [9,9–10,8] i 10,8 ms
+[9,6–11,6]. Poprzedni sampler pojedynczych minut miał 7,4 ms [7,0–7,9]. Pomiar obejmuje przygotowanie
+indeksów wszystkich foldów. Użytkownik wybrał sekwencje po 128 minut.
+
+### Zapis wspólnych ścieżek Oracle’a
+
+Scalenie 25 referencji po zamknięciu budżetu v4 trwało 1,56 s na maszynie opisanej w §46.
+Referencje `K124_h43` i `K124_h99` mają tę samą ścieżkę. Liczba odrębnych plików Parquet
+z transakcjami i kapitałem spadła z 50 do 48, o 9 164 252 bajty danych. Każda para zachowała
+metadane i nazwy plików. Sprawdzono sumy kontrolne źródeł wszystkich 25 zestawów etykiet,
+odczyt obu par przez zwykły loader i powtórzenie scalenia. Operacja nie liczy ponownie Oracle’a.
+
+## 49. Audyt wykorzystania zasobów aktywnego v4 (2026-11-19)
+
+Odczytano 84 ukończone próby t00–t83. Study pozostało uruchomione; nie zmieniano jego kodu,
+planu, budżetu ani parametrów wykonania. Sprzęt: i7-13650HX, 14 rdzeni / 20 wątków,
+63,67 GiB RAM widocznego dla Windows, RTX 4060 Laptop 8188 MiB, sterownik 621.24.
+Szczegóły i ograniczenia: [raport audytu](../reports/trilevel_v4_resources_20261119.md).
+
+Mediany ostatnich ośmiu prób t76–t83: propozycja → zapis wyniku 629,44 s, selekcja 477,07 s,
+wejścia Studenta 30,90 s, kalibracja 66,75 s, refit i predykcja 28,71 s. Mediana udziału
+selekcji w czasie pojedynczej próby wynosi 74,41%; mediany etapów nie sumują się do mediany całości.
+Czas propozycja → wynik może obejmować przerwy i wznowienia, a pola treningu dotyczą sesji.
+
+Próbkowanie selekcji t84 przez 32,83 s: przyrost czasów CPU procesów study odpowiadał 3,37
+zajętego logicznego CPU, czyli 16,84% z 20. RAM całego systemu 11,34–12,12 GiB,
+zajętość GPU 5–8%, pamięć całego GPU 756–794 MiB. To fragment selekcji, nie średnia całej próby.
+Podczas osobnego odczytu treningu t83 zajętość GPU wynosiła 45–82%, pamięć 2445–2481 MiB.
+Jest zapas zasobów, lecz pomiar nie ustala przyspieszenia po zmianie równoległości.
+
+Selekcja ma 12 workerów, ale `Evaluator.inflight = workers // 2` dopuszcza sześć konfiguracji
+w toku z powodu ograniczania pamięci Z; partia TPE ma osiem propozycji. Warto zmierzyć osiem
+konfiguracji w toku na tej samej partii, a osobno pule 12/16/20 na rzeczywistym v4. Nie zmieniać
+partii TPE, budżetów, próbek ani batcha treningu w ramach samego strojenia zasobów.
+F0 jest liczone kolejno po trzech foldach, z równoległością Numba wewnątrz; to osobny kandydat
+do pomiaru. Historyczne porównanie 8/12/16 workerów w §47 nie wykazało jednoznacznego zysku
+dla pełnej próbki trzech partii v3.
+
+Nowy entrypoint `next_study` nie wywołuje istniejącego `high_qos()`. Odczyt Windows API
+zwrócił ControlMask=0 i StateMask=0, priorytet Normal oraz dostęp do wszystkich 20 CPU;
+plan zasilania był Zrównoważony. Nie ma jawnego wyłączenia EcoQoS, ale nie stwierdzono też
+włączonego bitu throttlingu. Nie przypisujemy temu zmierzonego spowolnienia.
+
+Odtworzenie odczytu czasów bez uruchamiania study:
+
+```powershell
+.venv/Scripts/python.exe benchmarks/profile_trilevel_v4.py --csv reports/trilevel_v4_trial_profile_20261119.csv
+```
+
+Walidacja raportu: 84 unikalne ukończone próby, dodatnie czasy selekcji, zgodne ilorazy
+udziału i siedem próbek z etapu features. To audyt i narzędzie odczytu artefaktów;
+nie wdrożono akceleracji ani nie wykonano benchmarku przed/po.
+
+## 50. Pauza v4 i porównanie zasobów bez zmiany wyników (2026-11-19)
+
+Na polecenie użytkownika zatrzymano study po t85, o 12:32:54 CET. 86 ocen jest COMPLETE,
+t86 pozostaje PENDING. Study nie zostało wznowione. Kopia stanu, bazy i źródeł:
+`data/.trilevel-resource-benchmark-20261119`. Batch i microbatch treningu bez zmian.
+Szczegóły, dane środowiska, komendy i ograniczenia:
+[raport pomiarów](../reports/trilevel_v4_resource_improvements_20261119.md).
+
+Porównano 12/16/20 workerów i limit sześciu/ośmiu konfiguracji w toku, bez zmiany
+partii TPE. Na sześciu zapisanych partiach t83 (48 konfiguracji × trzy foldy), po
+rozgrzewce i pięciu rotowanych powtórzeniach, mediana spadła z 25,927 do 19,878 s
+dla 12 workerów i limitu ośmiu. 16/20 workerów dało odpowiednio 19,734/19,831 s;
+zakresy się nakładają. Wyniki każdego foldu i score'y dokładnie odtwarzają archiwum.
+
+Pełne odtworzenie 2048 ocen w 18 study t83: limit sześciu 396,023 s, ośmiu 357,069 s
+(−9,84%). Po jednej parze długich odtworzeń. Szczyt RSS harnessu 5,725/5,423 GiB,
+próbkowany co 25 ms. F0 i BASE+ przygotowano przed porównaniem; pomiar obejmuje
+generowanie kandydatów, scoring i TPE, bez I/O checkpointów i treningu. Nie jest
+to pomiar przyspieszenia całego triala. Każda propozycja, informacja przekazana do
+TPE, strata, score i decyzja zgodziły się dokładnie. Wszystkie 16 przyjętych bloków
+(192 kolumny) osobno porównano bitowo z archiwum przy współbieżności sześciu i ośmiu.
+
+Przygotowanie Stage g2_MA z F0, trzy foldy, 216 kolumn: mediana z pięciu powtórzeń
+6,121 s na czterech wątkach i 5,457 s na dwunastu. Tablice F0 i kody BASE+ bitowo
+zgodne. Osiem wątków nie przyspieszyło tego etapu. Jawne wyłączenie Windows EcoQoS
+dało 20,250 s wobec 21,035 s automatycznej polityki na trzech partiach; zakresy się
+nakładają. Nie wykazano dużego zysku ani aktywnego throttlingu produkcyjnego study.
+
+Zmian wykonania nie wdrożono do selektora ani F0. Jedyna zmiana w istniejącym `src`
+to czytelne wyświetlanie zatrzymanego okna TPE w `next_status.py`. Plan, ledger,
+konfiguracje i wybór Studenta zachowują bajty kopii po pauzie, baza zachowuje
+wszystkie tabele. Propozycja t86 odtworzona dokładnie z 86 obserwacji.
+Nowy harness: `benchmarks/benchmark_trilevel_v4_resources.py`. Wyjątków pandas nie dodano.
+Testy kontraktu v4, v5 i polityki wydajności: 30 passed, 3 skipped (Torch/artefakty),
+11,56 s, z prywatnym `--basetemp` po odmowie dostępu do domyślnego katalogu tmp.
+Nie wykonano nowych treningów GPU.
+
+## 51. Dokładna granica czasowa kontynuacji v4 (2026-11-19)
+
+Sterownik czasowy obsługuje alternatywnie `--hours` lub `--until` z datą ISO-8601
+i jawną strefą; launcher przekazuje `-Until`. Pozwala to ustawić dokładne 08:00 CET
+20 listopada, bez przeliczania daty na przybliżony budżet godzin przed startem procesu.
+Ostatnia dopuszczona próba kończy się, a po granicy nie przyznaje się kolejnych ocen.
+Nie zmieniano kodu obliczeń ani zamrożonego planu. Nie ma twierdzenia o przyspieszeniu.
+Testy kontraktu v4: 18 passed, 2 skipped (Torch), 5,88 s. Pokrywają względną i absolutną
+granicę, normalizację strefy, zakończenie próby dokładnie na granicy lub po niej oraz
+odmowę daty bez strefy i daty z przeszłości, zanim sterownik odczyta study.

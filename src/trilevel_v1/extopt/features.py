@@ -87,12 +87,13 @@ def v5_config(cfg: dict) -> dict:
     """The v5 config with the sections this run replaces (mode / teacher / base / cv / output / flow budget)."""
     c5 = copy.deepcopy(json.loads((C.ROOT / cfg["features"]["v5_config"]).read_text(encoding="utf-8")))
     f = cfg["features"]
-    c5["mode"] = MODE
-    c5["teacher"] = {"kind": "soft_position_probabilities", "source": "extopt fold labels (teacher.fold_labels)",
-                     "label_dependency_end": "train end of the outer fold"}
+    c5["mode"] = f.get("mode", MODE)
+    c5["teacher"] = f.get("teacher") or {
+        "kind": "soft_position_probabilities", "source": "extopt fold labels (teacher.fold_labels)",
+        "label_dependency_end": "train end of the outer fold"}
     c5["base"] = dict(f["base"])
     c5["cv"] = dict(f["inner_cv"])
-    c5["flow"] = dict(c5["flow"], n_generations=int(f["n_generations"]), budget_extopt=int(f["budget_per_study"]))
+    c5["flow"] = dict(c5["flow"], n_generations=int(f["n_generations"]), budget_extopt=f["budget_per_study"])
     c5["output"] = {"features": C.rel(C.shared_dir(cfg, "feature_store")), "cache": None}
     for k in ("pilot", "sensitivity", "family"):
         c5.pop(k, None)
@@ -113,7 +114,8 @@ def inner_edges(warm: int, L: int, blocks: int) -> np.ndarray:
     return np.asarray(e, np.int64)
 
 
-def fold_teacher(cfg: dict, dev: ExtDev, tid: str, k: int, q32: np.ndarray, warm: int, label_key: str):
+def fold_teacher(cfg: dict, dev: ExtDev, tid: str, k: int, q32: np.ndarray, warm: int, label_key: str,
+                 *, edges=None):
     """metric5.Teacher of one outer fold: q on rows [0, L) of the grid (NaN elsewhere), the fixed mask and the inner
     sampled folds. The sample material names the outer fold only (identical rows for every teacher of that fold)."""
     from ..featgen import mcmp, metric5
@@ -130,9 +132,18 @@ def fold_teacher(cfg: dict, dev: ExtDev, tid: str, k: int, q32: np.ndarray, warm
     mask = sup & dev.ohlcv["valid"] & fin
     if np.any(mask & ~dev.available):
         raise RuntimeError("an observed row not yet available would enter v5 fitting")
-    edges = inner_edges(warm, L, int(ic["blocks"]))
-    sf = mcmp.make_folds(mask, edges, int(ic["sample"]["train"]), int(ic["sample"]["val"]), int(ic["sample"]["seed"]),
-                         f"extopt_outer_fold{int(k)}")
+    if edges is None:
+        edges = inner_edges(warm, L, int(ic["blocks"]))
+    else:
+        edges = np.asarray(edges, dtype=np.int64)
+        if len(edges) != ic["folds"] + 2 or edges[0] != warm or edges[-1] != L or np.any(np.diff(edges) <= 0):
+            raise ValueError("v5 calendar must cover the supervised prefix with strictly increasing edges")
+    sampling = ic["sample"]
+    width = sampling.get("sequence_minutes")
+    if "sequence_minutes" in sampling and width is None:
+        raise ValueError("specify the length of the sampled v5 sequences")
+    sf = mcmp.make_folds(mask, edges, int(sampling["train"]), int(sampling["val"]), int(sampling["seed"]),
+                         f"extopt_outer_fold{int(k)}", sequence_minutes=width)
     if len(sf) != int(ic["folds"]):
         raise RuntimeError("inner fold count")
     for f in sf:
@@ -144,13 +155,18 @@ def fold_teacher(cfg: dict, dev: ExtDev, tid: str, k: int, q32: np.ndarray, warm
     t.mask_hash = metric5.col_hash(mask.astype(np.float64))
     sample = C.sha_obj([[metric5.col_hash(f["train"].astype(np.float64)),
                          metric5.col_hash(f["val"].astype(np.float64))] for f in sf])
-    t.signature = {"soft_teacher_id": tid, "labels_key": label_key, "mask_hash": t.mask_hash, "mode": MODE,
+    t.signature = {"soft_teacher_id": tid, "labels_key": label_key, "mask_hash": t.mask_hash,
+                   "mode": cfg["features"].get("mode", MODE),
                    "outer_fold": int(k), "fold_edges": [int(x) for x in edges], "sample": sample,
                    "outer_train_end_row": L + 1}
     t.inner = [{"fold": f["fold"], "block": [int(f["a"]), int(f["b"])], "train_rows": int(len(f["train"])),
                 "val_rows": int(len(f["val"])), "train_allowed": f["train_allowed"],
                 "val_allowed": f["val_allowed"], "last_train_row": int(f["train"].max()),
                 "first_val_row": int(f["val"].min()), "last_val_row": int(f["val"].max())} for f in sf]
+    if width is not None:
+        for f in t.inner:
+            f.update(sequence_minutes=width, train_sequences=f["train_rows"] // width,
+                     val_sequences=f["val_rows"] // width)
     return t
 
 
@@ -163,16 +179,24 @@ def load_selected(cfg: dict, tid: str, k: int) -> dict | None:
     return s if s and s.get("complete") else None
 
 
-def run_fold(cfg: dict, dev: ExtDev, tid: str, fold: dict, lab: dict, warm: int, workers: int, log=C.log) -> dict:
+def run_fold(cfg: dict, dev: ExtDev, tid: str, fold: dict, lab: dict, warm: int, workers: int, log=C.log,
+             *, edges=None, generator_cfg=None) -> dict:
     """The whole two-pass selection of one outer fold (resumable: study and sequence checkpoints of select5)."""
-    from ..featgen import metric5, select5
+    from ..featgen import mcmp, metric5, select5
     k = int(fold["fold"])
     L = int(lab["q"].shape[0])
     dev = dev.prefix(L, int(fold["train"][1]))
     old = load_selected(cfg, tid, k)
     c5 = v5_config(cfg)
-    unit_key = C.sha_obj({"v": VERSION, "labels": lab["manifest"]["key"], "data": dev.data_key, "cfg5": c5,
-                          "v5_modules": select5.module_hash()})
+    identity = {"v": VERSION, "labels": lab["manifest"]["key"], "data": dev.data_key, "cfg5": c5,
+                "v5_modules": select5.module_hash()}
+    if "sequence_minutes" in cfg["features"]["inner_cv"]["sample"]:
+        identity["feature_sampling"] = C.sha_file(Path(mcmp.__file__))
+    if edges is not None:
+        identity["edges"] = list(map(int, edges))
+    if generator_cfg is not None:
+        identity["generator_cfg"] = C.sha_obj(generator_cfg)
+    unit_key = C.sha_obj(identity)
     if old is not None:
         if old["unit_key"] != unit_key:
             raise RuntimeError(f"{tid} fold {k}: finished selection of another key: refusing to mix")
@@ -181,18 +205,20 @@ def run_fold(cfg: dict, dev: ExtDev, tid: str, fold: dict, lab: dict, warm: int,
     c5["output"]["cache"] = C.rel(out / "f0cache")
     peak = C.Peak()
     t0 = time.perf_counter()
-    teacher = fold_teacher(cfg, dev, tid, k, lab["q"], warm, lab["manifest"]["key"])
+    teacher = fold_teacher(cfg, dev, tid, k, lab["q"], warm, lab["manifest"]["key"], edges=edges)
     te_row = int(lab["manifest"]["period"]["rows"][1])
     if not (L <= te_row - 1 and max(f["val"].max() for f in teacher.folds) < te_row):
         raise RuntimeError("an inner row reaches the outer validation block")
-    seq = select5.Sequence(tid, dev, c5, out, workers=int(workers), budget=int(cfg["features"]["budget_per_study"]),
-                           n_generations=int(cfg["features"]["n_generations"]), log=log, teacher=teacher)
+    budget = cfg["features"]["budget_per_study"]
+    seq = select5.Sequence(tid, dev, c5, out, workers=int(workers), budget=budget,
+                           n_generations=int(cfg["features"]["n_generations"]), log=log, teacher=teacher,
+                           generator_cfg=generator_cfg)
     r = seq.run()
     seq_s = time.perf_counter() - t0
     if r["status"] != "COMPLETE":
         raise RuntimeError(f"{tid} fold {k}: sequence {r['status']}")
-    X, names = seq._x(r["accepted"])
-    x_hashes = [metric5.col_hash(X[:, j]) for j in range(X.shape[1])]
+    base_plus = seq.base_plus(r["accepted"])
+    names, x_hashes = base_plus.names, base_plus.hashes
     acc = []
     for a in r["accepted"]:
         p = seq.store.path(a["family"], a["params"])
@@ -213,11 +239,11 @@ def run_fold(cfg: dict, dev: ExtDev, tid: str, fold: dict, lab: dict, warm: int,
     prep_s = float(sum(s["stage_timing"].get("prepare_s", 0.0) for s in r["steps"]))
     sel = {"t": C.now(), "kind": "extopt_selected_features", "version": VERSION, "unit_key": unit_key,
            "teacher_id": tid, "fold": k, "train_utc": fold["train_utc"], "labels_key": lab["manifest"]["key"],
-           "teacher_signature": teacher.signature, "inner_folds": teacher.inner, "mode": MODE,
+           "teacher_signature": teacher.signature, "inner_folds": teacher.inner, "mode": c5["mode"],
            "metric": metric5.METRIC5_VERSION, "base": cfg["features"]["base"], "data_key": dev.data_key,
            "generation_rows": dev.n, "fingerprint_scope": "outer_training_prefix_only",
            "unavailable_at_train_end_rows": np.flatnonzero(dev.unknown_at_end).tolist(),
-           "generations": int(cfg["features"]["n_generations"]), "budget_per_study": int(cfg["features"]["budget_per_study"]),
+           "generations": int(cfg["features"]["n_generations"]), "budget_per_study": budget,
            "accepted": acc,
            "steps": [{kk: s[kk] for kk in ("step", "generation", "generator", "study_key", "decision", "best_score",
                                            "n_valid", "duplicates", "rejected", "failed", "base_plus_hash_before",
@@ -237,7 +263,7 @@ def run_fold(cfg: dict, dev: ExtDev, tid: str, fold: dict, lab: dict, warm: int,
 
 
 def assemble(cfg: dict, sel: dict, base_names: list, base_x: np.ndarray, n_rows: int,
-             return_sources: bool = False):
+             return_sources: bool = False, *, market_data: ExtDev | None = None):
     """BASE+ of a finished selection on rows [0, n_rows): repaired BASE25 + the stored columns of the accepted
     configurations (read from the feature store by path and sha256; no generator is run, no Optuna needed)."""
     import polars as pl
@@ -254,7 +280,7 @@ def assemble(cfg: dict, sel: dict, base_names: list, base_x: np.ndarray, n_rows:
             raise RuntimeError(f"{p}: columns / rows differ from the selection")
         if df.height < n_rows:
             if extended is None:
-                original = ExtDev(cfg)
+                original = market_data if market_data is not None else ExtDev(cfg)
                 end = int(original.ohlcv["minute_start_ns"][n_rows - 1]) + C.NS_MIN
                 extended = original.prefix(n_rows, end)
                 store = select5.FeatureStore5(C.shared_dir(cfg, "feature_store_eval"), extended.data_key)

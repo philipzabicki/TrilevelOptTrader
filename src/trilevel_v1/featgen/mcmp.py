@@ -59,17 +59,46 @@ def strat_sample(rows: np.ndarray, m: int, rng: np.random.Generator) -> np.ndarr
     return rows[pick]
 
 
-def make_folds(mask: np.ndarray, edges: np.ndarray, n_train: int, n_val: int, seed: int, teacher: str) -> list[dict]:
+def sequence_sample(rows: np.ndarray, minutes: int, width: int, rng: np.random.Generator) -> np.ndarray:
+    """Sample whole disjoint sequences from chronological runs of eligible minute indices."""
+    if minutes <= 0 or width <= 0 or minutes % width:
+        raise ValueError("sample minutes must be a positive multiple of the sequence length")
+    rows = np.asarray(rows, np.int64)
+    boundaries = np.r_[0, np.flatnonzero(np.diff(rows) != 1) + 1, rows.size]
+    lengths = np.diff(boundaries)
+    complete = lengths >= width
+    sizes, tail = np.divmod(lengths[complete], width)
+    wanted = minutes // width
+    if sizes.sum() < wanted:
+        raise ValueError(f"need {wanted} complete sequences of {width} minutes, have {sizes.sum()}")
+    # Place disjoint blocks inside each run, with an offset drawn from its unused minutes.
+    starts = rows[boundaries[:-1][complete]] + rng.integers(tail + 1)
+    preceding = np.cumsum(sizes) - sizes
+    offsets = np.arange(sizes.sum()) - np.repeat(preceding, sizes)
+    candidates = np.repeat(starts, sizes) + width * offsets
+    selected = strat_sample(candidates, wanted, rng)
+    return (selected[:, None] + np.arange(width)).ravel()
+
+
+def make_folds(mask: np.ndarray, edges: np.ndarray, n_train: int, n_val: int, seed: int, teacher: str,
+               *, sequence_minutes: int | None = None) -> list[dict]:
     idx = np.arange(mask.size)
+    rule = "mcmp-sample-1.0" if sequence_minutes is None else "mcmp-sequence-v1"
+
+    def sample(rows, size, fold, part):
+        material = {"rule": rule, "seed": seed, "teacher": teacher, "fold": fold, "part": part, "size": size}
+        if sequence_minutes is None:
+            return strat_sample(rows, size, rng_from(material))
+        material["sequence_minutes"] = sequence_minutes
+        return sequence_sample(rows, size, sequence_minutes, rng_from(material))
+
     out = []
     for k in range(1, len(edges) - 1):
         a, b = int(edges[k]), int(edges[k + 1])
         tr_all = np.flatnonzero(mask & (idx >= edges[0]) & (idx < a))
         v_all = np.flatnonzero(mask[a:b]) + a
-        tr = strat_sample(tr_all, n_train, rng_from({"rule": "mcmp-sample-1.0", "seed": seed, "teacher": teacher,
-                                                     "fold": k, "part": "train", "size": n_train}))
-        v = strat_sample(v_all, n_val, rng_from({"rule": "mcmp-sample-1.0", "seed": seed, "teacher": teacher,
-                                                 "fold": k, "part": "val", "size": n_val}))
+        tr = sample(tr_all, n_train, k, "train")
+        v = sample(v_all, n_val, k, "val")
         out.append({"fold": k, "train": tr, "val": v, "a": a, "b": b, "n_val": b - a,
                     "train_allowed": int(tr_all.size), "val_allowed": int(v_all.size)})
     return out

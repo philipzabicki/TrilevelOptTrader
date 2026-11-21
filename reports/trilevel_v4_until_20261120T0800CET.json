@@ -1,0 +1,55 @@
+{
+  "requested_at": "2026-11-19T21:34:09.457541+00:00",
+  "completed_before": 125,
+  "first_trial": "t125",
+  "pending_before": {
+    "number": 125,
+    "name": "t125",
+    "origin": "tpe",
+    "params": {
+      "f_mode": "finite",
+      "f": 0.7419680621070838,
+      "f_hex": "0x1.7be33ce2da53fp-1",
+      "h_min": 104,
+      "tau": 1.6898117224733877e-05,
+      "tau_hex": "0x1.1b80dc604930fp-16",
+      "W": 48
+    },
+    "teacher_id": "xo_cd5929edf315feca",
+    "state": "PENDING",
+    "X": null,
+    "Y": null,
+    "proposed_at": "2026-11-19T21:23:47.308281+00:00",
+    "told_at": null,
+    "sampler": {
+      "objective": "student_log_equity_ratio",
+      "optuna": "5.0.0",
+      "sampler_seed": 4003198181,
+      "n_told": 125,
+      "objective_policy": "oracle_zero_july_penalty_v1"
+    }
+  },
+  "deadline_local": "2026-11-20T08:00:00+01:00",
+  "deadline_utc": "2026-11-20T07:00:00+00:00",
+  "policy": "admit one sequential TPE trial at a time before the deadline; finish the last admitted trial",
+  "previous_window": {
+    "pid": 12956,
+    "process_created": 1795090716.5750473,
+    "started_at": "2026-11-19T12:18:37.634022+00:00",
+    "deadline": "2026-11-19T16:50:57.596595+00:00",
+    "start_completed": 86,
+    "admitted": 110,
+    "current_trial": "t109",
+    "ended_at": "2026-11-19T16:51:12.118261+00:00",
+    "completed": 110
+  },
+  "plan_sha256": "5a401e44634b03047948fbb28ab2594949c0cbcc5b24ce535cfda85b39e6d746",
+  "ledger_sha256_before": "7b5b4c9ebd14795bc3a6f36803cf4dacd80b9cccb9fad3979b3deb9e430775e7",
+  "computation_and_training_settings": "unchanged",
+  "confirmed_at": "2026-11-19T21:34:56.156303+00:00",
+  "supervisor_pid": 16976,
+  "coordinator_pid": 19952,
+  "confirmed_deadline": "2026-11-20T07:00:00+00:00",
+  "active_trial": "t125",
+  "params_preserved": true
+}

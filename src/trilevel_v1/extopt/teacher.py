@@ -64,27 +64,35 @@ def _load_ref(out: Path, name: str, tag: str, key: str):
 
 
 def reference(cfg: dict, grid, a: int, b: int, kind: str, K, h: int, threads: int, compute: bool = True,
-              with_grid: bool = True, log=C.log) -> dict | None:
+              with_grid: bool = True, log=C.log, *, equity_row: int | None = None) -> dict | None:
     """Exact optimum of (K, h) on dev rows [a, b) (see module doc). Inactive budget: when the unlimited optimum of
     the same range and h uses <= K openings it is the optimum of K (the first branch of solve_family); the unlimited
-    reference is then reused. Returns the stored record + trades (+ g, hz when with_grid)."""
+    reference is then reused. With equity_row, the full-development reference is solved directly and retains
+    the closing equity at that row from the continuous account. Returns the record + trades (+ g, hz when with_grid)."""
     from ..students import teacher as T
     out = C.shared_dir(cfg, "references")
     name, key = ref_name(kind, a, b), ref_key(grid)
+    full = equity_row is not None
+    if full:
+        if a != 0 or b != grid.n:
+            raise ValueError("continuous equity is reserved for the full development reference")
+        # The teacher's eval format persists the already replayed equity path.
+        name, key = "eval", C.sha_obj([key, kind, a, b])
     tag = ref_tag(K, h)
     r = _load_ref(out, name, tag, key)
     hz = g = None
-    if r is None and K is not None:
+    if r is None and K is not None and not full:
         u = _load_ref(out, name, ref_tag(None, h), key)
         if u is None and compute:
             u = reference(cfg, grid, a, b, kind, None, h, threads, True, False, log)
         if u is not None and int(u["n_trades"]) <= int(K) and u["status"] == "EXACT":
             r = dict(u, alias_of=ref_tag(None, h), requested_K=int(K),
                      alias_rule="unlimited optimum fits the budget (solve_family: unlimited_fits_budget)")
-    if r is None:
+    newly_solved = r is None
+    if newly_solved:
         if not compute:
             return None
-        hz, g = grid.sub(a, b)
+        hz, g = (grid.hz, grid.g) if full else grid.sub(a, b)
         t0 = time.perf_counter()
         r = T.reference(name, tag, g, hz, K, int(h), out, int(threads), key)
         if r["K"] != K or r["h_eff"] != int(h) or r["terminal_semantics"] != "mtm_v2":
@@ -92,10 +100,17 @@ def reference(cfg: dict, grid, a: int, b: int, kind: str, K, h: int, threads: in
         r = dict(r, file=C.rel(out / f"ref_{name}_{tag}.parquet"))
         log(f"  reference {name} {tag}: {r['status']} {r['n_trades']} trades, {time.perf_counter() - t0:.1f}s")
     r = dict(r, rows=[int(a), int(b)], tag=tag, requested_K=K)
+    if full:
+        import polars as pl
+        if compute and "cache_object" not in r:
+            from .oracle_cache import intern
+            r["cache_object"] = intern(out, tag, r["trades"], preserve_existing=not newly_solved)
+        equity = pl.scan_parquet(out / f"ref_eval_{tag}_equity.parquet").select("equity").slice(equity_row, 1)
+        r["equity_before_replay"] = float(equity.collect().item())
     r["source_sha256"] = C.sha_file(C.ROOT / r["file"])
     if with_grid:
         if g is None:
-            hz, g = grid.sub(a, b)
+            hz, g = (grid.hz, grid.g) if full else grid.sub(a, b)
         r.update(g=g, hz=hz)
     return r
 
@@ -118,7 +133,7 @@ def fold_references(cfg: dict, grid, p: dict, fold: dict, threads: int, compute:
 
 def ref_meta(r: dict) -> dict:
     keep = ("key", "K", "h_eff", "status", "objective", "log_opt", "n_trades", "open_at_end", "replay_equity_final",
-            "replay_rel", "seconds", "rows", "tag", "requested_K", "alias_of", "file", "source_sha256")
+            "replay_rel", "seconds", "rows", "tag", "requested_K", "alias_of", "file", "source_sha256", "cache_object")
     return {k: r[k] for k in keep if k in r}
 
 

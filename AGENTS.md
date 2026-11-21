@@ -1,8 +1,114 @@
 # AGENTS.md — TrilevelOptTrader
 
-## Aktywne meta-study trilevel (v2)
+## Nadrzędna reguła Oracle’a (2026-11-18)
 
-Aktywne meta-study maksymalizuje jeden wynik: logarytm stosunku końcowego kapitału studenta do jego początkowych 10 000 USDC, po kosztach. Oracle pozostaje w raporcie. Ranking wskazuje największy wynik studenta (przy remisie wcześniejszą próbę). Wyniki historyczne i parametry zmierzonych prób wchodzą do nowej historii bez przeliczania.
+Oracle jest rozwiązaniem offline i widzi **cały okres przewidziany dla danego study**. Dla jednej
+konfiguracji Oracle’a liczymy jedną ścieżkę na tym okresie. Z niej pochodzą etykiety i referencje dla
+kolejnych przedziałów Studenta. Granice treningów, kalibracji i walidacji Studenta wyznaczają wycinki
+tej ścieżki. Nie wywołują ponownego rozwiązania Oracle’a na krótszym horyzoncie.
+
+W następnym meta-study okresem Oracle’a jest pełny development do 2026-08-01 00:00 UTC (koniec wyłączny).
+Granica 2026-06-02 ogranicza wiersze dopasowania i selekcji generatorów cech. Etykiety Oracle’a dla tych
+wierszy nadal pochodzą ze ścieżki pełnego developmentu i mogą zależeć od jego późniejszych danych.
+Wcześniejsze opisy osobnych ścieżek Oracle’a per fold dokumentują historyczne protokoły.
+
+## Ustalenie dla następnego meta-study (2026-11-18)
+
+Użytkownik wybrał wariant dwóch treningów Studenta i **jednego 30-dniowego replayu bezpośrednio przed
+holdoutem**. Poprzednie 30 dni służy do wyboru epoki. Początek obu okien treningowych to 2025-04-21
+10:48 UTC. Poniższe granice wypadają o 00:00 UTC, a końce przedziałów są wyłączne.
+
+| Etap | Zakres lub granica |
+| --- | --- |
+| Dopasowanie i selekcja generatorów cech, trening kalibracyjny Studenta | do 2026-06-02 |
+| Walidacja `J`, wybór liczby epok | 2026-06-02 → 2026-07-02 |
+| Trening końcowy Studenta od zera przez wybraną liczbę epok | do 2026-07-02 |
+| Replay końcowego modelu z zamrożonymi wagami | 2026-07-02 → 2026-08-01 |
+| Początek holdoutu | 2026-08-01 |
+
+Dobór cech kończy się z początkiem wyboru epoki. Po 2 czerwca ustalone generatory wyliczają cechy
+przyczynowo. Wynik próby pochodzi z jednego lipcowego replayu po kosztach. Ten kalendarz zastąpił
+wcześniejsze ustalenie o trzech okresach oceny Studenta. Selekcja v5 ma trzy foldy expanding z walidacjami
+4 marca–3 kwietnia, 3 kwietnia–3 maja i 3 maja–2 czerwca 2026. Każdy ma budżet 24 576 minut treningu
+i 4096 minut walidacji. Użytkownik wybrał ciągłe sekwencje po 128 minut. W każdym foldzie jest ich 192
+w treningu i 32 w walidacji. Obowiązują dwa przejścia po dziewięciu generatorach, po 1024 poprawne konfiguracje
+na przejście zgodnie z budżetami v3.
+Zakresy nowego study zapisano w [configs/trilevel_next_search_space.json](configs/trilevel_next_search_space.json).
+Uzgodniono `f` 0,01–512 log z opcją `unlimited`, `h_min` 1–720 min, `tau` 0,00001–0,1 log, `W` 1–60 min,
+VP `neighbor_bins` 1–8 i `local_window` 1–16 we wszystkich czterech horyzontach oraz RP `neighbor_bins` 0–8.
+VP `sigma_divisor` 0,5–16 log oraz `min_sigma` 0,1–50 log w każdym horyzoncie. RP `wick_power` i
+`distance_power` 0,25–4 log, `min_reaction_strength` 0–0,001 liniowo, wszystkie trzy samplowane.
+`half_life` w obu profilach: short 30–1440, medium 1441–10080, long 10081–43200 (całkowite, log),
+`all` bez zaniku. MA, MACD, BB, KC, ADX, STOCH i CHAIKIN zachowują obecne domeny.
+
+Start osobnego study po optymalizacjach obejmuje **25 nowych ocen**. Najpierw wyłącznie parametry Oracle’a
+(`f` z trybem, `h_min`, `tau`, `W`) dla top 5 z v3 w kolejności `t24`, `t32`, `t11`, `t51`, `t17`.
+Dla nich od początku wykonujemy nową ścieżkę, w tym dobór i fit generatorów, oba treningi oraz replay.
+Dalej 20 losowych propozycji.
+Przewidziano istniejący `latin_hypercube_v1` z seedem 37: 19 `finite` i jedna `unlimited`. Budżet TPE po
+starcie pozostaje nieustalony. Nowy protokół to [trilevel_full_oracle_v4](docs/trilevel_full_oracle_v4.md).
+`scripts/run_trilevel_full_oracle_study.ps1 -Plan` wypisuje plan, a `-Status` czytelny stan bez zapisu.
+Opcja `-Start` przyznaje i uruchamia 25 ocen. Użytkownik zatwierdził start 2026-11-18 i study v4
+uruchomiono z tym budżetem. `-Status -Json` wypisuje pełny status i listę propozycji.
+
+Po pierwszych 25 próbach v4 zapisano propozycję `t25` jako PENDING. Po obliczeniu dokładnej ścieżki Oracle’a
+jej hash wyznacza wspólny zapis transakcji i kapitału. Osobne metadane `(K, h_min)` zachowują
+parametry obliczenia. Po scaleniu ukończonego cache’u 25 wpisów wskazuje 24 ścieżki, w tym
+wspólną parę `K124_h43` i `K124_h99`. Zmianę zapisu dokumentuje `oracle_cache_amendment.json`.
+
+Kontynuacja TPE w oknie ośmiu godzin zakończyła się na 67 ukończonych próbach. Użytkownik ustalił,
+że dokładnie zerowy lipcowy zwrot Oracle’a daje TPE wartość `-1`. Regułę zastosowano do dziewięciu
+ukończonych prób, zachowując ich rzeczywiste wyniki. Baza Optuna odzwierciedla skorygowaną historię.
+Nową propozycję `t67` wyznaczono z 67 obserwacji i zapisano jako PENDING przy budżecie 67.
+Zmianę rejestruje `oracle_zero_penalty_amendment.json`, a stan sprzed migracji folder
+`objective_migrations/oracle_zero_july_penalty_v1`.
+
+Decyzja użytkownika 2026-11-19: wstrzymać v4 po ukończeniu bieżącej próby i zbadać usprawnienia
+wykorzystania zasobów. Zatrzymano po `t85`: 86 ukończonych ocen, `t86` pozostaje PENDING.
+Nie wznawiać study bez polecenia użytkownika. Batch i microbatch treningu pozostają bez zmian.
+Usprawnienia mają zachować wyniki kontynuacji względem wykonania bez usprawnień: parametry,
+seedy, propozycje i partie TPE, próbki, score’y, decyzje cech, trening i księgowanie bez zmian.
+Porównania wykonania prowadzić na odtwarzanych artefaktach poza aktywnym study; nie dopisywać
+ich do ledgeru ani bazy optymalizatora. Stan pauzy: `reports/trilevel_v4_pause_20261119.json`.
+
+Późniejsze polecenie użytkownika 2026-11-19: wznowić study. Uruchomiono zapisaną `t86`
+o 13:18 CET, z pozostałymi 4 h 32 min 19,963 s poprzedniego okna (czas pauzy nie zużywa
+budżetu pracy). Nowy koniec dopuszczania prób: 19 listopada 17:50:57 CET; ostatnia dopuszczona
+próba kończy się i zapisuje wynik. Zbadanych usprawnień nie wdrożono; ustawienia produkcyjne,
+batch i microbatch treningu bez zmian. Audyt wznowienia: `reports/trilevel_v4_resume_20261119.json`.
+
+Po zamknięciu tego okna ukończono 110 ocen, z `t110` PENDING. Użytkownik 2026-11-19
+przyznał 15 dodatkowych prób. Uruchomiono `-TotalEvaluations 125`: oceny `t110`–`t124`,
+po nich stop i `t125` PENDING bez oceny. Nie jest to nowe okno czasowe. Kod obliczeń,
+zasoby produkcyjne i batche treningu bez zmian. Audyt: `reports/trilevel_v4_continue15_20261119.json`.
+
+Po ukończeniu 125 ocen użytkownik 2026-11-19 przyznał dalszą kontynuację do
+**2026-11-20 08:00 CET (07:00 UTC)**. Wznowiono od zapisanej `t125`, z dopuszczaniem
+po jednej próbie TPE przed tą godziną; ostatnia dopuszczona próba dokończy się,
+a kolejna propozycja zostanie PENDING. Ta zgoda zastępuje zatrzymanie na 125 ocenach;
+nie ustalono z góry liczby nocnych ocen. Launcher obsługuje `-Until` z jawną strefą
+czasową. Kod obliczeń i batche bez zmian. Audyt: `reports/trilevel_v4_until_20261120T0800CET.json`.
+
+Nocne okno zakończyło się przy 177 ukończonych ocenach i `t177` PENDING. Użytkownik
+2026-11-20 zatwierdził dalsze próby do **20 listopada 17:00 CET (16:00 UTC)**.
+Wznowiono od zapisanej `t177`, po jednej próbie TPE; ostatnia dopuszczona przed
+granicą kończy się, następna pozostaje PENDING. Ustawienia obliczeń i treningu bez zmian.
+Audyt: `reports/trilevel_v4_until_20261120T1700CET.json`.
+
+Okno do 17:00 zakończyło się przy 195 ukończonych ocenach i `t195` PENDING.
+21 listopada użytkownik zatwierdził 100 kolejnych prób. Uruchomiono `-TotalEvaluations 295`,
+czyli próby `t195`–`t294`. Po tym budżecie `t295` pozostaje PENDING.
+Log sesji: `data/results/trilevel/trilevel_full_oracle_v4/continue100-20261121T000024254Z.stdout.log`.
+Ze względu na wolne miejsce na D: oba magazyny cech tej kampanii wskazują teraz przez
+dowiązania katalogowe NTFS na `%LOCALAPPDATA%/TrilevelOptTrader/v4-feature-stores-20261121`.
+Przełączono je podczas kalibracji `t196` po porównaniu SHA-256 6498 plików. Oryginały
+pozostały na D: z sufiksem `.before-relocation-20261121`. Ścieżki widoczne dla study
+oraz zapisane hashe pozostały takie same. Rejestr operacji:
+`data/.trilevel-continue100-20261121/relocation.json`.
+
+## Historyczne meta-study trilevel (v2)
+
+Meta-study v2 maksymalizowało jeden wynik: logarytm stosunku końcowego kapitału studenta do jego początkowych 10 000 USDC, po kosztach. Oracle pozostał w raporcie. Ranking wskazuje największy wynik studenta (przy remisie wcześniejszą próbę). W trakcie migracji celu wyniki i parametry zmierzonych prób weszły do historii v2 bez przeliczania.
 
 Na maszynie z danymi `scripts/run_trilevel_study.ps1 -Migrate` zmienia cel istniejącego study i wyznacza oczekującą propozycję bez treningu. Poprzednia oczekująca propozycja jest zapisana w `trials.json` pod `objective_change.superseded_pending`. Ponowienie migracji zachowuje tę samą propozycję. `-Status` czyta stan, uruchomienie bez opcji wznawia przyznany budżet, a `-Continue N` jawnie przyznaje N nowych ocen. Nowy koordynator to `trilevel_v1.extopt.student_objective`; dotychczasowy moduł `meta` dostarcza selekcję cech, kalibrację i trening. Zamrożony plan treningów jest wspólny. Aktywny wybór zapisuje się do `student_selection.json`, a baza jednocelowa do `student_objective.db`. Poprzednia baza `optuna.db` i dawny `pareto.json` są historyczne.
 
@@ -550,7 +656,7 @@ Kontrakt: [docs/oracle_v1_contract.md](docs/oracle_v1_contract.md) (`configs/ora
 - „Oracle” = offline generator targetów z przyszłości; nie cenowy oracle Hyperliquid (ten jest tylko źródłem ceny fundingu). Rozróżniaj w nazwach i raportach.
 - Każdy Oracle ma własny feature-fit i własnego Studenta. Nie kopiuj wyfitowanych cech jednego Oracle'a do innego; wspólne są tylko RAW, mały BASE, kontrakt, kalendarz i reguły oceny.
 - Wybór Oracle'a: front Pareto (hindsight X, causalny Student Y) i zamrożona reguła kolana; nie greedy i nie na jednym wspólnym zestawie cech. Brak ukończonego pipeline'u to status, nie zero.
-- Brak przyszłości w cechach i w foldach treningowych: Oracle regenerowany na dozwolonych prefiksach, etykiety z horyzontów kończących się przed ocenianym oknem; nie tnij ścieżki globalnej na etykiety treningowe. Test końcowy tylko z zamrożonego wyboru, raz.
+- Cechy rynkowe zachowują przyczynowość. Etykiety Studenta pochodzą ze wspólnej ścieżki Oracle’a zgodnie z nadrzędną regułą na początku pliku. Test końcowy tylko z zamrożonego wyboru, raz.
 - Jedna wspólna księgowość: replay (`trilevel_v1/replay.py`) na sprawdzonych elementach etapu 4; bez konkurencyjnego ledgeru dla Oracle'a czy Studenta.
 - q stałe wewnątrz transakcji; 1× tylko przy wejściu (po opłacie i zaokrągleniu); bez dokładania, częściowego zamykania i redukcji po dryfie; ponowne wejście tą samą stroną na tym samym open zabronione.
 - Uczciwe statusy solvera: `EXACT` tylko z uzasadnieniem i testem pełnego przeglądu; przybliżenia (beam, kwantyzacja q, przycinanie) jawnie jako `APPROXIMATE` z parametrami i luką.

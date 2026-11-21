@@ -1,0 +1,20 @@
+{
+  "requested_at": "2026-11-19T11:30:55.203586+00:00",
+  "supervisor_pid": 14756,
+  "supervisor_created": 1795075513.3824923,
+  "coordinator_pid": 3940,
+  "coordinator_created": 1795087390.9154706,
+  "trial": "t85",
+  "trial_number": 85,
+  "teacher_id": "xo_881c926b37cafa01",
+  "state": "RESUMED",
+  "method": "suspend timed supervisor only; current coordinator continues",
+  "plan_sha256": "5a401e44634b03047948fbb28ab2594949c0cbcc5b24ce535cfda85b39e6d746",
+  "completed_at": "2026-11-19T11:32:54.494198+00:00",
+  "n_complete": 86,
+  "next_pending": "t86",
+  "snapshot": "data\\.trilevel-resource-benchmark-20261119\\before",
+  "ledger_sha256": "a1d4c6ae06929e0c0dd5f49046ff07589bb860fec91f7f6583aef69f9d97845e",
+  "resumed_at": "2026-11-19T12:18:37.634022+00:00",
+  "resume_report": "reports\\trilevel_v4_resume_20261119.json"
+}

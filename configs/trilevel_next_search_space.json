@@ -1,0 +1,71 @@
+{
+  "protocol_version": "trilevel_full_oracle_v4",
+  "status": "configured_not_started",
+  "seed": 37,
+  "calendar": {
+    "history_start": "2025-03-22T10:48:00Z",
+    "supervised_start": "2025-04-21T10:48:00Z",
+    "feature_validation_starts": ["2026-03-04T00:00:00Z", "2026-04-03T00:00:00Z", "2026-05-03T00:00:00Z"],
+    "feature_cutoff": "2026-06-02T00:00:00Z",
+    "replay_start": "2026-07-02T00:00:00Z",
+    "holdout_start": "2026-08-01T00:00:00Z"
+  },
+  "feature_selection": {
+    "generations": 2,
+    "budget_per_generator": {"RP": 21, "VP": 39, "ADX": 76, "MACD": 121, "CHAIKIN": 143, "KC": 146, "BB": 145, "STOCH": 156, "MA": 177},
+    "sample": {"train": 24576, "val": 4096, "seed": 37, "sequence_minutes": 128},
+    "workers": 12
+  },
+  "startup": {
+    "source_ledger": "data/results/trilevel/trilevel_ninefold_student_v3/trials.json",
+    "source_trials": ["t24", "t32", "t11", "t51", "t17"],
+    "source_reuse": "oracle_parameters_only_recompute_full_pipeline",
+    "random": {"method": "latin_hypercube_v1", "n": 20, "unlimited_rows": 1},
+    "full_evaluations": 25,
+    "further_tpe_evaluations": null
+  },
+  "space": {
+    "f": {
+      "modes": ["finite", "unlimited"],
+      "finite": {"lo": 0.01, "hi": 512.0, "scale": "log"}
+    },
+    "h_min": {"lo": 1, "hi": 720, "type": "int", "unit": "minutes"},
+    "tau": {"lo": 0.00001, "hi": 0.1, "scale": "log"},
+    "W": {"lo": 1, "hi": 60, "type": "int", "unit": "minutes"}
+  },
+  "feature_domains": {
+    "base_config": "configs/feature_generators.json",
+    "family_overrides": {
+      "VP": {
+        "neighbor_bins": {"type": "int", "lo": 1, "hi": 8, "log": false},
+        "short_local_window": {"type": "int", "lo": 1, "hi": 16, "log": false},
+        "medium_local_window": {"type": "int", "lo": 1, "hi": 16, "log": false},
+        "long_local_window": {"type": "int", "lo": 1, "hi": 16, "log": false},
+        "all_local_window": {"type": "int", "lo": 1, "hi": 16, "log": false},
+        "short_sigma_divisor": {"type": "float", "lo": 0.5, "hi": 16.0, "log": true},
+        "medium_sigma_divisor": {"type": "float", "lo": 0.5, "hi": 16.0, "log": true},
+        "long_sigma_divisor": {"type": "float", "lo": 0.5, "hi": 16.0, "log": true},
+        "all_sigma_divisor": {"type": "float", "lo": 0.5, "hi": 16.0, "log": true},
+        "short_min_sigma": {"type": "float", "lo": 0.1, "hi": 50.0, "log": true},
+        "medium_min_sigma": {"type": "float", "lo": 0.1, "hi": 50.0, "log": true},
+        "long_min_sigma": {"type": "float", "lo": 0.1, "hi": 50.0, "log": true},
+        "all_min_sigma": {"type": "float", "lo": 0.1, "hi": 50.0, "log": true},
+        "short_half_life": {"type": "int", "lo": 30, "hi": 1440, "log": true},
+        "medium_half_life": {"type": "int", "lo": 1441, "hi": 10080, "log": true},
+        "long_half_life": {"type": "int", "lo": 10081, "hi": 43200, "log": true}
+      },
+      "RP": {
+        "neighbor_bins": {"type": "float", "lo": 0.0, "hi": 8.0, "log": false},
+        "wick_power": {"type": "float", "lo": 0.25, "hi": 4.0, "log": true},
+        "distance_power": {"type": "float", "lo": 0.25, "hi": 4.0, "log": true},
+        "min_reaction_strength": {"type": "float", "lo": 0.0, "hi": 0.001, "log": false},
+        "short_half_life": {"type": "int", "lo": 30, "hi": 1440, "log": true},
+        "medium_half_life": {"type": "int", "lo": 1441, "hi": 10080, "log": true},
+        "long_half_life": {"type": "int", "lo": 10081, "hi": 43200, "log": true}
+      }
+    },
+    "remove_fixed": {
+      "RP": ["wick_power", "distance_power", "min_reaction_strength"]
+    }
+  }
+}

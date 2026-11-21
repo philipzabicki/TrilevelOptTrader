@@ -1,0 +1,23 @@
+{
+  "6": {
+    "stages": 18,
+    "candidates": 2048,
+    "seconds": 396.02270489998045,
+    "peak_rss_gib": 5.725238800048828
+  },
+  "8": {
+    "stages": 18,
+    "candidates": 2048,
+    "seconds": 357.06858090001333,
+    "peak_rss_gib": 5.422889709472656
+  },
+  "reduction_pct": 9.836336027704618,
+  "accepted_blocks": 16,
+  "accepted_columns": 192,
+  "production_artifacts_unchanged": true,
+  "source_changes": [
+    "src\\trilevel_v1\\extopt\\next_status.py"
+  ],
+  "completed": 86,
+  "pending": "t86"
+}

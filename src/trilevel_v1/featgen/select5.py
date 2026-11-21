@@ -338,16 +338,46 @@ def decide(rec: dict) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------ sequence
+class BasePlusColumns:
+    """Append-only column blocks for Stage. A column is fingerprinted once per sequence session."""
+
+    def __init__(self, base: np.ndarray, names: list[str]):
+        self.n_rows = base.shape[0]
+        self.columns: list[np.ndarray] = []
+        self.names: list[str] = []
+        self.hashes: list[str] = []
+        self.append(base, names)
+
+    @property
+    def shape(self) -> tuple[int, int]:
+        return self.n_rows, len(self.columns)
+
+    def append(self, block: np.ndarray, names: list[str]) -> None:
+        if block.shape != (self.n_rows, len(names)):
+            raise ValueError("BASE+ block shape differs from its grid or columns")
+        block = np.asarray(block, dtype=np.float64)
+        columns = [block[:, j] for j in range(block.shape[1])]
+        hashes = [metric5.col_hash(column) for column in columns]
+        self.columns.extend(columns)
+        self.names.extend(names)
+        self.hashes.extend(hashes)
+
+    def __getitem__(self, index):
+        rows, col = index
+        return self.columns[col][rows]
+
+
 class Sequence:
     """Two (configurable) generations over the fixed generator order for one teacher; resumable."""
 
-    def __init__(self, sid: str, dev: metric5.SoftDev, cfg: dict, out: Path, workers: int, budget: int,
+    def __init__(self, sid: str, dev: metric5.SoftDev, cfg: dict, out: Path, workers: int, budget: int | dict[str, int],
                  n_generations: int | None = None, log=print, registry: dict | None = None,
-                 teacher: metric5.Teacher | None = None):
+                 teacher: metric5.Teacher | None = None, *, generator_cfg: dict | None = None):
         self.sid = sid
         self.dev = dev
         self.cfg = cfg
-        self.gcfg = gen_config()
+        self.gcfg = gen_config() if generator_cfg is None else generator_cfg
+        self.generator_config_hash = None if generator_cfg is None else metric5.sha(generator_cfg)
         self.out = Path(out)
         self.workers = int(workers)
         self.budget = {k: int(v) for k, v in budget.items()} if isinstance(budget, dict) else int(budget)
@@ -357,16 +387,32 @@ class Sequence:
         self.store = FeatureStore5(ROOT / cfg["output"]["features"], dev.data_key)
         self.cache = ROOT / cfg["output"]["cache"]
         self.state_path = self.out / "sequence.json"
+        self._block_keys: tuple = ()
+        self._blocks: BasePlusColumns | None = None
+
+    def _feature_block(self, a):
+        z = self.store.get(a["family"], a["params"], self.dev.cols)
+        if z.shape[1] != len(a["columns"]):
+            raise RuntimeError(f"accepted {a['key']}: {z.shape[1]} columns != {len(a['columns'])}")
+        return z
 
     def _x(self, accepted):
         parts, names = [self.dev.base_x], list(self.dev.base_names)
         for a in accepted:
-            z = self.store.get(a["family"], a["params"], self.dev.cols)
-            if z.shape[1] != len(a["columns"]):
-                raise RuntimeError(f"accepted {a['key']}: {z.shape[1]} columns != {len(a['columns'])}")
-            parts.append(z)
+            parts.append(self._feature_block(a))
             names += list(a["columns"])
         return np.ascontiguousarray(np.column_stack(parts)), names
+
+    def base_plus(self, accepted) -> BasePlusColumns:
+        """Load missing accepted blocks, or rebuild when asked for a different prefix."""
+        keys = tuple((a["family"], a["key"], tuple(a["columns"])) for a in accepted)
+        if self._blocks is None or keys[:len(self._block_keys)] != self._block_keys:
+            self._blocks = BasePlusColumns(self.dev.base_x, list(self.dev.base_names))
+            self._block_keys = ()
+        for a, key in zip(accepted[len(self._block_keys):], keys[len(self._block_keys):]):
+            self._blocks.append(self._feature_block(a), a["columns"])
+            self._block_keys += (key,)
+        return self._blocks
 
     def run(self, stop_flag=None) -> dict:
         cfg = self.cfg
@@ -375,6 +421,8 @@ class Sequence:
                                                        "correction", "score", "flow")}),
                  "teacher": self.teacher.signature, "budget": self.budget, "generations": self.ng,
                  "order": order, "version": SEQ5_VERSION}
+        if self.generator_config_hash is not None:
+            ident["generator_cfg"] = self.generator_config_hash
         if self.state_path.exists():
             seq = json.loads(self.state_path.read_text())
             if seq["identity"] != ident:
@@ -391,11 +439,10 @@ class Sequence:
                     sk = f"g{g}_{fam}"
                     if any(s["step"] == sk and s["status"] == "COMPLETE" for s in seq["steps"]):
                         continue
-                    X, names = self._x(seq["accepted"])
-                    if stage is None or stage.names != names:
-                        stage = metric5.Stage(self.teacher, X, names, cfg, cache_dir=self.cache, log=self.log,
-                                              pool=pool)
-                    del X
+                    base_plus = self.base_plus(seq["accepted"])
+                    if stage is None or stage.names != base_plus.names:
+                        stage = metric5.Stage(self.teacher, base_plus, base_plus.names, cfg, cache_dir=self.cache,
+                                              x_hashes=list(base_plus.hashes), log=self.log, pool=pool)
                     identity = {"teacher": self.sid, "generation": g, "generator": fam,
                                 "base_plus_hash": stage.bp_hash, "metric_key": stage.key}
                     stage.set_shifts({"base_seed": int(cfg["score"]["base_seed"]), "generation": g,

@@ -87,7 +87,8 @@ def test_parquet_preserves_schema_nulls_timestamps_and_float_bits(tmp_path):
 def test_storage_revision_preserves_frozen_study_hash_and_unknown_edits_invalidate():
     from trilevel_v1.featgen import select5
     witness=json.loads(Path(AC.__file__).with_name('array_cache_compat.json').read_text())
-    assert select5.module_hash() == witness['compatible_selector'] == '7a79360e8b3c581b'
+    assert AC.v5_module_hash(witness['selector_raw']) == witness['compatible_selector'] == '7a79360e8b3c581b'
+    assert select5.module_hash() != witness['compatible_selector']  # The new BASE+ engine has its own frozen identity.
     assert AC.v5_module_hash('0000000000000000') != witness['compatible_selector']
 
 

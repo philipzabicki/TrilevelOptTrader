@@ -82,10 +82,11 @@ ECON_KEYS = ("pnl_usdc", "equity_final", "fees", "funding", "turnover_usdc", "tu
              "refused_rows")
 
 
-def account(econ: dict, equity0: float) -> dict:
+def account(econ: dict, equity0: float, *, allow_nonpositive: bool = False) -> dict:
     out = {k: econ[k] for k in ECON_KEYS if k in econ}
     out["equity_ratio"] = float(econ["equity_final"]) / float(equity0)
-    out["log_equity_ratio"] = math.log(out["equity_ratio"])
+    ratio = out["equity_ratio"]
+    out["log_equity_ratio"] = -math.inf if allow_nonpositive and ratio <= 0 else math.log(ratio)
     out["costs_usdc"] = float(econ["fees"]) - float(econ["funding"])      # fees paid + net funding paid
     return out
 

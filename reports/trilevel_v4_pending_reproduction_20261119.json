@@ -1,0 +1,21 @@
+{
+  "trial": "t86",
+  "params": {
+    "f_mode": "finite",
+    "f": 10.702662158529005,
+    "f_hex": "0x1.567c3559e09a6p+3",
+    "h_min": 97,
+    "tau": 0.0038398625752653227,
+    "tau_hex": "0x1.f74c685d21da4p-9",
+    "W": 55
+  },
+  "teacher_id": "xo_100e377a565e50e3",
+  "sampler": {
+    "objective": "student_log_equity_ratio",
+    "optuna": "5.0.0",
+    "sampler_seed": 1145853985,
+    "n_told": 86,
+    "objective_policy": "oracle_zero_july_penalty_v1"
+  },
+  "exact": true
+}

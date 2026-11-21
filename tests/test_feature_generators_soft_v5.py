@@ -361,6 +361,28 @@ def make_seq(tmp_path, out, workers):
                             log=lambda *a: None)
 
 
+def test_column_blocks_preserve_matrix_studies_and_scores(tmp_path, monkeypatch):
+    blocked = make_seq(tmp_path, tmp_path / "blocks", 3)
+    actual = blocked.run()
+    original = metric5.Stage
+
+    def matrix_stage(teacher, blocks, names, cfg, **kwargs):
+        kwargs.pop("x_hashes", None)
+        matrix = np.ascontiguousarray(np.column_stack(blocks.columns))
+        return original(teacher, matrix, names, cfg, **kwargs)
+
+    monkeypatch.setattr(metric5, "Stage", matrix_stage)
+    matrix = make_seq(tmp_path, tmp_path / "matrix", 3)
+    expected = matrix.run()
+    assert actual["accepted"] == expected["accepted"]
+    for a, b in zip(actual["steps"], expected["steps"], strict=True):
+        assert {k: a[k] for k in ("step", "study_key", "base_plus_hash_before", "decision", "best_score")} == {
+            k: b[k] for k in ("step", "study_key", "base_plus_hash_before", "decision", "best_score")}
+        logs = [json.loads((seq.out / "studies" / f"{a['step']}.json").read_text()) for seq in (blocked, matrix)]
+        actual_scores, expected_scores = [{k: v.get("score") for k, v in rec["evals"].items()} for rec in logs]
+        assert actual_scores == expected_scores
+
+
 def test_two_generations_new_studies_and_restart_mid_batch(tmp_path):
     out1 = tmp_path / "a"
     r1 = make_seq(tmp_path, out1, 4).run()

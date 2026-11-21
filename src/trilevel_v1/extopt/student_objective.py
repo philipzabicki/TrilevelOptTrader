@@ -10,8 +10,12 @@ from . import common as C, meta, run as R, space as S
 OBJECTIVE = "student_log_equity_ratio"
 
 
+def objective_value(trial):
+    return trial.get("objective_Y", trial["Y"])
+
+
 def history(ledger):
-    return [{"params": S.from_record(t["params"]), "Y": t["Y"]}
+    return [{"params": S.from_record(t["params"]), "Y": objective_value(t)}
             for t in ledger["trials"] if t["state"] == R.COMPLETE]
 
 
@@ -20,13 +24,14 @@ def observation(cfg, item):
 
     params = S._optuna_params(item["params"])
     distributions = S.distributions(cfg)
-    if not math.isfinite(item["Y"]):
+    y = item["Y"]
+    if not math.isfinite(y) and not (y == -math.inf and cfg["sampler"].get("allow_nonpositive_equity")):
         raise ValueError("non-finite Student result")
-    return create_trial(value=float(item["Y"]), params=params,
+    return create_trial(value=float(y), params=params,
                         distributions={k: distributions[k] for k in params})
 
 
-def propose(cfg, measurements, number):
+def propose(cfg, measurements, number, *, exclude=frozenset()):
     import optuna
 
     if number != len(measurements) or number < cfg["sampler"]["n_startup_trials"]:
@@ -35,17 +40,25 @@ def propose(cfg, measurements, number):
     study = optuna.create_study(direction="maximize", sampler=S.make_sampler(cfg, number))
     for item in measurements:
         study.add_trial(observation(cfg, item))
-    return S.suggest(cfg, study.ask())
+    for _ in range(100):
+        trial = study.ask()
+        params = S.suggest(cfg, trial)
+        if S.teacher_id(params) not in exclude:
+            return params
+        study.tell(trial, state=optuna.trial.TrialState.FAIL)
+    raise RuntimeError("TPE could not propose a distinct Oracle configuration")
 
 
-def next_trial(cfg, ledger):
+def next_trial(cfg, ledger, *, exclude=frozenset()):
     import optuna
 
     trials = ledger["trials"]
     n = len(trials)
-    p = propose(cfg, history(ledger), n)
-    return R.new_trial(n, p, "tpe", {"sampler": {"objective": OBJECTIVE, "optuna": optuna.__version__,
-                                                 "sampler_seed": S.sampler_seed(cfg, n), "n_told": n}})
+    p = propose(cfg, history(ledger), n, exclude=exclude)
+    info = {"objective": OBJECTIVE, "optuna": optuna.__version__, "sampler_seed": S.sampler_seed(cfg, n), "n_told": n}
+    if "objective_policy" in ledger:
+        info["objective_policy"] = ledger["objective_policy"]
+    return R.new_trial(n, p, "tpe", {"sampler": info})
 
 
 def migrate(cfg, ledger):
@@ -75,12 +88,11 @@ def migrate(cfg, ledger):
     ledger.update(updated)
 
 
-def publish(cfg, ledger):
-    """Derived outputs can be rebuilt on resume after any interrupted write."""
+def mirror(cfg, ledger, *, db=None):
+    """Rebuild the Optuna database from the authoritative ledger after an interrupted write."""
     import optuna
 
-    rd = C.run_dir(cfg)
-    db = rd / "student_objective.db"
+    db = C.run_dir(cfg) / "student_objective.db" if db is None else db
     optuna.logging.set_verbosity(optuna.logging.ERROR)
     storage = optuna.storages.RDBStorage(f"sqlite:///{db.as_posix()}")
     try:
@@ -102,6 +114,12 @@ def publish(cfg, ledger):
     finally:
         storage.remove_session()
         storage.engine.dispose()
+
+
+def publish(cfg, ledger):
+    """Derived outputs can be rebuilt on resume after any interrupted write."""
+    mirror(cfg, ledger)
+    rd = C.run_dir(cfg)
     complete = [t for t in ledger["trials"] if t["state"] == R.COMPLETE]
     best = max(complete, key=lambda t: t["Y"], default=None)
     C.jwrite({"objective": OBJECTIVE, "selected": best["name"] if best else None,

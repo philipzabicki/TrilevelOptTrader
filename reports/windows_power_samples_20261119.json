@@ -1,0 +1,32 @@
+﻿[
+    {
+        "TimeUTC":  "2026-11-19T12:42:51.0404964Z",
+        "Performance":  164,
+        "Utility":  50,
+        "Parked":  10
+    },
+    {
+        "TimeUTC":  "2026-11-19T12:42:54.3819223Z",
+        "Performance":  164,
+        "Utility":  42,
+        "Parked":  13
+    },
+    {
+        "TimeUTC":  "2026-11-19T12:42:57.6729448Z",
+        "Performance":  166,
+        "Utility":  42,
+        "Parked":  10
+    },
+    {
+        "TimeUTC":  "2026-11-19T12:43:00.9949942Z",
+        "Performance":  163,
+        "Utility":  56,
+        "Parked":  11
+    },
+    {
+        "TimeUTC":  "2026-11-19T12:43:04.2876461Z",
+        "Performance":  165,
+        "Utility":  39,
+        "Parked":  12
+    }
+]

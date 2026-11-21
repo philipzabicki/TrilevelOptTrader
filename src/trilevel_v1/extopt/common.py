@@ -40,7 +40,8 @@ def run_dir(cfg: dict) -> Path:
 
 def shared_dir(cfg: dict, name: str) -> Path:
     """Artefacts shared by the trials of every run under the root (exact references, generated columns)."""
-    d = ROOT / cfg["run"]["root"] / name
+    run = cfg["run"]
+    d = ROOT / run["root"] / run.get("shared_subdir", "") / name
     d.mkdir(parents=True, exist_ok=True)
     return d
 

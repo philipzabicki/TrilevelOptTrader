@@ -130,11 +130,11 @@ def finalize(seq: select5.Sequence, r: dict, log=print) -> dict:
     from trilevel_v1 import base25
     out = seq.out
     dev = seq.dev
-    X, names = seq._x(r["accepted"])
-    x_hashes = [metric5.col_hash(X[:, j]) for j in range(X.shape[1])]
-    bp_hash = metric5.sha([names, x_hashes])
+    base_plus = seq.base_plus(r["accepted"])
+    names = base_plus.names
+    bp_hash = metric5.sha([names, base_plus.hashes])
     ms = pl.Series("minute_start", dev.ohlcv["minute_start_ns"]).cast(pl.Datetime("ns", "UTC"))
-    df = pl.DataFrame([ms] + [pl.Series(n, X[:, j]) for j, n in enumerate(names)])
+    df = pl.DataFrame([ms] + [pl.Series(n, column) for n, column in zip(names, base_plus.columns)])
     atomic_write_parquet(df, out / "base_plus_dev.parquet")
     # generator states at the end of the development (continuation for later data) + BASE25 state reference
     sdir = out / "states"
@@ -162,13 +162,13 @@ def finalize(seq: select5.Sequence, r: dict, log=print) -> dict:
            "meaning": "configurations selected by the v5 CV score for THIS teacher; COMPLETE describes the execution "
                       "of the scope, not a trading value and not the best teacher"}
     select5.atomic_json(sel, out / "selected_features.json")
-    ver = verify_teacher(seq, r, names, X, bp_hash, states, log=log)
+    ver = verify_teacher(seq, r, names, base_plus, bp_hash, states, log=log)
     select5.atomic_json(ver, out / "verification.json")
     log(f"{seq.sid}: finalised, {len(names)} columns, verification ok={ver['ok']}")
     return sel
 
 
-def verify_teacher(seq, r, names, X, bp_hash, states, log=print) -> dict:
+def verify_teacher(seq, r, names, base_plus, bp_hash, states, log=print) -> dict:
     """Studies complete with the budget, chain of S hashes, columns regenerated = stored, re-score of the last
     accepted configuration from scratch (no F0 cache, other worker count) equals the recorded score bitwise."""
     out = seq.out
@@ -197,7 +197,9 @@ def verify_teacher(seq, r, names, X, bp_hash, states, log=print) -> dict:
     res["states_ok"] = all(x["columns_equal_store"] for x in states)
     # regenerate the accepted columns from the generators (not the store) and compare with the BASE+ Parquet
     pq = pl.read_parquet(out / "base_plus_dev.parquet")
-    regen_ok = pq.columns[1:] == names and np.array_equal(pq.select(names).to_numpy(), X, equal_nan=True)
+    regen_ok = pq.columns[1:] == names and all(
+        np.array_equal(pq[n].to_numpy(), column, equal_nan=True) for n, column in zip(names, base_plus.columns)
+    )
     res["base_plus_parquet_ok"] = bool(regen_ok)
     # re-score the last accepted configuration (or the best of the last study) from scratch
     last = r["accepted"][-1] if r["accepted"] else None
