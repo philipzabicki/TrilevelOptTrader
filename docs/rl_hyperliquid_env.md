@@ -103,6 +103,18 @@ Jednostki: tick 0,1 USD, lot 1e-5 BTC, czas ns, pieniądze USD (f64).
   hash configu i hash źródła funkcji rewardu (`run.json`).
 - `recompute.py`: te same przejścia, dowolne wersje rewardu ze stanem wzdłuż epizodu; wersja z rolloutu musi
   odtworzyć zapisane rewardy (różnica 0). Reakcja polityki na nowy reward wymaga osobnego treningu.
+- `render.py`: renderer klatek wybranego epizodu. Ślad silnika (tylko dla `trace_envs`) zapisuje stan arkusza
+  i konta po każdym snapshocie, każdej historycznej transakcji, każdej akcji agenta i w każdej decyzji, razem
+  z zleceniami agenta i wolumenem przed nimi w kolejce (`book.parquet`, `orders.parquet`). Ok. 20 tys. stanów
+  na godzinę. Strona odtwarza je w czasie symulacji: odtwarzanie/pauza, prędkość 1–300×, oś czasu do
+  przewijania, skok do decyzji, krok o jeden stan silnika, skróty klawiszowe, linki `#d=<decyzja>&s=<sekundy>&w=<min>`.
+  Pokazuje tylko to, co było znane w danej chwili: okno ceny z mapą głębokości symulowanego arkusza (raster
+  w NumPy, cieniowanie Datashader), najlepszy bid/ask, mark, historyczne transakcje, zlecenia i fille agenta,
+  wejście i cenę likwidacji. Obok drabinka arkusza z 20 poziomami na stronę i pozycją agenta w kolejce, konto,
+  bieżąca decyzja (czas obserwacji i dotarcia na giełdę, akcja słowami, wynik, reward każdej wersji
+  i składniki), log zdarzeń silnika oraz historia equity, pozycji i rewardu do chwili bieżącej (Plotly).
+  Kliknięcie filla pokazuje id zdarzenia, czas, cenę, ilość, rodzaj, wolumen przed agentem w kolejce przed
+  transakcją i w chwili fillu, zlecenie i id historycznej transakcji. Plik HTML ok. 0,7 MB na godzinę epizodu.
 
 ## 6. Wierność (fragment `btc_20260701`, `validate_book.py`, 15 601 par snapshotów)
 
@@ -155,8 +167,14 @@ scripts\run_rl_env.ps1 -All                            # walidacja L2, testy Rus
 ```
 
 Wyniki: `data/rl/fragments/btc_20260701/{market.npz,meta.json,validation/}`, `data/rl/runs/{rollout_random_s37,
-bench_env, train_t1_b1024, train_t14_b1024, replay_trained_s37}`. Replay epizodu wytrenowanej polityki z dwiema
-wersjami rewardu: `data/rl/runs/replay_trained_s37/replay_trace_0_1.html`.
+bench_env, train_t1_b1024, train_t14_b1024, replay_trained_s37}`. Render epizodu wytrenowanej polityki z dwiema
+wersjami rewardu: `data/rl/runs/replay_trained_s37/render_trace_0_1.html`. Render dowolnego zapisanego epizodu:
+
+```powershell
+.venv-rl\Scripts\python.exe -m trilevel_v1.rl.render --run <katalog rolloutu> --trace trace_0_1 [--recomputed] --out <plik>.html
+```
+
+Ślady zapisane przed dodaniem klatek po transakcjach są odrzucane z prośbą o ponowny rollout.
 
 ## 9. Testy
 
@@ -165,8 +183,9 @@ wersjami rewardu: `data/rl/runs/replay_trained_s37/replay_trace_0_1.html`.
   i przejście po poziomach, rejestr zużycia przez snapshot i historię, fill przy przecięciu przez snapshot, margin,
   min. wartość i tick, funding isolated, likwidacja po mark, odwrócenie pozycji.
 - Python (`tests/test_rl_env.py`, 7): batch = pojedyncze epizody i 1 = 8 wątków (bitowo), tożsamość księgowa
-  w każdym kroku, koszty liczone raz, rollout + przeliczenie rewardu (różnica 0) + payload renderera = log silnika,
-  odmowa `null` i holdoutu.
+  w każdym kroku, koszty liczone raz, rollout + przeliczenie rewardu (różnica 0) + payload renderera = log silnika
+  (fille, kroki, klatki arkusza bitowo, equity i pozycja w klatkach decyzji = stan „przed” kroku), odmowa `null`
+  i holdoutu.
 
 ## 10. Ograniczenia stwierdzone
 

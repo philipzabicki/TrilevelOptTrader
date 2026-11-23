@@ -115,6 +115,22 @@ def test_rollout_recompute_and_renderer_match_engine(tmp_path, cfg):
     assert len(p["decisions"]) == len(tr)
     # fills in the trace add up to the per-step fill counts of the engine
     assert len(fills) == int(tr["n_fills"].sum())
+    # renderer frames decode to the engine's book/account states; decision frames carry the step's "before" state
+    import base64, gzip
+    unpack = lambda s, dt: np.frombuffer(gzip.decompress(base64.b64decode(s)), dtype=dt)
+    book = pl.read_parquet(out / trace / "book.parquet")
+    fr = p["frames"]
+    assert fr["n"] == len(book)
+    assert np.array_equal(unpack(fr["t"], np.float64), book["t"].to_numpy() / 1e6)
+    L = p["levels"]
+    bpx = unpack(fr["bid_px"], np.int32).reshape(-1, L)
+    assert np.array_equal(bpx, np.stack([book[f"bid_px_{j}"].to_numpy() for j in range(L)], 1))
+    eq = unpack(fr["equity"], np.float64)
+    is_dec = unpack(fr["kind"], np.uint8) == 1
+    assert np.allclose(eq[is_dec], tr["equity_before"].to_numpy(), rtol=0, atol=1e-9)
+    assert np.array_equal(unpack(fr["pos"], np.int32)[is_dec], tr["pos_before"].to_numpy())
+    ostart = unpack(fr["ostart"], np.int32)
+    assert ostart[-1] == len(pl.read_parquet(out / trace / "orders.parquet"))
 
 
 def test_null_config_refused():

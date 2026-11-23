@@ -35,12 +35,15 @@ def trace_frames(tr: dict) -> dict[str, pl.DataFrame]:
     ev = pl.DataFrame({k[2:]: np.asarray(tr[k]) for k in tr if k.startswith("e_")})
     L = np.asarray(tr["b_bid_px"]).shape[1]
     book = {"t": np.asarray(tr["b_t"]), "is_decision": np.asarray(tr["b_is_decision"])}
+    for k in ("b_kind", "b_mark", "b_pos", "b_entry", "b_equity", "b_balance", "b_margin", "b_lev"):
+        book[k[2:]] = np.asarray(tr[k])
     for k in ("b_bid_px", "b_bid_sz", "b_ask_px", "b_ask_sz"):
         a = np.asarray(tr[k])
         for j in range(L):
             book[f"{k[2:]}_{j}"] = a[:, j]
     dec = pl.DataFrame({k[2:]: np.asarray(tr[k]) for k in ("d_t", "d_action", "d_obs_t")})
-    return {"events": ev, "book": pl.DataFrame(book), "decisions": dec}
+    orders = pl.DataFrame({k[2:]: np.asarray(tr[k]) for k in tr if k.startswith("o_")})
+    return {"events": ev, "book": pl.DataFrame(book), "decisions": dec, "orders": orders}
 
 
 def run(cfg_path: str, fragment: str, batch: int, threads: int, seed: int, episodes_per_env: int,

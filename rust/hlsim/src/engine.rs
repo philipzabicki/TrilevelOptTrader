@@ -206,6 +206,14 @@ pub mod ev {
     pub const IOC_EXPIRE: i32 = 6;
 }
 
+/// Why a book state was recorded in the trace.
+pub mod frame {
+    pub const SNAPSHOT: u8 = 0;
+    pub const DECISION: u8 = 1;
+    pub const TRADE: u8 = 2;
+    pub const ACTION: u8 = 3;
+}
+
 pub mod fill_kind {
     pub const TAKER: i32 = 0;
     pub const MAKER_QUEUE: i32 = 1;
@@ -304,9 +312,24 @@ pub struct Trace {
     pub e_code: Vec<i32>,
     pub e_hist_tid: Vec<i64>,
     pub e_step: Vec<i32>,
-    // book states (at every processed snapshot and at every decision)
+    // book states: after every processed snapshot, historical trade and agent action, and at every decision
     pub b_t: Vec<i64>,
     pub b_is_decision: Vec<bool>,
+    pub b_kind: Vec<u8>, // frame::SNAPSHOT / DECISION / TRADE / ACTION
+    pub b_mark: Vec<f64>,
+    pub b_pos: Vec<i64>,
+    pub b_entry: Vec<f64>,
+    pub b_equity: Vec<f64>,
+    pub b_balance: Vec<f64>,
+    pub b_margin: Vec<f64>,
+    pub b_lev: Vec<u32>,
+    // resting agent orders at every book state (row index into the book states)
+    pub o_row: Vec<u32>,
+    pub o_oid: Vec<i64>,
+    pub o_side: Vec<i8>,
+    pub o_px: Vec<i64>,
+    pub o_remaining: Vec<i64>,
+    pub o_queue_ahead: Vec<i64>,
     pub b_bid_px: Vec<i64>,
     pub b_bid_sz: Vec<i64>,
     pub b_ask_px: Vec<i64>,
@@ -629,7 +652,7 @@ impl Episode {
             o.last_level_sz = shown;
         }
         self.snapshot_cross();
-        self.record_book(false);
+        self.record_book(frame::SNAPSHOT);
     }
 
     /// A snapshot whose opposite side has moved through a resting agent order: the historical liquidity at or
@@ -687,7 +710,16 @@ impl Episode {
         }
     }
 
+    #[inline]
     fn on_trade(&mut self, k: usize) {
+        self.apply_trade(k);
+        if self.trace.is_some() {
+            self.record_book(frame::TRADE);
+        }
+    }
+
+    #[inline]
+    fn apply_trade(&mut self, k: usize) {
         let m = self.market();
         let (tp, v, side, tid) = (m.tr_px[k], m.tr_sz[k], m.tr_side[k], m.tr_tid[k]);
         if side > 0 {
@@ -1153,10 +1185,11 @@ impl Episode {
             tr.d_action.push(action as i64);
             tr.d_obs_t.push(self.t_decision - c.obs_delay_ns);
         }
-        self.record_book(true);
+        self.record_book(frame::DECISION);
         let t_arrive = self.t_decision + c.action_latency_ns;
         self.process_until(t_arrive);
         self.execute_action(action);
+        self.record_book(frame::ACTION);
         let t_next = self.t_decision + c.decision_interval_ns;
         let t_obs = t_next - c.obs_delay_ns;
         self.process_until(t_obs);
@@ -1328,12 +1361,39 @@ impl Episode {
         }
     }
 
-    fn record_book(&mut self, decision: bool) {
+    #[cold]
+    #[inline(never)]
+    fn record_book(&mut self, kind: u8) {
+        if self.trace.is_none() {
+            return;
+        }
         let l = self.m.levels;
-        let t = if decision { self.t_decision } else { self.last_snap_t };
+        let t = match kind {
+            frame::DECISION => self.t_decision,
+            frame::SNAPSHOT => self.last_snap_t,
+            _ => self.t,
+        };
+        let (mark, acct) = (self.mark, self.acct.clone());
         if let Some(tr) = self.trace.as_mut() {
+            let row = tr.b_t.len() as u32;
             tr.b_t.push(t);
-            tr.b_is_decision.push(decision);
+            tr.b_is_decision.push(kind == frame::DECISION);
+            tr.b_kind.push(kind);
+            tr.b_mark.push(mark);
+            tr.b_pos.push(acct.pos);
+            tr.b_entry.push(acct.entry);
+            tr.b_equity.push(acct.equity(mark));
+            tr.b_balance.push(acct.balance);
+            tr.b_margin.push(acct.margin);
+            tr.b_lev.push(acct.lev);
+            for o in self.orders.iter() {
+                tr.o_row.push(row);
+                tr.o_oid.push(o.oid as i64);
+                tr.o_side.push(o.side);
+                tr.o_px.push(o.px);
+                tr.o_remaining.push(o.remaining);
+                tr.o_queue_ahead.push(o.queue_ahead);
+            }
             for j in 0..l {
                 let b = self.bids.get(j).copied().unwrap_or((0, 0));
                 let a = self.asks.get(j).copied().unwrap_or((0, 0));

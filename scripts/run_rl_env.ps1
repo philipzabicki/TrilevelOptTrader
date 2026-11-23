@@ -52,5 +52,5 @@ if ($Replay -or $All) {
     & $py -m trilevel_v1.rl.recompute --run $out --spec '@configs/rl_reward_drawdown_penalty_demo.json' }
   Step "render" {
     $tr = (Get-ChildItem $out -Directory -Filter "trace_0_*" | Select-Object -First 1).Name
-    & $py -m trilevel_v1.rl.render --run $out --trace $tr --recomputed --out "$out/replay_$tr.html" }
+    & $py -m trilevel_v1.rl.render --run $out --trace $tr --recomputed --out "$out/render_$tr.html" }
 }

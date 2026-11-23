@@ -55,5 +55,4 @@ nie traktować ich jako trwałego archiwum. Małe audytowe/config JSON pozostaj�
 
 | Lokalizacja | Powód | Warunek usunięcia |
 | --- | --- | --- |
-| `trilevel_v1/rl/render.py` (`depth_image`: `pts.to_pandas()`) | Datashader 0.19 przyjmuje ramki pandas/dask; jedna konwersja punktów arkusza na renderowany epizod (dziesiątki tysięcy wierszy), poza pętlą symulacji i treningu | gdy Datashader przyjmie Polars/Arrow bezpośrednio lub raster zostanie policzony w NumPy |
 | `trilevel_v1/rl/data.py` (`fee_rates` → `hlhist.fees.FeeResolver`) | istniejący, zweryfikowany resolver opłat (pandas wewnątrz); dwa wywołania na fragment | przy porcie `FeeResolver` do Polars |
