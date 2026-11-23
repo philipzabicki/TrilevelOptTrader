@@ -121,7 +121,7 @@ niewidocznej w ostatnim snapshocie. Strona arkusza bywa pusta między snapshotam
 testowych), a maska blokuje wtedy zlecenia limit tej strony. Luki > 30 s: 10 (wolumen na widocznym poziomie 2,8%).
 **Pozycja w kolejce nie jest zwalidowana (wymaga L4).**
 
-## 7. Wydajność (commit w §9, i7-13650HX 14C/20T, 64 GB, RTX 4060 Laptop 8 GB, Windows 11, Rust 1.100 GNU, Python 3.14.5, torch 2.14.1+cu130, torchrl 0.15.0)
+## 7. Wydajność (kod commitu `dbf4a86`, i7-13650HX 14C/20T, 64 GB, RTX 4060 Laptop 8 GB, Windows 11, Rust 1.100 GNU, Python 3.14.5, torch 2.14.1+cu130, torchrl 0.15.0)
 
 Samo środowisko (`bench.py`, 60 decyzji, 3 powtórzenia, mediana; RSS 0,72 GB):
 
