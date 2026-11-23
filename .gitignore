@@ -19,3 +19,8 @@ tmp/
 
 # separate PyTorch/CUDA environment of the neural Student campaign (requirements-nn.lock.txt)
 .venv-nn/
+
+# rl_env_v1 worktree-local toolchain outputs
+.venv-rl/
+.cache/
+

@@ -1,0 +1,1347 @@
+//! Single-episode Hyperliquid BTC-PERP simulator.
+//!
+//! Book model ("l2_trades_v1"): the historical L2 snapshot (top 20 levels per side) is the book state; between
+//! snapshots each historical trade removes its volume from the level it printed at and every better level on
+//! the same side. Agent liquidity taking removes displayed volume and records it in a per-price depletion
+//! ledger, so the same volume is never used twice: later snapshots are shown net of the ledger and historical
+//! trades at a depleted price first consume the ledger. Agent resting orders are invisible to history (no
+//! market reaction); they fill from historical aggressor volume after the volume ahead in the queue.
+//! Units: price ticks of 0.1 USD, size lots of 1e-5 BTC, time ns, money USD.
+
+use std::sync::Arc;
+
+pub const PX_SCALE: f64 = 10.0;
+pub const SZ_SCALE: f64 = 100_000.0;
+
+#[inline]
+pub fn usd(px: i64) -> f64 {
+    px as f64 / PX_SCALE
+}
+#[inline]
+pub fn btc(sz: i64) -> f64 {
+    sz as f64 / SZ_SCALE
+}
+
+/// Hyperliquid perp price rule: at most 5 significant figures and at most MAX_DECIMALS - szDecimals = 1
+/// decimal; integer prices are always valid.
+pub fn is_valid_price(px: i64) -> bool {
+    if px <= 0 {
+        return false;
+    }
+    if px % 10 == 0 {
+        return true;
+    }
+    let mut digits = 0;
+    let mut x = px;
+    while x > 0 {
+        digits += 1;
+        x /= 10;
+    }
+    digits <= 5
+}
+
+/// Smallest valid price increment (ticks) near `px`.
+pub fn price_step(px: i64) -> i64 {
+    if px >= 100_000 {
+        10 // >= 10 000 USD: whole dollars
+    } else if px >= 10_000 {
+        1 // 1 000 .. 9 999.9 USD: 0.1 USD
+    } else {
+        1
+    }
+}
+
+#[derive(Clone)]
+pub struct Market {
+    pub levels: usize,
+    pub snap_t: Vec<i64>,
+    pub bid_px: Vec<i64>,
+    pub bid_sz: Vec<i64>,
+    pub ask_px: Vec<i64>,
+    pub ask_sz: Vec<i64>,
+    pub tr_t: Vec<i64>,
+    pub tr_px: Vec<i64>,
+    pub tr_sz: Vec<i64>,
+    pub tr_side: Vec<i8>,
+    pub tr_tid: Vec<i64>,
+    pub mk_t: Vec<i64>,
+    pub mark_px: Vec<f64>,
+    pub oracle_px: Vec<f64>,
+    pub ctx_funding: Vec<f64>,
+    pub fund_t: Vec<i64>,
+    pub fund_rate: Vec<f64>,
+    pub fund_ref_px: Vec<f64>,
+    pub taker_rate: f64,
+    pub maker_rate: f64,
+    pub mmr: f64,
+    pub max_leverage: u32,
+    pub min_notional: f64,
+}
+
+impl Market {
+    pub fn t_start(&self) -> i64 {
+        self.snap_t[0].max(self.mk_t[0])
+    }
+    pub fn t_end(&self) -> i64 {
+        *self.snap_t.last().unwrap()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CancelModel {
+    /// Displayed-size decreases at the agent's price are cancellations ahead of the agent.
+    Front,
+    /// Decreases are spread uniformly over the queue (ahead shrinks proportionally).
+    Proportional,
+    /// Decreases are cancellations behind the agent (ahead shrinks only when above the displayed size).
+    Back,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Op {
+    Noop = 0,
+    CancelAll = 1,
+    Close = 2,
+    Gtc = 3,
+    Alo = 4,
+    Ioc = 5,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ActionDef {
+    pub op: Op,
+    pub side: i8,
+    pub step: i64,
+    pub size_frac: f64,
+    pub lev: u32,
+}
+
+#[derive(Clone, Debug)]
+pub struct Config {
+    pub decision_interval_ns: i64,
+    pub obs_delay_ns: i64,
+    pub action_latency_ns: i64,
+    pub episode_len_ns: i64,
+    pub warmup_ns: i64,
+    pub equity0: f64,
+    pub cancel_model: CancelModel,
+    pub max_open_orders: usize,
+    pub min_equity_terminate: f64,
+    pub close_slippage: f64,
+    pub obs_levels: usize,
+    pub price_steps: Vec<i64>,
+    pub size_fracs: Vec<f64>,
+    pub leverages: Vec<u32>,
+}
+
+impl Config {
+    pub fn validate(&self, m: &Market) -> Result<(), String> {
+        if self.decision_interval_ns <= 0 || self.episode_len_ns < self.decision_interval_ns {
+            return Err("decision interval / episode length".into());
+        }
+        if self.obs_delay_ns < 0 || self.obs_delay_ns >= self.decision_interval_ns {
+            return Err("obs_delay must be in [0, decision_interval)".into());
+        }
+        if self.action_latency_ns < 0 || self.action_latency_ns >= self.decision_interval_ns {
+            return Err("action_latency must be in [0, decision_interval)".into());
+        }
+        if self.leverages.iter().any(|&l| l == 0 || l > m.max_leverage) {
+            return Err(format!("leverages must be in 1..={}", m.max_leverage));
+        }
+        if self.size_fracs.iter().any(|&f| !(f > 0.0 && f <= 1.0)) {
+            return Err("size_fracs must be in (0, 1]".into());
+        }
+        if self.obs_levels == 0 || self.obs_levels > m.levels {
+            return Err("obs_levels".into());
+        }
+        let span = m.t_end() - m.t_start();
+        if self.warmup_ns + self.episode_len_ns >= span {
+            return Err("fragment shorter than warmup + episode".into());
+        }
+        Ok(())
+    }
+
+    pub fn catalog(&self) -> Vec<ActionDef> {
+        let mut v = vec![
+            ActionDef { op: Op::Noop, side: 0, step: 0, size_frac: 0.0, lev: 0 },
+            ActionDef { op: Op::CancelAll, side: 0, step: 0, size_frac: 0.0, lev: 0 },
+            ActionDef { op: Op::Close, side: 0, step: 0, size_frac: 0.0, lev: 0 },
+        ];
+        for op in [Op::Gtc, Op::Alo, Op::Ioc] {
+            for side in [1i8, -1i8] {
+                for &step in &self.price_steps {
+                    for &size_frac in &self.size_fracs {
+                        for &lev in &self.leverages {
+                            v.push(ActionDef { op, side, step, size_frac, lev });
+                        }
+                    }
+                }
+            }
+        }
+        v
+    }
+}
+
+pub mod reject {
+    pub const NONE: i32 = 0;
+    pub const PRICE_TICK: i32 = 1;
+    pub const SIZE_ZERO: i32 = 2;
+    pub const MIN_NOTIONAL: i32 = 3;
+    pub const MARGIN: i32 = 4;
+    pub const ALO_CROSS: i32 = 5;
+    pub const NO_BOOK: i32 = 6;
+    pub const MAX_ORDERS: i32 = 7;
+    pub const LEVERAGE_LOCKED: i32 = 8;
+    pub const NO_POSITION: i32 = 9;
+    pub const IOC_NO_FILL: i32 = 10;
+}
+
+pub mod ev {
+    pub const PLACE: i32 = 0;
+    pub const REJECT: i32 = 1;
+    pub const CANCEL: i32 = 2;
+    pub const FILL: i32 = 3;
+    pub const FUNDING: i32 = 4;
+    pub const LIQUIDATION: i32 = 5;
+    pub const IOC_EXPIRE: i32 = 6;
+}
+
+pub mod fill_kind {
+    pub const TAKER: i32 = 0;
+    pub const MAKER_QUEUE: i32 = 1;
+    pub const MAKER_TRADE_THROUGH: i32 = 2;
+    pub const MAKER_SNAPSHOT_CROSS: i32 = 3;
+    pub const LIQUIDATION: i32 = 4;
+}
+
+#[derive(Clone, Debug)]
+pub struct Order {
+    pub oid: u64,
+    pub side: i8,
+    pub px: i64,
+    pub orig: i64,
+    pub remaining: i64,
+    pub queue_ahead: i64,
+    pub last_level_sz: i64,
+    pub reserved: f64,
+    pub lev: u32,
+    pub reduce_only: bool,
+    pub placed_t: i64,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Account {
+    pub balance: f64,
+    pub reserved: f64,
+    pub pos: i64,
+    pub entry: f64,
+    pub margin: f64,
+    pub lev: u32,
+}
+
+impl Account {
+    pub fn upnl(&self, mark: f64) -> f64 {
+        if self.pos == 0 {
+            0.0
+        } else {
+            btc(self.pos) * (mark - self.entry)
+        }
+    }
+    pub fn equity(&self, mark: f64) -> f64 {
+        self.balance + self.margin + self.upnl(mark)
+    }
+    pub fn free(&self) -> f64 {
+        self.balance - self.reserved
+    }
+}
+
+/// Per-step accumulators returned to Python; `*_before` captured at the decision, `*_after` at the next one.
+#[derive(Clone, Debug, Default)]
+pub struct StepOut {
+    pub t_before: i64,
+    pub t_after: i64,
+    pub equity_before: f64,
+    pub equity_after: f64,
+    pub balance_before: f64,
+    pub balance_after: f64,
+    pub margin_before: f64,
+    pub margin_after: f64,
+    pub upnl_before: f64,
+    pub upnl_after: f64,
+    pub mark_before: f64,
+    pub mark_after: f64,
+    pub pos_before: i64,
+    pub pos_after: i64,
+    pub realized: f64,
+    pub fees: f64,
+    pub funding: f64,
+    pub turnover: f64,
+    pub n_fills: i32,
+    pub n_maker_fills: i32,
+    pub n_taker_fills: i32,
+    pub n_rejects: i32,
+    pub last_reject: i32,
+    pub liquidated: bool,
+    pub bad_debt: f64,
+    pub terminated: bool,
+    pub truncated: bool,
+    pub snapshot_age_s: f64,
+    pub lev_ignored: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Trace {
+    // events
+    pub e_t: Vec<i64>,
+    pub e_kind: Vec<i32>,
+    pub e_oid: Vec<i64>,
+    pub e_side: Vec<i8>,
+    pub e_px: Vec<i64>,
+    pub e_sz: Vec<i64>,
+    pub e_queue_ahead: Vec<i64>,
+    pub e_fee: Vec<f64>,
+    pub e_fill_kind: Vec<i32>,
+    pub e_code: Vec<i32>,
+    pub e_hist_tid: Vec<i64>,
+    pub e_step: Vec<i32>,
+    // book states (at every processed snapshot and at every decision)
+    pub b_t: Vec<i64>,
+    pub b_is_decision: Vec<bool>,
+    pub b_bid_px: Vec<i64>,
+    pub b_bid_sz: Vec<i64>,
+    pub b_ask_px: Vec<i64>,
+    pub b_ask_sz: Vec<i64>,
+    // decisions
+    pub d_t: Vec<i64>,
+    pub d_action: Vec<i64>,
+    pub d_obs_t: Vec<i64>,
+}
+
+#[derive(Clone)]
+pub struct Episode {
+    pub m: Arc<Market>,
+    pub cfg: Arc<Config>,
+    pub catalog: Arc<Vec<ActionDef>>,
+    pub seed: u64,
+    pub t: i64,
+    pub t0: i64,
+    pub t_end: i64,
+    pub t_decision: i64,
+    pub step_idx: i32,
+    i_snap: usize,
+    i_tr: usize,
+    i_mk: usize,
+    i_fund: usize,
+    pub bids: Vec<(i64, i64)>,
+    pub asks: Vec<(i64, i64)>,
+    pub last_snap_t: i64,
+    pub dep_bid: Vec<(i64, i64)>,
+    pub dep_ask: Vec<(i64, i64)>,
+    pub orders: Vec<Order>,
+    next_oid: u64,
+    pub acct: Account,
+    pub mark: f64,
+    pub oracle: f64,
+    pub ctx_funding: f64,
+    flow_buy: i64,
+    flow_sell: i64,
+    flow_n: i64,
+    flow_notional: f64,
+    pub ref_mid: f64,
+    pub done: bool,
+    pub out: StepOut,
+    pub trace: Option<Trace>,
+}
+
+fn splitmix(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+fn upper_bound(v: &[i64], x: i64) -> usize {
+    v.partition_point(|&a| a <= x)
+}
+
+pub const OBS_FIXED: usize = 32;
+
+impl Episode {
+    pub fn new(m: Arc<Market>, cfg: Arc<Config>, catalog: Arc<Vec<ActionDef>>, trace: bool) -> Self {
+        Episode {
+            m,
+            cfg,
+            catalog,
+            seed: 0,
+            t: 0,
+            t0: 0,
+            t_end: 0,
+            t_decision: 0,
+            step_idx: 0,
+            i_snap: 0,
+            i_tr: 0,
+            i_mk: 0,
+            i_fund: 0,
+            bids: Vec::with_capacity(32),
+            asks: Vec::with_capacity(32),
+            last_snap_t: 0,
+            dep_bid: Vec::new(),
+            dep_ask: Vec::new(),
+            orders: Vec::new(),
+            next_oid: 1,
+            acct: Account::default(),
+            mark: 0.0,
+            oracle: 0.0,
+            ctx_funding: 0.0,
+            flow_buy: 0,
+            flow_sell: 0,
+            flow_n: 0,
+            flow_notional: 0.0,
+            ref_mid: 0.0,
+            done: false,
+            out: StepOut::default(),
+            trace: if trace { Some(Trace::default()) } else { None },
+        }
+    }
+
+    /// Borrow the shared market without touching the Arc refcount. Cloning the Arc in hot paths made every
+    /// worker thread write the same atomic counter (cache-line contention: more threads were slower).
+    /// Sound because `self.m` is set only in `new` and outlives every method call.
+    #[inline]
+    fn market(&self) -> &'static Market {
+        unsafe { &*Arc::as_ptr(&self.m) }
+    }
+    #[inline]
+    fn config(&self) -> &'static Config {
+        unsafe { &*Arc::as_ptr(&self.cfg) }
+    }
+    pub fn obs_dim(cfg: &Config) -> usize {
+        OBS_FIXED + 4 * cfg.obs_levels
+    }
+
+    /// Deterministic start from the seed: decision grid aligned to the decision interval.
+    pub fn reset(&mut self, seed: u64) {
+        let m = self.market();
+        let c = self.config();
+        self.seed = seed;
+        let mut st = seed;
+        let lo = m.t_start() + c.warmup_ns;
+        let hi = m.t_end() - c.episode_len_ns;
+        let iv = c.decision_interval_ns;
+        let first = (lo + iv - 1).div_euclid(iv);
+        let last = hi.div_euclid(iv);
+        let n = (last - first + 1).max(1) as u64;
+        let k = (splitmix(&mut st) % n) as i64;
+        self.seek((first + k) * iv);
+    }
+
+    /// Start an episode with its first decision at `t0` (used by `reset` and by tests).
+    pub fn seek(&mut self, t0: i64) {
+        let m = self.market();
+        let c = self.config();
+        self.t0 = t0;
+        self.t_end = self.t0 + c.episode_len_ns;
+        self.t_decision = self.t0;
+        self.step_idx = 0;
+        self.orders.clear();
+        self.dep_bid.clear();
+        self.dep_ask.clear();
+        self.next_oid = 1;
+        self.acct = Account { balance: c.equity0, lev: c.leverages[0], ..Default::default() };
+        self.done = false;
+        self.out = StepOut::default();
+        if let Some(tr) = self.trace.as_mut() {
+            *tr = Trace::default();
+        }
+        // seek: state as of t0 - obs_delay (last snapshot / ctx at or before it)
+        let t_obs = self.t0 - c.obs_delay_ns;
+        let s = upper_bound(&m.snap_t, t_obs);
+        assert!(s > 0, "no snapshot before episode start");
+        self.i_snap = s - 1;
+        self.i_tr = upper_bound(&m.tr_t, m.snap_t[self.i_snap]);
+        let k = upper_bound(&m.mk_t, m.snap_t[self.i_snap]);
+        assert!(k > 0, "no mark before episode start");
+        self.i_mk = k - 1;
+        self.apply_ctx(self.i_mk);
+        self.i_mk += 1;
+        self.i_fund = upper_bound(&m.fund_t, m.snap_t[self.i_snap]);
+        self.t = m.snap_t[self.i_snap];
+        self.load_snapshot(self.i_snap);
+        self.i_snap += 1;
+        self.process_until(t_obs);
+        self.ref_mid = self.mid();
+        self.reset_flow();
+    }
+
+    /// Validation helper: book = snapshot k exactly (no ledger, no orders).
+    pub fn seek_snapshot(&mut self, k: usize) {
+        self.orders.clear();
+        self.dep_bid.clear();
+        self.dep_ask.clear();
+        self.load_snapshot(k);
+        self.t = self.m.snap_t[k];
+    }
+
+    /// Validation helper: apply one historical trade to the book with the engine rule.
+    pub fn apply_trade_for_validation(&mut self, k: usize) {
+        self.on_trade(k);
+    }
+    fn reset_flow(&mut self) {
+        self.flow_buy = 0;
+        self.flow_sell = 0;
+        self.flow_n = 0;
+        self.flow_notional = 0.0;
+    }
+
+    pub fn best_bid(&self) -> Option<i64> {
+        self.bids.first().map(|x| x.0)
+    }
+    pub fn best_ask(&self) -> Option<i64> {
+        self.asks.first().map(|x| x.0)
+    }
+    pub fn mid(&self) -> f64 {
+        match (self.best_bid(), self.best_ask()) {
+            (Some(b), Some(a)) => 0.5 * (usd(a) + usd(b)),
+            (Some(b), None) => usd(b),
+            (None, Some(a)) => usd(a),
+            _ => self.mark,
+        }
+    }
+
+    fn apply_ctx(&mut self, i: usize) {
+        self.mark = self.m.mark_px[i];
+        self.oracle = self.m.oracle_px[i];
+        self.ctx_funding = self.m.ctx_funding[i];
+    }
+
+    // ------------------------------------------------------------------------------------- event loop
+    /// Process every market event with time <= t. Same-timestamp order: ctx, funding, snapshot, trade.
+    pub fn process_until(&mut self, t: i64) {
+        let m = self.market();
+        loop {
+            let tm = m.mk_t.get(self.i_mk).copied().unwrap_or(i64::MAX);
+            let tf = m.fund_t.get(self.i_fund).copied().unwrap_or(i64::MAX);
+            let ts = m.snap_t.get(self.i_snap).copied().unwrap_or(i64::MAX);
+            let tt = m.tr_t.get(self.i_tr).copied().unwrap_or(i64::MAX);
+            let next = tm.min(tf).min(ts).min(tt);
+            if next > t || next == i64::MAX {
+                break;
+            }
+            self.t = next;
+            if tm == next {
+                self.apply_ctx(self.i_mk);
+                self.i_mk += 1;
+                self.check_liquidation();
+            } else if tf == next {
+                self.settle_funding(self.i_fund);
+                self.i_fund += 1;
+            } else if ts == next {
+                self.load_snapshot(self.i_snap);
+                self.i_snap += 1;
+            } else {
+                self.on_trade(self.i_tr);
+                self.i_tr += 1;
+            }
+        }
+        if t > self.t {
+            self.t = t;
+        }
+    }
+
+    fn dep_get(dep: &[(i64, i64)], px: i64) -> i64 {
+        dep.iter().find(|x| x.0 == px).map(|x| x.1).unwrap_or(0)
+    }
+    fn dep_add(dep: &mut Vec<(i64, i64)>, px: i64, sz: i64) {
+        if let Some(x) = dep.iter_mut().find(|x| x.0 == px) {
+            x.1 += sz;
+        } else {
+            dep.push((px, sz));
+        }
+    }
+
+    fn load_snapshot(&mut self, s: usize) {
+        let m = self.market();
+        let l = m.levels;
+        self.bids.clear();
+        self.asks.clear();
+        for j in 0..l {
+            let (bp, bs) = (m.bid_px[s * l + j], m.bid_sz[s * l + j]);
+            if bp > 0 && bs > 0 {
+                self.bids.push((bp, bs));
+            }
+            let (ap, az) = (m.ask_px[s * l + j], m.ask_sz[s * l + j]);
+            if ap > 0 && az > 0 {
+                self.asks.push((ap, az));
+            }
+        }
+        self.last_snap_t = m.snap_t[s];
+        // depletion ledger: subtract where the level is still shown, drop where history no longer has it
+        let worst_bid = self.bids.last().map(|x| x.0).unwrap_or(i64::MAX);
+        let worst_ask = self.asks.last().map(|x| x.0).unwrap_or(i64::MIN);
+        let bids = &mut self.bids;
+        self.dep_bid.retain_mut(|d| {
+            if let Some(lv) = bids.iter_mut().find(|x| x.0 == d.0) {
+                let take = d.1.min(lv.1);
+                lv.1 -= take;
+                true
+            } else {
+                d.0 < worst_bid // outside the shown range: keep
+            }
+        });
+        let asks = &mut self.asks;
+        self.dep_ask.retain_mut(|d| {
+            if let Some(lv) = asks.iter_mut().find(|x| x.0 == d.0) {
+                let take = d.1.min(lv.1);
+                lv.1 -= take;
+                true
+            } else {
+                d.0 > worst_ask
+            }
+        });
+        self.bids.retain(|x| x.1 > 0);
+        self.asks.retain(|x| x.1 > 0);
+        // queue positions of resting orders
+        let cm = self.cfg.cancel_model;
+        for i in 0..self.orders.len() {
+            let (side, px) = (self.orders[i].side, self.orders[i].px);
+            let shown = if side > 0 {
+                self.bids.iter().find(|x| x.0 == px).map(|x| x.1).unwrap_or(0)
+            } else {
+                self.asks.iter().find(|x| x.0 == px).map(|x| x.1).unwrap_or(0)
+            };
+            let o = &mut self.orders[i];
+            let old = o.last_level_sz;
+            if shown < old {
+                o.queue_ahead = match cm {
+                    CancelModel::Front => (o.queue_ahead - (old - shown)).max(0),
+                    CancelModel::Proportional => {
+                        if old > 0 {
+                            ((o.queue_ahead as i128 * shown as i128) / old as i128) as i64
+                        } else {
+                            0
+                        }
+                    }
+                    CancelModel::Back => o.queue_ahead,
+                };
+            }
+            o.queue_ahead = o.queue_ahead.min(shown);
+            o.last_level_sz = shown;
+        }
+        self.snapshot_cross();
+        self.record_book(false);
+    }
+
+    /// A snapshot whose opposite side has moved through a resting agent order: the historical liquidity at or
+    /// better than the agent's price would have traded against it. Fill at the agent price from that liquidity.
+    fn snapshot_cross(&mut self) {
+        let mut i = 0;
+        while i < self.orders.len() {
+            let (side, px) = (self.orders[i].side, self.orders[i].px);
+            let mut avail: i64 = 0;
+            if side > 0 {
+                for lv in self.asks.iter() {
+                    if lv.0 <= px {
+                        avail += lv.1;
+                    }
+                }
+            } else {
+                for lv in self.bids.iter() {
+                    if lv.0 >= px {
+                        avail += lv.1;
+                    }
+                }
+            }
+            if avail > 0 {
+                let q = self.orders[i].remaining.min(avail);
+                // consume that liquidity (best first) into the depletion ledger
+                let mut left = q;
+                if side > 0 {
+                    for lv in self.asks.iter_mut() {
+                        if left == 0 || lv.0 > px {
+                            break;
+                        }
+                        let take = left.min(lv.1);
+                        lv.1 -= take;
+                        left -= take;
+                        Self::dep_add(&mut self.dep_ask, lv.0, take);
+                    }
+                    self.asks.retain(|x| x.1 > 0);
+                } else {
+                    for lv in self.bids.iter_mut() {
+                        if left == 0 || lv.0 < px {
+                            break;
+                        }
+                        let take = left.min(lv.1);
+                        lv.1 -= take;
+                        left -= take;
+                        Self::dep_add(&mut self.dep_bid, lv.0, take);
+                    }
+                    self.bids.retain(|x| x.1 > 0);
+                }
+                if self.fill_resting(i, q, fill_kind::MAKER_SNAPSHOT_CROSS, -1) {
+                    continue; // order removed, same index now holds the next order
+                }
+            }
+            i += 1;
+        }
+    }
+
+    fn on_trade(&mut self, k: usize) {
+        let m = self.market();
+        let (tp, v, side, tid) = (m.tr_px[k], m.tr_sz[k], m.tr_side[k], m.tr_tid[k]);
+        if side > 0 {
+            self.flow_buy += v;
+        } else {
+            self.flow_sell += v;
+        }
+        self.flow_n += 1;
+        self.flow_notional += btc(v) * usd(tp);
+        // 1) historical book: the aggressor consumed every better level and `v` at tp (net of the ledger)
+        if side > 0 {
+            self.dep_ask.retain(|d| d.0 >= tp);
+            let d = Self::dep_get(&self.dep_ask, tp).min(v);
+            if d > 0 {
+                Self::dep_add(&mut self.dep_ask, tp, -d);
+                self.dep_ask.retain(|x| x.1 > 0);
+            }
+            self.asks.retain(|x| x.0 >= tp);
+            if let Some(lv) = self.asks.iter_mut().find(|x| x.0 == tp) {
+                lv.1 = (lv.1 - (v - d)).max(0);
+            }
+            self.asks.retain(|x| x.1 > 0);
+        } else {
+            self.dep_bid.retain(|d| d.0 <= tp);
+            let d = Self::dep_get(&self.dep_bid, tp).min(v);
+            if d > 0 {
+                Self::dep_add(&mut self.dep_bid, tp, -d);
+                self.dep_bid.retain(|x| x.1 > 0);
+            }
+            self.bids.retain(|x| x.0 <= tp);
+            if let Some(lv) = self.bids.iter_mut().find(|x| x.0 == tp) {
+                lv.1 = (lv.1 - (v - d)).max(0);
+            }
+            self.bids.retain(|x| x.1 > 0);
+        }
+        // 2) agent resting orders on the passive side, best price first, then time priority
+        let mut idx: Vec<usize> = (0..self.orders.len())
+            .filter(|&i| {
+                let o = &self.orders[i];
+                if side > 0 {
+                    o.side < 0 && o.px <= tp
+                } else {
+                    o.side > 0 && o.px >= tp
+                }
+            })
+            .collect();
+        if idx.is_empty() {
+            return;
+        }
+        idx.sort_by(|&a, &b| {
+            let (oa, ob) = (&self.orders[a], &self.orders[b]);
+            let pa = if side > 0 { oa.px } else { -oa.px };
+            let pb = if side > 0 { ob.px } else { -ob.px };
+            pa.cmp(&pb).then(oa.placed_t.cmp(&ob.placed_t)).then(oa.oid.cmp(&ob.oid))
+        });
+        let mut avail = v;
+        let oids: Vec<u64> = idx.iter().map(|&i| self.orders[i].oid).collect();
+        for oid in oids {
+            if avail == 0 {
+                break;
+            }
+            let Some(i) = self.orders.iter().position(|o| o.oid == oid) else { continue };
+            let through = self.orders[i].px != tp;
+            if through {
+                self.orders[i].queue_ahead = 0;
+            } else {
+                let a = self.orders[i].queue_ahead.min(avail);
+                self.orders[i].queue_ahead -= a;
+                avail -= a;
+                if avail == 0 {
+                    continue;
+                }
+            }
+            let q = self.orders[i].remaining.min(avail);
+            avail -= q;
+            let kind = if through { fill_kind::MAKER_TRADE_THROUGH } else { fill_kind::MAKER_QUEUE };
+            self.fill_resting(i, q, kind, tid);
+        }
+    }
+
+    /// Returns true if the order was removed.
+    fn fill_resting(&mut self, i: usize, q: i64, kind: i32, tid: i64) -> bool {
+        if q <= 0 {
+            return false;
+        }
+        let (side, px, lev, rem, res, qa) = {
+            let o = &self.orders[i];
+            (o.side, o.px, o.lev, o.remaining, o.reserved, o.queue_ahead)
+        };
+        let release = res * (q as f64) / (rem as f64);
+        self.orders[i].reserved -= release;
+        self.acct.reserved -= release;
+        self.orders[i].remaining -= q;
+        let oid = self.orders[i].oid;
+        let removed = self.orders[i].remaining == 0;
+        if removed {
+            let o = self.orders.remove(i);
+            self.acct.reserved -= o.reserved;
+        }
+        // may liquidate and cancel the remaining orders
+        self.apply_fill(side, q, px, lev, false, kind, oid as i64, qa, tid);
+        removed || self.orders.get(i).map(|o| o.oid != oid).unwrap_or(true)
+    }
+
+    fn apply_fill(&mut self, side: i8, q: i64, px: i64, lev: u32, taker: bool, kind: i32, oid: i64,
+                  queue_ahead: i64, tid: i64) {
+        let p = usd(px);
+        let notional = btc(q) * p;
+        let rate = if taker { self.m.taker_rate } else { self.m.maker_rate };
+        let fee = notional * rate;
+        self.book_position(side as i64 * q, p, lev);
+        self.charge(fee);
+        self.out.fees += fee;
+        self.out.turnover += notional;
+        self.out.n_fills += 1;
+        if taker {
+            self.out.n_taker_fills += 1;
+        } else {
+            self.out.n_maker_fills += 1;
+        }
+        self.trace_event(ev::FILL, oid, side, px, q, queue_ahead, fee, kind, 0, tid);
+        self.check_liquidation();
+    }
+
+    /// One-way isolated position booking. Cash changes only by realised PnL; margin moves between
+    /// balance and the position.
+    fn book_position(&mut self, dq: i64, p: f64, lev: u32) {
+        let a = &mut self.acct;
+        let q = a.pos;
+        if q == 0 || q.signum() == dq.signum() {
+            let nq = q + dq;
+            a.entry = (btc(q.abs()) * a.entry + btc(dq.abs()) * p) / btc(nq.abs());
+            let mreq = btc(dq.abs()) * p / lev as f64;
+            a.margin += mreq;
+            a.balance -= mreq;
+            a.pos = nq;
+            a.lev = lev;
+        } else {
+            let c = dq.abs().min(q.abs());
+            let realized = btc(c) * (p - a.entry) * q.signum() as f64;
+            let rel = a.margin * (c as f64) / (q.abs() as f64);
+            a.margin -= rel;
+            a.balance += rel + realized;
+            a.pos += dq.signum() * c;
+            self.out.realized += realized;
+            if a.pos == 0 {
+                a.balance += a.margin; // rounding residue
+                a.margin = 0.0;
+                a.entry = 0.0;
+            }
+            let rest = dq.abs() - c;
+            if rest > 0 {
+                let a = &mut self.acct;
+                a.entry = p;
+                let mreq = btc(rest) * p / lev as f64;
+                a.margin = mreq;
+                a.balance -= mreq;
+                a.pos = dq.signum() * rest;
+                a.lev = lev;
+            }
+        }
+    }
+
+    /// Fees are paid from the free balance; any shortfall comes out of the isolated margin.
+    fn charge(&mut self, fee: f64) {
+        let a = &mut self.acct;
+        a.balance -= fee;
+        if a.balance < 0.0 {
+            a.margin += a.balance;
+            a.balance = 0.0;
+        }
+    }
+
+    fn settle_funding(&mut self, i: usize) {
+        if self.acct.pos == 0 {
+            return;
+        }
+        let pay = -btc(self.acct.pos) * self.m.fund_ref_px[i] * self.m.fund_rate[i];
+        self.acct.margin += pay; // isolated: funding is applied to the position margin
+        self.out.funding += pay;
+        let t = self.m.fund_t[i];
+        let _ = t;
+        self.trace_event(ev::FUNDING, -1, self.acct.pos.signum() as i8, 0, self.acct.pos.abs(), 0, -pay, 0, 0, -1);
+        self.check_liquidation();
+    }
+
+    fn check_liquidation(&mut self) {
+        let a = &self.acct;
+        if a.pos == 0 {
+            return;
+        }
+        let av = a.margin + a.upnl(self.mark);
+        let maint = btc(a.pos.abs()) * self.mark * self.m.mmr;
+        if av >= maint {
+            return;
+        }
+        // liquidation at the mark price (simplified: no book walk, taker fee charged)
+        let q = a.pos;
+        let px_ticks = (self.mark * PX_SCALE).round() as i64;
+        let lev = a.lev;
+        self.cancel_all();
+        let p = self.mark;
+        let notional = btc(q.abs()) * p;
+        let fee = notional * self.m.taker_rate;
+        self.book_position(-q, p, lev);
+        self.charge(fee);
+        if self.acct.balance < 0.0 {
+            self.out.bad_debt += -self.acct.balance;
+            self.acct.balance = 0.0;
+        }
+        self.out.fees += fee;
+        self.out.turnover += notional;
+        self.out.n_fills += 1;
+        self.out.n_taker_fills += 1;
+        self.out.liquidated = true;
+        self.trace_event(ev::LIQUIDATION, -1, (-q.signum()) as i8, px_ticks, q.abs(), 0, fee, fill_kind::LIQUIDATION, 0, -1);
+    }
+
+    pub fn cancel_all(&mut self) {
+        let orders = std::mem::take(&mut self.orders);
+        for o in orders {
+            self.acct.reserved -= o.reserved;
+            self.trace_event(ev::CANCEL, o.oid as i64, o.side, o.px, o.remaining, o.queue_ahead, 0.0, 0, 0, -1);
+        }
+        self.acct.reserved = self.acct.reserved.max(0.0);
+        if self.acct.reserved.abs() < 1e-9 {
+            self.acct.reserved = 0.0;
+        }
+    }
+
+    fn reject(&mut self, code: i32, side: i8, px: i64, sz: i64) {
+        self.out.n_rejects += 1;
+        self.out.last_reject = code;
+        self.trace_event(ev::REJECT, -1, side, px, sz, 0, 0.0, 0, code, -1);
+    }
+
+    // ------------------------------------------------------------------------------------- orders
+    /// Raw order entry at the current exchange time (used by actions and tests).
+    pub fn submit(&mut self, op: Op, side: i8, px: i64, lots: i64, lev: u32, reduce_only: bool) -> i32 {
+        if !is_valid_price(px) {
+            self.reject(reject::PRICE_TICK, side, px, lots);
+            return reject::PRICE_TICK;
+        }
+        if lots <= 0 {
+            self.reject(reject::SIZE_ZERO, side, px, lots);
+            return reject::SIZE_ZERO;
+        }
+        let p = usd(px);
+        let pos = self.acct.pos;
+        let lots = if reduce_only {
+            if pos == 0 || pos.signum() == side as i64 {
+                self.reject(reject::NO_POSITION, side, px, lots);
+                return reject::NO_POSITION;
+            }
+            lots.min(pos.abs())
+        } else {
+            lots
+        };
+        if !reduce_only && btc(lots) * p < self.m.min_notional {
+            self.reject(reject::MIN_NOTIONAL, side, px, lots);
+            return reject::MIN_NOTIONAL;
+        }
+        let opposite = pos != 0 && pos.signum() != side as i64;
+        let increase = if opposite { (lots - pos.abs()).max(0) } else { lots };
+        let need = btc(increase) * p / lev as f64;
+        if need > self.acct.free() + 1e-9 {
+            self.reject(reject::MARGIN, side, px, lots);
+            return reject::MARGIN;
+        }
+        let crosses = if side > 0 {
+            self.best_ask().map(|a| px >= a).unwrap_or(false)
+        } else {
+            self.best_bid().map(|b| px <= b).unwrap_or(false)
+        };
+        if op == Op::Alo && crosses {
+            self.reject(reject::ALO_CROSS, side, px, lots);
+            return reject::ALO_CROSS;
+        }
+        if op != Op::Ioc && self.orders.len() >= self.cfg.max_open_orders {
+            self.reject(reject::MAX_ORDERS, side, px, lots);
+            return reject::MAX_ORDERS;
+        }
+        let oid = self.next_oid;
+        self.next_oid += 1;
+        self.trace_event(ev::PLACE, oid as i64, side, px, lots, 0, 0.0, op as i32, 0, -1);
+        // taker part: walk the opposite side
+        let mut rem = lots;
+        let mut walked = Vec::new();
+        if crosses {
+            let book = if side > 0 { &mut self.asks } else { &mut self.bids };
+            for lv in book.iter_mut() {
+                if rem == 0 {
+                    break;
+                }
+                let ok = if side > 0 { lv.0 <= px } else { lv.0 >= px };
+                if !ok {
+                    break;
+                }
+                let take = rem.min(lv.1);
+                lv.1 -= take;
+                rem -= take;
+                walked.push((lv.0, take));
+            }
+            book.retain(|x| x.1 > 0);
+            for &(lpx, take) in &walked {
+                if side > 0 {
+                    Self::dep_add(&mut self.dep_ask, lpx, take);
+                } else {
+                    Self::dep_add(&mut self.dep_bid, lpx, take);
+                }
+            }
+        }
+        for (n, &(lpx, take)) in walked.iter().enumerate() {
+            self.apply_fill(side, take, lpx, lev, true, fill_kind::TAKER, oid as i64, 0, -1);
+            if self.out.liquidated {
+                // the remaining walked volume is not executed; give it back to the book ledger view
+                for &(p2, t2) in &walked[n + 1..] {
+                    let (book, dep) = if side > 0 { (&mut self.asks, &mut self.dep_ask) } else { (&mut self.bids, &mut self.dep_bid) };
+                    Self::dep_add(dep, p2, -t2);
+                    if let Some(lv) = book.iter_mut().find(|x| x.0 == p2) {
+                        lv.1 += t2;
+                    } else {
+                        let pos = book.partition_point(|x| if side > 0 { x.0 < p2 } else { x.0 > p2 });
+                        book.insert(pos, (p2, t2));
+                    }
+                }
+                self.dep_ask.retain(|x| x.1 > 0);
+                self.dep_bid.retain(|x| x.1 > 0);
+                return reject::NONE;
+            }
+        }
+        if rem == 0 {
+            return reject::NONE;
+        }
+        if op == Op::Ioc {
+            self.trace_event(ev::IOC_EXPIRE, oid as i64, side, px, rem, 0, 0.0, 0, 0, -1);
+            if walked.is_empty() {
+                self.out.last_reject = reject::IOC_NO_FILL;
+                return reject::IOC_NO_FILL;
+            }
+            return reject::NONE;
+        }
+        // rest the remainder: queue ahead = displayed size at that price on our side
+        let pos = self.acct.pos;
+        let opposite = pos != 0 && pos.signum() != side as i64;
+        let inc = if opposite { (rem - pos.abs()).max(0) } else { rem };
+        let reserved = btc(inc) * p / lev as f64;
+        if reserved > self.acct.free() + 1e-9 {
+            self.trace_event(ev::CANCEL, oid as i64, side, px, rem, 0, 0.0, 0, reject::MARGIN, -1);
+            return reject::NONE;
+        }
+        let shown = if side > 0 {
+            self.bids.iter().find(|x| x.0 == px).map(|x| x.1).unwrap_or(0)
+        } else {
+            self.asks.iter().find(|x| x.0 == px).map(|x| x.1).unwrap_or(0)
+        };
+        self.acct.reserved += reserved;
+        self.orders.push(Order {
+            oid,
+            side,
+            px,
+            orig: lots,
+            remaining: rem,
+            queue_ahead: shown,
+            last_level_sz: shown,
+            reserved,
+            lev,
+            reduce_only,
+            placed_t: self.t,
+        });
+        reject::NONE
+    }
+
+    fn order_lots(&self, side: i8, px: i64, frac: f64, lev: u32) -> i64 {
+        let p = usd(px);
+        let pos = self.acct.pos;
+        let reduce = if pos != 0 && pos.signum() != side as i64 { pos.abs() } else { 0 };
+        let open = (self.acct.free().max(0.0) * lev as f64 / p * SZ_SCALE).floor() as i64;
+        (((reduce + open) as f64) * frac).floor() as i64
+    }
+
+    fn action_price(&self, a: &ActionDef) -> Option<i64> {
+        let (bb, ba) = (self.best_bid()?, self.best_ask()?);
+        let raw = match (a.op, a.side > 0) {
+            (Op::Ioc, true) => ba + a.step * price_step(ba),
+            (Op::Ioc, false) => bb - a.step * price_step(bb),
+            (_, true) => bb - a.step * price_step(bb),
+            (_, false) => ba + a.step * price_step(ba),
+        };
+        let st = price_step(raw);
+        let px = if a.side > 0 { raw.div_euclid(st) * st } else { (raw + st - 1).div_euclid(st) * st };
+        if px > 0 { Some(px) } else { None }
+    }
+
+    fn execute_action(&mut self, idx: usize) {
+        let a = self.catalog[idx];
+        match a.op {
+            Op::Noop => {}
+            Op::CancelAll => self.cancel_all(),
+            Op::Close => {
+                let pos = self.acct.pos;
+                if pos == 0 {
+                    self.reject(reject::NO_POSITION, 0, 0, 0);
+                    return;
+                }
+                let side: i8 = if pos > 0 { -1 } else { 1 };
+                // reduce-only IOC with a limit `close_slippage` beyond the mark (buy above, sell below)
+                let raw = (self.mark * (1.0 + side as f64 * self.cfg.close_slippage) * PX_SCALE).round() as i64;
+                let st = price_step(raw);
+                let px = if side > 0 { (raw + st - 1).div_euclid(st) * st } else { raw.div_euclid(st) * st };
+                let lev = self.acct.lev;
+                self.submit(Op::Ioc, side, px, pos.abs(), lev, true);
+            }
+            Op::Gtc | Op::Alo | Op::Ioc => {
+                let mut lev = a.lev;
+                if (self.acct.pos != 0 || !self.orders.is_empty()) && lev != self.acct.lev {
+                    lev = self.acct.lev; // leverage is fixed while a position or order is open
+                    self.out.lev_ignored = true;
+                }
+                let Some(px) = self.action_price(&a) else {
+                    self.reject(reject::NO_BOOK, a.side, 0, 0);
+                    return;
+                };
+                let lots = self.order_lots(a.side, px, a.size_frac, lev);
+                if self.orders.is_empty() && self.acct.pos == 0 {
+                    self.acct.lev = lev;
+                }
+                self.submit(a.op, a.side, px, lots, lev, false);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------- stepping
+    fn capture_before(&mut self) {
+        let o = &mut self.out;
+        *o = StepOut::default();
+        o.t_before = self.t_decision;
+        o.equity_before = self.acct.equity(self.mark);
+        o.balance_before = self.acct.balance;
+        o.margin_before = self.acct.margin;
+        o.upnl_before = self.acct.upnl(self.mark);
+        o.mark_before = self.mark;
+        o.pos_before = self.acct.pos;
+    }
+
+    /// One decision: action arrives at t_d + latency, observation for the next decision is taken at
+    /// t_next - obs_delay, accounting state at t_next.
+    pub fn step(&mut self, action: usize, obs: &mut [f32], mask: &mut [bool]) {
+        let c = self.config();
+        if self.done {
+            self.out = StepOut { t_before: self.t_decision, t_after: self.t_decision, terminated: self.out.terminated,
+                                 truncated: self.out.truncated, ..Default::default() };
+            self.fill_obs(obs);
+            mask.iter_mut().for_each(|x| *x = false);
+            mask[0] = true;
+            return;
+        }
+        // accounting "before" state is the state at the decision time
+        self.process_until(self.t_decision);
+        self.capture_before();
+        if let Some(tr) = self.trace.as_mut() {
+            tr.d_t.push(self.t_decision);
+            tr.d_action.push(action as i64);
+            tr.d_obs_t.push(self.t_decision - c.obs_delay_ns);
+        }
+        self.record_book(true);
+        let t_arrive = self.t_decision + c.action_latency_ns;
+        self.process_until(t_arrive);
+        self.execute_action(action);
+        let t_next = self.t_decision + c.decision_interval_ns;
+        let t_obs = t_next - c.obs_delay_ns;
+        self.process_until(t_obs);
+        self.fill_obs(obs);
+        self.fill_mask(mask);
+        self.reset_flow();
+        self.process_until(t_next);
+        self.t_decision = t_next;
+        self.step_idx += 1;
+        let o = &mut self.out;
+        o.t_after = t_next;
+        o.equity_after = self.acct.equity(self.mark);
+        o.balance_after = self.acct.balance;
+        o.margin_after = self.acct.margin;
+        o.upnl_after = self.acct.upnl(self.mark);
+        o.mark_after = self.mark;
+        o.pos_after = self.acct.pos;
+        o.snapshot_age_s = (t_next - self.last_snap_t) as f64 * 1e-9;
+        o.terminated = o.equity_after < c.min_equity_terminate;
+        o.truncated = !o.terminated && t_next >= self.t_end;
+        if o.terminated || o.truncated {
+            self.done = true;
+            // mtm_v2: no forced close, the open position is valued at the mark; resting orders lapse
+            let orders = std::mem::take(&mut self.orders);
+            for od in orders {
+                self.acct.reserved -= od.reserved;
+            }
+            self.acct.reserved = 0.0;
+        }
+    }
+
+    /// Observation at reset (no action executed yet).
+    pub fn initial_obs(&mut self, obs: &mut [f32], mask: &mut [bool]) {
+        self.fill_obs(obs);
+        self.fill_mask(mask);
+        self.reset_flow();
+    }
+
+    pub fn fill_mask(&self, mask: &mut [bool]) {
+        let cat = &self.catalog;
+        let has_orders = !self.orders.is_empty();
+        let locked = self.acct.pos != 0 || has_orders;
+        let mid = self.mid();
+        for (i, a) in cat.iter().enumerate() {
+            mask[i] = match a.op {
+                Op::Noop => true,
+                Op::CancelAll => has_orders,
+                Op::Close => self.acct.pos != 0,
+                _ => {
+                    if (locked && a.lev != self.acct.lev) || (a.op != Op::Ioc && self.orders.len() >= self.cfg.max_open_orders) {
+                        false
+                    } else if let Some(px) = self.action_price(a) {
+                        let lots = self.order_lots(a.side, px, a.size_frac, a.lev);
+                        let alo_bad = a.op == Op::Alo
+                            && ((a.side > 0 && self.best_ask().map(|b| px >= b).unwrap_or(false))
+                                || (a.side < 0 && self.best_bid().map(|b| px <= b).unwrap_or(false)));
+                        lots > 0 && btc(lots) * mid >= self.m.min_notional && !alo_bad
+                    } else {
+                        false
+                    }
+                }
+            };
+        }
+    }
+
+    pub fn fill_obs(&self, o: &mut [f32]) {
+        let c = &self.cfg;
+        let mid = self.mid();
+        let eq0 = c.equity0;
+        let bps = |p: f64| ((p / mid - 1.0) * 1e4) as f32;
+        let (bb, ba) = (self.best_bid().map(usd).unwrap_or(mid), self.best_ask().map(usd).unwrap_or(mid));
+        let a = &self.acct;
+        let eq = a.equity(self.mark);
+        let mut k = 0;
+        let mut put = |v: f32, k: &mut usize| {
+            o[*k] = if v.is_finite() { v } else { 0.0 };
+            *k += 1;
+        };
+        put(((mid / self.ref_mid).ln() * 1e2) as f32, &mut k);
+        put(((ba - bb) / mid * 1e4) as f32, &mut k);
+        put(((btc(self.flow_buy)).ln_1p()) as f32, &mut k);
+        put(((btc(self.flow_sell)).ln_1p()) as f32, &mut k);
+        put(((self.flow_n as f64).ln_1p()) as f32, &mut k);
+        let vwap = if self.flow_buy + self.flow_sell > 0 {
+            self.flow_notional / btc(self.flow_buy + self.flow_sell)
+        } else {
+            mid
+        };
+        put(bps(vwap), &mut k);
+        put(bps(self.mark), &mut k);
+        put(bps(self.oracle), &mut k);
+        put((self.ctx_funding * 1e4) as f32, &mut k);
+        let next_f = self.m.fund_t.get(self.i_fund).copied().unwrap_or(self.t + 3_600_000_000_000);
+        put(((next_f - self.t) as f64 / 3.6e12) as f32, &mut k);
+        put(((self.t - self.last_snap_t) as f64 * 1e-9) as f32, &mut k);
+        // account
+        put((btc(a.pos) * mid / eq0) as f32, &mut k);
+        put(if a.pos != 0 { bps(a.entry) } else { 0.0 }, &mut k);
+        put((a.margin / eq0) as f32, &mut k);
+        put((a.upnl(self.mark) / eq0) as f32, &mut k);
+        put((eq / eq0 - 1.0) as f32, &mut k);
+        put((a.lev as f64 / self.m.max_leverage as f64) as f32, &mut k);
+        put((a.free() / eq0) as f32, &mut k);
+        let liq = if a.pos != 0 {
+            // mark at which margin + upnl == maintenance
+            let q = btc(a.pos);
+            let px = (a.margin - q * a.entry) / (q.abs() * self.m.mmr - q);
+            bps(px)
+        } else {
+            0.0
+        };
+        put(liq, &mut k);
+        // open orders: count, nearest bid / ask order (price bps, queue ahead, remaining)
+        put(self.orders.len() as f32, &mut k);
+        for s in [1i8, -1i8] {
+            let best = self
+                .orders
+                .iter()
+                .filter(|x| x.side == s)
+                .min_by_key(|x| if s > 0 { -x.px } else { x.px });
+            match best {
+                Some(x) => {
+                    put(1.0, &mut k);
+                    put(bps(usd(x.px)), &mut k);
+                    put(btc(x.queue_ahead).ln_1p() as f32, &mut k);
+                    put(btc(x.remaining).ln_1p() as f32, &mut k);
+                }
+                None => {
+                    for _ in 0..4 {
+                        put(0.0, &mut k);
+                    }
+                }
+            }
+        }
+        put(self.step_idx as f32 / ((c.episode_len_ns / c.decision_interval_ns) as f32), &mut k);
+        put(if self.out.liquidated { 1.0 } else { 0.0 }, &mut k);
+        put(self.out.last_reject as f32, &mut k);
+        put(self.out.n_fills as f32, &mut k);
+        assert_eq!(k, OBS_FIXED);
+        for j in 0..c.obs_levels {
+            let (p, s) = self.bids.get(j).copied().map(|x| (bps(usd(x.0)), btc(x.1).ln_1p() as f32)).unwrap_or((0.0, 0.0));
+            put(p, &mut k);
+            put(s, &mut k);
+        }
+        for j in 0..c.obs_levels {
+            let (p, s) = self.asks.get(j).copied().map(|x| (bps(usd(x.0)), btc(x.1).ln_1p() as f32)).unwrap_or((0.0, 0.0));
+            put(p, &mut k);
+            put(s, &mut k);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------- trace
+    fn trace_event(&mut self, kind: i32, oid: i64, side: i8, px: i64, sz: i64, qa: i64, fee: f64, fk: i32,
+                   code: i32, tid: i64) {
+        let (t, step) = (self.t, self.step_idx);
+        if let Some(tr) = self.trace.as_mut() {
+            tr.e_t.push(t);
+            tr.e_kind.push(kind);
+            tr.e_oid.push(oid);
+            tr.e_side.push(side);
+            tr.e_px.push(px);
+            tr.e_sz.push(sz);
+            tr.e_queue_ahead.push(qa);
+            tr.e_fee.push(fee);
+            tr.e_fill_kind.push(fk);
+            tr.e_code.push(code);
+            tr.e_hist_tid.push(tid);
+            tr.e_step.push(step);
+        }
+    }
+
+    fn record_book(&mut self, decision: bool) {
+        let l = self.m.levels;
+        let t = if decision { self.t_decision } else { self.last_snap_t };
+        if let Some(tr) = self.trace.as_mut() {
+            tr.b_t.push(t);
+            tr.b_is_decision.push(decision);
+            for j in 0..l {
+                let b = self.bids.get(j).copied().unwrap_or((0, 0));
+                let a = self.asks.get(j).copied().unwrap_or((0, 0));
+                tr.b_bid_px.push(b.0);
+                tr.b_bid_sz.push(b.1);
+                tr.b_ask_px.push(a.0);
+                tr.b_ask_sz.push(a.1);
+            }
+        }
+    }
+}

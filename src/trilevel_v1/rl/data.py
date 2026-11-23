@@ -1,0 +1,261 @@
+"""Market-data preparation for the hlsim engine (Polars, no pandas in the pipeline).
+
+Sources (all strictly before the holdout start 2026-08-01 00:00 UTC):
+  * l2Book snapshots   s3://hyperliquid-archive/market_data/YYYYMMDD/H/l2Book/BTC.lz4 (requester pays),
+                       JSONL, one snapshot per line, ~5.4 s cadence, 20 levels per side, `n` = order count.
+  * trades             local node_fills_by_block parquet (trades_v2 layout): `side` = taker side,
+                       oid0 = taker oid, oid1 = maker oid, block_number, time_ns.
+  * mark/oracle        local asset_ctxs parquet (one snapshot per minute).
+  * funding            local funding_events parquet; reference price = oracle snapshot <= settlement with
+                       age <= 300 s (same rule as trilevel_v1.benchmark.funding_reference).
+  * fees               hlhist fee schedule, tier 0, no discounts (same default as the project's replay).
+
+Units used by the engine: price ticks of 0.1 USD (int64), size lots of 1e-5 BTC (int64, szDecimals = 5),
+times in ns since epoch (int64), money in USD (float64).
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+from pathlib import Path
+
+import lz4.frame
+import numpy as np
+import polars as pl
+
+HOLDOUT_START = dt.datetime(2026, 8, 1, tzinfo=dt.timezone.utc)
+PX_SCALE = 10            # ticks per USD (MAX_DECIMALS 6 - szDecimals 5 = 1 decimal)
+SZ_SCALE = 100_000       # lots per BTC (szDecimals = 5)
+LEVELS = 20
+NS = 1_000_000_000
+ARCHIVE_BUCKET = "hyperliquid-archive"
+SCHEMA = "rl-market-1.0"
+
+WT_ROOT = Path(__file__).resolve().parents[3]
+MARKET_ROOT = Path(os.environ.get("HLHIST_DATA", WT_ROOT / "data" / "hyperliquid"))
+RL_ROOT = Path(os.environ.get("TRILEVEL_RL_DATA", WT_ROOT / "data" / "rl"))
+
+
+def _utc(s: str) -> dt.datetime:
+    t = dt.datetime.fromisoformat(s)
+    return t.replace(tzinfo=dt.timezone.utc) if t.tzinfo is None else t.astimezone(dt.timezone.utc)
+
+
+def _guard(start: dt.datetime, end: dt.datetime) -> None:
+    if not start < end:
+        raise ValueError("empty range")
+    if end > HOLDOUT_START:
+        raise ValueError(f"range end {end} reaches into the holdout (starts {HOLDOUT_START}); refused")
+
+
+def _hours(start: dt.datetime, end: dt.datetime):
+    t = start.replace(minute=0, second=0, microsecond=0)
+    while t < end:
+        yield t
+        t += dt.timedelta(hours=1)
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".part")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
+# ----------------------------------------------------------------------------------------- download
+def download_l2book(start: dt.datetime, end: dt.datetime, coin: str = "BTC") -> dict:
+    """Fetch hourly l2Book files for [start, end). Existing files with matching size are kept."""
+    import boto3
+    _guard(start, end)
+    profile = os.environ.get("HLHIST_AWS_PROFILE", "hyperliquid-agent")
+    s3 = boto3.Session(profile_name=profile).client("s3")
+    out = {"source": f"s3://{ARCHIVE_BUCKET}/market_data/<YYYYMMDD>/<H>/l2Book/{coin}.lz4", "files": [],
+           "missing": []}
+    for h in _hours(start, end):
+        key = f"market_data/{h:%Y%m%d}/{h.hour}/l2Book/{coin}.lz4"
+        dst = RL_ROOT / "raw" / "l2book" / f"{h:%Y%m%d}" / f"{h.hour:02d}_{coin}.lz4"
+        try:
+            head = s3.head_object(Bucket=ARCHIVE_BUCKET, Key=key, RequestPayer="requester")
+        except s3.exceptions.ClientError as e:
+            if e.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+                out["missing"].append(h.isoformat())
+                continue
+            raise
+        if not (dst.exists() and dst.stat().st_size == head["ContentLength"]):
+            body = s3.get_object(Bucket=ARCHIVE_BUCKET, Key=key, RequestPayer="requester")["Body"].read()
+            _atomic_write(dst, body)
+        out["files"].append({"key": key, "path": str(dst), "size": head["ContentLength"],
+                             "etag": head["ETag"].strip('"'),
+                             "sha256": hashlib.sha256(dst.read_bytes()).hexdigest()})
+    return out
+
+
+# ------------------------------------------------------------------------------------------- l2Book
+def parse_l2book_file(path: Path) -> dict:
+    lines = lz4.frame.decompress(path.read_bytes()).decode().splitlines()
+    S = len(lines)
+    t = np.zeros(S, np.int64)
+    arr = {k: np.zeros((S, LEVELS), np.int64) for k in ("bid_px", "bid_sz", "ask_px", "ask_sz")}
+    n = {k: np.zeros((S, LEVELS), np.int32) for k in ("bid_n", "ask_n")}
+    for i, line in enumerate(lines):
+        d = json.loads(line)["raw"]["data"]
+        t[i] = int(d["time"]) * 1_000_000
+        for side, lv in zip(("bid", "ask"), d["levels"]):
+            for j, x in enumerate(lv[:LEVELS]):
+                arr[f"{side}_px"][i, j] = round(float(x["px"]) * PX_SCALE)
+                arr[f"{side}_sz"][i, j] = round(float(x["sz"]) * SZ_SCALE)
+                n[f"{side}_n"][i, j] = int(x["n"])
+    return {"snap_t": t, **arr, **n}
+
+
+def load_l2book(start: dt.datetime, end: dt.datetime, coin: str = "BTC") -> dict:
+    parts = []
+    for h in _hours(start, end):
+        p = RL_ROOT / "raw" / "l2book" / f"{h:%Y%m%d}" / f"{h.hour:02d}_{coin}.lz4"
+        if p.exists():
+            parts.append(parse_l2book_file(p))
+    if not parts:
+        raise FileNotFoundError("no l2Book files for range; run `download` first")
+    out = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
+    lo, hi = int(start.timestamp() * NS), int(end.timestamp() * NS)
+    m = (out["snap_t"] >= lo) & (out["snap_t"] < hi)
+    out = {k: v[m] for k, v in out.items()}
+    order = np.argsort(out["snap_t"], kind="stable")
+    return {k: v[order] for k, v in out.items()}
+
+
+# ------------------------------------------------------------------------------------------- trades
+def load_trades(start: dt.datetime, end: dt.datetime, coin: str = "BTC") -> dict:
+    root = MARKET_ROOT / coin / "trades_v2" / "node_fills_by_block"
+    files = []
+    d = start.date()
+    while d <= (end - dt.timedelta(microseconds=1)).date():
+        files += sorted((root / f"date={d.isoformat()}").glob("*.parquet"))
+        d += dt.timedelta(days=1)
+    if not files:
+        raise FileNotFoundError(f"no node_fills_by_block parquet under {root} for range")
+    lo, hi = int(start.timestamp() * NS), int(end.timestamp() * NS)
+    df = (pl.scan_parquet(files)
+          .select("time_ns", "block_number", "seq", "px_e8", "sz_e8", "side", "tid", "oid0", "oid1")
+          .filter((pl.col("time_ns") >= lo) & (pl.col("time_ns") < hi))
+          .sort(["block_number", "seq", "tid"])
+          .collect())
+    # px_e8 / 1e7 = ticks of 0.1 USD; sz_e8 / 1e3 = lots of 1e-5 BTC. Both must be exact.
+    if (df["px_e8"] % 10_000_000 != 0).any() or (df["sz_e8"] % 1_000 != 0).any():
+        raise ValueError("trade price/size not representable on the BTC-PERP tick/lot grid")
+    if (~df["side"].is_in(["A", "B"])).any():
+        raise ValueError("unexpected trade side value")
+    return {"tr_t": df["time_ns"].to_numpy(), "tr_block": df["block_number"].to_numpy(),
+            "tr_px": (df["px_e8"] // 10_000_000).to_numpy(), "tr_sz": (df["sz_e8"] // 1_000).to_numpy(),
+            "tr_side": np.where(df["side"].to_numpy() == "B", 1, -1).astype(np.int8),
+            "tr_tid": df["tid"].fill_null(-1).to_numpy(), "tr_taker_oid": df["oid0"].fill_null(-1).to_numpy(),
+            "tr_maker_oid": df["oid1"].fill_null(-1).to_numpy()}
+
+
+# ------------------------------------------------------------------------------ mark, oracle, funding
+def load_ctx(start: dt.datetime, end: dt.datetime, coin: str = "BTC") -> tuple[dict, dict]:
+    files, d = [], (start - dt.timedelta(days=1)).date()
+    while d <= end.date():
+        p = MARKET_ROOT / coin / "oracle" / f"asset_ctxs_{d:%Y%m%d}.parquet"
+        if p.exists():
+            files.append(p)
+        d += dt.timedelta(days=1)
+    lo, hi = int(start.timestamp() * NS), int(end.timestamp() * NS)
+    ctx = (pl.scan_parquet(files).select("time", "mark_px", "oracle_px", "funding")
+           .with_columns(pl.col("time").dt.epoch("ns").alias("t"))
+           .sort("t").collect())
+    # the last snapshot at or before the range start seeds the initial mark
+    first = ctx.filter(pl.col("t") <= lo).tail(1)
+    inside = ctx.filter((pl.col("t") > lo) & (pl.col("t") < hi))
+    c = pl.concat([first, inside])
+    if c.is_empty() or c["mark_px"].null_count() or c["oracle_px"].null_count():
+        raise ValueError("missing mark/oracle snapshots for range")
+    mk = {"mk_t": c["t"].to_numpy(), "mark_px": c["mark_px"].to_numpy(), "oracle_px": c["oracle_px"].to_numpy(),
+          "ctx_funding": c["funding"].to_numpy()}
+    fe = (pl.read_parquet(MARKET_ROOT / coin / "funding_events" / "funding_events.parquet")
+          .select((pl.col("time") * 1_000_000).alias("t"), pl.col("funding_rate_f64").alias("rate"))
+          .filter((pl.col("t") > lo) & (pl.col("t") < hi)).sort("t"))
+    ref = fe.join_asof(ctx.select("t", pl.col("oracle_px").alias("ref_px"), pl.col("t").alias("ref_t")),
+                       on="t", strategy="backward")
+    ref = ref.with_columns(((pl.col("t") - pl.col("ref_t")) / NS).alias("age_s"))
+    if (ref["ref_px"].is_null() | (ref["age_s"] > 300.0)).any():
+        raise ValueError("funding settlement without an oracle snapshot within 300 s")
+    fund = {"fund_t": ref["t"].to_numpy(), "fund_rate": ref["rate"].to_numpy(),
+            "fund_ref_px": ref["ref_px"].to_numpy()}
+    return mk, fund
+
+
+def fee_rates(start: dt.datetime, end: dt.datetime) -> dict:
+    from hlhist.fees import AccountState, FeeResolver
+    fr = FeeResolver()
+    rates = {}
+    for role in ("taker", "maker"):
+        a = fr.rate(start.isoformat(), role, AccountState())
+        b = fr.rate((end - dt.timedelta(seconds=1)).isoformat(), role, AccountState())
+        if a.version != b.version or a.rate != b.rate:
+            raise ValueError("fee schedule changes inside the fragment; split the range")
+        rates[role] = (a.rate, a.version)
+    return {"taker_rate": rates["taker"][0], "maker_rate": rates["maker"][0], "fee_version": rates["taker"][1]}
+
+
+# --------------------------------------------------------------------------------------------- build
+def build_fragment(start: dt.datetime, end: dt.datetime, name: str, coin: str = "BTC") -> Path:
+    _guard(start, end)
+    book = load_l2book(start, end, coin)
+    tr = load_trades(start, end, coin)
+    mk, fund = load_ctx(start, end, coin)
+    fees = fee_rates(start, end)
+    out = RL_ROOT / "fragments" / name
+    out.mkdir(parents=True, exist_ok=True)
+    arrays = {**book, **tr, **mk, **fund}
+    from hlhist.array_cache import write_npz
+    if not write_npz(out / "market.npz", arrays):
+        raise OSError("market.npz not written")
+    gaps = np.diff(book["snap_t"]) / NS
+    meta = {"schema": SCHEMA, "coin": coin, "start": start.isoformat(), "end": end.isoformat(),
+            "px_scale": PX_SCALE, "sz_scale": SZ_SCALE, "levels": LEVELS,
+            "sz_decimals": 5, "max_leverage": 40, "maintenance_margin_rate": 1.0 / (2 * 40),
+            "min_order_notional_usd": 10.0, **fees,
+            "contract_source": "api.hyperliquid.xyz/info meta, fetched 2026-11-23 (BTC szDecimals 5, maxLeverage 40,"
+                               " marginTableId 56: 40x below 150M USD); historical versions not verified",
+            "counts": {"snapshots": int(len(book["snap_t"])), "trades": int(len(tr["tr_t"])),
+                       "ctx": int(len(mk["mk_t"])), "funding": int(len(fund["fund_t"]))},
+            "snapshot_gap_s": {"median": float(np.median(gaps)), "max": float(gaps.max()),
+                               "n_gt_30s": int((gaps > 30).sum())},
+            "sha256": hashlib.sha256((out / "market.npz").read_bytes()).hexdigest()}
+    (out / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    return out
+
+
+def load_fragment(name: str) -> tuple[dict, dict]:
+    d = RL_ROOT / "fragments" / name
+    with np.load(d / "market.npz") as z:
+        arrays = {k: z[k] for k in z.files}
+    return arrays, json.loads((d / "meta.json").read_text(encoding="utf-8"))
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m trilevel_v1.rl.data")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for c in ("download", "build"):
+        p = sub.add_parser(c)
+        p.add_argument("--start", required=True)
+        p.add_argument("--end", required=True)
+        p.add_argument("--name")
+    a = ap.parse_args(argv)
+    s, e = _utc(a.start), _utc(a.end)
+    if a.cmd == "download":
+        res = download_l2book(s, e)
+        man = RL_ROOT / "raw" / "l2book" / f"manifest_{s:%Y%m%dT%H}_{e:%Y%m%dT%H}.json"
+        _atomic_write(man, json.dumps(res, indent=1).encode())
+        print(f"files {len(res['files'])} missing {len(res['missing'])} -> {man}")
+    else:
+        print(build_fragment(s, e, a.name or f"{s:%Y%m%dT%H%M}_{e:%Y%m%dT%H%M}"))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

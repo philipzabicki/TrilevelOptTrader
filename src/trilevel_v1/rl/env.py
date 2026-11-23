@@ -1,0 +1,174 @@
+"""Batched TorchRL wrapper around the Rust engine (hlsim.HlEnv).
+
+One ``HlEnvTorch`` = B independent episodes sharing one read-only market (Arc in Rust); clocks, accounts,
+orders and book state are per episode. Each TorchRL step is one call to ``HlEnv.step`` (Rayon over episodes,
+GIL released) with arrays crossing the Rust/Python boundary, no per-event callbacks.
+
+Specs
+  observation   float32 [B, D]  (D = OBS_FIXED + 4 * obs_levels; names in ``obs_names``)
+  action_mask   bool    [B, A]  (A = action catalogue size; masks follow the observed, delayed state)
+  action        int64   [B]     index into the catalogue (``HlEnv.catalog()``)
+  reward        float32 [B, 1]  from the configured Python reward function
+  terminated    economic end (equity below ``min_equity_terminate_usd``)
+  truncated     end of the episode window (episode_len) - data truncation, not an economic event
+The transition used by the reward is returned under ("transition", <field>) and reward components under
+("reward_components", <name>).
+Seeds: episode e of env slot i uses splitmix(base_seed, i, e), i.e. tied to a durable id, not to run order.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+import torch
+from tensordict import TensorDict
+from torchrl.data import Binary, Categorical, Composite, Unbounded
+from torchrl.envs import EnvBase
+
+import hlsim
+
+from . import data as rldata
+from . import reward as rw
+
+STEP_FIELDS = ("t_before", "t_after", "equity_before", "equity_after", "balance_before", "balance_after",
+               "margin_before", "margin_after", "upnl_before", "upnl_after", "mark_before", "mark_after",
+               "pos_before", "pos_after", "realized", "fees", "funding", "turnover", "n_fills", "n_maker_fills",
+               "n_taker_fills", "n_rejects", "last_reject", "liquidated", "bad_debt", "terminated", "truncated",
+               "snapshot_age_s", "lev_ignored")
+
+OBS_NAMES_FIXED = ["log_mid_rel_pct", "spread_bps", "flow_buy_log1p_btc", "flow_sell_log1p_btc",
+                   "flow_n_log1p", "flow_vwap_bps", "mark_bps", "oracle_bps", "ctx_funding_bp",
+                   "time_to_funding_h", "snapshot_age_s", "pos_notional_rel", "entry_bps", "margin_rel",
+                   "upnl_rel", "equity_ret", "leverage_rel", "free_rel", "liq_px_bps", "n_orders",
+                   "bid_order_on", "bid_order_bps", "bid_order_ahead_log1p", "bid_order_rem_log1p",
+                   "ask_order_on", "ask_order_bps", "ask_order_ahead_log1p", "ask_order_rem_log1p",
+                   "episode_progress", "liquidated_this_step", "last_reject_code", "n_fills_this_step"]
+
+
+def obs_names(obs_levels: int) -> list[str]:
+    names = list(OBS_NAMES_FIXED)
+    for side in ("bid", "ask"):
+        for j in range(obs_levels):
+            names += [f"{side}{j}_bps", f"{side}{j}_log1p_btc"]
+    return names
+
+
+def load_config(path: str | Path) -> dict:
+    cfg = json.loads(Path(path).read_text(encoding="utf-8"))
+    missing = [k for k, v in cfg["env"].items() if v is None]
+    if missing:
+        raise ValueError(f"config {path}: undecided keys (null): {missing}. These need a user decision.")
+    return cfg
+
+
+def splitmix(*xs: int) -> int:
+    s = 0
+    for x in xs:
+        s = (s + 0x9E3779B97F4A7C15 + (x & 0xFFFFFFFFFFFFFFFF)) & 0xFFFFFFFFFFFFFFFF
+        z = s
+        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & 0xFFFFFFFFFFFFFFFF
+        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & 0xFFFFFFFFFFFFFFFF
+        s = z ^ (z >> 31)
+    return s
+
+
+def make_market(fragment: str) -> tuple["hlsim.HlMarket", dict]:
+    arrays, meta = rldata.load_fragment(fragment)
+    return hlsim.HlMarket(arrays, meta), meta
+
+
+class HlEnvTorch(EnvBase):
+    batch_locked = True
+
+    def __init__(self, market, cfg: dict, batch: int, n_threads: int, base_seed: int,
+                 trace_envs: list[int] | None = None, device: str | torch.device = "cpu"):
+        super().__init__(device=device, batch_size=torch.Size([batch]))
+        self.cfg = cfg
+        self.core = hlsim.HlEnv(market, cfg["env"], batch, n_threads, list(trace_envs or []))
+        self.B, self.D, self.A = batch, self.core.obs_dim, self.core.n_actions
+        self.base_seed = int(base_seed)
+        self.episode_no = np.zeros(batch, np.int64)
+        self.reward_fn, self.reward_hash = rw.resolve(cfg["reward"])
+        self.reward_state: dict[str, torch.Tensor] = {}
+        self.last: dict[str, np.ndarray] = {}
+        self.acc = {"equity_delta_usd": 0.0, "fees_usd": 0.0, "funding_usd": 0.0, "fills": 0, "liquidations": 0,
+                    "rejects": 0, "steps": 0}
+        B, D, A = self.B, self.D, self.A
+        self.observation_spec = Composite(
+            observation=Unbounded(shape=(B, D), dtype=torch.float32, device=self.device),
+            action_mask=Binary(n=A, shape=(B, A), dtype=torch.bool, device=self.device),
+            shape=(B,), device=self.device)
+        self.action_spec = Categorical(n=A, shape=(B,), dtype=torch.int64, device=self.device)
+        self.reward_spec = Unbounded(shape=(B, 1), dtype=torch.float32, device=self.device)
+        self.done_spec = Composite(
+            done=Binary(n=1, shape=(B, 1), dtype=torch.bool, device=self.device),
+            terminated=Binary(n=1, shape=(B, 1), dtype=torch.bool, device=self.device),
+            truncated=Binary(n=1, shape=(B, 1), dtype=torch.bool, device=self.device),
+            shape=(B,), device=self.device)
+
+    # --------------------------------------------------------------------------------------------------
+    def seeds(self, which: np.ndarray) -> list[int]:
+        return [splitmix(self.base_seed, i, int(self.episode_no[i])) if which[i] else 0 for i in range(self.B)]
+
+    def _obs_td(self, out: dict) -> TensorDict:
+        return TensorDict({
+            "observation": torch.from_numpy(out["obs"]).to(self.device),
+            "action_mask": torch.from_numpy(out["mask"]).to(self.device),
+        }, batch_size=self.batch_size, device=self.device)
+
+    def _reset(self, tensordict: TensorDict | None = None, **kw) -> TensorDict:
+        if tensordict is not None and "_reset" in tensordict.keys():
+            which = tensordict["_reset"].reshape(self.B).cpu().numpy().astype(bool)
+        else:
+            which = np.ones(self.B, bool)
+        seeds = self.seeds(which)
+        self.episode_no[which] += 1
+        out = self.core.reset_masked(seeds, which.tolist())
+        self.reward_state = rw.reset_state(self.reward_state, torch.from_numpy(which))
+        td = self._obs_td(out)
+        z = torch.zeros(self.B, 1, dtype=torch.bool, device=self.device)
+        td.set("done", z.clone())
+        td.set("terminated", z.clone())
+        td.set("truncated", z.clone())
+        return td
+
+    def _step(self, tensordict: TensorDict) -> TensorDict:
+        act = tensordict["action"].reshape(self.B).to(torch.int64).cpu().numpy()
+        out = self.core.step(act)
+        self.last = {k: out[k] for k in STEP_FIELDS}
+        self.acc["equity_delta_usd"] += float((out["equity_after"] - out["equity_before"]).sum())
+        self.acc["fees_usd"] += float(out["fees"].sum())
+        self.acc["funding_usd"] += float(out["funding"].sum())
+        self.acc["fills"] += int(out["n_fills"].sum())
+        self.acc["liquidations"] += int(out["liquidated"].sum())
+        self.acc["rejects"] += int(out["n_rejects"].sum())
+        self.acc["steps"] += self.B
+        tr = {k: torch.from_numpy(np.asarray(out[k])) for k in STEP_FIELDS}
+        tr["action"] = torch.from_numpy(act)
+        tr["reward_state"] = self.reward_state
+        ro = self.reward_fn(tr, self.cfg["reward"])
+        self.reward_state = ro.state
+        term = torch.from_numpy(out["terminated"]).reshape(self.B, 1)
+        trunc = torch.from_numpy(out["truncated"]).reshape(self.B, 1)
+        td = self._obs_td(out)
+        td.set("reward", ro.reward.reshape(self.B, 1).to(self.device))
+        td.set("terminated", term.to(self.device))
+        td.set("truncated", trunc.to(self.device))
+        td.set("done", (term | trunc).to(self.device))
+        td.set("transition", TensorDict({k: v for k, v in tr.items() if k != "reward_state"},
+                                        batch_size=self.batch_size).to(self.device))
+        td.set("reward_components", TensorDict({k: v.to(torch.float64) for k, v in ro.components.items()},
+                                               batch_size=self.batch_size).to(self.device))
+        return td
+
+    def _set_seed(self, seed: int | None):
+        if seed is not None:
+            self.base_seed = int(seed)
+        return seed
+
+    def run_record(self) -> dict:
+        return {"config": self.cfg, "reward_source_sha256": self.reward_hash, "base_seed": self.base_seed,
+                "batch": self.B, "obs_dim": self.D, "n_actions": self.A,
+                "config_sha256": hashlib.sha256(json.dumps(self.cfg, sort_keys=True).encode()).hexdigest()}

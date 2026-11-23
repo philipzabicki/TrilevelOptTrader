@@ -1,0 +1,7 @@
+{
+  "_status": "demo comparison spec, penalty value not agreed (used only to show recomputation of a second, stateful reward)",
+  "module": "trilevel_v1.rl.reward",
+  "name": "drawdown_penalty_v1",
+  "scale": 0.0001,
+  "penalty": 0.5
+}

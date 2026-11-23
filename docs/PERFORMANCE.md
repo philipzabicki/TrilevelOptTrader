@@ -1455,3 +1455,16 @@ Nie zmieniano kodu obliczeń ani zamrożonego planu. Nie ma twierdzenia o przysp
 Testy kontraktu v4: 18 passed, 2 skipped (Torch), 5,88 s. Pokrywają względną i absolutną
 granicę, normalizację strefy, zakończenie próby dokładnie na granicy lub po niej oraz
 odmowę daty bez strefy i daty z przeszłości, zanim sterownik odczyta study.
+
+## RL Hyperliquid — silnik `hlsim` (2026-11-23, gałąź `rl/hyperliquid-env`)
+
+Szczegóły, tabele i komendy: [rl_hyperliquid_env.md](rl_hyperliquid_env.md) §7–§8.
+
+- Backend: Rust (Rayon, PyO3 0.27, toolchain 1.100 `x86_64-pc-windows-gnu`) dla symulacji; Polars do przygotowania
+  danych; PyTorch 2.14.1+cu130 / TorchRL 0.15 na GPU (RTX 4060) dla modelu. Symulator na CPU, model na GPU.
+- Samo środowisko: 78,5 tys. decyzji/s na 1 wątku → 632 tys. (14 wątków, 8,05×) / 668 tys. (20 wątków, 8,51×)
+  przy 4 096 epizodach; batch 1 skaluje ujemnie (narzut puli), więc zrównoleglenie opłaca się od ~64 epizodów.
+- Znalezisko wydajnościowe: `Arc::clone` współdzielonego rynku w pętli transakcji = rywalizacja o licznik atomowy;
+  po zamianie na pożyczkę wyniki bitowo identyczne (przejścia + ślady), skalowanie z ~0,75× do 8×.
+- Pełna iteracja PPO (batch 1 024 × 60): ~100 tys. kroków/s (14 wątków) wobec ~47 tys. (1 wątek); RSS 1,7 GB,
+  VRAM ≤ 0,8 GB. Symulator ~20% iteracji → C++/CUDA nieuzasadnione na tym etapie.

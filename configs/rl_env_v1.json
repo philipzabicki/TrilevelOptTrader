@@ -1,0 +1,33 @@
+{
+  "schema": "rl_env_v1",
+  "status": "decisions_pending",
+  "_comment": "null = not decided by the user (AGENTS.md: no own planning defaults). The engine refuses null keys.",
+  "decided": {
+    "coin": "BTC",
+    "account_mode": "isolated",
+    "equity0_usd": 10000.0,
+    "leverage_in_action_space": true,
+    "decision_interval_ms": 60000,
+    "book_source": "l2book_snapshots_plus_node_fills (L4 queue validation: MISSING, no L4 for dev exists)",
+    "end_of_episode": "mtm_v2: open position valued at mark, no forced close, no hypothetical exit fee",
+    "reward": {"name": "equity_delta_v1", "scale": 0.0001},
+    "decided_by_user": "2026-11-23: isolated, 10k USDC, leverage in actions, latencies as parameters, L2+fills with L4 marked missing; decision interval 1 min from the instruction"
+  },
+  "env": {
+    "decision_interval_ms": 60000,
+    "equity0_usd": 10000.0,
+    "obs_delay_ms": null,
+    "action_latency_ms": null,
+    "episode_len_ms": null,
+    "warmup_ms": null,
+    "cancel_model": null,
+    "max_open_orders": null,
+    "min_equity_terminate_usd": null,
+    "close_slippage": null,
+    "obs_levels": 10,
+    "price_steps": null,
+    "size_fracs": null,
+    "leverages": null
+  },
+  "reward": {"module": "trilevel_v1.rl.reward", "name": "equity_delta_v1", "scale": 0.0001}
+}

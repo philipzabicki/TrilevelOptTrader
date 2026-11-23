@@ -918,3 +918,20 @@ Kontrakt: [docs/neural_students_contract.md](docs/neural_students_contract.md)
 - F0 bieżącej v5 jest cache'em odtwarzalnym. Po trwałym checkpointcie zmieniającym BASE+ usunąć stary F0; po COMPLETE usunąć ostatni. Przy ENOSPC pominąć wyłącznie zapis opcjonalnego cache'u, nigdy checkpointu/wyniku/modelu.
 - Nie kasować źródeł rynku, targetów, wyników, wag, ledgerów ani cech wskazanych przez modele. `scripts/clean_storage.ps1` audytuje jawnie wymienione odtwarzalne cache'e; `-Apply` wymaga zatrzymanych procesów projektu.
 - Małe JSON-y konfiguracyjne/audytowe pozostają czytelne. Nieskompresowane mmap solvera są tylko buforem roboczym, nie trwałym archiwum. Zamrożone ścieżki historyczne mają wyjątki w `docs/performance_exceptions.md`.
+
+## Środowisko RL Hyperliquid BTC-PERP (2026-11-23) — `rl_env_v1`, gałąź `rl/hyperliquid-env`
+
+Instrukcja `instrukcja-rl-hyperliquid.md`. Dokument [docs/rl_hyperliquid_env.md](docs/rl_hyperliquid_env.md), silnik
+`rust/hlsim` (Rust + Rayon + PyO3), kod `src/trilevel_v1/rl/`, skrypt `scripts/run_rl_env.ps1`, testy
+`tests/test_rl_env.py` i `cargo test --no-default-features`, configi `configs/rl_env_v1.json` (decyzje otwarte = null)
+i `configs/rl_env_smoke_v1.json` (`test_only_not_agreed`).
+
+- **Decyzje użytkownika:** konto isolated, 10 000 USDC, dźwignia w przestrzeni akcji; opóźnienia jako parametry bez
+  wartości domyślnej (docelowo VPS przy HL / własny węzeł); arkusz z L2 `l2Book` + fills, walidacja kolejki L4 = BRAK
+  (L4 nie istnieje dla dev: ani lokalnie, ani w publicznym S3). Rust zainstalowany wyjątkowo globalnie: GNU w
+  `D:\Tools\rust` (MSVC Build Tools zablokowane przez uprawnienia).
+- Otwarte decyzje (nie wypełniać samodzielnie): `obs_delay_ms`, `action_latency_ms`, `cancel_model`,
+  `episode_len_ms`, `warmup_ms`, `price_steps`, `size_fracs`, `leverages`, `max_open_orders`,
+  `min_equity_terminate_usd`, `close_slippage`, budżet i kryteria właściwego treningu.
+- Wyniki testowe (fragment 2026-07-01, config testowy) nie są wynikami eksperymentu; trening i replay na tej samej dobie.
+- Holdout od 2026-08-01: `rl/data.py` odmawia zakresu. Dane wyłącznie na D: (worktree `data/rl`, `.cache`).

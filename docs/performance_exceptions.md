@@ -50,3 +50,10 @@ przy następnej autoryzowanej zmianie danej ścieżki przenieść zapis na kompr
 zweryfikować odczyt oraz zgodność fingerprintów i zmniejszyć limit. Bieżąca `metric5.Stage` ma limit zero.
 Surowe mmap solvera Oracle pozostają plikami roboczymi, bo skompresowany plik nie obsługuje mmap;
 nie traktować ich jako trwałego archiwum. Małe audytowe/config JSON pozostają czytelne.
+
+## RL Hyperliquid (`rl_env_v1`)
+
+| Lokalizacja | Powód | Warunek usunięcia |
+| --- | --- | --- |
+| `trilevel_v1/rl/render.py` (`depth_image`: `pts.to_pandas()`) | Datashader 0.19 przyjmuje ramki pandas/dask; jedna konwersja punktów arkusza na renderowany epizod (dziesiątki tysięcy wierszy), poza pętlą symulacji i treningu | gdy Datashader przyjmie Polars/Arrow bezpośrednio lub raster zostanie policzony w NumPy |
+| `trilevel_v1/rl/data.py` (`fee_rates` → `hlhist.fees.FeeResolver`) | istniejący, zweryfikowany resolver opłat (pandas wewnątrz); dwa wywołania na fragment | przy porcie `FeeResolver` do Polars |

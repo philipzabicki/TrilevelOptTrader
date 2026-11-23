@@ -1,0 +1,374 @@
+//! hlsim: batched Hyperliquid BTC-PERP execution simulator with a PyO3 interface.
+pub mod engine;
+pub mod validate;
+#[cfg(test)]
+mod tests;
+
+#[cfg(feature = "python")]
+mod py {
+    use crate::engine::*;
+    use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2, PyUntypedArrayMethods};
+    use pyo3::exceptions::{PyKeyError, PyValueError};
+    use pyo3::prelude::*;
+    use pyo3::types::PyDict;
+    use rayon::prelude::*;
+    use std::sync::Arc;
+
+    fn req<'py, T: FromPyObjectOwned<'py>>(d: &Bound<'py, PyDict>, k: &str) -> PyResult<T> {
+        match d.get_item(k)? {
+            Some(v) if !v.is_none() => v.extract::<T>().map_err(|e| { let e: PyErr = e.into(); PyValueError::new_err(format!("{k}: {e}")) }),
+            _ => Err(PyKeyError::new_err(format!("required config/market key `{k}` missing or null"))),
+        }
+    }
+    fn v1<'py, T: numpy::Element + Copy + 'static>(d: &Bound<'py, PyDict>, k: &str) -> PyResult<Vec<T>> {
+        let a: PyReadonlyArray1<'py, T> = req(d, k)?;
+        Ok(a.as_slice()?.to_vec())
+    }
+    fn v2<'py, T: numpy::Element + Copy + 'static>(d: &Bound<'py, PyDict>, k: &str, levels: usize) -> PyResult<Vec<T>> {
+        let a: PyReadonlyArray2<'py, T> = req(d, k)?;
+        if a.shape()[1] != levels {
+            return Err(PyValueError::new_err(format!("{k}: expected {levels} levels")));
+        }
+        Ok(a.as_slice()?.to_vec())
+    }
+
+    #[pyclass(frozen)]
+    pub struct HlMarket {
+        pub m: Arc<Market>,
+    }
+
+    #[pymethods]
+    impl HlMarket {
+        #[new]
+        fn new(arrays: &Bound<'_, PyDict>, meta: &Bound<'_, PyDict>) -> PyResult<Self> {
+            let levels: usize = req(meta, "levels")?;
+            let m = Market {
+                levels,
+                snap_t: v1(arrays, "snap_t")?,
+                bid_px: v2(arrays, "bid_px", levels)?,
+                bid_sz: v2(arrays, "bid_sz", levels)?,
+                ask_px: v2(arrays, "ask_px", levels)?,
+                ask_sz: v2(arrays, "ask_sz", levels)?,
+                tr_t: v1(arrays, "tr_t")?,
+                tr_px: v1(arrays, "tr_px")?,
+                tr_sz: v1(arrays, "tr_sz")?,
+                tr_side: v1(arrays, "tr_side")?,
+                tr_tid: v1(arrays, "tr_tid")?,
+                mk_t: v1(arrays, "mk_t")?,
+                mark_px: v1(arrays, "mark_px")?,
+                oracle_px: v1(arrays, "oracle_px")?,
+                ctx_funding: v1(arrays, "ctx_funding")?,
+                fund_t: v1(arrays, "fund_t")?,
+                fund_rate: v1(arrays, "fund_rate")?,
+                fund_ref_px: v1(arrays, "fund_ref_px")?,
+                taker_rate: req(meta, "taker_rate")?,
+                maker_rate: req(meta, "maker_rate")?,
+                mmr: req(meta, "maintenance_margin_rate")?,
+                max_leverage: req(meta, "max_leverage")?,
+                min_notional: req(meta, "min_order_notional_usd")?,
+            };
+            let sorted = |v: &Vec<i64>| v.windows(2).all(|w| w[0] <= w[1]);
+            if m.snap_t.is_empty() || m.mk_t.is_empty() {
+                return Err(PyValueError::new_err("empty market"));
+            }
+            for (k, v) in [("snap_t", &m.snap_t), ("tr_t", &m.tr_t), ("mk_t", &m.mk_t), ("fund_t", &m.fund_t)] {
+                if !sorted(v) {
+                    return Err(PyValueError::new_err(format!("{k} not sorted")));
+                }
+            }
+            Ok(HlMarket { m: Arc::new(m) })
+        }
+        #[getter]
+        fn t_start(&self) -> i64 {
+            self.m.t_start()
+        }
+        #[getter]
+        fn t_end(&self) -> i64 {
+            self.m.t_end()
+        }
+    }
+
+    fn parse_config(d: &Bound<'_, PyDict>) -> PyResult<Config> {
+        let ms = |k: &str| -> PyResult<i64> {
+            let v: f64 = req(d, k)?;
+            Ok((v * 1e6).round() as i64)
+        };
+        let cm: String = req(d, "cancel_model")?;
+        let cancel_model = match cm.as_str() {
+            "front" => CancelModel::Front,
+            "proportional" => CancelModel::Proportional,
+            "back" => CancelModel::Back,
+            _ => return Err(PyValueError::new_err("cancel_model must be front|proportional|back")),
+        };
+        Ok(Config {
+            decision_interval_ns: ms("decision_interval_ms")?,
+            obs_delay_ns: ms("obs_delay_ms")?,
+            action_latency_ns: ms("action_latency_ms")?,
+            episode_len_ns: ms("episode_len_ms")?,
+            warmup_ns: ms("warmup_ms")?,
+            equity0: req(d, "equity0_usd")?,
+            cancel_model,
+            max_open_orders: req(d, "max_open_orders")?,
+            min_equity_terminate: req(d, "min_equity_terminate_usd")?,
+            close_slippage: req(d, "close_slippage")?,
+            obs_levels: req(d, "obs_levels")?,
+            price_steps: req(d, "price_steps")?,
+            size_fracs: req(d, "size_fracs")?,
+            leverages: req(d, "leverages")?,
+        })
+    }
+
+    #[pyclass]
+    pub struct HlEnv {
+        eps: Vec<Episode>,
+        pool: rayon::ThreadPool,
+        cfg: Arc<Config>,
+        cat: Arc<Vec<ActionDef>>,
+        obs_dim: usize,
+        obs: Vec<f32>,
+        mask: Vec<bool>,
+    }
+
+    macro_rules! gather {
+        ($eps:expr, $f:ident) => {
+            $eps.iter().map(|e| e.out.$f).collect::<Vec<_>>()
+        };
+    }
+
+    #[pymethods]
+    impl HlEnv {
+        #[new]
+        #[pyo3(signature = (market, config, batch, n_threads, trace_envs=Vec::new()))]
+        fn new(market: &HlMarket, config: &Bound<'_, PyDict>, batch: usize, n_threads: usize,
+               trace_envs: Vec<usize>) -> PyResult<Self> {
+            let cfg = parse_config(config)?;
+            cfg.validate(&market.m).map_err(PyValueError::new_err)?;
+            if batch == 0 || n_threads == 0 {
+                return Err(PyValueError::new_err("batch and n_threads must be > 0"));
+            }
+            let cat = Arc::new(cfg.catalog());
+            let cfg = Arc::new(cfg);
+            let eps = (0..batch)
+                .map(|i| Episode::new(market.m.clone(), cfg.clone(), cat.clone(), trace_envs.contains(&i)))
+                .collect();
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(n_threads)
+                .build()
+                .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            let obs_dim = Episode::obs_dim(&cfg);
+            Ok(HlEnv { eps, pool, obs_dim, obs: vec![0.0; batch * obs_dim], mask: vec![false; batch * cat.len()],
+                       cfg, cat })
+        }
+
+        #[getter]
+        fn batch(&self) -> usize {
+            self.eps.len()
+        }
+        #[getter]
+        fn obs_dim(&self) -> usize {
+            self.obs_dim
+        }
+        #[getter]
+        fn n_actions(&self) -> usize {
+            self.cat.len()
+        }
+
+        fn catalog<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+            let d = PyDict::new(py);
+            d.set_item("op", PyArray1::from_vec(py, self.cat.iter().map(|a| a.op as i32).collect()))?;
+            d.set_item("side", PyArray1::from_vec(py, self.cat.iter().map(|a| a.side as i32).collect()))?;
+            d.set_item("step", PyArray1::from_vec(py, self.cat.iter().map(|a| a.step).collect()))?;
+            d.set_item("size_frac", PyArray1::from_vec(py, self.cat.iter().map(|a| a.size_frac).collect()))?;
+            d.set_item("lev", PyArray1::from_vec(py, self.cat.iter().map(|a| a.lev as i32).collect()))?;
+            Ok(d)
+        }
+
+        fn reset<'py>(&mut self, py: Python<'py>, seeds: Vec<u64>) -> PyResult<Bound<'py, PyDict>> {
+            if seeds.len() != self.eps.len() {
+                return Err(PyValueError::new_err("one seed per episode"));
+            }
+            let (d, a) = (self.obs_dim, self.cat.len());
+            let (eps, obs, mask, pool) = (&mut self.eps, &mut self.obs, &mut self.mask, &self.pool);
+            py.detach(|| {
+                pool.install(|| {
+                    eps.par_iter_mut()
+                        .zip(obs.par_chunks_mut(d))
+                        .zip(mask.par_chunks_mut(a))
+                        .zip(seeds.par_iter())
+                        .for_each(|(((e, o), m), &s)| {
+                            e.reset(s);
+                            e.initial_obs(o, m);
+                        })
+                })
+            });
+            self.pack(py, false)
+        }
+
+        /// Reset only the episodes where `which` is true (TorchRL partial reset); others keep their state and
+        /// their last observation / mask.
+        fn reset_masked<'py>(&mut self, py: Python<'py>, seeds: Vec<u64>, which: Vec<bool>) -> PyResult<Bound<'py, PyDict>> {
+            if seeds.len() != self.eps.len() || which.len() != self.eps.len() {
+                return Err(PyValueError::new_err("one seed and one flag per episode"));
+            }
+            let (d, a) = (self.obs_dim, self.cat.len());
+            let (eps, obs, mask, pool) = (&mut self.eps, &mut self.obs, &mut self.mask, &self.pool);
+            py.detach(|| {
+                pool.install(|| {
+                    eps.par_iter_mut()
+                        .zip(obs.par_chunks_mut(d))
+                        .zip(mask.par_chunks_mut(a))
+                        .zip(seeds.par_iter().zip(which.par_iter()))
+                        .for_each(|(((e, o), m), (&s, &w))| {
+                            if w {
+                                e.reset(s);
+                                e.initial_obs(o, m);
+                            }
+                        })
+                })
+            });
+            self.pack(py, false)
+        }
+        fn step<'py>(&mut self, py: Python<'py>, actions: PyReadonlyArray1<'py, i64>) -> PyResult<Bound<'py, PyDict>> {
+            let acts = actions.as_slice()?.to_vec();
+            if acts.len() != self.eps.len() {
+                return Err(PyValueError::new_err("one action per episode"));
+            }
+            let n = self.cat.len() as i64;
+            if acts.iter().any(|&x| x < 0 || x >= n) {
+                return Err(PyValueError::new_err("action index out of range"));
+            }
+            let (d, a) = (self.obs_dim, self.cat.len());
+            let (eps, obs, mask, pool) = (&mut self.eps, &mut self.obs, &mut self.mask, &self.pool);
+            py.detach(|| {
+                pool.install(|| {
+                    eps.par_iter_mut()
+                        .zip(obs.par_chunks_mut(d))
+                        .zip(mask.par_chunks_mut(a))
+                        .zip(acts.par_iter())
+                        .for_each(|(((e, o), m), &act)| e.step(act as usize, o, m))
+                })
+            });
+            self.pack(py, true)
+        }
+
+        fn trace<'py>(&self, py: Python<'py>, env: usize) -> PyResult<Bound<'py, PyDict>> {
+            let e = self.eps.get(env).ok_or_else(|| PyValueError::new_err("env index"))?;
+            let tr = e.trace.as_ref().ok_or_else(|| PyValueError::new_err("trace not enabled for this env"))?;
+            let d = PyDict::new(py);
+            macro_rules! put {
+                ($k:literal, $v:expr) => {
+                    d.set_item($k, PyArray1::from_vec(py, $v.clone()))?;
+                };
+            }
+            put!("e_t", tr.e_t);
+            put!("e_kind", tr.e_kind);
+            put!("e_oid", tr.e_oid);
+            put!("e_side", tr.e_side);
+            put!("e_px", tr.e_px);
+            put!("e_sz", tr.e_sz);
+            put!("e_queue_ahead", tr.e_queue_ahead);
+            put!("e_fee", tr.e_fee);
+            put!("e_fill_kind", tr.e_fill_kind);
+            put!("e_code", tr.e_code);
+            put!("e_hist_tid", tr.e_hist_tid);
+            put!("e_step", tr.e_step);
+            put!("b_t", tr.b_t);
+            put!("b_is_decision", tr.b_is_decision);
+            put!("d_t", tr.d_t);
+            put!("d_action", tr.d_action);
+            put!("d_obs_t", tr.d_obs_t);
+            let l = e.m.levels;
+            let rows = tr.b_t.len();
+            for (k, v) in [("b_bid_px", &tr.b_bid_px), ("b_bid_sz", &tr.b_bid_sz), ("b_ask_px", &tr.b_ask_px),
+                           ("b_ask_sz", &tr.b_ask_sz)] {
+                let a = PyArray1::from_vec(py, v.clone()).reshape([rows, l])?;
+                d.set_item(k, a)?;
+            }
+            d.set_item("seed", e.seed)?;
+            d.set_item("t0", e.t0)?;
+            d.set_item("t_end", e.t_end)?;
+            Ok(d)
+        }
+    }
+
+    impl HlEnv {
+        fn pack<'py>(&self, py: Python<'py>, with_step: bool) -> PyResult<Bound<'py, PyDict>> {
+            let b = self.eps.len();
+            let d = PyDict::new(py);
+            d.set_item("obs", PyArray1::from_vec(py, self.obs.clone()).reshape([b, self.obs_dim])?)?;
+            let m: Vec<bool> = self.mask.clone();
+            let ma: Bound<'py, PyArray2<bool>> = PyArray1::from_vec(py, m).reshape([b, self.cat.len()])?;
+            d.set_item("mask", ma)?;
+            d.set_item("t", PyArray1::from_vec(py, self.eps.iter().map(|e| e.t_decision).collect()))?;
+            if !with_step {
+                return Ok(d);
+            }
+            let e = &self.eps;
+            macro_rules! put {
+                ($f:ident) => {
+                    d.set_item(stringify!($f), PyArray1::from_vec(py, gather!(e, $f)))?;
+                };
+            }
+            put!(t_before);
+            put!(t_after);
+            put!(equity_before);
+            put!(equity_after);
+            put!(balance_before);
+            put!(balance_after);
+            put!(margin_before);
+            put!(margin_after);
+            put!(upnl_before);
+            put!(upnl_after);
+            put!(mark_before);
+            put!(mark_after);
+            put!(pos_before);
+            put!(pos_after);
+            put!(realized);
+            put!(fees);
+            put!(funding);
+            put!(turnover);
+            put!(n_fills);
+            put!(n_maker_fills);
+            put!(n_taker_fills);
+            put!(n_rejects);
+            put!(last_reject);
+            put!(liquidated);
+            put!(bad_debt);
+            put!(terminated);
+            put!(truncated);
+            put!(snapshot_age_s);
+            put!(lev_ignored);
+            Ok(d)
+        }
+    }
+
+    #[pyfunction]
+    #[pyo3(signature = (market, cmp_levels))]
+    fn validate_l2<'py>(py: Python<'py>, market: &HlMarket, cmp_levels: usize) -> PyResult<Bound<'py, PyDict>> {
+        let m = market.m.clone();
+        let v = py.detach(|| crate::validate::validate_l2(m, cmp_levels));
+        let d = PyDict::new(py);
+        d.set_item("t", PyArray1::from_vec(py, v.t))?;
+        d.set_item("gap_ns", PyArray1::from_vec(py, v.gap_ns))?;
+        d.set_item("n_trades", PyArray1::from_vec(py, v.n_trades))?;
+        d.set_item("pred_bid", PyArray1::from_vec(py, v.pred_bid))?;
+        d.set_item("pred_ask", PyArray1::from_vec(py, v.pred_ask))?;
+        d.set_item("act_bid", PyArray1::from_vec(py, v.act_bid))?;
+        d.set_item("act_ask", PyArray1::from_vec(py, v.act_ask))?;
+        d.set_item("abs_err", PyArray1::from_vec(py, v.abs_err))?;
+        d.set_item("abs_err_static", PyArray1::from_vec(py, v.abs_err_static))?;
+        d.set_item("act_depth", PyArray1::from_vec(py, v.act_depth))?;
+        d.set_item("vol_explained", PyArray1::from_vec(py, v.vol_explained))?;
+        d.set_item("vol_unexplained", PyArray1::from_vec(py, v.vol_unexplained))?;
+        Ok(d)
+    }
+
+    #[pymodule]
+    fn hlsim(m: &Bound<'_, PyModule>) -> PyResult<()> {
+        m.add_class::<HlMarket>()?;
+        m.add_class::<HlEnv>()?;
+        m.add_function(wrap_pyfunction!(validate_l2, m)?)?;
+        m.add("OBS_FIXED", OBS_FIXED)?;
+        Ok(())
+    }
+}

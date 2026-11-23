@@ -1,0 +1,353 @@
+//! Engine unit tests on small synthetic markets (no data files).
+use crate::engine::*;
+use std::sync::Arc;
+
+const S: i64 = 1_000_000_000; // 1 s in ns
+const L: usize = 3;
+
+/// Book around 50 000 USD: bids 49 999 / 49 998 / 49 997, asks 50 001 / 50 002 / 50 003 (whole dollars).
+fn px(usd_: i64) -> i64 {
+    usd_ * 10
+}
+
+struct MB {
+    m: Market,
+}
+impl MB {
+    fn new() -> Self {
+        MB {
+            m: Market {
+                levels: L,
+                snap_t: vec![],
+                bid_px: vec![],
+                bid_sz: vec![],
+                ask_px: vec![],
+                ask_sz: vec![],
+                tr_t: vec![],
+                tr_px: vec![],
+                tr_sz: vec![],
+                tr_side: vec![],
+                tr_tid: vec![],
+                mk_t: vec![0, 3600 * S],
+                mark_px: vec![50_000.0, 50_000.0],
+                oracle_px: vec![50_000.0, 50_000.0],
+                ctx_funding: vec![0.0, 0.0],
+                fund_t: vec![],
+                fund_rate: vec![],
+                fund_ref_px: vec![],
+                taker_rate: 0.00045,
+                maker_rate: 0.00015,
+                mmr: 0.0125,
+                max_leverage: 40,
+                min_notional: 10.0,
+            },
+        }
+    }
+    fn snap(mut self, t: i64, bids: [(i64, i64); L], asks: [(i64, i64); L]) -> Self {
+        self.m.snap_t.push(t);
+        for j in 0..L {
+            self.m.bid_px.push(px(bids[j].0));
+            self.m.bid_sz.push(bids[j].1);
+            self.m.ask_px.push(px(asks[j].0));
+            self.m.ask_sz.push(asks[j].1);
+        }
+        self
+    }
+    fn std_snap(self, t: i64) -> Self {
+        self.snap(t, [(49_999, 500), (49_998, 500), (49_997, 500)], [(50_001, 500), (50_002, 500), (50_003, 500)])
+    }
+    fn trade(mut self, t: i64, p: i64, sz: i64, side: i8) -> Self {
+        let tid = self.m.tr_t.len() as i64 + 100;
+        self.m.tr_t.push(t);
+        self.m.tr_px.push(px(p));
+        self.m.tr_sz.push(sz);
+        self.m.tr_side.push(side);
+        self.m.tr_tid.push(tid);
+        self
+    }
+    fn mark(mut self, t: i64, p: f64) -> Self {
+        let i = self.m.mk_t.partition_point(|&x| x <= t);
+        self.m.mk_t.insert(i, t);
+        self.m.mark_px.insert(i, p);
+        self.m.oracle_px.insert(i, p);
+        self.m.ctx_funding.insert(i, 0.0);
+        self
+    }
+    fn funding(mut self, t: i64, rate: f64, ref_px: f64) -> Self {
+        self.m.fund_t.push(t);
+        self.m.fund_rate.push(rate);
+        self.m.fund_ref_px.push(ref_px);
+        self
+    }
+    fn end(self, t: i64) -> Self {
+        self.std_snap(t)
+    }
+}
+
+fn cfg(cm: CancelModel) -> Config {
+    Config {
+        decision_interval_ns: 60 * S,
+        obs_delay_ns: 0,
+        action_latency_ns: 0,
+        episode_len_ns: 600 * S,
+        warmup_ns: 0,
+        equity0: 10_000.0,
+        cancel_model: cm,
+        max_open_orders: 4,
+        min_equity_terminate: 10.0,
+        close_slippage: 0.05,
+        obs_levels: L,
+        price_steps: vec![0, 1],
+        size_fracs: vec![0.5, 1.0],
+        leverages: vec![1, 5],
+    }
+}
+
+fn ep(mb: MB, cm: CancelModel, t0: i64) -> Episode {
+    let m = Arc::new(mb.m);
+    let c = Arc::new(cfg(cm));
+    let cat = Arc::new(c.catalog());
+    let mut e = Episode::new(m, c, cat, true);
+    e.seek(t0);
+    e
+}
+
+fn equity_identity(e: &Episode, eq0: f64) {
+    let lhs = e.acct.equity(e.mark) - eq0;
+    let rhs = e.out.realized + e.acct.upnl(e.mark) + e.out.funding - e.out.fees - e.out.bad_debt * 0.0;
+    assert!((lhs - rhs).abs() < 1e-6, "equity identity {lhs} vs {rhs}");
+}
+
+#[test]
+fn price_rules() {
+    assert!(is_valid_price(px(50_001)));
+    assert!(!is_valid_price(500_013)); // 50 001.3 has 6 significant figures
+    assert!(is_valid_price(99_995)); // 9 999.5
+    assert!(is_valid_price(px(123_456))); // integer prices are always valid
+    assert_eq!(price_step(px(50_000)), 10);
+    assert_eq!(price_step(99_995), 1);
+}
+
+#[test]
+fn queue_priority_and_partial_fill() {
+    // resting buy at best bid behind 500 lots; sell aggressors print 300 then 400 at that price
+    let mb = MB::new().std_snap(0).trade(10 * S, 49_999, 300, -1).trade(20 * S, 49_999, 400, -1).end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    assert_eq!(e.submit(Op::Gtc, 1, px(49_999), 250, 1, false), reject::NONE);
+    assert_eq!(e.orders[0].queue_ahead, 500);
+    e.process_until(15 * S);
+    assert_eq!(e.orders[0].queue_ahead, 200);
+    assert_eq!(e.acct.pos, 0);
+    e.process_until(25 * S);
+    // 400 lots: 200 to the queue ahead, 200 to the agent (partial), 50 remain
+    assert_eq!(e.acct.pos, 200);
+    assert_eq!(e.orders[0].remaining, 50);
+    let fee = btc(200) * 49_999.0 * 0.00015;
+    assert!((e.out.fees - fee).abs() < 1e-9);
+    equity_identity(&e, 10_000.0);
+}
+
+#[test]
+fn trade_through_fills_without_queue() {
+    let mb = MB::new().std_snap(0).trade(10 * S, 49_997, 1000, -1).end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    e.submit(Op::Gtc, 1, px(49_998), 300, 1, false); // 500 ahead at 49 998
+    e.process_until(11 * S);
+    assert_eq!(e.acct.pos, 300); // trade at a worse price swept our level
+    let tr = e.trace.as_ref().unwrap();
+    assert_eq!(*tr.e_fill_kind.last().unwrap(), fill_kind::MAKER_TRADE_THROUGH);
+}
+
+#[test]
+fn trade_volume_is_not_used_twice() {
+    // two agent bids at the same price, 150 lots of aggressor volume, nothing ahead (new price level)
+    let mb = MB::new().std_snap(0).trade(10 * S, 50_000, 150, -1).end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    e.submit(Op::Gtc, 1, px(50_000), 100, 1, false);
+    e.submit(Op::Gtc, 1, px(50_000), 100, 1, false);
+    assert_eq!(e.orders[0].queue_ahead, 0);
+    e.process_until(11 * S);
+    assert_eq!(e.acct.pos, 150);
+    assert_eq!(e.orders.len(), 1);
+    assert_eq!(e.orders[0].remaining, 50); // time priority: first order filled completely
+}
+
+#[test]
+fn cancel_models_shrink_queue() {
+    let mk = |cm| {
+        let mb = MB::new()
+            .std_snap(0)
+            .snap(5 * S, [(49_999, 300), (49_998, 500), (49_997, 500)], [(50_001, 500), (50_002, 500), (50_003, 500)])
+            .end(1000 * S);
+        let mut e = ep(mb, cm, 1 * S);
+        e.process_until(1 * S);
+        e.submit(Op::Gtc, 1, px(49_999), 100, 1, false);
+        e.process_until(6 * S);
+        e.orders[0].queue_ahead
+    };
+    assert_eq!(mk(CancelModel::Front), 300);
+    assert_eq!(mk(CancelModel::Proportional), 300);
+    assert_eq!(mk(CancelModel::Back), 300); // ahead can never exceed the displayed size
+    // 300 lots join behind the agent (500 -> 800), then 100 lots leave (800 -> 700): the models differ
+    let mk2 = |cm| {
+        let a = [(50_001, 500), (50_002, 500), (50_003, 500)];
+        let mb = MB::new()
+            .std_snap(0)
+            .snap(5 * S, [(49_999, 800), (49_998, 500), (49_997, 500)], a)
+            .snap(7 * S, [(49_999, 700), (49_998, 500), (49_997, 500)], a)
+            .end(1000 * S);
+        let mut e = ep(mb, cm, 1 * S);
+        e.process_until(1 * S);
+        e.submit(Op::Gtc, 1, px(49_999), 100, 1, false);
+        e.process_until(8 * S);
+        e.orders[0].queue_ahead
+    };
+    assert_eq!(mk2(CancelModel::Front), 400);
+    assert_eq!(mk2(CancelModel::Proportional), 437); // floor(500 * 700 / 800)
+    assert_eq!(mk2(CancelModel::Back), 500);
+}
+
+#[test]
+fn cancel_near_fill_respects_event_order() {
+    // trade at 10 s would fill a resting order at the front of a new level
+    let build = || MB::new().std_snap(0).trade(10 * S, 50_000, 100, -1).end(1000 * S);
+    // cancel processed before the trade -> no fill
+    let mut e = ep(build(), CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    e.submit(Op::Gtc, 1, px(50_000), 100, 1, false);
+    e.process_until(9 * S);
+    e.cancel_all();
+    e.process_until(11 * S);
+    assert_eq!(e.acct.pos, 0);
+    // cancel processed at the trade timestamp -> the trade comes first (events at t precede actions at t)
+    let mut e = ep(build(), CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    e.submit(Op::Gtc, 1, px(50_000), 100, 1, false);
+    e.process_until(10 * S);
+    e.cancel_all();
+    assert_eq!(e.acct.pos, 100);
+}
+
+#[test]
+fn alo_rejects_when_crossing_and_ioc_walks_book() {
+    let mb = MB::new().std_snap(0).end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    assert_eq!(e.submit(Op::Alo, 1, px(50_001), 100, 1, false), reject::ALO_CROSS);
+    // IOC buy 1200 lots up to 50 002: takes 500 @ 50 001 and 500 @ 50 002, rest expires
+    assert_eq!(e.submit(Op::Ioc, 1, px(50_002), 1200, 1, false), reject::NONE);
+    assert_eq!(e.acct.pos, 1000);
+    assert!(e.orders.is_empty());
+    assert_eq!(e.best_ask(), Some(px(50_003)));
+    let fee = (btc(500) * 50_001.0 + btc(500) * 50_002.0) * 0.00045;
+    assert!((e.out.fees - fee).abs() < 1e-9);
+    equity_identity(&e, 10_000.0);
+}
+
+#[test]
+fn depletion_survives_snapshot_and_is_consumed_by_history() {
+    let mb = MB::new()
+        .std_snap(0)
+        .std_snap(5 * S)
+        .trade(7 * S, 50_001, 300, 1)
+        .std_snap(9 * S)
+        .end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    e.submit(Op::Ioc, 1, px(50_001), 400, 1, false); // take 400 of 500 at 50 001
+    assert_eq!(e.asks[0], (px(50_001), 100));
+    e.process_until(6 * S); // snapshot shows 500 again in history; net view stays 100
+    assert_eq!(e.asks[0], (px(50_001), 100));
+    e.process_until(8 * S); // historical buyer took 300 there: it consumes our ledger first
+    assert_eq!(e.asks[0], (px(50_001), 100));
+    e.process_until(10 * S); // ledger now 100: history shows 500 -> 400 visible
+    assert_eq!(e.asks[0], (px(50_001), 400));
+}
+
+#[test]
+fn snapshot_cross_fills_resting_order() {
+    let mb = MB::new()
+        .std_snap(0)
+        .snap(5 * S, [(49_996, 500), (49_995, 500), (49_994, 500)], [(49_998, 200), (50_000, 500), (50_002, 500)])
+        .end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    e.submit(Op::Gtc, 1, px(49_999), 300, 1, false);
+    e.process_until(6 * S);
+    assert_eq!(e.acct.pos, 200); // only the 200 asks at or below 49 999
+    assert_eq!(e.orders[0].remaining, 100);
+}
+
+#[test]
+fn margin_reject_and_min_notional() {
+    let mb = MB::new().std_snap(0).end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    // 10 000 USD at 1x buys at most ~0.19999 BTC at 50 000
+    assert_eq!(e.submit(Op::Gtc, 1, px(49_000), 25_000, 1, false), reject::MARGIN);
+    assert_eq!(e.submit(Op::Gtc, 1, px(49_000), 25_000, 5, false), reject::NONE);
+    assert_eq!(e.submit(Op::Gtc, 1, px(49_000), 10, 5, false), reject::MIN_NOTIONAL); // 4.9 USD
+    assert_eq!(e.submit(Op::Gtc, 1, 490_003, 100, 5, false), reject::PRICE_TICK);
+}
+
+#[test]
+fn funding_paid_by_long_from_isolated_margin() {
+    let mb = MB::new()
+        .snap(0, [(49_999, 50_000), (49_998, 500), (49_997, 500)], [(50_001, 50_000), (50_002, 500), (50_003, 500)])
+        .funding(30 * S, 0.0001, 50_000.0)
+        .end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    e.submit(Op::Ioc, 1, px(50_001), 10_000, 5, false); // long 0.1 BTC
+    let m0 = e.acct.margin;
+    e.process_until(31 * S);
+    let pay = -0.1 * 50_000.0 * 0.0001;
+    assert!((e.out.funding - pay).abs() < 1e-9);
+    assert!((e.acct.margin - (m0 + pay)).abs() < 1e-9);
+    equity_identity(&e, 10_000.0);
+}
+
+#[test]
+fn isolated_liquidation_at_mark() {
+    // 40x long 1 BTC (margin ~1250); mark falls 2.5% -> account value below maintenance
+    let mb = MB::new()
+        .snap(0, [(49_999, 500_000), (49_998, 500), (49_997, 500)], [(50_001, 500_000), (50_002, 500), (50_003, 500)])
+        .mark(60 * S, 49_200.0)
+        .end(1000 * S);
+    let mut m = cfg(CancelModel::Back);
+    m.leverages = vec![40];
+    let mm = Arc::new(mb.m);
+    let c = Arc::new(m);
+    let cat = Arc::new(c.catalog());
+    let mut e = Episode::new(mm, c, cat, true);
+    e.seek(1 * S);
+    e.process_until(1 * S);
+    assert_eq!(e.submit(Op::Ioc, 1, px(50_001), 100_000, 40, false), reject::NONE);
+    assert_eq!(e.acct.pos, 100_000);
+    e.process_until(61 * S);
+    assert!(e.out.liquidated);
+    assert_eq!(e.acct.pos, 0);
+    assert!(e.acct.margin.abs() < 1e-9);
+    // loss = 1 BTC * (50 001 - 49 200) + fees; equity never negative
+    let eq = e.acct.equity(e.mark);
+    assert!(eq > 0.0 && eq < 10_000.0 - 801.0);
+    equity_identity(&e, 10_000.0);
+}
+
+#[test]
+fn reversal_realizes_and_reopens() {
+    let mb = MB::new()
+        .snap(0, [(49_999, 50_000), (49_998, 500), (49_997, 500)], [(50_001, 50_000), (50_002, 500), (50_003, 500)])
+        .end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    e.submit(Op::Ioc, 1, px(50_001), 10_000, 5, false);
+    e.submit(Op::Ioc, -1, px(49_999), 30_000, 5, false); // close 0.1 and open short 0.2
+    assert_eq!(e.acct.pos, -20_000);
+    assert!((e.out.realized - 0.1 * (49_999.0 - 50_001.0)).abs() < 1e-9);
+    assert!((e.acct.margin - 0.2 * 49_999.0 / 5.0).abs() < 1e-6);
+    equity_identity(&e, 10_000.0);
+}

@@ -1,0 +1,135 @@
+"""rl_env_v1: batch/single equivalence, thread invariance, accounting identity, reward recompute, renderer vs
+engine log, refusals. Engine-level execution tests (queue priority, partial fills, cancel near fill, ALO/IOC,
+fees, funding, margin, liquidation) are Rust unit tests: `cargo test --no-default-features` in rust/hlsim.
+
+Needs the compiled `hlsim` module and the dev fragment btc_20260701 (python -m trilevel_v1.rl.data build ...);
+tests skip with the reason when either is missing.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import pytest
+
+hlsim = pytest.importorskip("hlsim")
+torch = pytest.importorskip("torch")
+
+from trilevel_v1.rl import data as rldata  # noqa: E402
+
+FRAG = "btc_20260701"
+ROOT = Path(__file__).resolve().parents[1]
+SMOKE = ROOT / "configs" / "rl_env_smoke_v1.json"
+pytestmark = pytest.mark.skipif(not (rldata.RL_ROOT / "fragments" / FRAG / "market.npz").exists(),
+                                reason=f"dev fragment {FRAG} not built")
+
+
+@pytest.fixture(scope="module")
+def market():
+    from trilevel_v1.rl import env as E
+    return E.make_market(FRAG)[0]
+
+
+@pytest.fixture(scope="module")
+def cfg():
+    from trilevel_v1.rl import env as E
+    return E.load_config(SMOKE)
+
+
+def det_actions(mask: np.ndarray, step: int, salt: np.ndarray) -> np.ndarray:
+    """Deterministic action from the mask, independent of batch layout: the k-th valid action."""
+    out = np.zeros(mask.shape[0], np.int64)
+    for i, m in enumerate(mask):
+        v = np.flatnonzero(m)
+        out[i] = v[(step * 7919 + int(salt[i])) % len(v)]
+    return out
+
+
+def run_core(market, cfg, seeds, threads, steps):
+    core = hlsim.HlEnv(market, cfg["env"], len(seeds), threads, [])
+    o = core.reset(list(seeds))
+    salt = np.array([s % 1000 for s in seeds])
+    rec = []
+    for s in range(steps):
+        o = core.step(det_actions(o["mask"], s, salt))
+        rec.append({k: np.asarray(v).copy() for k, v in o.items()})
+    return rec
+
+
+def test_batch_equals_single_and_threads(market, cfg):
+    seeds = [11, 22, 33, 44, 55, 66, 77, 88]
+    steps = 30
+    b8 = run_core(market, cfg, seeds, 8, steps)
+    b1 = run_core(market, cfg, seeds, 1, steps)
+    singles = [run_core(market, cfg, [s], 1, steps) for s in seeds]
+    for t in range(steps):
+        for k in b8[t]:
+            assert np.array_equal(b8[t][k], b1[t][k], equal_nan=True), (t, k)
+            stacked = np.concatenate([singles[i][t][k] for i in range(len(seeds))])
+            assert np.array_equal(b8[t][k].reshape(stacked.shape), stacked, equal_nan=True), (t, k)
+
+
+def test_accounting_identity_every_step(market, cfg):
+    rec = run_core(market, cfg, list(range(100, 132)), 8, 60)
+    for o in rec:
+        d_eq = o["equity_after"] - o["equity_before"]
+        rhs = (o["upnl_after"] - o["upnl_before"]) + o["realized"] + o["funding"] - o["fees"] + o["bad_debt"]
+        live = o["t_after"] > o["t_before"]
+        assert np.allclose(d_eq[live], rhs[live], atol=1e-6, rtol=0), np.abs(d_eq - rhs).max()
+        assert (o["equity_after"][live] > 0).all()
+
+
+def test_reward_components_count_costs_once(market, cfg):
+    from trilevel_v1.rl import reward as rw
+    o = run_core(market, cfg, [5, 6, 7, 8], 2, 20)[-1]
+    tr = {k: torch.from_numpy(np.asarray(v)) for k, v in o.items() if k not in ("obs", "mask")}
+    out = rw.equity_delta_v1(tr, {"scale": 1.0})
+    c = out.components
+    assert torch.allclose(c["price_pnl"] - c["fees"] + c["funding"], c["equity_delta"], atol=1e-9)
+    assert torch.allclose(out.reward.double(), c["equity_delta"], atol=1e-3)
+
+
+def test_rollout_recompute_and_renderer_match_engine(tmp_path, cfg):
+    from trilevel_v1.rl import recompute, render, rollout
+    out = rldata.RL_ROOT / "runs" / "_pytest_rollout"
+    info = rollout.run(str(SMOKE), FRAG, 8, 4, 123, 1, [0, 3], "random", out)
+    assert info["n_traces"] == 2
+    trans = pl.read_parquet(out / "transitions.parquet").sort(["env", "episode", "step"])
+    df = recompute.recompute(trans, cfg["reward"]).sort(["env", "episode", "step"])
+    assert np.array_equal(df["reward"].to_numpy(), trans["reward"].to_numpy())
+    trace = next(p.name for p in out.iterdir() if p.name.startswith("trace_0_"))
+    p = render.build_payload(out, trace)
+    ev = pl.read_parquet(out / trace / "events.parquet")
+    fills = ev.filter(pl.col("kind").is_in([3, 5]))
+    assert len(p["fills"]["t_ms"]) == len(fills)
+    assert np.allclose(p["fills"]["px"], fills["px"].to_numpy() / 10.0)
+    assert np.allclose(p["fills"]["sz"], fills["sz"].to_numpy() / 1e5)
+    assert np.allclose(p["fills"]["queue_ahead"], fills["queue_ahead"].to_numpy() / 1e5)
+    assert p["fills"]["oid"] == fills["oid"].to_list()
+    env_id, ep = (int(x) for x in trace.split("_")[1:3])
+    tr = trans.filter((pl.col("env") == env_id) & (pl.col("episode") == ep))
+    assert p["steps"]["equity"] == tr["equity_after"].to_list()
+    assert len(p["decisions"]) == len(tr)
+    # fills in the trace add up to the per-step fill counts of the engine
+    assert len(fills) == int(tr["n_fills"].sum())
+
+
+def test_null_config_refused():
+    from trilevel_v1.rl import env as E
+    with pytest.raises(ValueError, match="undecided"):
+        E.load_config(ROOT / "configs" / "rl_env_v1.json")
+
+
+def test_holdout_refused():
+    with pytest.raises(ValueError, match="holdout"):
+        rldata._guard(dt.datetime(2026, 7, 31, tzinfo=dt.timezone.utc), dt.datetime(2026, 8, 2, tzinfo=dt.timezone.utc))
+
+
+def test_engine_rejects_null_key(market, cfg):
+    bad = dict(cfg["env"])
+    bad["action_latency_ms"] = None
+    with pytest.raises(KeyError):
+        hlsim.HlEnv(market, bad, 1, 1, [])
