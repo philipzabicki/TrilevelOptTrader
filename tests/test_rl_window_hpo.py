@@ -181,7 +181,20 @@ def test_visit_sequence_extends():
     assert visit_sequence(fr, 38, 4, 196) != a
 
 
-@pytest.mark.parametrize("fam,W", [("mlp", 1), ("mlp", 8), ("gru", 8), ("tcn", 16), ("tcn", 128), ("transformer", 8)])
+def test_lowdisc_schedule_covers_the_period_before_the_first_checkpoint():
+    """v2 schedule: one iteration per visit, every fragment once per pass, consecutive visits spread over the period;
+    a longer budget extends a shorter one."""
+    from trilevel_v1.rl.hpo_train import visit_sequence
+    fr = [f"f{i:02d}" for i in range(38)]
+    a = visit_sequence(fr, 37, 1, 49, "lowdisc")
+    assert {f for _, f, _ in a[:38]} == set(fr)
+    idx = [int(f[1:]) for _, f, _ in a[:8]]
+    assert max(idx) - min(idx) >= 25                       # the first visits already span most of the period
+    assert visit_sequence(fr, 37, 1, 196, "lowdisc")[:49] == a
+    assert visit_sequence(fr, 38, 1, 49, "lowdisc") != a
+
+
+@pytest.mark.parametrize("fam,W",[("mlp", 1), ("mlp", 8), ("gru", 8), ("tcn", 16), ("tcn", 128), ("transformer", 8)])
 def test_models_forward_backward(fam, W):
     from trilevel_v1.rl import hpo_models as HM
     from tensordict import TensorDict

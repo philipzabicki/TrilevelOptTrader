@@ -41,11 +41,27 @@ from .train import explained_variance, grad_norm
 NS = HD.NS
 
 
-def visit_sequence(frags: list[str], seed: int, iters_per_fragment: int, total_iters: int) -> list[tuple[int, str, int]]:
-    """(visit, fragment, iterations) until total_iters: pass p = rng([seed, p]).permutation of the fragment list."""
+PHI = 0.6180339887498949
+
+
+def pass_order(n: int, seed: int, p: int, order: str) -> np.ndarray:
+    """perm (v1): rng([seed, p]).permutation(n). lowdisc (v2): chronological fragment j gets key frac(u + j * phi),
+    u = rng([seed, p]).random(); sorted by key, so consecutive visits jump across the whole period."""
+    rng = np.random.default_rng([seed, p])
+    if order == "perm":
+        return rng.permutation(n)
+    if order == "lowdisc":
+        u = rng.random()
+        return np.argsort((u + np.arange(n) * PHI) % 1.0, kind="stable")
+    raise ValueError(order)
+
+
+def visit_sequence(frags: list[str], seed: int, iters_per_fragment: int, total_iters: int,
+                   order: str = "perm") -> list[tuple[int, str, int]]:
+    """(visit, fragment, iterations) until total_iters, one pass after another (pass_order)."""
     out, it, p = [], 0, 0
     while it < total_iters:
-        perm = np.random.default_rng([seed, p]).permutation(len(frags))
+        perm = pass_order(len(frags), seed, p, order)
         for k in perm:
             if it >= total_iters:
                 break
@@ -92,6 +108,7 @@ class Trainer:
         self.ppo = rp["ppo"]
         self.B, self.H = int(self.ppo["batch"]), int(self.ppo["horizon"])
         self.ipf = int(rp["iters_per_fragment"])
+        self.order = rp.get("schedule_order", "perm")
         self.threads, self.micro, self.device, self.log = threads, int(micro), device, log
         if precision not in ("fp32", "tf32", "bf16"):
             raise ValueError("precision must be fp32 | tf32 | bf16")
@@ -269,7 +286,7 @@ class Trainer:
               stop_after_s: float | None = None) -> list[dict]:
         """Train until `target_iters` iterations in total; save a checkpoint (full state) after each listed iteration
         count. Returns the checkpoint records."""
-        seq = visit_sequence(self.frags, self.seed, self.ipf, target_iters)
+        seq = visit_sequence(self.frags, self.seed, self.ipf, target_iters, self.order)
         done_it = sum(n for v, _, n in seq if v < self.visit)
         if done_it != self.it:
             raise RuntimeError(f"resume at iteration {self.it} is not a visit boundary of the schedule ({done_it})")

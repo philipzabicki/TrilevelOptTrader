@@ -1,0 +1,23 @@
+{
+  "schema": "rl_window_hpo_v2",
+  "_comment": "Reduced budget of the window x architecture PPO campaign (user instruction 2026-11-24, second message): replaces the stages of rl_window_hpo_v1 (screening 32 x 12 M, runoff 8 x 24 M). Environment, features, evaluation segments, metric, PPO settings, models and precision are those of rl_window_hpo_v1 (base_study); only the stages, budgets and the visit schedule change. Values under research_parameters are technical choices written before any v2 result.",
+  "base_study": "configs/rl_window_hpo_v1.json",
+  "user_decisions": {
+    "stop": "the v1 schedule stopped at the nearest safe checkpoint, the v1 runoff not started; v1 results, logs and checkpoints kept; 12 M results compared only with 12 M results",
+    "screening": "the 16 spread configurations (4 per family, MLP W = 1 kept as reference, short and long windows, PPO settings spread), taken from the frozen v1 plan; no TPE trials; Feb and Apr, seed 37, 3 M decisions per block; the schedule makes every model see different parts of its block's training period before the first checkpoint; actual coverage recorded",
+    "promotion": "best configuration of each family + the two best of the rest, resumed (optimizer + RNG state) to 6 M decisions per block, evaluated again on Feb and Apr; two chosen on the mean of both blocks",
+    "final_stage": "the two on Feb, Apr, Jul x seeds 37 / 38 / 39, checkpoints at 6 and 12 M; one (configuration, budget) chosen on the mean over the 3 blocks x 3 seeds; per-block and per-seed results shown",
+    "final_training": "choice frozen; trained from scratch for seeds 37 / 38 / 39 on the whole period before 2026-08-01; all three on the holdout; FLAT = 0; finalists also with the adverse execution calibration",
+    "ranking": "the v1 metric (net daily log growth of the continuous account) at every stage",
+    "reuse": "an earlier checkpoint is used in screening only if it matches the budget and the data schedule of this stage"
+  },
+  "research_parameters": {
+    "iters_per_fragment": 1,
+    "schedule": "pass p visits every training fragment of the block once, in a low-discrepancy order: fragment j (chronological) gets key frac(u_p + j * 0.6180339887), u_p = default_rng([seed, p]).random(); visits sorted by key. One iteration per visit, so the first pass ends after n_fragments iterations (Feb 38, Apr 47 <= 49 = 3 M; Jul 62, final 67 <= 98 = 6 M) and consecutive visits jump across the period. Infinite sequence cut at the budget: a longer run extends a shorter one (same first iterations), so 3 M -> 6 M -> 12 M resume exactly",
+    "budget_iterations": {"screening": 49, "promotion": 98, "final_stage": [98, 196],
+                          "_comment": "49 x 61 440 = 3 010 560 (~3 M), 98 -> 6 021 120 (~6 M), 196 -> 12 042 240 (~12 M)"},
+    "promotion_rule": "best screening score of each family (4), then the two best of the remaining 12; ties -> earlier configuration",
+    "final_choice_rule": "two best promoted configurations by the mean of the Feb and Apr 6 M scores; then the (configuration, budget in {6 M, 12 M}) with the highest mean over 3 blocks x 3 seeds; ties -> earlier configuration, smaller budget",
+    "parallel": "2 worker processes (10 simulator threads, GPU memory fraction 0.48 each) where runs are independent"
+  }
+}

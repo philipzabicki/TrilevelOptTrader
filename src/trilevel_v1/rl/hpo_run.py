@@ -89,10 +89,15 @@ def plan() -> dict:
 
 def micro_for(params: dict) -> int:
     """Starting micro-batch (halved on CUDA OOM; the gradient of a 4096 minibatch does not depend on it)."""
+    import os
     W, fam = int(params["window"]), params["family"]
     if fam == "mlp":
-        return 4096 if W <= 32 else 2048
-    return 4096 if W <= 16 else 2048 if W <= 32 else 1024
+        m = 4096 if W <= 32 else 2048
+    else:
+        m = 4096 if W <= 16 else 2048 if W <= 32 else 1024
+    if os.environ.get("HPO_GPU_FRACTION") and W > 16:
+        m //= 2      # two processes share the card: stay well below the cap (Windows spills instead of failing)
+    return m
 
 
 # ------------------------------------------------------------------------------------------------ freeze
