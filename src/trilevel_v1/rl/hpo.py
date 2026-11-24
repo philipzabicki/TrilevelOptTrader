@@ -92,21 +92,44 @@ def main(argv=None) -> int:
     p.add_argument("--bench", default=None, help="bench.json to record in the plan")
     p = sub.add_parser("screening")
     p.add_argument("--startup-only", default=None, help="k/n: startup configs with index %% n == k (parallel workers)")
+    p = sub.add_parser("runoff")
+    p.add_argument("--worker", default=None, help="k/n: runoff tasks with index %% n == k")
+    p.add_argument("--select-only", action="store_true")
+    sub.add_parser("robustness")
+    sub.add_parser("dense-days")
+    p = sub.add_parser("final")
+    p.add_argument("--worker", default=None, help="k/n: seeds with index %% n == k")
+    sub.add_parser("holdout")
+    sub.add_parser("report")
     a = ap.parse_args(argv)
     from trilevel_v1.featgen.campaign4 import high_qos
     high_qos()
     from . import hpo_run as R
+    log = lambda m: print(m, flush=True)  # noqa: E731
     if a.cmd == "fragments":
         return cmd_fragments(a)
     if a.cmd == "freeze":
         p = R.freeze(a.force, _j(a.bench) if a.bench else None)
         print(json.dumps({"startup": p["startup"], "segments": {b: [(x["start"], x["end"]) for x in v]
                                                                for b, v in p["segments"].items()}}, indent=1))
-        return 0
-    if a.cmd == "screening":
-        R.screening(a.startup_only, log=lambda m: print(m, flush=True))
-        return 0
-    return 2
+    elif a.cmd == "screening":
+        R.screening(a.startup_only, log=log)
+    elif a.cmd == "runoff":
+        R.runoff(a.worker, log=log, select_only=a.select_only)
+    elif a.cmd == "robustness":
+        R.runoff_robustness(log=log)
+    elif a.cmd == "dense-days":
+        from . import hpo_late as L
+        L.dense_day_eval(log=log)
+    elif a.cmd == "final":
+        R.final(log=log, worker=a.worker)
+    elif a.cmd == "holdout":
+        from . import hpo_late as L
+        L.holdout(log=log)
+    elif a.cmd == "report":
+        from . import hpo_report as REP
+        REP.main()
+    return 0
 
 
 if __name__ == "__main__":

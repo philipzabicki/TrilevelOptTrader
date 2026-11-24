@@ -376,7 +376,7 @@ def runoff_tasks(cfg: dict, sel: list[dict]) -> list[tuple]:
     return out
 
 
-def runoff(worker: str | None = None, log=print) -> None:
+def runoff(worker: str | None = None, log=print, select_only: bool = False) -> None:
     cfg = HD.load_cfg()
     bud = cfg["research_parameters"]["budget_iterations"]
     sel_p = STUDY / "runoff" / "selection.json"
@@ -387,6 +387,9 @@ def runoff(worker: str | None = None, log=print) -> None:
         _jw({"selected": sel, "rule": "best screening score of each family, then the next best by rank (ties -> "
                                       "earlier trial)", "fixed_utc": dt.datetime.now(dt.timezone.utc).isoformat()},
             sel_p)
+    if select_only:
+        log(json.dumps({"runoff_selection": [(r["name"], r["why"], r["score"]) for r in sel]}))
+        return
     tasks = runoff_tasks(cfg, sel)
     k, n = (0, 1) if worker is None else map(int, worker.split("/"))
     for i, (name, params, block, seed) in enumerate(tasks):
@@ -466,7 +469,7 @@ def runoff_robustness(log=print) -> None:
 
 
 # ---------------------------------------------------------------------------------------------- final
-def final(log=print) -> None:
+def final(log=print, worker: str | None = None) -> None:
     cfg = HD.load_cfg()
     tab = runoff_table(cfg)
     w = tab["winner"]
@@ -479,6 +482,9 @@ def final(log=print) -> None:
              "decisions": w["iterations"] * cfg["research_parameters"]["decisions_per_iteration"],
              "runoff_mean_score": w["mean_score"], "fixed_utc": dt.datetime.now(dt.timezone.utc).isoformat()}, fz)
     ch = _j(fz)
-    for seed in (37, 38, 39):
+    k, n = (0, 1) if worker is None else map(int, worker.split("/"))
+    for i, seed in enumerate((37, 38, 39)):
+        if i % n != k:
+            continue
         train_and_eval(cfg, ch["params"], "final", seed, run_dir("final", ch["trial"], "final", seed),
                        ch["iterations"], [ch["iterations"]], log=log, evaluate=False)

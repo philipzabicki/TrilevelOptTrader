@@ -1,0 +1,1537 @@
+{
+ "schema": "rl-window-hpo-plan-1.0",
+ "config": "configs/rl_window_hpo_v1.json",
+ "config_sha256": "161d0ac8d4cfc91b532df97de93a48d9bf647f2d8f85c2fc849c2d1dd1699da3",
+ "features": {
+  "sha256": "1147e674ac7dd3ba88e18ca94ba42c43aab5b0000fce219bce03fd4889467143",
+  "x_sha256": "3bce1fc64d06e249c9c21e6b3058dba16c12729b82e3ddd47e431cb8a837e59b",
+  "n_columns": 354,
+  "trials": [
+   {
+    "rank": 1,
+    "trial": "t221",
+    "teacher_id": "xo_c4446075a637f0be",
+    "student_Y": -0.07486144789845296,
+    "oracle_july_X": 0.6476068659325436
+   },
+   {
+    "rank": 2,
+    "trial": "t68",
+    "teacher_id": "xo_70c903222137085f",
+    "student_Y": -0.08962240366072093,
+    "oracle_july_X": 0.5917458882303939
+   }
+  ]
+ },
+ "train_fragments": {
+  "btc_20250506_7d": {
+   "start": "2025-05-06T00:00:00+00:00",
+   "end": "2025-05-13T00:00:00+00:00",
+   "sha256": "4f674663b8e3af75e5f03d5fc06cf9ed57d5e266c6dc41b4a5d6675861284626",
+   "counts": {
+    "snapshots": 1084410,
+    "trades": 2432506,
+    "ctx": 10078,
+    "funding": 168
+   }
+  },
+  "btc_20250513_7d": {
+   "start": "2025-05-13T00:00:00+00:00",
+   "end": "2025-05-20T00:00:00+00:00",
+   "sha256": "bd9f4675c3b46739daa554ad65feaba1ee48d2d6257c2f2e2740609f862d9e0a",
+   "counts": {
+    "snapshots": 1086313,
+    "trades": 2110309,
+    "ctx": 10079,
+    "funding": 168
+   }
+  },
+  "btc_20250520_7d": {
+   "start": "2025-05-20T00:00:00+00:00",
+   "end": "2025-05-27T00:00:00+00:00",
+   "sha256": "7925ba147a7784e283de28d9ce48b8678e4242a6a72c5373b9dcc496562ed646",
+   "counts": {
+    "snapshots": 1086644,
+    "trades": 3489940,
+    "ctx": 10072,
+    "funding": 168
+   }
+  },
+  "btc_20250527_7d": {
+   "start": "2025-05-27T00:00:00+00:00",
+   "end": "2025-06-03T00:00:00+00:00",
+   "sha256": "5e60b1e78cce19c8046de6f11a16858662712a5e8c3ce59ae25fb4d5de51a31b",
+   "counts": {
+    "snapshots": 1089116,
+    "trades": 2646812,
+    "ctx": 10079,
+    "funding": 168
+   }
+  },
+  "btc_20250603_7d": {
+   "start": "2025-06-03T00:00:00+00:00",
+   "end": "2025-06-10T00:00:00+00:00",
+   "sha256": "b0453966a2ab704e71be2f6cc0cccc783e3f8f9d0368db9231d877445dae47cd",
+   "counts": {
+    "snapshots": 1085828,
+    "trades": 2024853,
+    "ctx": 10061,
+    "funding": 168
+   }
+  },
+  "btc_20250610_7d": {
+   "start": "2025-06-10T00:00:00+00:00",
+   "end": "2025-06-17T00:00:00+00:00",
+   "sha256": "df3aab24f2cc816661c1dd3051f725e79dd754e35ee76a4f399b331b20b26e5b",
+   "counts": {
+    "snapshots": 1096414,
+    "trades": 2436970,
+    "ctx": 10079,
+    "funding": 168
+   }
+  },
+  "btc_20250617_7d": {
+   "start": "2025-06-17T00:00:00+00:00",
+   "end": "2025-06-24T00:00:00+00:00",
+   "sha256": "64677f14bdec81b22b5f30ef17151e81dc4fc979c1680393601a0913cc344940",
+   "counts": {
+    "snapshots": 1103892,
+    "trades": 3103456,
+    "ctx": 10079,
+    "funding": 168
+   }
+  },
+  "btc_20250624_7d": {
+   "start": "2025-06-24T00:00:00+00:00",
+   "end": "2025-07-01T00:00:00+00:00",
+   "sha256": "fe1d277c7e77fce71a05abf246ed090ccd80e9ab60424a4eec5d9000fb283226",
+   "counts": {
+    "snapshots": 1105419,
+    "trades": 1932752,
+    "ctx": 10072,
+    "funding": 168
+   }
+  },
+  "btc_20250701_7d": {
+   "start": "2025-07-01T00:00:00+00:00",
+   "end": "2025-07-08T00:00:00+00:00",
+   "sha256": "efe21f71cdf19212cf2c449cadc6fef4c7b1af055673b845dfe61f8094b03bc4",
+   "counts": {
+    "snapshots": 1105918,
+    "trades": 1747400,
+    "ctx": 10079,
+    "funding": 167
+   }
+  },
+  "btc_20250708_7d": {
+   "start": "2025-07-08T00:00:00+00:00",
+   "end": "2025-07-15T00:00:00+00:00",
+   "sha256": "f43e5a47dc580810321c0e9166bdaf2b0c34e6950286e077b231aa6356eca140",
+   "counts": {
+    "snapshots": 1106669,
+    "trades": 2758150,
+    "ctx": 10075,
+    "funding": 168
+   }
+  },
+  "btc_20250715_7d": {
+   "start": "2025-07-15T00:00:00+00:00",
+   "end": "2025-07-22T00:00:00+00:00",
+   "sha256": "e06e8fe769f72363323e896bfbc761f880120c9a6de572030c32c3ba24e63614",
+   "counts": {
+    "snapshots": 1106968,
+    "trades": 2910447,
+    "ctx": 10060,
+    "funding": 168
+   }
+  },
+  "btc_20250722_7d": {
+   "start": "2025-07-22T00:00:00+00:00",
+   "end": "2025-07-29T00:00:00+00:00",
+   "sha256": "2f098544d74b0f1b60ac45897f9db4250ea80ccd7157ed89002a4873d105505e",
+   "counts": {
+    "snapshots": 1096572,
+    "trades": 2240274,
+    "ctx": 10070,
+    "funding": 168
+   }
+  },
+  "btc_20250729_7d": {
+   "start": "2025-07-29T00:00:00+00:00",
+   "end": "2025-08-05T00:00:00+00:00",
+   "sha256": "f66bc84c8074bb7f10a8569bf990305c2e191ed109c1d356ac5ff28c227ae560",
+   "counts": {
+    "snapshots": 1105559,
+    "trades": 2270539,
+    "ctx": 10078,
+    "funding": 168
+   }
+  },
+  "btc_20250805_7d": {
+   "start": "2025-08-05T00:00:00+00:00",
+   "end": "2025-08-12T00:00:00+00:00",
+   "sha256": "6910385f01795be53af0e1c811a3ab9ad1baf9573c9b5455680e0177f595f007",
+   "counts": {
+    "snapshots": 1106323,
+    "trades": 1915324,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20250812_7d": {
+   "start": "2025-08-12T00:00:00+00:00",
+   "end": "2025-08-19T00:00:00+00:00",
+   "sha256": "8dd44ffcdaa99261773cca9309f4cdc5a2ea34bd76996e78c45a28a7c2ef8621",
+   "counts": {
+    "snapshots": 1107061,
+    "trades": 1967645,
+    "ctx": 10079,
+    "funding": 168
+   }
+  },
+  "btc_20250819_7d": {
+   "start": "2025-08-19T00:00:00+00:00",
+   "end": "2025-08-26T00:00:00+00:00",
+   "sha256": "7b8506f23bc51064193b81260be678be8414a16a38b58b45afcee3a28e8ce8cc",
+   "counts": {
+    "snapshots": 1106870,
+    "trades": 2107495,
+    "ctx": 10071,
+    "funding": 168
+   }
+  },
+  "btc_20250826_7d": {
+   "start": "2025-08-26T00:00:00+00:00",
+   "end": "2025-09-02T00:00:00+00:00",
+   "sha256": "e64ec3977ca172efe9ff360ef4d7421f253dfdbb1765993705b3c3f5f5249de1",
+   "counts": {
+    "snapshots": 1107561,
+    "trades": 1966385,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20250902_7d": {
+   "start": "2025-09-02T00:00:00+00:00",
+   "end": "2025-09-09T00:00:00+00:00",
+   "sha256": "2651f5ab4b5445bec359b50592aff52aca1e4c168268e749d3df60a0177bc9d8",
+   "counts": {
+    "snapshots": 1106089,
+    "trades": 1620468,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20250909_7d": {
+   "start": "2025-09-09T00:00:00+00:00",
+   "end": "2025-09-16T00:00:00+00:00",
+   "sha256": "a10a995f6ddb91b52d357bde82b3f6437ad41f94bc53d91546158a691738dce1",
+   "counts": {
+    "snapshots": 1106813,
+    "trades": 1537774,
+    "ctx": 10079,
+    "funding": 168
+   }
+  },
+  "btc_20250916_7d": {
+   "start": "2025-09-16T00:00:00+00:00",
+   "end": "2025-09-23T00:00:00+00:00",
+   "sha256": "fa81c44461dbace4f807d601ae51b3efb21a7e1cf403d8e20579c45d00656dc9",
+   "counts": {
+    "snapshots": 1105954,
+    "trades": 1615636,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20250923_7d": {
+   "start": "2025-09-23T00:00:00+00:00",
+   "end": "2025-09-30T00:00:00+00:00",
+   "sha256": "694d812903713b27e88f019e7c24687b6fdfe18b0c4be1b93bb6df5d7aed24f9",
+   "counts": {
+    "snapshots": 1105387,
+    "trades": 1630178,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20250930_7d": {
+   "start": "2025-09-30T00:00:00+00:00",
+   "end": "2025-10-07T00:00:00+00:00",
+   "sha256": "5f812740204a0c2138a298e9a05a476c20295818f92f5156d8e72ccb9103baed",
+   "counts": {
+    "snapshots": 1105585,
+    "trades": 2413345,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20251007_7d": {
+   "start": "2025-10-07T00:00:00+00:00",
+   "end": "2025-10-14T00:00:00+00:00",
+   "sha256": "d9a26a553f97735505e77b82b203f9d463a93b267514af42bbdf65bd4890d873",
+   "counts": {
+    "snapshots": 1105528,
+    "trades": 3767163,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20251014_7d": {
+   "start": "2025-10-14T00:00:00+00:00",
+   "end": "2025-10-21T00:00:00+00:00",
+   "sha256": "5f79fec8ab9fb6519f64a60fadfca68afa86a573ef3c822dce2ccc4637a9ee39",
+   "counts": {
+    "snapshots": 381866,
+    "trades": 3557745,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20251021_7d": {
+   "start": "2025-10-21T00:00:00+00:00",
+   "end": "2025-10-28T00:00:00+00:00",
+   "sha256": "f50ae236976c0bd83070ec059db38433cb1b8df518e5129ef72324b2c50ea7f5",
+   "counts": {
+    "snapshots": 789652,
+    "trades": 3218718,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20251028_7d": {
+   "start": "2025-10-28T00:00:00+00:00",
+   "end": "2025-11-04T00:00:00+00:00",
+   "sha256": "0925d089661807765b4dc065e0c2a9799b4636a8e73cc1eb66a63c6ff6a4d707",
+   "counts": {
+    "snapshots": 1091730,
+    "trades": 3630994,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20251104_7d": {
+   "start": "2025-11-04T00:00:00+00:00",
+   "end": "2025-11-11T00:00:00+00:00",
+   "sha256": "c425c709a360091e5f5dcb57bbac2d0413bd2f29a3ca29f3636cae0fa8c00d30",
+   "counts": {
+    "snapshots": 733032,
+    "trades": 4164773,
+    "ctx": 10079,
+    "funding": 168
+   }
+  },
+  "btc_20251111_7d": {
+   "start": "2025-11-11T00:00:00+00:00",
+   "end": "2025-11-18T00:00:00+00:00",
+   "sha256": "d02c53aba142ab19bc87d7b928c0e786b1d2f87d5cce21e6266724fe3fa38a00",
+   "counts": {
+    "snapshots": 540333,
+    "trades": 4720957,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20251125_7d": {
+   "start": "2025-11-25T00:00:00+00:00",
+   "end": "2025-12-02T00:00:00+00:00",
+   "sha256": "c28416b80c5ad08c7a19707f91c01c85afb90975cf059d9650cf84e47ef2010a",
+   "counts": {
+    "snapshots": 943255,
+    "trades": 3188840,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20251202_7d": {
+   "start": "2025-12-02T00:00:00+00:00",
+   "end": "2025-12-09T00:00:00+00:00",
+   "sha256": "5e980c5bb08eaae232a6372ae5ed840364b45359aa27b159cc40a6bc5a054a63",
+   "counts": {
+    "snapshots": 1100441,
+    "trades": 3301318,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20251209_7d": {
+   "start": "2025-12-09T00:00:00+00:00",
+   "end": "2025-12-16T00:00:00+00:00",
+   "sha256": "d27c22bb7b516ae90efeca8b656e76a412588e5d3fac429c5aa3b21b568b4755",
+   "counts": {
+    "snapshots": 1101790,
+    "trades": 2771780,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20251216_7d": {
+   "start": "2025-12-16T00:00:00+00:00",
+   "end": "2025-12-23T00:00:00+00:00",
+   "sha256": "35bbdb96e5ad429787cd1c5a2542d20d6d34a6048fdbee42c88885f9b5e9bd4a",
+   "counts": {
+    "snapshots": 1100314,
+    "trades": 2778352,
+    "ctx": 10079,
+    "funding": 168
+   }
+  },
+  "btc_20251223_7d": {
+   "start": "2025-12-23T00:00:00+00:00",
+   "end": "2025-12-30T00:00:00+00:00",
+   "sha256": "98d0a1e03b1c1ebe903922b4f8f003194646f02b14584d0b06f4ae0073831fca",
+   "counts": {
+    "snapshots": 1079456,
+    "trades": 1843641,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20251230_7d": {
+   "start": "2025-12-30T00:00:00+00:00",
+   "end": "2026-01-06T00:00:00+00:00",
+   "sha256": "37a9418605fd0633d6da8690df77a8dd732375712261715d0a9035806d19acc1",
+   "counts": {
+    "snapshots": 1058045,
+    "trades": 1907696,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260106_7d": {
+   "start": "2026-01-06T00:00:00+00:00",
+   "end": "2026-01-13T00:00:00+00:00",
+   "sha256": "08cf04d02de97545ae99a54cc949974d6f0b3d310d771623fb0b9b6f3577e29a",
+   "counts": {
+    "snapshots": 1064081,
+    "trades": 2094768,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260113_7d": {
+   "start": "2026-01-13T00:00:00+00:00",
+   "end": "2026-01-20T00:00:00+00:00",
+   "sha256": "cea7d4caf78ef1b29f80b1ebea3d52c85968c7a2fc64818f7921c00e33640221",
+   "counts": {
+    "snapshots": 1071202,
+    "trades": 2635757,
+    "ctx": 10079,
+    "funding": 168
+   }
+  },
+  "btc_20260120_7d": {
+   "start": "2026-01-20T00:00:00+00:00",
+   "end": "2026-01-27T00:00:00+00:00",
+   "sha256": "2b9a07192434a56c43290fd95bb543d772c708b623515b487b534b496b898fc1",
+   "counts": {
+    "snapshots": 1066509,
+    "trades": 2955200,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260127_5d": {
+   "start": "2026-01-27T00:00:00+00:00",
+   "end": "2026-02-01T00:00:00+00:00",
+   "sha256": "6b61a294a63e054df226d6e86ab0641163b132e59d0531155fef30338851bc31",
+   "counts": {
+    "snapshots": 764563,
+    "trades": 2973359,
+    "ctx": 7200,
+    "funding": 120
+   }
+  },
+  "btc_20260201_7d": {
+   "start": "2026-02-01T00:00:00+00:00",
+   "end": "2026-02-08T00:00:00+00:00",
+   "sha256": "c649ea43abcba10e8118311575f6cbef2b5882716e0a8de1825bc165f70d32de",
+   "counts": {
+    "snapshots": 1075919,
+    "trades": 5482841,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260208_7d": {
+   "start": "2026-02-08T00:00:00+00:00",
+   "end": "2026-02-15T00:00:00+00:00",
+   "sha256": "0842fa8f14d257223cab62dff6da92358863797e228b3efb5392ddb074111b73",
+   "counts": {
+    "snapshots": 1067169,
+    "trades": 2777032,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260215_7d": {
+   "start": "2026-02-15T00:00:00+00:00",
+   "end": "2026-02-22T00:00:00+00:00",
+   "sha256": "7229e990374def1883ea11d8c1c4f779da038358c7d5d789ff286eedffa63976",
+   "counts": {
+    "snapshots": 1067261,
+    "trades": 2506927,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260222_7d": {
+   "start": "2026-02-22T00:00:00+00:00",
+   "end": "2026-03-01T00:00:00+00:00",
+   "sha256": "6c749f34283153e55272e7b263746dae825c2d46ef1eaaa9503b1ccbdb90cd2e",
+   "counts": {
+    "snapshots": 1070438,
+    "trades": 3644404,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260301_7d": {
+   "start": "2026-03-01T00:00:00+00:00",
+   "end": "2026-03-08T00:00:00+00:00",
+   "sha256": "6112479be68b41aa213023d71fc56c0ce9d5275872ebe004623b1d62319f3e34",
+   "counts": {
+    "snapshots": 1071459,
+    "trades": 4262523,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260308_7d": {
+   "start": "2026-03-08T00:00:00+00:00",
+   "end": "2026-03-15T00:00:00+00:00",
+   "sha256": "4dd2a43fde9ea3645279afc3d96d25122c07582aef49db68e19287adfc1b44b0",
+   "counts": {
+    "snapshots": 1062461,
+    "trades": 3837894,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260315_7d": {
+   "start": "2026-03-15T00:00:00+00:00",
+   "end": "2026-03-22T00:00:00+00:00",
+   "sha256": "1a111fc90528e588c60a3d060877dbcccb8bd29eaaab97ad6c3ee24ad1792700",
+   "counts": {
+    "snapshots": 1066224,
+    "trades": 3725619,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260322_7d": {
+   "start": "2026-03-22T00:00:00+00:00",
+   "end": "2026-03-29T00:00:00+00:00",
+   "sha256": "c8f526c4125986f7b26e441e0cd2a8ba28c57986efd4bc8a6ed194fb6af724d9",
+   "counts": {
+    "snapshots": 1070094,
+    "trades": 3740297,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260329_3d": {
+   "start": "2026-03-29T00:00:00+00:00",
+   "end": "2026-04-01T00:00:00+00:00",
+   "sha256": "3a6727b55a4e64800690308637555569386bef6e75f32149857c710996f064f7",
+   "counts": {
+    "snapshots": 465274,
+    "trades": 1721761,
+    "ctx": 4320,
+    "funding": 72
+   }
+  },
+  "btc_20260401_7d": {
+   "start": "2026-04-01T00:00:00+00:00",
+   "end": "2026-04-08T00:00:00+00:00",
+   "sha256": "28b749ec78b150876ac4f162ed6728cd88f476bb1440f8ae559e98b89547f41c",
+   "counts": {
+    "snapshots": 1089219,
+    "trades": 3691540,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260408_7d": {
+   "start": "2026-04-08T00:00:00+00:00",
+   "end": "2026-04-15T00:00:00+00:00",
+   "sha256": "5a9373dcd370e3b352bc949c9bcd946afca4df37261c1e56edc956ec86da00bb",
+   "counts": {
+    "snapshots": 1087983,
+    "trades": 3983725,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260415_7d": {
+   "start": "2026-04-15T00:00:00+00:00",
+   "end": "2026-04-22T00:00:00+00:00",
+   "sha256": "c28a89656586b9bc89048bfe9493deab394992a0265e07f831faaa67ab0aeac9",
+   "counts": {
+    "snapshots": 1085193,
+    "trades": 3665402,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260422_7d": {
+   "start": "2026-04-22T00:00:00+00:00",
+   "end": "2026-04-29T00:00:00+00:00",
+   "sha256": "f0d6ee41493296573e42a1f46ce6cc145aee1d6781a8940a69fd7422dcbf9ab0",
+   "counts": {
+    "snapshots": 1086080,
+    "trades": 3039093,
+    "ctx": 10079,
+    "funding": 168
+   }
+  },
+  "btc_20260429_2d": {
+   "start": "2026-04-29T00:00:00+00:00",
+   "end": "2026-05-01T00:00:00+00:00",
+   "sha256": "9a1e0793902645362029c0a52fa2b0824e3f699a7555262aca63af79482252ec",
+   "counts": {
+    "snapshots": 311951,
+    "trades": 944561,
+    "ctx": 2880,
+    "funding": 48
+   }
+  },
+  "btc_20260501_7d": {
+   "start": "2026-05-01T00:00:00+00:00",
+   "end": "2026-05-08T00:00:00+00:00",
+   "sha256": "e9241fc2486c9090b3aa6f8c1bc7db17dce788e1ae84b9de316013d8d45a0906",
+   "counts": {
+    "snapshots": 1084468,
+    "trades": 3503593,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260508_7d": {
+   "start": "2026-05-08T00:00:00+00:00",
+   "end": "2026-05-15T00:00:00+00:00",
+   "sha256": "67b6d1e25f06dc2db81b8f2fdb905535003b8a12cfdf295ce56732fd818c0158",
+   "counts": {
+    "snapshots": 1089699,
+    "trades": 2516577,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260515_7d": {
+   "start": "2026-05-15T00:00:00+00:00",
+   "end": "2026-05-22T00:00:00+00:00",
+   "sha256": "7d56ed937ad9895a478934b56fe3a445818faf5cfba11ed3fc57a478959e3463",
+   "counts": {
+    "snapshots": 1090974,
+    "trades": 2325336,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260522_7d": {
+   "start": "2026-05-22T00:00:00+00:00",
+   "end": "2026-05-29T00:00:00+00:00",
+   "sha256": "bcb30f5a399479fd7c46ee989ef242fec0532f9704dc0a3d399b123af742266b",
+   "counts": {
+    "snapshots": 1090383,
+    "trades": 2322677,
+    "ctx": 10079,
+    "funding": 168
+   }
+  },
+  "btc_20260529_1d": {
+   "start": "2026-05-29T00:00:00+00:00",
+   "end": "2026-05-30T00:00:00+00:00",
+   "sha256": "91769299b573325af9caa7e8712229f7185f0653008936083f352e506e61a622",
+   "counts": {
+    "snapshots": 154489,
+    "trades": 396051,
+    "ctx": 1440,
+    "funding": 24
+   }
+  },
+  "btc_20260531_7d": {
+   "start": "2026-05-31T00:00:00+00:00",
+   "end": "2026-06-07T00:00:00+00:00",
+   "sha256": "d5bd6d904137e3efe3f90477be550036bc8d7c806613e134298a7eef490aaa83",
+   "counts": {
+    "snapshots": 1096871,
+    "trades": 5425895,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260607_7d": {
+   "start": "2026-06-07T00:00:00+00:00",
+   "end": "2026-06-14T00:00:00+00:00",
+   "sha256": "c10585e80b1cbb78c271444fd8ba38ea1c5ddd5379cd17ce29383eda9a6a8743",
+   "counts": {
+    "snapshots": 1089388,
+    "trades": 3160817,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260614_7d": {
+   "start": "2026-06-14T00:00:00+00:00",
+   "end": "2026-06-21T00:00:00+00:00",
+   "sha256": "4209a2516a92116a3376c4c33eea9c90707ed7be23df492e4e1bec0290343d12",
+   "counts": {
+    "snapshots": 413771,
+    "trades": 2519708,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260621_7d": {
+   "start": "2026-06-21T00:00:00+00:00",
+   "end": "2026-06-28T00:00:00+00:00",
+   "sha256": "6612cec93f4c2a424cd09387c8e297d1620009a830f1a3333675cd8dcde2835f",
+   "counts": {
+    "snapshots": 109321,
+    "trades": 3227509,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260628_3d": {
+   "start": "2026-06-28T00:00:00+00:00",
+   "end": "2026-07-01T00:00:00+00:00",
+   "sha256": "5bf74a8e19ff0c955767f1d21a764ba7d7a3329b6a2951478a16f337df134398",
+   "counts": {
+    "snapshots": 46794,
+    "trades": 1266826,
+    "ctx": 4320,
+    "funding": 72
+   }
+  },
+  "btc_20260701_7d": {
+   "start": "2026-07-01T00:00:00+00:00",
+   "end": "2026-07-08T00:00:00+00:00",
+   "sha256": "12eb592bf16af22b96c3ba0866a70e1a4c25d64477031f04e2703f71f7e43718",
+   "counts": {
+    "snapshots": 108984,
+    "trades": 3021773,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260709_7d": {
+   "start": "2026-07-09T00:00:00+00:00",
+   "end": "2026-07-16T00:00:00+00:00",
+   "sha256": "ed04760b9c5323f3d4056735f9f8f433db07f9a6d6214721095809c45d0c3394",
+   "counts": {
+    "snapshots": 39465,
+    "trades": 2178373,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260716_7d": {
+   "start": "2026-07-16T00:00:00+00:00",
+   "end": "2026-07-23T00:00:00+00:00",
+   "sha256": "5ae13df623cbee2da0fa2cd717c27f32165bdedd1669f4764c9268333db4d24c",
+   "counts": {
+    "snapshots": 80431,
+    "trades": 1923060,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260723_7d": {
+   "start": "2026-07-23T00:00:00+00:00",
+   "end": "2026-07-30T00:00:00+00:00",
+   "sha256": "921eadf705d6f282c03948520ac2b1692f52103cf78ccf0622bca17a1cd97e57",
+   "counts": {
+    "snapshots": 112595,
+    "trades": 1975494,
+    "ctx": 10080,
+    "funding": 168
+   }
+  },
+  "btc_20260730_2d": {
+   "start": "2026-07-30T00:00:00+00:00",
+   "end": "2026-08-01T00:00:00+00:00",
+   "sha256": "03b889f85021c875c16f965f37047d2d519c9b73242e5151fca4e67eda4b7abe",
+   "counts": {
+    "snapshots": 32188,
+    "trades": 532218,
+    "ctx": 2880,
+    "funding": 48
+   }
+  }
+ },
+ "block_fragments": {
+  "feb": [
+   "btc_20250506_7d",
+   "btc_20250513_7d",
+   "btc_20250520_7d",
+   "btc_20250527_7d",
+   "btc_20250603_7d",
+   "btc_20250610_7d",
+   "btc_20250617_7d",
+   "btc_20250624_7d",
+   "btc_20250701_7d",
+   "btc_20250708_7d",
+   "btc_20250715_7d",
+   "btc_20250722_7d",
+   "btc_20250729_7d",
+   "btc_20250805_7d",
+   "btc_20250812_7d",
+   "btc_20250819_7d",
+   "btc_20250826_7d",
+   "btc_20250902_7d",
+   "btc_20250909_7d",
+   "btc_20250916_7d",
+   "btc_20250923_7d",
+   "btc_20250930_7d",
+   "btc_20251007_7d",
+   "btc_20251014_7d",
+   "btc_20251021_7d",
+   "btc_20251028_7d",
+   "btc_20251104_7d",
+   "btc_20251111_7d",
+   "btc_20251125_7d",
+   "btc_20251202_7d",
+   "btc_20251209_7d",
+   "btc_20251216_7d",
+   "btc_20251223_7d",
+   "btc_20251230_7d",
+   "btc_20260106_7d",
+   "btc_20260113_7d",
+   "btc_20260120_7d",
+   "btc_20260127_5d"
+  ],
+  "apr": [
+   "btc_20250506_7d",
+   "btc_20250513_7d",
+   "btc_20250520_7d",
+   "btc_20250527_7d",
+   "btc_20250603_7d",
+   "btc_20250610_7d",
+   "btc_20250617_7d",
+   "btc_20250624_7d",
+   "btc_20250701_7d",
+   "btc_20250708_7d",
+   "btc_20250715_7d",
+   "btc_20250722_7d",
+   "btc_20250729_7d",
+   "btc_20250805_7d",
+   "btc_20250812_7d",
+   "btc_20250819_7d",
+   "btc_20250826_7d",
+   "btc_20250902_7d",
+   "btc_20250909_7d",
+   "btc_20250916_7d",
+   "btc_20250923_7d",
+   "btc_20250930_7d",
+   "btc_20251007_7d",
+   "btc_20251014_7d",
+   "btc_20251021_7d",
+   "btc_20251028_7d",
+   "btc_20251104_7d",
+   "btc_20251111_7d",
+   "btc_20251125_7d",
+   "btc_20251202_7d",
+   "btc_20251209_7d",
+   "btc_20251216_7d",
+   "btc_20251223_7d",
+   "btc_20251230_7d",
+   "btc_20260106_7d",
+   "btc_20260113_7d",
+   "btc_20260120_7d",
+   "btc_20260127_5d",
+   "btc_20260201_7d",
+   "btc_20260208_7d",
+   "btc_20260215_7d",
+   "btc_20260222_7d",
+   "btc_20260301_7d",
+   "btc_20260308_7d",
+   "btc_20260315_7d",
+   "btc_20260322_7d",
+   "btc_20260329_3d"
+  ],
+  "jul": [
+   "btc_20250506_7d",
+   "btc_20250513_7d",
+   "btc_20250520_7d",
+   "btc_20250527_7d",
+   "btc_20250603_7d",
+   "btc_20250610_7d",
+   "btc_20250617_7d",
+   "btc_20250624_7d",
+   "btc_20250701_7d",
+   "btc_20250708_7d",
+   "btc_20250715_7d",
+   "btc_20250722_7d",
+   "btc_20250729_7d",
+   "btc_20250805_7d",
+   "btc_20250812_7d",
+   "btc_20250819_7d",
+   "btc_20250826_7d",
+   "btc_20250902_7d",
+   "btc_20250909_7d",
+   "btc_20250916_7d",
+   "btc_20250923_7d",
+   "btc_20250930_7d",
+   "btc_20251007_7d",
+   "btc_20251014_7d",
+   "btc_20251021_7d",
+   "btc_20251028_7d",
+   "btc_20251104_7d",
+   "btc_20251111_7d",
+   "btc_20251125_7d",
+   "btc_20251202_7d",
+   "btc_20251209_7d",
+   "btc_20251216_7d",
+   "btc_20251223_7d",
+   "btc_20251230_7d",
+   "btc_20260106_7d",
+   "btc_20260113_7d",
+   "btc_20260120_7d",
+   "btc_20260127_5d",
+   "btc_20260201_7d",
+   "btc_20260208_7d",
+   "btc_20260215_7d",
+   "btc_20260222_7d",
+   "btc_20260301_7d",
+   "btc_20260308_7d",
+   "btc_20260315_7d",
+   "btc_20260322_7d",
+   "btc_20260329_3d",
+   "btc_20260401_7d",
+   "btc_20260408_7d",
+   "btc_20260415_7d",
+   "btc_20260422_7d",
+   "btc_20260429_2d",
+   "btc_20260501_7d",
+   "btc_20260508_7d",
+   "btc_20260515_7d",
+   "btc_20260522_7d",
+   "btc_20260529_1d",
+   "btc_20260531_7d",
+   "btc_20260607_7d",
+   "btc_20260614_7d",
+   "btc_20260621_7d",
+   "btc_20260628_3d"
+  ],
+  "final": [
+   "btc_20250506_7d",
+   "btc_20250513_7d",
+   "btc_20250520_7d",
+   "btc_20250527_7d",
+   "btc_20250603_7d",
+   "btc_20250610_7d",
+   "btc_20250617_7d",
+   "btc_20250624_7d",
+   "btc_20250701_7d",
+   "btc_20250708_7d",
+   "btc_20250715_7d",
+   "btc_20250722_7d",
+   "btc_20250729_7d",
+   "btc_20250805_7d",
+   "btc_20250812_7d",
+   "btc_20250819_7d",
+   "btc_20250826_7d",
+   "btc_20250902_7d",
+   "btc_20250909_7d",
+   "btc_20250916_7d",
+   "btc_20250923_7d",
+   "btc_20250930_7d",
+   "btc_20251007_7d",
+   "btc_20251014_7d",
+   "btc_20251021_7d",
+   "btc_20251028_7d",
+   "btc_20251104_7d",
+   "btc_20251111_7d",
+   "btc_20251125_7d",
+   "btc_20251202_7d",
+   "btc_20251209_7d",
+   "btc_20251216_7d",
+   "btc_20251223_7d",
+   "btc_20251230_7d",
+   "btc_20260106_7d",
+   "btc_20260113_7d",
+   "btc_20260120_7d",
+   "btc_20260127_5d",
+   "btc_20260201_7d",
+   "btc_20260208_7d",
+   "btc_20260215_7d",
+   "btc_20260222_7d",
+   "btc_20260301_7d",
+   "btc_20260308_7d",
+   "btc_20260315_7d",
+   "btc_20260322_7d",
+   "btc_20260329_3d",
+   "btc_20260401_7d",
+   "btc_20260408_7d",
+   "btc_20260415_7d",
+   "btc_20260422_7d",
+   "btc_20260429_2d",
+   "btc_20260501_7d",
+   "btc_20260508_7d",
+   "btc_20260515_7d",
+   "btc_20260522_7d",
+   "btc_20260529_1d",
+   "btc_20260531_7d",
+   "btc_20260607_7d",
+   "btc_20260614_7d",
+   "btc_20260621_7d",
+   "btc_20260628_3d",
+   "btc_20260701_7d",
+   "btc_20260709_7d",
+   "btc_20260716_7d",
+   "btc_20260723_7d",
+   "btc_20260730_2d"
+  ]
+ },
+ "segments": {
+  "feb": [
+   {
+    "name": "eval_feb_0",
+    "start": "2026-02-01T00:00:00+00:00",
+    "end": "2026-03-01T00:00:00+00:00",
+    "days": 28.0,
+    "fragment_sha256": "fe8b69f1d4becdef65270cbb4f99e20cb6e1316fae61e127c75a8848e34691a1",
+    "counts": {
+     "snapshots": 4287360,
+     "trades": 14454140,
+     "ctx": 40380,
+     "funding": 672
+    }
+   }
+  ],
+  "apr": [
+   {
+    "name": "eval_apr_0",
+    "start": "2026-04-01T00:00:00+00:00",
+    "end": "2026-05-01T00:00:00+00:00",
+    "days": 30.0,
+    "fragment_sha256": "1f5cd8c0e24b3d2ba812309c7af91e2e9e4cd57361077fb1386ac9d8f161b418",
+    "counts": {
+     "snapshots": 4666408,
+     "trades": 15349205,
+     "ctx": 43259,
+     "funding": 720
+    }
+   }
+  ],
+  "jul": [
+   {
+    "name": "eval_jul_0",
+    "start": "2026-07-01T00:00:00+00:00",
+    "end": "2026-07-08T00:00:00+00:00",
+    "days": 7.0,
+    "fragment_sha256": "140615ccaa1adcdc9ff2fecd0af4030b4dffe1a6be2ab80aa650ed9cc88a3ac2",
+    "counts": {
+     "snapshots": 109651,
+     "trades": 3028310,
+     "ctx": 10140,
+     "funding": 168
+    }
+   },
+   {
+    "name": "eval_jul_1",
+    "start": "2026-07-09T00:00:00+00:00",
+    "end": "2026-08-01T00:00:00+00:00",
+    "days": 23.0,
+    "fragment_sha256": "85ffbd78665e503b99e40b4a718e2c1f582994549979ce1cc4c6f94ed0d800fc",
+    "counts": {
+     "snapshots": 264680,
+     "trades": 6618160,
+     "ctx": 33121,
+     "funding": 552
+    }
+   }
+  ]
+ },
+ "segments_holdout": [
+  {
+   "name": "eval_holdout_0",
+   "start": "2026-08-01T00:00:00+00:00",
+   "end": "2026-08-08T00:00:00+00:00",
+   "days": 7.0
+  },
+  {
+   "name": "eval_holdout_1",
+   "start": "2026-08-10T00:00:00+00:00",
+   "end": "2026-08-27T00:00:00+00:00",
+   "days": 17.0
+  },
+  {
+   "name": "eval_holdout_2",
+   "start": "2026-08-28T00:00:00+00:00",
+   "end": "2026-08-30T00:00:00+00:00",
+   "days": 2.0
+  },
+  {
+   "name": "eval_holdout_3",
+   "start": "2026-08-31T00:00:00+00:00",
+   "end": "2026-09-15T00:00:00+00:00",
+   "days": 15.0
+  },
+  {
+   "name": "eval_holdout_4",
+   "start": "2026-09-17T00:00:00+00:00",
+   "end": "2026-09-18T00:00:00+00:00",
+   "days": 1.0
+  },
+  {
+   "name": "eval_holdout_5",
+   "start": "2026-09-19T00:00:00+00:00",
+   "end": "2026-09-22T00:00:00+00:00",
+   "days": 3.0
+  },
+  {
+   "name": "eval_holdout_6",
+   "start": "2026-10-03T00:00:00+00:00",
+   "end": "2026-10-04T00:00:00+00:00",
+   "days": 1.0
+  }
+ ],
+ "excluded_days": {
+  "feb": {
+   "mark_gap_inside_day": [],
+   "mark_missing_at_day_edge": [],
+   "all": []
+  },
+  "apr": {
+   "mark_gap_inside_day": [],
+   "mark_missing_at_day_edge": [],
+   "all": []
+  },
+  "jul": {
+   "mark_gap_inside_day": [
+    "2026-07-08"
+   ],
+   "mark_missing_at_day_edge": [],
+   "all": [
+    "2026-07-08"
+   ]
+  },
+  "holdout": {
+   "mark_gap_inside_day": [
+    "2026-08-08",
+    "2026-08-09",
+    "2026-08-27",
+    "2026-08-30",
+    "2026-09-15",
+    "2026-09-16",
+    "2026-09-18",
+    "2026-09-22",
+    "2026-09-23",
+    "2026-09-24",
+    "2026-09-25",
+    "2026-09-26",
+    "2026-09-27",
+    "2026-09-28",
+    "2026-09-29",
+    "2026-09-30",
+    "2026-10-01",
+    "2026-10-02",
+    "2026-10-04",
+    "2026-10-05",
+    "2026-10-06",
+    "2026-10-07",
+    "2026-10-08",
+    "2026-10-09",
+    "2026-10-10",
+    "2026-10-11",
+    "2026-10-12",
+    "2026-10-13",
+    "2026-10-14",
+    "2026-10-15",
+    "2026-10-16",
+    "2026-10-17",
+    "2026-10-18",
+    "2026-10-19",
+    "2026-10-20",
+    "2026-10-21",
+    "2026-10-22",
+    "2026-10-23",
+    "2026-10-24",
+    "2026-10-25",
+    "2026-10-26",
+    "2026-10-27",
+    "2026-10-28",
+    "2026-10-29",
+    "2026-10-30",
+    "2026-10-31",
+    "2026-11-01"
+   ],
+   "mark_missing_at_day_edge": [
+    "2026-11-02"
+   ],
+   "all": [
+    "2026-08-08",
+    "2026-08-09",
+    "2026-08-27",
+    "2026-08-30",
+    "2026-09-15",
+    "2026-09-16",
+    "2026-09-18",
+    "2026-09-22",
+    "2026-09-23",
+    "2026-09-24",
+    "2026-09-25",
+    "2026-09-26",
+    "2026-09-27",
+    "2026-09-28",
+    "2026-09-29",
+    "2026-09-30",
+    "2026-10-01",
+    "2026-10-02",
+    "2026-10-04",
+    "2026-10-05",
+    "2026-10-06",
+    "2026-10-07",
+    "2026-10-08",
+    "2026-10-09",
+    "2026-10-10",
+    "2026-10-11",
+    "2026-10-12",
+    "2026-10-13",
+    "2026-10-14",
+    "2026-10-15",
+    "2026-10-16",
+    "2026-10-17",
+    "2026-10-18",
+    "2026-10-19",
+    "2026-10-20",
+    "2026-10-21",
+    "2026-10-22",
+    "2026-10-23",
+    "2026-10-24",
+    "2026-10-25",
+    "2026-10-26",
+    "2026-10-27",
+    "2026-10-28",
+    "2026-10-29",
+    "2026-10-30",
+    "2026-10-31",
+    "2026-11-01",
+    "2026-11-02"
+   ]
+  }
+ },
+ "startup": [
+  {
+   "name": "s00",
+   "family": "mlp",
+   "window": 1,
+   "mlp_layers": 2,
+   "width": 128,
+   "lr": 0.0003,
+   "gamma": 0.999,
+   "entropy_coeff": 0.01
+  },
+  {
+   "name": "s01",
+   "family": "mlp",
+   "window": 8,
+   "width": 64,
+   "lr": 0.00022942393541157345,
+   "gamma": 0.999,
+   "entropy_coeff": 0.001,
+   "mlp_layers": 1
+  },
+  {
+   "name": "s02",
+   "family": "mlp",
+   "window": 32,
+   "width": 256,
+   "lr": 0.00010421547647022495,
+   "gamma": 0.999,
+   "entropy_coeff": 0.01,
+   "mlp_layers": 2
+  },
+  {
+   "name": "s03",
+   "family": "mlp",
+   "window": 128,
+   "width": 256,
+   "lr": 5.7996542160245936e-05,
+   "gamma": 0.999,
+   "entropy_coeff": 0.001,
+   "mlp_layers": 1
+  },
+  {
+   "name": "s04",
+   "family": "gru",
+   "window": 8,
+   "width": 128,
+   "lr": 0.0003528419383029882,
+   "gamma": 0.99,
+   "entropy_coeff": 0.01,
+   "gru_layers": 2
+  },
+  {
+   "name": "s05",
+   "family": "gru",
+   "window": 16,
+   "width": 256,
+   "lr": 6.73351967376646e-05,
+   "gamma": 0.99,
+   "entropy_coeff": 0.01,
+   "gru_layers": 2
+  },
+  {
+   "name": "s06",
+   "family": "gru",
+   "window": 64,
+   "width": 256,
+   "lr": 9.584675010587213e-05,
+   "gamma": 0.99,
+   "entropy_coeff": 0.001,
+   "gru_layers": 2
+  },
+  {
+   "name": "s07",
+   "family": "gru",
+   "window": 128,
+   "width": 128,
+   "lr": 0.0001019672865053329,
+   "gamma": 0.99,
+   "entropy_coeff": 0.001,
+   "gru_layers": 2
+  },
+  {
+   "name": "s08",
+   "family": "tcn",
+   "window": 8,
+   "width": 64,
+   "lr": 0.0001253112919498993,
+   "gamma": 0.995,
+   "entropy_coeff": 0.001,
+   "tcn_kernel": 5
+  },
+  {
+   "name": "s09",
+   "family": "tcn",
+   "window": 32,
+   "width": 128,
+   "lr": 5.0602965089179065e-05,
+   "gamma": 0.999,
+   "entropy_coeff": 0.01,
+   "tcn_kernel": 3
+  },
+  {
+   "name": "s10",
+   "family": "tcn",
+   "window": 64,
+   "width": 128,
+   "lr": 0.0003476450042260521,
+   "gamma": 0.99,
+   "entropy_coeff": 0.001,
+   "tcn_kernel": 3
+  },
+  {
+   "name": "s11",
+   "family": "tcn",
+   "window": 128,
+   "width": 128,
+   "lr": 0.00031153663759717694,
+   "gamma": 0.995,
+   "entropy_coeff": 0.01,
+   "tcn_kernel": 3
+  },
+  {
+   "name": "s12",
+   "family": "transformer",
+   "window": 16,
+   "width": 64,
+   "lr": 9.121629929124834e-05,
+   "gamma": 0.99,
+   "entropy_coeff": 0.01,
+   "transformer_blocks": 1,
+   "transformer_heads": 4
+  },
+  {
+   "name": "s13",
+   "family": "transformer",
+   "window": 32,
+   "width": 128,
+   "lr": 0.00029213292252508813,
+   "gamma": 0.995,
+   "entropy_coeff": 0.01,
+   "transformer_blocks": 2,
+   "transformer_heads": 4
+  },
+  {
+   "name": "s14",
+   "family": "transformer",
+   "window": 64,
+   "width": 64,
+   "lr": 0.0003519194714785567,
+   "gamma": 0.99,
+   "entropy_coeff": 0.01,
+   "transformer_blocks": 1,
+   "transformer_heads": 4
+  },
+  {
+   "name": "s15",
+   "family": "transformer",
+   "window": 128,
+   "width": 128,
+   "lr": 8.508362207030924e-05,
+   "gamma": 0.999,
+   "entropy_coeff": 0.01,
+   "transformer_blocks": 1,
+   "transformer_heads": 4
+  }
+ ],
+ "seeds": {
+  "screening": [
+   37
+  ],
+  "runoff": [
+   37,
+   38,
+   39
+  ],
+  "final": [
+   37,
+   38,
+   39
+  ]
+ },
+ "budgets": {
+  "screening": 196,
+  "runoff": 391,
+  "runoff_checkpoints": [
+   196,
+   293,
+   391
+  ],
+  "_comment": "196 x 61 440 = 12 042 240 (~12 M), 293 -> 18 002 920 (~18 M), 391 -> 24 023 040 (~24 M)"
+ },
+ "precision": {
+  "mode": "bf16",
+  "detail": "torch.autocast(cuda, bfloat16) for every forward pass in rollouts and updates; TF32 matmul / cuDNN allowed; parameters, Adam state, logits, values, GAE and accounting in float32 / float64. One setting for every trial (technical, chosen from the throughput check before the study)."
+ },
+ "micro_batch": "start: MLP 4096 (W <= 32) / 2048; sequence families 4096 (W <= 16) / 2048 (W <= 32) / 1024; halved on CUDA out-of-memory; the 4096 minibatch gradient does not depend on it",
+ "criterion": "block result = sum_segments ln(E_end/100) / total days (exhausted -> ln(1/100) / days); trial = mean over blocks (screening) / over blocks x seeds (runoff, per budget); ties -> earlier",
+ "bench": {
+  "schema": "rl-window-hpo-bench-1.0",
+  "machine": "i7-13650HX 14C/20T, 64 GB, RTX 4060 Laptop 8 GB, Windows 11, torch 2.14.1+cu130, torchrl 0.15.0",
+  "setup": "trainer of this study, batch 1024 x horizon 60, 4 epochs x minibatch 4096, fragment btc_20250527_7d, 14 simulator threads, 2nd iteration (decisions per second of collection + update); W = 128 with the heaviest setting of each family; fragment builds ran in parallel during part of the measurements",
+  "rows": [
+   {
+    "family": "transformer",
+    "W": 128,
+    "width": 128,
+    "blocks": 2,
+    "precision": "fp32",
+    "steps_per_s": 998,
+    "cuda_max_alloc_gb": 5.05
+   },
+   {
+    "family": "transformer",
+    "W": 128,
+    "width": 128,
+    "blocks": 2,
+    "precision": "tf32",
+    "steps_per_s": 997,
+    "cuda_max_alloc_gb": 5.05
+   },
+   {
+    "family": "transformer",
+    "W": 128,
+    "width": 128,
+    "blocks": 2,
+    "precision": "bf16",
+    "steps_per_s": 1805,
+    "cuda_max_alloc_gb": 3.6
+   },
+   {
+    "family": "transformer",
+    "W": 128,
+    "width": 128,
+    "blocks": 2,
+    "precision": "bf16",
+    "variant": "last block: newest token only",
+    "steps_per_s": 1997
+   },
+   {
+    "family": "gru",
+    "W": 128,
+    "width": 256,
+    "layers": 2,
+    "precision": "bf16",
+    "steps_per_s": 2330,
+    "cuda_max_alloc_gb": 3.87
+   },
+   {
+    "family": "tcn",
+    "W": 128,
+    "width": 256,
+    "kernel": 3,
+    "precision": "bf16",
+    "steps_per_s": 880,
+    "cuda_max_alloc_gb": 3.87
+   },
+   {
+    "family": "tcn",
+    "W": 128,
+    "width": 256,
+    "kernel": 3,
+    "precision": "bf16",
+    "variant": "cudnn.benchmark",
+    "steps_per_s": 978
+   },
+   {
+    "family": "tcn",
+    "W": 128,
+    "width": 256,
+    "kernel": 3,
+    "precision": "bf16",
+    "variant": "pruned to the output's positions (stride-2 grid)",
+    "steps_per_s": 3656
+   },
+   {
+    "family": "mlp",
+    "W": 128,
+    "width": 256,
+    "layers": 2,
+    "precision": "bf16",
+    "steps_per_s": 7676,
+    "cuda_max_alloc_gb": 3.29
+   },
+   {
+    "family": "transformer",
+    "W": 16,
+    "width": 128,
+    "blocks": 2,
+    "precision": "bf16",
+    "steps_per_s": 11711,
+    "cuda_max_alloc_gb": 2.47
+   },
+   {
+    "family": "gru",
+    "W": 16,
+    "width": 256,
+    "layers": 2,
+    "precision": "bf16",
+    "steps_per_s": 16482,
+    "cuda_max_alloc_gb": 2.58
+   },
+   {
+    "family": "mlp",
+    "W": 1,
+    "width": 128,
+    "layers": 2,
+    "precision": "fp32",
+    "steps_per_s": 58589,
+    "cuda_max_alloc_gb": 1.2
+   }
+  ],
+  "notes": [
+   "fp32 vs bf16 on the same run (transformer W128): critic loss 1.200 vs 1.191, explained variance 0.068 vs 0.065 after 2 iterations: same learning signal; bf16 1.8x faster",
+   "micro-batch 2048 at W 128 exceeded the 8 GB card (Windows spills to system memory, ~5x slower): heavy configurations start at 1024 and halve on out-of-memory",
+   "continuous evaluation: 10 080 decisions (7 days) for a W128 transformer + FLAT in 32 s"
+  ]
+ },
+ "git_head": "f11ed6bd4abcc10a6a2e46957f44c47d2ca95cd4",
+ "frozen_utc": "2026-11-24T19:00:08.126266+00:00"
+}
