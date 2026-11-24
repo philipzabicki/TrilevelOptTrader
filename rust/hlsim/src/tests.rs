@@ -480,6 +480,7 @@ fn cal_cfg(dp: i32, size: i64, max_age_s: i64) -> Config {
         age_edges_ns: age, d_edges, act_edges, step: 10, dp: vec![dp; n], ratio: vec![f64::NAN; n],
         size: vec![size; n], max_age_ns: max_age_s * S, switch_age_ns: i64::MAX, tr_age_edges_ns: vec![],
         tr_dp: vec![], tr_size: vec![], level: vec![], tr_level: vec![], beyond_replay_depth: false,
+        depth_max_age_ns: i64::MAX,
     });
     c
 }
@@ -613,4 +614,55 @@ fn cal_observation_has_estimate_block() {
     // bid: replay best 49 999 - 1 step = 49 998 vs last trade 50 000 -> -0.4 bps; ask 50 002 -> +0.4 bps
     assert!((b[0] + 0.4).abs() < 1e-3 && (b[6] - 0.4).abs() < 1e-3, "{b:?}");
     assert_eq!((b[2], b[3], b[4]), (1.0, 1.0, 0.0));
+}
+
+#[test]
+fn cal_replay_depth_from_before_an_archive_gap_never_fills_missing_depth() {
+    // only snapshot at t = 0; at 40 s it is older than the 6 s depth limit: the replay levels beyond the best are
+    // from before the gap and must not be used. The covered part fills, the rest is cancelled as missing depth.
+    let mb = MB::new().std_snap(0).trade(39 * S, 50_000, 10, -1).end(1000 * S);
+    let mut c = cal_cfg(0, 300, 120);
+    if let ExecModel::Cal(x) = &mut c.exec {
+        x.beyond_replay_depth = true;
+        x.depth_max_age_ns = 6 * S;
+    }
+    let mut e = ep_cfg(mb, c, 40 * S);
+    e.process_until(40 * S);
+    e.update_leverage(5);
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_003), 1_000, 5, false);
+    assert_eq!(e.out.act_fill_lots, 300);
+    assert_eq!(e.out.unverified_lots, 0);
+    assert_eq!(e.out.depth_missing_lots, 700);
+    assert!(e.out.depth_stale && !e.out.data_limited);
+    assert_eq!(e.out.act_reason, short_reason::DEPTH_NO_DATA);
+}
+
+#[test]
+fn reversal_needs_free_margin_for_the_new_side_assumed_rule() {
+    // ASSUMED rule (not confirmed on testnet): one non-reduce-only IOC that reverses a position checks the margin of
+    // the new side against the free balance BEFORE the close; the margin released by closing does not count.
+    let deep = [(49_999, 5_000), (49_998, 5_000), (49_997, 5_000)];
+    let mb = MB::new().snap(0, deep, [(50_001, 5_000), (50_002, 5_000), (50_003, 5_000)]).end(1000 * S);
+    let mut c = cfg(CancelModel::Back);
+    c.equity0 = 1_000.0;
+    let mut e = ep_cfg(mb, c, 1 * S);
+    e.process_until(1 * S);
+    e.update_leverage(1);
+    // long 0.012 BTC at 1x: margin ~600 of 1 000, free ~400 minus fees
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_003), 1_200, 1, false);
+    assert_eq!(e.acct.pos, 1_200);
+    // reverse to short 0.012 in one IOC: the new side needs ~600 > free ~400; after the close ~1 000 would be free
+    e.out = StepOut::default();
+    let code = e.submit(Op::Ioc, -1, px(49_990), 2_400, 1, false);
+    assert_eq!(code, reject::MARGIN);
+    assert_eq!(e.acct.pos, 1_200);
+    // the same as two orders: close (reduce-only), then open short: succeeds
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, -1, px(49_990), 1_200, 1, true);
+    assert_eq!(e.acct.pos, 0);
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, -1, px(49_990), 1_150, 1, false);
+    assert_eq!(e.acct.pos, -1_150);
 }

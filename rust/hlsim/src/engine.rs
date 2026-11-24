@@ -148,6 +148,9 @@ pub struct ExecCal {
     /// part of an order beyond the calibrated best level: false = data limit (episode truncated); true = walk
     /// the replay's levels beyond the estimated best (depth checked on 2026-07-01 only), counted as unverified
     pub beyond_replay_depth: bool,
+    /// replay levels beyond the best are used only from a snapshot at most this old at execution (the age range of
+    /// the 2026-07-01 depth check); older = archive gap: levels from before the gap never fill missing depth
+    pub depth_max_age_ns: i64,
 }
 
 impl ExecCal {
@@ -436,6 +439,8 @@ pub struct StepOut {
     pub est_source: i32,
     /// (cal) age of the last S3 snapshot when the order arrived
     pub arrival_snapshot_age_s: f64,
+    /// (cal, replay_depth) the replay levels were too old to be used as depth (archive gap)
+    pub depth_stale: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1279,13 +1284,18 @@ impl Episode {
                 rem -= take;
                 walked.push((est.0, take));
             }
-            let (step, deep) = if let ExecModel::Cal(c) = &self.config().exec { (c.step, c.beyond_replay_depth) } else { (1, false) };
+            let (step, deep, depth_age) = if let ExecModel::Cal(c) = &self.config().exec {
+                (c.step, c.beyond_replay_depth, c.depth_max_age_ns)
+            } else {
+                (1, false, i64::MAX)
+            };
+            let depth_fresh = self.t - self.last_snap_t <= depth_age;
             if rem > 0 && (side as i64) * (px - est.0) >= step {
                 if deep {
                     // replay levels strictly beyond the estimated best, up to the limit (unverified depth)
                     let (book, dep) = if side > 0 { (&mut self.asks, &mut self.dep_ask) } else { (&mut self.bids, &mut self.dep_bid) };
                     let mut last_known_beyond_limit = false;
-                    for lv in book.iter_mut() {
+                    for lv in book.iter_mut().filter(|_| depth_fresh) {
                         if rem == 0 {
                             break;
                         }
@@ -1304,6 +1314,9 @@ impl Episode {
                         Self::dep_add(dep, lv.0, take);
                     }
                     book.retain(|x| x.1 > 0);
+                    if !depth_fresh {
+                        self.out.depth_stale = true;
+                    }
                     if rem > 0 && !last_known_beyond_limit {
                         let last = walked.last().map(|x| x.0).unwrap_or(est.0);
                         if (side as i64) * (px - last) >= step {

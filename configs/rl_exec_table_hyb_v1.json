@@ -42,7 +42,7 @@
   "trade_level0.parquet": "abecb49cacd1eb0568134990a46a6786a2ff42c80b198a40c66532a7446ecbb2",
   "trade_level1.parquet": "6e428bc9ddd570c229d9f24a76f8f3d86a167cb1faa9c1b8f6e9bb44eae41f57"
  },
- "sha256_of_variants": "a0d05a60757603d1ace5b3e150df05a665abe5d11ebe6e44548ff51e3ed643d5",
+ "sha256_of_variants": "218bb5a79db1048953fb772eac7ebaeec584ce451e8b0b4ad1a73e40f46faf04",
  "variants": {
   "central": {
    "age_edges_s": [
@@ -1749,6 +1749,7 @@
     -1
    ],
    "beyond_best": "truncate",
+   "depth_max_age_s": 6.0,
    "tr_age_edges_s": [
     1.0,
     5.0,
@@ -3490,6 +3491,7 @@
     -1
    ],
    "beyond_best": "truncate",
+   "depth_max_age_s": 6.0,
    "tr_age_edges_s": [
     1.0,
     5.0,

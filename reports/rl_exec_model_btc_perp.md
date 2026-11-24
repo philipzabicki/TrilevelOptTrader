@@ -534,6 +534,92 @@ To test techniczny na dobie treningowej, nie wynik ekonomiczny.
 **Pozostałe testy po zmianach:** Rust 25/25, Python 18/18. Przepustowość bez zmian: 4 096 × 20 wątków, S3 687 tys.,
 `hyb` 663 tys. decyzji/s (z dodatkowym blokiem obserwacji).
 
+## 8b. Odwrócenie pozycji na testnecie oraz pochodzenie głębokości w lukach (2026-11-24)
+
+### Odwrócenie jednym IOC: testnet niewykonany, reguła pozostaje założeniem
+
+Przygotowano `src/trilevel_v1/rl/testnet_reversal.py` (SDK `hyperliquid-python-sdk` 0.24.0 w `.venv-rl`). Skrypt
+obsługuje wyłącznie testnet i odmawia innego adresu.
+
+**Przypadek:**
+- isolated, dźwignia 10, long o nominale ≈ 0,7 × wartość konta × 10;
+- przed odwróceniem wolne ≈ 0,3 V, nowa strona potrzebuje ≈ 0,7 V marginu, a po zamknięciu wolne byłoby ≈ V.
+
+**Porównywane warianty:**
+- **A:** jedno IOC sprzedaży 2q z `reduce_only=false`;
+- **B:** zamknięcie IOC `reduce_only=true`, potem otwarcie shortu IOC.
+
+Zapisywane są:
+- żądana ilość i limit;
+- odpowiedź giełdy (status, ilość wykonana, średnia cena, błąd);
+- fille konta (`userFillsByTime`);
+- pozycja (`szi`, `entryPx`, `marginUsed`, `leverage`) i `marginSummary` przed, między i po zleceniach.
+
+**Stan:**
+- publiczne API testnetu odpowiada. Plan dla konta 1 000 USDC i kursu 59 465: q = 0,11771 BTC, margin otwarcia
+  700 USD, wolne ~300 USD;
+- **klucza konta testnetowego nie ma w środowisku**, więc żadne zlecenie nie zostało wysłane. Nie przeszukiwano
+  dysków w poszukiwaniu kluczy.
+
+Zgodnie z poleceniem bieżąca reguła silnika pozostaje **założeniem**: nowa strona odwrócenia musi się zmieścić w
+wolnym saldzie sprzed zamknięcia, inaczej całe zlecenie jest odrzucane (`MARGIN`), a wariant B przechodzi. Test
+regresji `reversal_needs_free_margin_for_the_new_side_assumed_rule` przypina to zachowanie.
+
+**Uruchomienie** na zasilonym koncie testnetowym. Klucz API (agent) jest tylko w zmiennej środowiskowej i nigdzie
+nie trafia:
+
+```powershell
+$env:HL_TESTNET_SECRET_KEY = "<klucz API testnetu>"; $env:HL_TESTNET_ACCOUNT_ADDRESS = "<adres konta>"
+.venv-rl\Scripts\python.exe -m trilevel_v1.rl.testnet_reversal --out data/rl/runs/testnet_reversal
+```
+
+Wynik trafia do `data/rl/runs/testnet_reversal/reversal_<czas>.json`. Jeśli giełda wykona wariant A w całości, regułę
+silnika trzeba zmienić na „margin po zamknięciu” i odwrócić asercję testu.
+
+### Dalsze poziomy w próbach ze sztuczną luką: błąd i poprawka
+
+**Przed poprawką** w próbach z luką 30 s i 300 s fille z dalszych poziomów (`hyb_*_deep`) pochodziły z poziomów
+replayu ostatniej migawki **sprzed luki**:
+
+| próby | fille z dalszych poziomów | wiek tej migawki w chwili wykonania |
+| --- | ---: | --- |
+| luka 30 s | 27 106 z 359 700 | 30,0–407,9 s (mediana 30,3 s) |
+| luka 300 s | 7 241 z 359 700 | 300,0–670,0 s (mediana 300,3 s) |
+
+Te poziomy były pomniejszone o transakcje od migawki, ale nie widziały płynności dodanej później. **Uzupełniały więc
+brakującą głębokość.** Ten sam błąd był w silniku przy `replay_depth`. Tabela sprzed poprawki:
+`reports/rl_exec_model/probe_depth_by_size_age_before_depth_age_limit.parquet`.
+
+**Poprawka (silnik i Python):** poziomy replayu za skalibrowaną najlepszą ofertą są używane tylko wtedy, gdy migawka
+ma w chwili wykonania najwyżej `depth_max_age_s` = 6 s (pole w `exec_cal`). To zakres sprawdzony na 2026-07-01:
+zwykła kadencja 5,4 s, wiek migawki p90 5,0 s. Przy starszej migawce:
+- IOC wykonuje część pokrytą najlepszą ofertą;
+- resztę anuluje jako brak danych o głębokości (`depth_missing_lots`, `depth_stale`).
+
+Test `cal_replay_depth_from_before_an_archive_gap_never_fills_missing_depth` sprawdza, że przy migawce 40 s fill
+obejmuje tylko najlepszy poziom, a reszta jest anulowana.
+
+**Po poprawce** (`probe_depth_by_size_age`, `hyb_c_deep`):
+
+| próby | wielkość | wiek | fille z dalszych poziomów | wiek użytych poziomów (min–maks) | reszta anulowana | ta sama pozycja |
+| --- | --- | --- | ---: | --- | ---: | ---: |
+| luka 30 s | > 4 000 USD | ≥ 30 s | **0** | — | 30,2% | 0,747 |
+| luka 300 s | > 4 000 USD | ≥ 30 s | **0** | — | 30,2% | 0,747 |
+| obie luki | ≤ 4 000 USD | ≥ 30 s | 0 | — | 0 | 0,991 |
+| naturalne | > 4 000 USD | < 1 s | 21,8% | 0,0–0,99 s | 0,2% | 0,976 |
+| naturalne | > 4 000 USD | 1–30 s | 28,7% | 1,0–5,5 s | 1,1% | 0,920 |
+| naturalne | > 4 000 USD | ≥ 30 s | **0** | — | 29,6% | 0,740 |
+| naturalne | ≤ 4 000 USD | < 1 s | 3,2% | 0,0–0,99 s | 0,005% | 0,996 |
+
+- Po poprawce żaden fill nie korzysta z poziomów starszych niż 5,5 s, więc poziomy sprzed luki nie uzupełniają
+  głębokości.
+- **Koszt ścisłości:** dla IOC powyżej 4 000 USD w luce zgodność pozycji z BBO spada z 0,78–0,86 do 0,75. Stare
+  poziomy czasem trafiały, ale nie da się tego sprawdzić bez danych o głębokości.
+- Zakres konta 100 USDC (≤ 4 000 USD) nie zmienia się.
+- Długie replaye są bez zmian: wszystkie fille z dalszych poziomów i tak przypadały na migawki < 1 s.
+
+**Testy:** Rust 27/27, Python 18/18.
+
 ## 9. Komendy
 
 ```powershell

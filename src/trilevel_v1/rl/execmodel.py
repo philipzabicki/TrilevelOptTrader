@@ -445,11 +445,18 @@ def tardis_depth(day: dt.date) -> dict:
 
 MODELS = ("s3", "trade_c", "trade_a", "cal_c", "cal_a", "hyb_c", "hyb_a", "hyb_c_deep", "hyb_a_deep")
 SWITCH_AGE_S = 1.0     # selected on calibration-day probes (configs/rl_exec_model_v1.json selection_rule)
+# replay levels beyond the calibrated best are used as depth only from a snapshot at most this old at execution: the
+# regular 5.4 s cadence checked against Tardis fastBook on 2026-07-01 (snapshot age p90 5.0 s); older = archive gap,
+# whose pre-gap levels must never fill missing depth (user 2026-11-24)
+DEPTH_MAX_AGE_S = 6.0
 
 
-def deep_book(px1, sz1, s3px, s3sz, sign: int):
-    """Calibrated best level followed by the replay levels strictly beyond it (unverified depth)."""
+def deep_book(px1, sz1, s3px, s3sz, sign: int, age_s=None):
+    """Calibrated best level followed by the replay levels strictly beyond it (unverified depth), only while the
+    snapshot is at most DEPTH_MAX_AGE_S old."""
     beyond = (sign * (s3px - px1) > 0) & (s3px > 0) & (px1 > 0)
+    if age_s is not None:
+        beyond &= (np.asarray(age_s) <= DEPTH_MAX_AGE_S)[:, None]
     order = np.argsort(~beyond, axis=1, kind="stable")
     dpx = np.take_along_axis(np.where(beyond, s3px, 0), order, 1)
     dsz = np.take_along_axis(np.where(beyond, s3sz, 0), order, 1)
@@ -478,7 +485,7 @@ def model_books(inp: dict, bbo: dict, q: np.ndarray, fits: dict, min_age_ns: int
             lo, hi = books[f"cal_{v}"], books[f"trade_{v}"]
             books[f"hyb_{v}"] = (np.where(young, lo[0], hi[0]), np.where(young, lo[1], hi[1]))
             books[f"hyb_{v}_level"] = np.where(young[:, 0], books[f"cal_{v}_level"], books[f"trade_{v}_level"])
-            books[f"hyb_{v}_deep"] = deep_book(*books[f"hyb_{v}"], *books["s3"], sgn)
+            books[f"hyb_{v}_deep"] = deep_book(*books[f"hyb_{v}"], *books["s3"], sgn, o["age_s"].to_numpy())
             books[f"hyb_{v}_deep_level"] = books[f"hyb_{v}_level"]
         ref_px, ref_sz = truth(bbo_at(bbo, q), side)
         out[side] = {"books": books, "ref": (ref_px[:, None], ref_sz[:, None]),
@@ -572,7 +579,7 @@ def engine_table(fits: dict, var: str, max_age_s: float, switch_age_s: float | N
            "max_age_s": float(max_age_s) if np.isfinite(max_age_s) else None,
            "variant": var, "switch_age_s": switch_age_s,
            "level": np.maximum(e["est_level"].fill_null(-1).to_numpy(), e["est_sz_level"].fill_null(-1).to_numpy()).tolist(),
-           "beyond_best": "truncate"}
+           "beyond_best": "truncate", "depth_max_age_s": DEPTH_MAX_AGE_S}
     if switch_age_s is not None:
         n_lta = len(LT_AGE_EDGES_S) + 1
         tk = pl.DataFrame({"lts": np.repeat(np.array([-1, 1], np.int8), n_lta), "lta_b": np.tile(np.arange(n_lta), 2),

@@ -43,7 +43,7 @@ STEP_FIELDS = ("t_before", "t_after", "equity_before", "equity_after", "balance_
                "snapshot_age_s", "lev_changed", "lev_reject", "act_req_lots", "act_fill_lots",
                "act_fill_notional", "act_status", "act_reason", "data_limited", "data_limit_reason",
                "data_limit_lots", "est_px", "est_sz", "est_wide", "unverified_lots", "depth_missing_lots", "est_source",
-               "arrival_snapshot_age_s")
+               "arrival_snapshot_age_s", "depth_stale")
 
 OBS_NAMES_FIXED = ["log_mid_rel_pct", "spread_bps", "flow_buy_log1p_btc", "flow_sell_log1p_btc",
                    "flow_n_log1p", "flow_vwap_bps", "mark_bps", "oracle_bps", "ctx_funding_bp",

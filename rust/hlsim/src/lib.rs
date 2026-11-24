@@ -157,6 +157,10 @@ mod py {
                     tr_size: if switch.is_some() { req(t, "tr_size")? } else { vec![] },
                     level: match t.get_item("level")? { Some(v) if !v.is_none() => v.extract()?, _ => vec![] },
                     tr_level: match t.get_item("tr_level")? { Some(v) if !v.is_none() => v.extract()?, _ => vec![] },
+                    depth_max_age_ns: match t.get_item("depth_max_age_s")? {
+                        Some(v) if !v.is_none() => (v.extract::<f64>()? * 1e9).round() as i64,
+                        _ => i64::MAX,
+                    },
                     beyond_replay_depth: {
                         let b: String = req(t, "beyond_best")?;
                         match b.as_str() {
@@ -473,6 +477,7 @@ mod py {
             put!(depth_missing_lots);
             put!(est_source);
             put!(arrival_snapshot_age_s);
+            put!(depth_stale);
             Ok(d)
         }
     }

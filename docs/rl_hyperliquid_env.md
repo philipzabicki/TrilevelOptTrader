@@ -208,7 +208,9 @@ Raport: [rl_exec_model_btc_perp](../reports/rl_exec_model_btc_perp.md).
   - **`replay_depth`** (wybrane 2026-11-24): dalsze poziomy replayu, liczone w `unverified_lots`. Głębokość
     sprawdzona tylko na 2026-07-01. Gdy w granicy limitu nie ma znanego dalszego poziomu (np. w luce archiwum),
     wykonuje się część pokryta najlepszą ofertą, a reszta jest anulowana jako brak danych o głębokości
-    (`act_reason` DEPTH_NO_DATA = 4, `depth_missing_lots`). Epizod trwa dalej.
+    (`act_reason` DEPTH_NO_DATA = 4, `depth_missing_lots`). Epizod trwa dalej. Poziomy replayu są brane tylko
+    z migawki nie starszej niż `depth_max_age_s` = 6 s (zakres sprawdzony 2026-07-01). Poziomy sprzed luki
+    archiwum nigdy nie uzupełniają głębokości (`depth_stale`).
 - **Wyjścia kroku:** `est_px`, `est_sz`, `est_wide` (szersza grupa kalibracji), `est_source` (1 tabela migawki,
   2 tabela transakcji), `arrival_snapshot_age_s`, `unverified_lots`, `depth_missing_lots`, `data_limited`,
   `data_limit_reason` (1 luka S3, 2 brak kalibracji, 3 poza najlepszym poziomem, 4 brak transakcji),
@@ -330,7 +332,10 @@ Model wykonania (pobranie S3 dev i Tardis BBO, kalibracja, kontrola, długie rep
    z płynności niewidocznej w L2.
 2. Mark co minutę: likwidacja i wycena nie widzą ruchu wewnątrz minuty; likwidacja po mark bez przejścia po arkuszu
    i bez backstopu.
-3. Obniżenie dźwigni przy otwartej pozycji (dopłata marginu albo odrzucenie) i brak zwolnienia marginu przy
+3. Odwrócenie jednym IOC (`reduce_only=false`): nowa strona musi się zmieścić w wolnym saldzie sprzed zamknięcia
+   (założenie; test `reversal_needs_free_margin_for_the_new_side_assumed_rule`). Sprawdzenie na testnecie:
+   `trilevel_v1.rl.testnet_reversal`, niewykonane z braku klucza konta testnetowego.
+4. Obniżenie dźwigni przy otwartej pozycji (dopłata marginu albo odrzucenie) i brak zwolnienia marginu przy
    podniesieniu to założenia niepotwierdzone dokumentacją HL (do sprawdzenia na testnecie). Brak dodawania
    i usuwania marginu isolated jako akcji.
 4. Opłaty tier 0 bez zniżek i bez narastania wolumenu 14 dni; fragment w jednej wersji harmonogramu.

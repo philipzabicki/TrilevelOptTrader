@@ -216,7 +216,10 @@ def depth_probe_table(run: Path) -> pl.DataFrame:
     return (d.group_by("probes", "model", "size", "snapshot_age").agg(
         pl.len().alias("n"), (pl.col("fill") > pl.col("best_sz")).mean().alias("deeper_level_fill_share"),
         (pl.col("status") == X.PART_UNKNOWN).mean().alias("depth_missing_share"),
-        (pl.col("fill") == pl.col("ref_fill")).filter(known).mean().alias("same_position_known"))
+        (pl.col("fill") == pl.col("ref_fill")).filter(known).mean().alias("same_position_known"),
+        # age at execution of the snapshot whose levels were used beyond the best (deeper fills only)
+        pl.col("age_s").filter(pl.col("fill") > pl.col("best_sz")).min().alias("deeper_levels_age_min_s"),
+        pl.col("age_s").filter(pl.col("fill") > pl.col("best_sz")).max().alias("deeper_levels_age_max_s"))
         .sort("probes", "model", "size", "snapshot_age"))
 
 
