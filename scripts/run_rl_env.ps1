@@ -11,6 +11,7 @@
 param(
   [switch]$Build, [switch]$Download, [switch]$Fragment, [switch]$Validate, [switch]$RustTests, [switch]$PyTests,
   [switch]$Rollout, [switch]$Bench, [switch]$Train, [switch]$Replay, [switch]$All,
+  [switch]$Features, [switch]$Tardis, [switch]$CompareL2,
   [string]$Start = "2026-07-01T00:00", [string]$End = "2026-07-02T00:00", [string]$Name = "btc_20260701",
   [string]$Config = "configs/rl_env_smoke_v1.json", [int]$Threads = 14, [int]$Batch = 1024, [int]$Seed = 37,
   [int]$Iterations = 20
@@ -44,6 +45,15 @@ if ($Train -or $All) {
     & $py -m trilevel_v1.rl.train --config $Config --fragment $Name --batch $Batch --threads 1 --seed $Seed --horizon 60 --iterations 3 --out "$runs/train_t1_b$Batch" }
   Step "PPO training" {
     & $py -m trilevel_v1.rl.train --config $Config --fragment $Name --batch $Batch --threads $Threads --seed $Seed --horizon 60 --iterations $Iterations --out "$runs/train_t${Threads}_b$Batch" } }
+if ($Features) {
+  Step "features of the winning trial" { & $py -m trilevel_v1.rl.features winner }
+  Step "feature table t221" { & $py -m trilevel_v1.rl.features build --variant t221 --fragment $Name }
+  Step "feature table base25 (reference)" { & $py -m trilevel_v1.rl.features build --variant base25 --trial t221 --fragment $Name } }
+if ($Tardis) {
+  Step "download Tardis L2" { & $py -m trilevel_v1.rl.tardis download --day 2026-07-01 }
+  Step "build Tardis fragment" { & $py -m trilevel_v1.rl.tardis build --day 2026-07-01 --name btc_20260701_tardis --like btc_20260701 } }
+if ($CompareL2) { Step "S3 L2 vs Tardis L2 (IOC probes + scenario, 100 USDC)" {
+  & $py -m trilevel_v1.rl.compare_l2 --config configs/rl_compare_l2_tardis_v1.json --out "$runs/compare_l2_tardis_20260701" } }
 if ($Replay -or $All) {
   $out = "$runs/replay_trained_s$Seed"
   Step "rollout of the trained policy" {

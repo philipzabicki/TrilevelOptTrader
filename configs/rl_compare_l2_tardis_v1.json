@@ -1,0 +1,27 @@
+{
+  "schema": "rl_env_v1",
+  "status": "test_only_not_agreed",
+  "_comment": "Comparison of two book sources (S3 l2Book ~5.4 s / 20 levels vs Tardis ~0.5 s / 5 levels) on 2026-07-01. 100 USDC start is the user's instruction (2026-11-24). Latencies, cancel model, action tables and episode values are the TEST-ONLY smoke values, identical in both replays; they are not agreed experiment values.",
+  "env": {
+    "decision_interval_ms": 60000,
+    "equity0_usd": 100.0,
+    "obs_delay_ms": 200,
+    "action_latency_ms": 300,
+    "episode_len_ms": 85200000,
+    "warmup_ms": 300000,
+    "cancel_model": "proportional",
+    "max_open_orders": 4,
+    "min_equity_terminate_usd": 1.0,
+    "close_slippage": 0.01,
+    "obs_levels": 5,
+    "price_steps": [-1, 0, 1, 5, 20],
+    "size_fracs": [0.1, 0.25, 0.5, 1.0],
+    "leverages": [1, 2, 3, 5, 10, 20, 40]
+  },
+  "reward": {"module": "trilevel_v1.rl.reward", "name": "equity_delta_v1", "scale": 0.0001},
+  "compare": {
+    "fragments": {"s3": "btc_20260701", "tardis": "btc_20260701_tardis"},
+    "first_decision_utc": "2026-07-01T00:10:00Z",
+    "decisions": 1420
+  }
+}

@@ -31,12 +31,13 @@ import polars as pl
 
 from hlhist.io import atomic_write_text
 
-KIND = {0: "place", 1: "reject", 2: "cancel", 3: "fill", 4: "funding", 5: "liquidation", 6: "ioc_expire"}
+KIND = {0: "place", 1: "reject", 2: "cancel", 3: "fill", 4: "funding", 5: "liquidation", 6: "ioc_expire",
+        7: "leverage"}
 FILL_KIND = {0: "taker", 1: "maker_queue", 2: "maker_trade_through", 3: "maker_snapshot_cross", 4: "liquidation"}
 OPS = {0: "NOOP", 1: "CANCEL_ALL", 2: "CLOSE", 3: "GTC", 4: "ALO", 5: "IOC"}
 REJECT = {0: "", 1: "price tick", 2: "size zero", 3: "below min notional", 4: "insufficient margin",
           5: "ALO would cross", 6: "no book", 7: "max open orders", 8: "leverage locked", 9: "no position",
-          10: "IOC no fill"}
+          10: "IOC no fill", 11: "leverage change needs more margin than free"}
 PX, SZ = 10.0, 100_000.0
 HEAT_DT_MS = 500          # heat map column width (simulated time)
 
@@ -58,14 +59,19 @@ def _catalog(run_info: dict) -> dict:
     import hlsim
     from . import env as E
     market, _ = E.make_market(run_info["fragment"])
-    return {k: np.asarray(v).tolist() for k, v in hlsim.HlEnv(market, run_info["config"]["env"], 1, 1, []).catalog().items()}
+    core = hlsim.HlEnv(market, run_info["config"]["env"], 1, 1, [])
+    return {k: np.asarray(v).tolist() for k, v in core.catalog().items()}
 
 
-def describe_action(cat: dict, a: int) -> str:
+def describe_action(cat: dict, a: int, lev: int | None = None, lev_before: int | None = None) -> str:
+    """Order element in words, followed by the leverage element (target leverage) when it changes leverage."""
+    tail = ""
+    if lev is not None and lev_before is not None and lev != lev_before:
+        tail = f"; set leverage {lev_before}x -> {lev}x"
     op = OPS[cat["op"][a]]
     if cat["op"][a] < 3:
         return {"NOOP": "do nothing", "CANCEL_ALL": "cancel all resting orders",
-                "CLOSE": "close the position (reduce-only IOC)"}[op]
+                "CLOSE": "close the position (reduce-only IOC)"}[op] + tail
     buy = cat["side"][a] > 0
     st = int(cat["step"][a])
     # engine.action_price: IOC buy = ask + st, IOC sell = bid - st, resting buy = bid - st, resting sell = ask + st
@@ -75,8 +81,7 @@ def describe_action(cat: dict, a: int) -> str:
         ref, off = ("best bid", -st) if buy else ("best ask", st)
     unit = "price step" if abs(off) == 1 else "price steps"
     where = ref if off == 0 else f"{ref} {'+' if off > 0 else '−'}{abs(off)} {unit}"
-    return (f"{op} {'BUY' if buy else 'SELL'} at {where}, {cat['size_frac'][a]:.0%} of available size, "
-            f"{cat['lev'][a]}x")
+    return f"{op} {'BUY' if buy else 'SELL'} at {where}, {cat['size_frac'][a]:.0%} of available size" + tail
 
 
 def build_payload(run: Path, trace: str, recomputed: bool = False) -> dict:
@@ -156,9 +161,14 @@ def build_payload(run: Path, trace: str, recomputed: bool = False) -> dict:
             rewards[f"v{idx}:{name}"] = g["reward"].to_list()
     comps = {c[3:]: tr[c].to_list() for c in tr.columns if c.startswith("rc_")}
     acts = dec["action"].to_list()
-    labels = {a: describe_action(cat, int(a)) for a in set(acts)}
-    decisions = [{"i": i, "t_ms": t, "obs_t_ms": ot, "action": int(a), "desc": labels[a]}
-                 for i, (t, ot, a) in enumerate(zip((dec["t"] / 1e6).to_list(), (dec["obs_t"] / 1e6).to_list(), acts))]
+    levs = dec["lev"].to_list()
+    # leverage before each decision = the account leverage recorded in the decision frame
+    dframes = book.filter(pl.col("kind") == 1)
+    lev0 = dframes["lev"].to_list()[:len(acts)]
+    decisions = [{"i": i, "t_ms": t, "obs_t_ms": ot, "action": int(a), "lev": int(lv),
+                  "desc": describe_action(cat, int(a), int(lv), int(lb))}
+                 for i, (t, ot, a, lv, lb) in enumerate(zip((dec["t"] / 1e6).to_list(), (dec["obs_t"] / 1e6).to_list(),
+                                                            acts, levs, lev0))]
     env_cfg = info["config"]["env"]
     return {
         "run": str(run), "trace": trace, "env": env_id, "episode": ep_id, "levels": L,
@@ -181,7 +191,7 @@ def build_payload(run: Path, trace: str, recomputed: bool = False) -> dict:
                   "equity": tr["equity_after"].to_list(), "equity_before": tr["equity_before"].to_list(),
                   "pos_btc": (tr["pos_after"] / SZ).to_list(), "fees": tr["fees"].to_list(),
                   "funding": tr["funding"].to_list(), "n_fills": tr["n_fills"].to_list(),
-                  "n_rejects": tr["n_rejects"].to_list(), "lev_ignored": tr["lev_ignored"].to_list()},
+                  "n_rejects": tr["n_rejects"].to_list(), "lev_reject": tr["lev_reject"].to_list()},
         "rewards": rewards, "components": comps, "decisions": decisions,
     }
 
@@ -704,7 +714,7 @@ function drawDecision(k) {
   const arrive = d.t_ms + P.config.action_latency_ms, done = now >= d.t_ms + P.config.decision_interval_ms;
   let res = `observed at ${fmtT(d.obs_t_ms)} · reaches the exchange ${fmtT(arrive)}`;
   if (now >= arrive) res += ` · ${placed} placed, ${nf} fills${rej.length ? ', rejected: ' + rej.map(j => E.reason[j]).join(', ') : ''}`;
-  if (S.lev_ignored[k] && now >= arrive) res += ' · requested leverage ignored (position/order open)';
+  if (S.lev_reject[k] && now >= arrive) res += ' · leverage change refused (needs more margin than free)';
   $('dRes').textContent = res;
   if (!done) { $('rw').innerHTML = `<span style="color:var(--faint)">reward known at ${fmtTs(d.t_ms + P.config.decision_interval_ms)}</span>`; return; }
   const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : 'flat';

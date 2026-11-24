@@ -1,0 +1,511 @@
+{
+ "config": "configs/rl_compare_l2_tardis_v1.json",
+ "config_status": "test_only_not_agreed",
+ "fragments": {
+  "s3": {
+   "fragment": "btc_20260701",
+   "sha256": "39d4144238e950c6fee28f9788e6eaf05ff2248a6e352ec9b500b7b4cbd9d6d9",
+   "snapshots": 15602,
+   "levels_present": 20
+  },
+  "tardis": {
+   "fragment": "btc_20260701_tardis",
+   "sha256": "d23abbf24d220847190c14bf058657417e22371796255593df894a4c21121bca",
+   "snapshots": 159929,
+   "levels_present": 5
+  }
+ },
+ "decision_grid_utc": [
+  "2026-07-01T00:10:00+00:00",
+  "2026-07-01T23:49:00+00:00"
+ ],
+ "obs_delay_ms": 200,
+ "action_latency_ms": 300,
+ "equity0_usd": 100.0,
+ "probe_variants": {
+  "side": [
+   1,
+   -1
+  ],
+  "step": [
+   -1,
+   0,
+   1,
+   5,
+   20
+  ],
+  "size_frac": [
+   0.25,
+   1.0
+  ],
+  "lev": [
+   1,
+   40
+  ]
+ },
+ "snapshot_age_ms_at_arrival": {
+  "s3": {
+   "p50": 2812.5,
+   "p90": 4997.799999999988,
+   "max": 370040.0
+  },
+  "tardis": {
+   "p50": 225.0,
+   "p90": 488.0,
+   "max": 660.0
+  }
+ },
+ "probes": {
+  "probes_per_replay": 56800,
+  "outcomes": {
+   "s3": {
+    "FULL": 43947,
+    "NO_FILL/BOOK_LIMIT": 11116,
+    "PARTIAL/BOOK_LIMIT": 517,
+    "REJECT/NO_DATA": 1220
+   },
+   "tardis": {
+    "FULL": 44315,
+    "NO_FILL/BOOK_LIMIT": 11288,
+    "PARTIAL/BOOK_LIMIT": 691,
+    "PARTIAL/NO_DATA": 146,
+    "REJECT/NO_DATA": 360
+   }
+  },
+  "status_crosstab_s3_rows_tardis_cols": {
+   "FULL": {
+    "FULL": 43104,
+    "PARTIAL": 608,
+    "REJECT": 235
+   },
+   "NO_FILL": {
+    "NO_FILL": 11056,
+    "REJECT": 60
+   },
+   "PARTIAL": {
+    "FULL": 309,
+    "PARTIAL": 203,
+    "REJECT": 5
+   },
+   "REJECT": {
+    "FULL": 902,
+    "NO_FILL": 232,
+    "PARTIAL": 26,
+    "REJECT": 60
+   }
+  },
+  "same_status_share": 0.9581514084507042,
+  "both_filled": {
+   "n": 44224,
+   "same_fill_qty_share": 0.9285455861070911,
+   "same_avg_px_share": 0.7164887843704776,
+   "px_diff_bps_quantiles": {
+    "p01": -4.599659284497444,
+    "p10": -1.0206164523372119,
+    "p50": 0.0,
+    "p90": -0.0,
+    "p99": 0.4921499932847048
+   },
+   "px_diff_bps_mean": -0.336045468471898,
+   "fill_diff_btc_quantiles": {
+    "p01": -0.005990899999999998,
+    "p10": 0.0,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p99": 3.0000000000000004e-05
+   }
+  },
+  "requested_qty_differs_share": 0.07526408450704225,
+  "by_step": {
+   "-1": {
+    "n": 11360,
+    "s3": {
+     "NO_FILL/BOOK_LIMIT": 11116,
+     "REJECT/NO_DATA": 244
+    },
+    "tardis": {
+     "NO_FILL/BOOK_LIMIT": 11288,
+     "REJECT/NO_DATA": 72
+    },
+    "same_status_share": 0.9742957746478873,
+    "px_diff_bps_mean": null,
+    "px_diff_abs_bps_mean": null,
+    "fill_ratio_mean_s3": 0.0,
+    "fill_ratio_mean_tardis": 0.0
+   },
+   "0": {
+    "n": 11360,
+    "s3": {
+     "FULL": 10803,
+     "PARTIAL/BOOK_LIMIT": 313,
+     "REJECT/NO_DATA": 244
+    },
+    "tardis": {
+     "FULL": 10890,
+     "PARTIAL/BOOK_LIMIT": 388,
+     "PARTIAL/NO_DATA": 10,
+     "REJECT/NO_DATA": 72
+    },
+    "same_status_share": 0.9320422535211268,
+    "px_diff_bps_mean": -0.33741133950662805,
+    "px_diff_abs_bps_mean": 0.3573019454358384,
+    "fill_ratio_mean_s3": 0.9796665866062327,
+    "fill_ratio_mean_tardis": 0.9736234129409113
+   },
+   "1": {
+    "n": 11360,
+    "s3": {
+     "FULL": 10932,
+     "PARTIAL/BOOK_LIMIT": 184,
+     "REJECT/NO_DATA": 244
+    },
+    "tardis": {
+     "FULL": 10998,
+     "PARTIAL/BOOK_LIMIT": 278,
+     "PARTIAL/NO_DATA": 12,
+     "REJECT/NO_DATA": 72
+    },
+    "same_status_share": 0.9477112676056338,
+    "px_diff_bps_mean": -0.33763015502871746,
+    "px_diff_abs_bps_mean": 0.3599735273072361,
+    "fill_ratio_mean_s3": 0.9889555252265341,
+    "fill_ratio_mean_tardis": 0.9811141764650309
+   },
+   "5": {
+    "n": 11360,
+    "s3": {
+     "FULL": 11096,
+     "PARTIAL/BOOK_LIMIT": 20,
+     "REJECT/NO_DATA": 244
+    },
+    "tardis": {
+     "FULL": 11203,
+     "PARTIAL/BOOK_LIMIT": 25,
+     "PARTIAL/NO_DATA": 60,
+     "REJECT/NO_DATA": 72
+    },
+    "same_status_share": 0.9678697183098591,
+    "px_diff_bps_mean": -0.33466317827215963,
+    "px_diff_abs_bps_mean": 0.3673774149956706,
+    "fill_ratio_mean_s3": 0.9990374867141191,
+    "fill_ratio_mean_tardis": 0.9952020392405029
+   },
+   "20": {
+    "n": 11360,
+    "s3": {
+     "FULL": 11116,
+     "REJECT/NO_DATA": 244
+    },
+    "tardis": {
+     "FULL": 11224,
+     "PARTIAL/NO_DATA": 64,
+     "REJECT/NO_DATA": 72
+    },
+    "same_status_share": 0.9688380281690141,
+    "px_diff_bps_mean": -0.334477201080087,
+    "px_diff_abs_bps_mean": 0.3689929820862939,
+    "fill_ratio_mean_s3": 1.0,
+    "fill_ratio_mean_tardis": 0.9963919809351035
+   }
+  }
+ },
+ "scenario": {
+  "cycle": [
+   "open long",
+   "leverage up, position open",
+   "leverage down, position open",
+   "increase long",
+   "reduce long",
+   "close",
+   "open short",
+   "leverage down to 1x, short open",
+   "reverse to long",
+   "IOC sell above the bid (cannot cross)",
+   "close",
+   "leverage change while flat"
+  ],
+  "engine_checks": {
+   "s3": {
+    "identity_max_abs_err": 2.609024107869118e-14,
+    "trace_events": 2543
+   },
+   "tardis": {
+    "identity_max_abs_err": 3.2487901258093643e-14,
+    "trace_events": 2564
+   }
+  },
+  "decisions": 1420,
+  "final_equity": {
+   "s3": 49.55012540058277,
+   "tardis": 50.44088842288979
+  },
+  "fees": {
+   "s3": 47.3645573415,
+   "tardis": 49.516318719
+  },
+  "same_effect_share": 0.9647887323943662,
+  "same_status_share": 0.969718309859155,
+  "by_label": {
+   "open long": {
+    "n": 119,
+    "effect_s3": {
+     "increase": 3,
+     "open": 112,
+     "reduce": 1,
+     "unchanged": 3
+    },
+    "effect_tardis": {
+     "increase": 2,
+     "open": 116,
+     "unchanged": 1
+    },
+    "status_s3": {
+     "FULL": 116,
+     "REJECT": 3
+    },
+    "status_tardis": {
+     "FULL": 118,
+     "REJECT": 1
+    },
+    "lev_refused_s3": 0,
+    "lev_refused_tardis": 0,
+    "same_effect_share": 0.9159663865546218,
+    "both_filled": 115,
+    "abs_px_diff_bps_mean": 0.45809457610493115
+   },
+   "leverage up, position open": {
+    "n": 119,
+    "effect_s3": {
+     "unchanged": 119
+    },
+    "effect_tardis": {
+     "unchanged": 119
+    },
+    "status_s3": {
+     "NONE": 119
+    },
+    "status_tardis": {
+     "NONE": 119
+    },
+    "lev_refused_s3": 0,
+    "lev_refused_tardis": 0,
+    "same_effect_share": 1.0,
+    "both_filled": 0,
+    "abs_px_diff_bps_mean": null
+   },
+   "leverage down, position open": {
+    "n": 119,
+    "effect_s3": {
+     "unchanged": 119
+    },
+    "effect_tardis": {
+     "unchanged": 119
+    },
+    "status_s3": {
+     "NONE": 119
+    },
+    "status_tardis": {
+     "NONE": 119
+    },
+    "lev_refused_s3": 4,
+    "lev_refused_tardis": 2,
+    "same_effect_share": 1.0,
+    "both_filled": 0,
+    "abs_px_diff_bps_mean": null
+   },
+   "increase long": {
+    "n": 119,
+    "effect_s3": {
+     "increase": 32,
+     "open": 1,
+     "reduce": 2,
+     "unchanged": 84
+    },
+    "effect_tardis": {
+     "increase": 33,
+     "open": 1,
+     "unchanged": 85
+    },
+    "status_s3": {
+     "FULL": 35,
+     "REJECT": 84
+    },
+    "status_tardis": {
+     "FULL": 34,
+     "REJECT": 85
+    },
+    "lev_refused_s3": 0,
+    "lev_refused_tardis": 0,
+    "same_effect_share": 0.9243697478991597,
+    "both_filled": 30,
+    "abs_px_diff_bps_mean": 0.4687019759056383
+   },
+   "reduce long": {
+    "n": 118,
+    "effect_s3": {
+     "increase": 1,
+     "reduce": 109,
+     "unchanged": 8
+    },
+    "effect_tardis": {
+     "reduce": 117,
+     "unchanged": 1
+    },
+    "status_s3": {
+     "FULL": 110,
+     "REJECT": 8
+    },
+    "status_tardis": {
+     "FULL": 116,
+     "PARTIAL": 1,
+     "REJECT": 1
+    },
+    "lev_refused_s3": 0,
+    "lev_refused_tardis": 0,
+    "same_effect_share": 0.9322033898305084,
+    "both_filled": 110,
+    "abs_px_diff_bps_mean": 0.3137548966363972
+   },
+   "close": {
+    "n": 236,
+    "effect_s3": {
+     "close": 229,
+     "unchanged": 7
+    },
+    "effect_tardis": {
+     "close": 233,
+     "reduce": 2,
+     "unchanged": 1
+    },
+    "status_s3": {
+     "FULL": 229,
+     "NO_FILL": 7
+    },
+    "status_tardis": {
+     "FULL": 233,
+     "NO_FILL": 1,
+     "PARTIAL": 2
+    },
+    "lev_refused_s3": 0,
+    "lev_refused_tardis": 0,
+    "same_effect_share": 0.9576271186440678,
+    "both_filled": 228,
+    "abs_px_diff_bps_mean": 0.3290819538060421
+   },
+   "open short": {
+    "n": 118,
+    "effect_s3": {
+     "open": 115,
+     "reverse": 1,
+     "unchanged": 2
+    },
+    "effect_tardis": {
+     "open": 115,
+     "reverse": 1,
+     "unchanged": 2
+    },
+    "status_s3": {
+     "FULL": 114,
+     "PARTIAL": 2,
+     "REJECT": 2
+    },
+    "status_tardis": {
+     "FULL": 114,
+     "PARTIAL": 2,
+     "REJECT": 2
+    },
+    "lev_refused_s3": 0,
+    "lev_refused_tardis": 0,
+    "same_effect_share": 0.9491525423728814,
+    "both_filled": 114,
+    "abs_px_diff_bps_mean": 0.23180549680863108
+   },
+   "leverage down to 1x, short open": {
+    "n": 118,
+    "effect_s3": {
+     "unchanged": 118
+    },
+    "effect_tardis": {
+     "unchanged": 118
+    },
+    "status_s3": {
+     "NONE": 118
+    },
+    "status_tardis": {
+     "NONE": 118
+    },
+    "lev_refused_s3": 113,
+    "lev_refused_tardis": 115,
+    "same_effect_share": 1.0,
+    "both_filled": 0,
+    "abs_px_diff_bps_mean": null
+   },
+   "reverse to long": {
+    "n": 118,
+    "effect_s3": {
+     "open": 2,
+     "reverse": 113,
+     "unchanged": 3
+    },
+    "effect_tardis": {
+     "open": 2,
+     "reverse": 116
+    },
+    "status_s3": {
+     "FULL": 115,
+     "REJECT": 3
+    },
+    "status_tardis": {
+     "FULL": 118
+    },
+    "lev_refused_s3": 0,
+    "lev_refused_tardis": 0,
+    "same_effect_share": 0.940677966101695,
+    "both_filled": 115,
+    "abs_px_diff_bps_mean": 0.5044534641463848
+   },
+   "IOC sell above the bid (cannot cross)": {
+    "n": 118,
+    "effect_s3": {
+     "unchanged": 118
+    },
+    "effect_tardis": {
+     "unchanged": 118
+    },
+    "status_s3": {
+     "NO_FILL": 115,
+     "REJECT": 3
+    },
+    "status_tardis": {
+     "NO_FILL": 118
+    },
+    "lev_refused_s3": 0,
+    "lev_refused_tardis": 0,
+    "same_effect_share": 1.0,
+    "both_filled": 0,
+    "abs_px_diff_bps_mean": null
+   },
+   "leverage change while flat": {
+    "n": 118,
+    "effect_s3": {
+     "unchanged": 118
+    },
+    "effect_tardis": {
+     "unchanged": 118
+    },
+    "status_s3": {
+     "NONE": 118
+    },
+    "status_tardis": {
+     "NONE": 118
+    },
+    "lev_refused_s3": 5,
+    "lev_refused_tardis": 2,
+    "same_effect_share": 1.0,
+    "both_filled": 0,
+    "abs_px_diff_bps_mean": null
+   }
+  }
+ },
+ "command": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-rl\\src\\trilevel_v1\\rl\\compare_l2.py --config configs/rl_compare_l2_tardis_v1.json --out data/rl/runs/compare_l2_tardis_20260701"
+}

@@ -33,13 +33,45 @@ from . import env as E
 
 
 class PolicyNet(nn.Module):
-    def __init__(self, d: int, a: int, hidden: int):
+    """Shared torso, two heads: order element (A logits) and leverage element (L logits)."""
+
+    def __init__(self, d: int, a: int, n_lev: int, hidden: int):
         super().__init__()
+        self.a = a
         self.net = nn.Sequential(nn.LayerNorm(d), nn.Linear(d, hidden), nn.Tanh(), nn.Linear(hidden, hidden),
-                                 nn.Tanh(), nn.Linear(hidden, a))
+                                 nn.Tanh(), nn.Linear(hidden, a + n_lev))
 
     def forward(self, obs):
-        return self.net(obs)
+        z = self.net(obs)
+        return z[..., :self.a], z[..., self.a:]
+
+
+class FactoredMaskedCategorical(torch.distributions.Distribution):
+    """Joint distribution of the two action elements (order, leverage): independent masked categoricals given
+    the observation; action [..., 2], log_prob and entropy are sums over the elements."""
+    arg_constraints: dict = {}
+
+    def __init__(self, logits, mask, lev_logits, lev_mask):
+        self.order = MaskedCategorical(logits=logits, mask=mask)
+        self.lev = MaskedCategorical(logits=lev_logits, mask=lev_mask)
+        super().__init__(batch_shape=logits.shape[:-1], validate_args=False)
+
+    def sample(self, sample_shape=torch.Size()):
+        return torch.stack([self.order.sample(sample_shape), self.lev.sample(sample_shape)], -1)
+
+    def log_prob(self, value):
+        return self.order.log_prob(value[..., 0]) + self.lev.log_prob(value[..., 1])
+
+    def entropy(self):
+        return self.order.entropy() + self.lev.entropy()
+
+    @property
+    def mode(self):
+        return torch.stack([self.order.mode, self.lev.mode], -1)
+
+    @property
+    def deterministic_sample(self):
+        return self.mode
 
 
 class ValueNet(nn.Module):
@@ -52,10 +84,11 @@ class ValueNet(nn.Module):
         return self.net(obs)
 
 
-def make_actor(d: int, a: int, hidden: int, device) -> ProbabilisticActor:
-    mod = TensorDictModule(PolicyNet(d, a, hidden), in_keys=["observation"], out_keys=["logits"])
-    return ProbabilisticActor(mod, in_keys={"logits": "logits", "mask": "action_mask"}, out_keys=["action"],
-                              distribution_class=MaskedCategorical, return_log_prob=True).to(device)
+def make_actor(d: int, a: int, n_lev: int, hidden: int, device) -> ProbabilisticActor:
+    mod = TensorDictModule(PolicyNet(d, a, n_lev, hidden), in_keys=["observation"], out_keys=["logits", "lev_logits"])
+    return ProbabilisticActor(mod, in_keys={"logits": "logits", "mask": "action_mask", "lev_logits": "lev_logits",
+                                            "lev_mask": "lev_mask"}, out_keys=["action"],
+                              distribution_class=FactoredMaskedCategorical, return_log_prob=True).to(device)
 
 
 class LoadedPolicy:
@@ -64,14 +97,15 @@ class LoadedPolicy:
 
     @torch.no_grad()
     def __call__(self, td):
-        t = td.select("observation", "action_mask").to(self.device)
+        t = td.select("observation", "action_mask", "lev_mask").to(self.device)
         return self.actor(t)["action"].cpu().numpy()
 
 
 def load_policy(path: str):
     ck = torch.load(path, map_location="cpu", weights_only=False)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    actor = make_actor(ck["obs_dim"], ck["n_actions"], ck["hidden"], dev)
+    actor = make_actor(ck["obs_dim"], ck["n_actions"], ck["n_leverages"], ck["hidden"], dev)
+    actor.features = ck.get("features")
     actor.load_state_dict(ck["actor"])
     actor.eval()
     return LoadedPolicy(actor, dev)
@@ -90,6 +124,7 @@ def main(argv=None) -> int:
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--epochs", type=int, default=4)
     ap.add_argument("--minibatch", type=int, default=4096)
+    ap.add_argument("--features", default=None, help="observation feature variant (overrides the config)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     torch.manual_seed(a.seed)
@@ -98,8 +133,9 @@ def main(argv=None) -> int:
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     cfg = E.load_config(a.config)
     market, meta = E.make_market(a.fragment)
-    env = E.HlEnvTorch(market, cfg, a.batch, a.threads, a.seed)
-    actor = make_actor(env.D, env.A, a.hidden, dev)
+    feats = E.make_features(cfg, a.fragment, a.features)
+    env = E.HlEnvTorch(market, cfg, a.batch, a.threads, a.seed, features=feats)
+    actor = make_actor(env.D, env.A, env.L, a.hidden, dev)
     critic = ValueOperator(ValueNet(env.D, a.hidden), in_keys=["observation"]).to(dev)
     frames = a.batch * a.horizon
     collector = Collector(env, actor, frames_per_batch=frames, total_frames=frames * a.iterations,
@@ -153,7 +189,8 @@ def main(argv=None) -> int:
         t_collect0 = time.perf_counter()
     total_s = time.perf_counter() - t_all
     collector.shutdown()
-    torch.save({"actor": actor.state_dict(), "obs_dim": env.D, "n_actions": env.A, "hidden": a.hidden},
+    torch.save({"actor": actor.state_dict(), "obs_dim": env.D, "n_actions": env.A, "n_leverages": env.L,
+                "hidden": a.hidden, "features": None if feats is None else feats.meta["variant"]},
                out / "policy.pt")
     atomic_write_parquet(pl.DataFrame(metrics), out / "metrics.parquet")
     info = {**env.run_record(), "fragment": a.fragment, "fragment_meta_sha256": meta["sha256"],

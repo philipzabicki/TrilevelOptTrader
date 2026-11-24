@@ -29,7 +29,7 @@ def recompute(trans: pl.DataFrame, spec: dict) -> pl.DataFrame:
     eps = trans.select("env", "episode").unique(maintain_order=True).sort(["env", "episode"])
     E = len(eps)
     T = int(trans["step"].max()) + 1
-    cols = list(STEP_FIELDS) + ["action"]
+    cols = list(STEP_FIELDS) + [c for c in ("action", "lev_action") if c in trans.columns]
     grid = {c: np.zeros((E, T), np.float64) for c in cols}
     valid = np.zeros((E, T), bool)
     ei = (trans.select("env", "episode").join(eps.with_row_index("ei"), on=["env", "episode"], how="left",

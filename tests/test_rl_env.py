@@ -39,12 +39,13 @@ def cfg():
     return E.load_config(SMOKE)
 
 
-def det_actions(mask: np.ndarray, step: int, salt: np.ndarray) -> np.ndarray:
-    """Deterministic action from the mask, independent of batch layout: the k-th valid action."""
-    out = np.zeros(mask.shape[0], np.int64)
-    for i, m in enumerate(mask):
-        v = np.flatnonzero(m)
-        out[i] = v[(step * 7919 + int(salt[i])) % len(v)]
+def det_actions(o: dict, step: int, salt: np.ndarray) -> np.ndarray:
+    """Deterministic (order, leverage) action from the masks, independent of batch layout: the k-th valid one."""
+    out = np.zeros((o["mask"].shape[0], 2), np.int64)
+    for i, (m, ml) in enumerate(zip(o["mask"], o["lev_mask"])):
+        v, w = np.flatnonzero(m), np.flatnonzero(ml)
+        out[i, 0] = v[(step * 7919 + int(salt[i])) % len(v)]
+        out[i, 1] = w[(step * 104729 + int(salt[i])) % len(w)]
     return out
 
 
@@ -54,7 +55,7 @@ def run_core(market, cfg, seeds, threads, steps):
     salt = np.array([s % 1000 for s in seeds])
     rec = []
     for s in range(steps):
-        o = core.step(det_actions(o["mask"], s, salt))
+        o = core.step(det_actions(o, s, salt))
         rec.append({k: np.asarray(v).copy() for k, v in o.items()})
     return rec
 
@@ -85,7 +86,7 @@ def test_accounting_identity_every_step(market, cfg):
 def test_reward_components_count_costs_once(market, cfg):
     from trilevel_v1.rl import reward as rw
     o = run_core(market, cfg, [5, 6, 7, 8], 2, 20)[-1]
-    tr = {k: torch.from_numpy(np.asarray(v)) for k, v in o.items() if k not in ("obs", "mask")}
+    tr = {k: torch.from_numpy(np.asarray(v)) for k, v in o.items() if k not in ("obs", "mask", "lev_mask")}
     out = rw.equity_delta_v1(tr, {"scale": 1.0})
     c = out.components
     assert torch.allclose(c["price_pnl"] - c["fees"] + c["funding"], c["equity_delta"], atol=1e-9)
@@ -131,6 +132,49 @@ def test_rollout_recompute_and_renderer_match_engine(tmp_path, cfg):
     assert np.array_equal(unpack(fr["pos"], np.int32)[is_dec], tr["pos_before"].to_numpy())
     ostart = unpack(fr["ostart"], np.int32)
     assert ostart[-1] == len(pl.read_parquet(out / trace / "orders.parquet"))
+
+
+def test_leverage_element_changes_leverage_with_open_position(market, cfg):
+    """Leverage is a separate action element: with a position open, a higher target leverage is applied (Hyperliquid
+    docs), the order element is unaffected, and the margin stays with the position."""
+    core = hlsim.HlEnv(market, cfg["env"], 1, 1, [])
+    levs = list(core.leverages)
+    cat = core.catalog()
+    o = core.reset([7])
+    ioc_buy = int(np.flatnonzero((cat["op"] == 5) & (cat["side"] == 1) & (cat["step"] == 0)
+                                 & (cat["size_frac"] == min(cfg["env"]["size_fracs"])))[0])
+    o = core.step(np.array([[ioc_buy, 0]], np.int64))
+    assert o["pos_after"][0] > 0 and o["lev"][0] == levs[0]
+    m0 = o["margin_after"][0]
+    o = core.step(np.array([[0, len(levs) - 1]], np.int64))  # noop + highest leverage
+    assert o["lev_changed"][0] and o["lev_reject"][0] == 0 and o["lev"][0] == levs[-1]
+    assert o["act_status"][0] == 0 and o["pos_after"][0] == o["pos_before"][0]
+    assert abs(o["margin_after"][0] - m0 - o["funding"][0]) < 1e-9
+
+
+def test_feature_rows_known_at_observation_time(cfg):
+    """Every observation uses a feature row whose minute closed (and whose repair was known) before the
+    observation time; the next row would not have been available."""
+    from trilevel_v1.rl import features as F
+    d = F.out_dir("t221", FRAG)
+    if not (d / "features.npz").exists():
+        pytest.skip("feature table t221 not built")
+    ft = F.FeatureTable("t221", FRAG)
+    assert all(g["training_prefix_equal"] for g in ft.meta["generator_checks"])
+    assert ft.meta["n_columns"] == len(ft.meta["columns"]) == 162
+    _, meta = rldata.load_fragment(FRAG)
+    t0 = int(rldata._utc(meta["start"]).timestamp() * 1e9)
+    t_obs = t0 + 600 * 10**9 + np.arange(1200, dtype=np.int64) * 60 * 10**9 - int(cfg["env"]["obs_delay_ms"] * 1e6)
+    r = ft.rows(t_obs)
+    assert (ft.avail[r] <= t_obs).all()
+    assert (ft.minute[r] + 60 * 10**9 <= t_obs).all()
+    nxt = np.minimum(r + 1, len(ft.avail) - 1)
+    assert (ft.avail[nxt] > t_obs).all()
+    # with a 200 ms observation delay the minute that closes at the decision itself is never seen
+    assert (ft.minute[r] == (t_obs // (60 * 10**9) - 1) * 60 * 10**9).all()
+    base = F.FeatureTable("base25", FRAG) if (F.out_dir("base25", FRAG) / "features.npz").exists() else None
+    if base is not None:
+        assert np.array_equal(base.X, ft.X[:, :25]) and np.array_equal(base.avail, ft.avail)
 
 
 def test_null_config_refused():

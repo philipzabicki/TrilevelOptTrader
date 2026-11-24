@@ -36,7 +36,9 @@ def one(market, cfg, batch: int, threads: int, steps: int, seed: int) -> tuple[f
     for _ in range(steps):
         u = rng.random(out["mask"].shape)
         u[~out["mask"]] = -1.0
-        act = u.argmax(axis=1).astype(np.int64)
+        v = rng.random(out["lev_mask"].shape)
+        v[~out["lev_mask"]] = -1.0
+        act = np.ascontiguousarray(np.stack([u.argmax(axis=1), v.argmax(axis=1)], 1).astype(np.int64))
         t = time.perf_counter()
         out = core.step(act)
         core_s += time.perf_counter() - t

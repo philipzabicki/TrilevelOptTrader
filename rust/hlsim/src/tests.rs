@@ -351,3 +351,120 @@ fn reversal_realizes_and_reopens() {
     assert!((e.acct.margin - 0.2 * 49_999.0 / 5.0).abs() < 1e-6);
     equity_identity(&e, 10_000.0);
 }
+
+#[test]
+fn leverage_increase_with_open_position_keeps_margin() {
+    let mb = MB::new()
+        .snap(0, [(49_999, 50_000), (49_998, 500), (49_997, 500)], [(50_001, 50_000), (50_002, 500), (50_003, 500)])
+        .end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    e.update_leverage(2);
+    assert_eq!(e.submit(Op::Ioc, 1, px(50_001), 10_000, 2, false), reject::NONE); // long 0.1 BTC at 2x
+    let (m0, b0) = (e.acct.margin, e.acct.balance);
+    assert!((m0 - 0.1 * 50_001.0 / 2.0).abs() < 1e-6);
+    assert_eq!(e.update_leverage(10), reject::NONE);
+    assert_eq!(e.acct.lev, 10);
+    assert_eq!(e.acct.pos, 10_000);
+    assert!((e.acct.margin - m0).abs() < 1e-12 && (e.acct.balance - b0).abs() < 1e-12);
+    // adding to the position now uses the new leverage
+    e.submit(Op::Ioc, 1, px(50_001), 10_000, e.acct.lev, false);
+    assert!((e.acct.margin - (m0 + 0.1 * 50_001.0 / 10.0)).abs() < 1e-6);
+    equity_identity(&e, 10_000.0);
+}
+
+#[test]
+fn leverage_decrease_tops_up_margin_or_is_refused() {
+    let mb = MB::new()
+        .snap(0, [(49_999, 50_000), (49_998, 500), (49_997, 500)], [(50_001, 50_000), (50_002, 500), (50_003, 500)])
+        .end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    e.update_leverage(5);
+    e.submit(Op::Ioc, 1, px(50_001), 50_000, 5, false); // 0.5 BTC at 5x: margin ~5000
+    let eq = e.acct.equity(e.mark);
+    assert_eq!(e.update_leverage(2), reject::LEVERAGE_MARGIN); // needs 12 500 > free
+    assert_eq!(e.acct.lev, 5);
+    assert_eq!(e.out.lev_reject, reject::LEVERAGE_MARGIN);
+    assert_eq!(e.update_leverage(4), reject::NONE); // needs 6 250 - 5 000 = 1 250 from free
+    assert!((e.acct.margin - 0.5 * 50_000.0 / 4.0).abs() < 1e-6);
+    assert!((e.acct.equity(e.mark) - eq).abs() < 1e-9); // margin moved, equity unchanged
+    equity_identity(&e, 10_000.0);
+}
+
+#[test]
+fn leverage_change_rereserves_resting_orders() {
+    let mb = MB::new().std_snap(0).end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    e.update_leverage(5);
+    assert_eq!(e.submit(Op::Gtc, 1, px(49_000), 10_000, 5, false), reject::NONE);
+    assert!((e.acct.reserved - 0.1 * 49_000.0 / 5.0).abs() < 1e-9);
+    assert_eq!(e.update_leverage(1), reject::NONE);
+    assert!((e.acct.reserved - 0.1 * 49_000.0).abs() < 1e-9);
+    assert_eq!(e.orders[0].lev, 1);
+}
+
+#[test]
+fn reduce_close_and_flip_with_separate_leverage() {
+    let mb = MB::new()
+        .snap(0, [(49_999, 50_000), (49_998, 500), (49_997, 500)], [(50_001, 50_000), (50_002, 500), (50_003, 500)])
+        .end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    e.update_leverage(5);
+    e.submit(Op::Ioc, 1, px(50_001), 20_000, 5, false);
+    e.submit(Op::Ioc, -1, px(49_999), 5_000, 5, false); // reduce
+    assert_eq!(e.acct.pos, 15_000);
+    assert!((e.acct.margin - 0.15 * 50_001.0 / 5.0).abs() < 1e-6);
+    e.submit(Op::Ioc, -1, px(49_999), 15_000, 5, true); // close (reduce-only)
+    assert_eq!(e.acct.pos, 0);
+    assert!(e.acct.margin.abs() < 1e-12);
+    e.submit(Op::Ioc, -1, px(49_999), 10_000, 5, false);
+    e.update_leverage(2);
+    e.submit(Op::Ioc, 1, px(50_001), 30_000, 2, false); // flip short 0.1 -> long 0.2 at 2x
+    assert_eq!(e.acct.pos, 20_000);
+    assert!((e.acct.margin - 0.2 * 50_001.0 / 2.0).abs() < 1e-6);
+    equity_identity(&e, 10_000.0);
+}
+
+#[test]
+fn ioc_shortfall_reason_book_limit_vs_no_data() {
+    let mb = MB::new().std_snap(0).end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    e.update_leverage(5);
+    // limit 50 002: two visible levels inside, 50 003 visible beyond the limit -> book limit
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_002), 1_500, 5, false);
+    assert_eq!((e.out.act_req_lots, e.out.act_fill_lots), (1_500, 1_000));
+    assert_eq!((e.out.act_status, e.out.act_reason), (act_status::PARTIAL, short_reason::BOOK_LIMIT));
+    // limit 50 010: the remaining visible level (500) is used up below the limit -> no data beyond it
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_010), 1_500, 5, false);
+    assert_eq!(e.out.act_fill_lots, 500);
+    assert_eq!((e.out.act_status, e.out.act_reason), (act_status::PARTIAL, short_reason::NO_DATA));
+    // sell below the spread is not crossing: nothing filled, visible bids beyond the limit
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, -1, px(50_000), 100, 5, false);
+    assert_eq!((e.out.act_status, e.out.act_reason), (act_status::NO_FILL, short_reason::BOOK_LIMIT));
+}
+
+#[test]
+fn one_sided_book_prices_only_from_its_side() {
+    // asks swept away by a buy beyond the visible depth: an IOC sell (priced from the bid) still works
+    let mb = MB::new().std_snap(0).trade(2 * S, 50_010, 1_500, 1).end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(3 * S);
+    assert!(e.best_ask().is_none() && e.best_bid().is_some());
+    let cat = e.catalog.clone();
+    let sell = cat.iter().position(|a| a.op == Op::Ioc && a.side < 0 && a.step == 0 && a.size_frac == 0.5).unwrap();
+    let buy = cat.iter().position(|a| a.op == Op::Ioc && a.side > 0 && a.step == 0 && a.size_frac == 0.5).unwrap();
+    e.out = StepOut::default();
+    e.execute_action_for_test(buy, 1);
+    assert_eq!((e.out.act_status, e.out.act_reason), (act_status::REJECT, short_reason::NO_DATA));
+    e.out = StepOut::default();
+    e.execute_action_for_test(sell, 1);
+    assert!(e.out.act_fill_lots > 0 && e.out.act_status != act_status::REJECT);
+    assert!(e.acct.pos < 0);
+}

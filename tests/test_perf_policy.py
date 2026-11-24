@@ -43,6 +43,7 @@ ROW_ITER_ALLOWED = {
     "trilevel_v1/students/market_only/profile_es.py": 1,  # prep.apply(X, pp): vectorised NumPy scaler, not pandas
     "trilevel_v1/students/market_only/family_refit.py": 1,  # PP.apply(X, pp): vectorised NumPy scaler (since 45e4351)
     "trilevel_v1/students/market_only/family_eval.py": 1,   # PP.apply(X, pp): vectorised NumPy scaler (since 45e4351)
+    "trilevel_v1/rl/features.py": 1,   # prep.apply(X, pp): vectorised NumPy scaler of the Student (2026-11-24)
     "trilevel_v1/students/ownstates.py": 1,               # value_counts().to_dicts() of <= 10 groups (summary)
     "trilevel_v1/students/report_own.py": 1,              # markdown rows of a small result table
 }

@@ -113,7 +113,6 @@ pub struct ActionDef {
     pub side: i8,
     pub step: i64,
     pub size_frac: f64,
-    pub lev: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -145,7 +144,7 @@ impl Config {
         if self.action_latency_ns < 0 || self.action_latency_ns >= self.decision_interval_ns {
             return Err("action_latency must be in [0, decision_interval)".into());
         }
-        if self.leverages.iter().any(|&l| l == 0 || l > m.max_leverage) {
+        if self.leverages.is_empty() || self.leverages.iter().any(|&l| l == 0 || l > m.max_leverage) {
             return Err(format!("leverages must be in 1..={}", m.max_leverage));
         }
         if self.size_fracs.iter().any(|&f| !(f > 0.0 && f <= 1.0)) {
@@ -161,19 +160,19 @@ impl Config {
         Ok(())
     }
 
+    /// Order element of the action. The leverage element is separate: an index into `leverages` (target
+    /// leverage, applied with Hyperliquid `updateLeverage` semantics before the order; see `update_leverage`).
     pub fn catalog(&self) -> Vec<ActionDef> {
         let mut v = vec![
-            ActionDef { op: Op::Noop, side: 0, step: 0, size_frac: 0.0, lev: 0 },
-            ActionDef { op: Op::CancelAll, side: 0, step: 0, size_frac: 0.0, lev: 0 },
-            ActionDef { op: Op::Close, side: 0, step: 0, size_frac: 0.0, lev: 0 },
+            ActionDef { op: Op::Noop, side: 0, step: 0, size_frac: 0.0 },
+            ActionDef { op: Op::CancelAll, side: 0, step: 0, size_frac: 0.0 },
+            ActionDef { op: Op::Close, side: 0, step: 0, size_frac: 0.0 },
         ];
         for op in [Op::Gtc, Op::Alo, Op::Ioc] {
             for side in [1i8, -1i8] {
                 for &step in &self.price_steps {
                     for &size_frac in &self.size_fracs {
-                        for &lev in &self.leverages {
-                            v.push(ActionDef { op, side, step, size_frac, lev });
-                        }
+                        v.push(ActionDef { op, side, step, size_frac });
                     }
                 }
             }
@@ -191,9 +190,31 @@ pub mod reject {
     pub const ALO_CROSS: i32 = 5;
     pub const NO_BOOK: i32 = 6;
     pub const MAX_ORDERS: i32 = 7;
-    pub const LEVERAGE_LOCKED: i32 = 8;
+    pub const LEVERAGE_LOCKED: i32 = 8; // legacy (engine before 2026-11-24); no longer produced
     pub const NO_POSITION: i32 = 9;
     pub const IOC_NO_FILL: i32 = 10;
+    /// Leverage decrease with an open position / resting orders needs more margin than the free balance.
+    pub const LEVERAGE_MARGIN: i32 = 11;
+}
+
+/// Outcome of the order element of one action (StepOut::act_status).
+pub mod act_status {
+    pub const NONE: i32 = 0; // no order (noop / cancel)
+    pub const FULL: i32 = 1; // immediate part filled completely
+    pub const PARTIAL: i32 = 2; // IOC: part filled, the rest expired
+    pub const NO_FILL: i32 = 3; // IOC: nothing filled
+    pub const REJECT: i32 = 4; // refused before reaching the book (code in last_reject)
+    pub const RESTED: i32 = 5; // GTC / ALO: (remaining part) resting on the book
+}
+
+/// Why an IOC was not filled completely (StepOut::act_reason).
+pub mod short_reason {
+    pub const NONE: i32 = 0;
+    /// A visible level beyond the limit price exists: the book genuinely does not allow more at this limit.
+    pub const BOOK_LIMIT: i32 = 1;
+    /// The visible levels ran out before the limit price (or the side was empty): liquidity there is unknown
+    /// to the replay (outside the recorded depth or eaten by trades since the snapshot), not known to be absent.
+    pub const NO_DATA: i32 = 2;
 }
 
 pub mod ev {
@@ -203,7 +224,8 @@ pub mod ev {
     pub const FILL: i32 = 3;
     pub const FUNDING: i32 = 4;
     pub const LIQUIDATION: i32 = 5;
-    pub const IOC_EXPIRE: i32 = 6;
+    pub const IOC_EXPIRE: i32 = 6; // code = short_reason
+    pub const LEVERAGE: i32 = 7; // sz = old leverage, code = new leverage
 }
 
 /// Why a book state was recorded in the trace.
@@ -294,7 +316,15 @@ pub struct StepOut {
     pub terminated: bool,
     pub truncated: bool,
     pub snapshot_age_s: f64,
-    pub lev_ignored: bool,
+    /// leverage element: target differed from the current leverage and was applied / refused (reject code)
+    pub lev_changed: bool,
+    pub lev_reject: i32,
+    /// order element: requested lots (after the reduce-only clip), immediately filled lots and notional (USD)
+    pub act_req_lots: i64,
+    pub act_fill_lots: i64,
+    pub act_fill_notional: f64,
+    pub act_status: i32,
+    pub act_reason: i32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -337,6 +367,7 @@ pub struct Trace {
     // decisions
     pub d_t: Vec<i64>,
     pub d_action: Vec<i64>,
+    pub d_lev: Vec<u32>,
     pub d_obs_t: Vec<i64>,
 }
 
@@ -959,6 +990,8 @@ impl Episode {
     // ------------------------------------------------------------------------------------- orders
     /// Raw order entry at the current exchange time (used by actions and tests).
     pub fn submit(&mut self, op: Op, side: i8, px: i64, lots: i64, lev: u32, reduce_only: bool) -> i32 {
+        self.out.act_req_lots = lots.max(0);
+        self.out.act_status = act_status::REJECT;
         if !is_valid_price(px) {
             self.reject(reject::PRICE_TICK, side, px, lots);
             return reject::PRICE_TICK;
@@ -978,6 +1011,7 @@ impl Episode {
         } else {
             lots
         };
+        self.out.act_req_lots = lots;
         if !reduce_only && btc(lots) * p < self.m.min_notional {
             self.reject(reject::MIN_NOTIONAL, side, px, lots);
             return reject::MIN_NOTIONAL;
@@ -1032,7 +1066,11 @@ impl Episode {
                 }
             }
         }
+        // what stopped the walk: a visible level beyond the limit (book limit) or no visible level (no data)
+        let beyond_limit_visible = if side > 0 { !self.asks.is_empty() } else { !self.bids.is_empty() };
         for (n, &(lpx, take)) in walked.iter().enumerate() {
+            self.out.act_fill_lots += take;
+            self.out.act_fill_notional += btc(take) * usd(lpx);
             self.apply_fill(side, take, lpx, lev, true, fill_kind::TAKER, oid as i64, 0, -1);
             if self.out.liquidated {
                 // the remaining walked volume is not executed; give it back to the book ledger view
@@ -1048,20 +1086,26 @@ impl Episode {
                 }
                 self.dep_ask.retain(|x| x.1 > 0);
                 self.dep_bid.retain(|x| x.1 > 0);
+                self.out.act_status = act_status::PARTIAL;
                 return reject::NONE;
             }
         }
         if rem == 0 {
+            self.out.act_status = act_status::FULL;
             return reject::NONE;
         }
         if op == Op::Ioc {
-            self.trace_event(ev::IOC_EXPIRE, oid as i64, side, px, rem, 0, 0.0, 0, 0, -1);
+            let reason = if beyond_limit_visible { short_reason::BOOK_LIMIT } else { short_reason::NO_DATA };
+            self.out.act_reason = reason;
+            self.out.act_status = if walked.is_empty() { act_status::NO_FILL } else { act_status::PARTIAL };
+            self.trace_event(ev::IOC_EXPIRE, oid as i64, side, px, rem, 0, 0.0, 0, reason, -1);
             if walked.is_empty() {
                 self.out.last_reject = reject::IOC_NO_FILL;
                 return reject::IOC_NO_FILL;
             }
             return reject::NONE;
         }
+        self.out.act_status = act_status::RESTED;
         // rest the remainder: queue ahead = displayed size at that price on our side
         let pos = self.acct.pos;
         let opposite = pos != 0 && pos.signum() != side as i64;
@@ -1101,20 +1145,80 @@ impl Episode {
         (((reduce + open) as f64) * frac).floor() as i64
     }
 
+    /// Limit price of an order element; needs only the side it is priced from (IOC buy: best ask, IOC sell:
+    /// best bid, resting buy: best bid, resting sell: best ask). None if that side is empty.
     fn action_price(&self, a: &ActionDef) -> Option<i64> {
-        let (bb, ba) = (self.best_bid()?, self.best_ask()?);
         let raw = match (a.op, a.side > 0) {
-            (Op::Ioc, true) => ba + a.step * price_step(ba),
-            (Op::Ioc, false) => bb - a.step * price_step(bb),
-            (_, true) => bb - a.step * price_step(bb),
-            (_, false) => ba + a.step * price_step(ba),
+            (Op::Ioc, true) => { let ba = self.best_ask()?; ba + a.step * price_step(ba) }
+            (Op::Ioc, false) => { let bb = self.best_bid()?; bb - a.step * price_step(bb) }
+            (_, true) => { let bb = self.best_bid()?; bb - a.step * price_step(bb) }
+            (_, false) => { let ba = self.best_ask()?; ba + a.step * price_step(ba) }
         };
         let st = price_step(raw);
         let px = if a.side > 0 { raw.div_euclid(st) * st } else { (raw + st - 1).div_euclid(st) * st };
         if px > 0 { Some(px) } else { None }
     }
 
-    fn execute_action(&mut self, idx: usize) {
+    /// Extra margin (USD, may be negative) that moving to leverage `new` takes from the free balance:
+    /// a decrease tops the isolated position margin up to |q| * mark / new (initial margin formula of the
+    /// Hyperliquid docs); resting orders are re-reserved at the new leverage. An increase leaves the position
+    /// margin in place (docs: "The leverage of an existing position can be increased without closing the
+    /// position. Leverage is only checked upon opening a position."); whether Hyperliquid releases margin on an
+    /// increase is not documented and is not modelled.
+    fn leverage_need(&self, new: u32) -> f64 {
+        let a = &self.acct;
+        let mut need = 0.0;
+        if a.pos != 0 && new < a.lev {
+            need += (btc(a.pos.abs()) * self.mark / new as f64 - a.margin).max(0.0);
+        }
+        for o in self.orders.iter() {
+            need += o.reserved * o.lev as f64 / new as f64 - o.reserved;
+        }
+        need
+    }
+
+    /// Hyperliquid `updateLeverage` (isolated). Allowed with an open position and with resting orders; a change
+    /// that needs more margin than the free balance is refused (LEVERAGE_MARGIN). Applied at the exchange time.
+    pub fn update_leverage(&mut self, new: u32) -> i32 {
+        let old = self.acct.lev;
+        if new == old {
+            return reject::NONE;
+        }
+        self.out.lev_changed = true;
+        let need = self.leverage_need(new);
+        if need > self.acct.free() + 1e-9 {
+            self.out.lev_reject = reject::LEVERAGE_MARGIN;
+            self.out.n_rejects += 1;
+            self.out.last_reject = reject::LEVERAGE_MARGIN;
+            self.trace_event(ev::REJECT, -1, 0, 0, old as i64, 0, 0.0, 0, reject::LEVERAGE_MARGIN, -1);
+            return reject::LEVERAGE_MARGIN;
+        }
+        if self.acct.pos != 0 && new < old {
+            let top = (btc(self.acct.pos.abs()) * self.mark / new as f64 - self.acct.margin).max(0.0);
+            self.acct.margin += top;
+            self.acct.balance -= top;
+        }
+        let mut delta = 0.0;
+        for o in self.orders.iter_mut() {
+            let r = o.reserved * o.lev as f64 / new as f64;
+            delta += r - o.reserved;
+            o.reserved = r;
+            o.lev = new;
+        }
+        self.acct.reserved = (self.acct.reserved + delta).max(0.0);
+        self.acct.lev = new;
+        self.trace_event(ev::LEVERAGE, -1, 0, 0, old as i64, 0, 0.0, 0, new as i32, -1);
+        reject::NONE
+    }
+
+    /// Test helper: execute an (order, leverage) action at the current exchange time.
+    pub fn execute_action_for_test(&mut self, idx: usize, lev_idx: usize) {
+        self.execute_action(idx, lev_idx);
+    }
+
+    fn execute_action(&mut self, idx: usize, lev_idx: usize) {
+        let target = self.cfg.leverages[lev_idx];
+        self.update_leverage(target);
         let a = self.catalog[idx];
         match a.op {
             Op::Noop => {}
@@ -1134,19 +1238,14 @@ impl Episode {
                 self.submit(Op::Ioc, side, px, pos.abs(), lev, true);
             }
             Op::Gtc | Op::Alo | Op::Ioc => {
-                let mut lev = a.lev;
-                if (self.acct.pos != 0 || !self.orders.is_empty()) && lev != self.acct.lev {
-                    lev = self.acct.lev; // leverage is fixed while a position or order is open
-                    self.out.lev_ignored = true;
-                }
+                let lev = self.acct.lev;
                 let Some(px) = self.action_price(&a) else {
+                    self.out.act_status = act_status::REJECT;
+                    self.out.act_reason = short_reason::NO_DATA;
                     self.reject(reject::NO_BOOK, a.side, 0, 0);
                     return;
                 };
                 let lots = self.order_lots(a.side, px, a.size_frac, lev);
-                if self.orders.is_empty() && self.acct.pos == 0 {
-                    self.acct.lev = lev;
-                }
                 self.submit(a.op, a.side, px, lots, lev, false);
             }
         }
@@ -1167,7 +1266,7 @@ impl Episode {
 
     /// One decision: action arrives at t_d + latency, observation for the next decision is taken at
     /// t_next - obs_delay, accounting state at t_next.
-    pub fn step(&mut self, action: usize, obs: &mut [f32], mask: &mut [bool]) {
+    pub fn step(&mut self, action: usize, lev_idx: usize, obs: &mut [f32], mask: &mut [bool]) {
         let c = self.config();
         if self.done {
             self.out = StepOut { t_before: self.t_decision, t_after: self.t_decision, terminated: self.out.terminated,
@@ -1175,6 +1274,8 @@ impl Episode {
             self.fill_obs(obs);
             mask.iter_mut().for_each(|x| *x = false);
             mask[0] = true;
+            let na = self.catalog.len();
+            mask[na..].iter_mut().for_each(|x| *x = true);
             return;
         }
         // accounting "before" state is the state at the decision time
@@ -1183,12 +1284,13 @@ impl Episode {
         if let Some(tr) = self.trace.as_mut() {
             tr.d_t.push(self.t_decision);
             tr.d_action.push(action as i64);
+            tr.d_lev.push(c.leverages[lev_idx]);
             tr.d_obs_t.push(self.t_decision - c.obs_delay_ns);
         }
         self.record_book(frame::DECISION);
         let t_arrive = self.t_decision + c.action_latency_ns;
         self.process_until(t_arrive);
-        self.execute_action(action);
+        self.execute_action(action, lev_idx);
         self.record_book(frame::ACTION);
         let t_next = self.t_decision + c.decision_interval_ns;
         let t_obs = t_next - c.obs_delay_ns;
@@ -1228,21 +1330,26 @@ impl Episode {
         self.reset_flow();
     }
 
+    /// mask[..A] = order element at the current leverage, mask[A..A + n_lev] = leverage element.
     pub fn fill_mask(&self, mask: &mut [bool]) {
         let cat = &self.catalog;
         let has_orders = !self.orders.is_empty();
-        let locked = self.acct.pos != 0 || has_orders;
         let mid = self.mid();
+        let lev = self.acct.lev;
+        let free = self.acct.free();
+        for (j, &l) in self.cfg.leverages.iter().enumerate() {
+            mask[cat.len() + j] = l == lev || self.leverage_need(l) <= free + 1e-9;
+        }
         for (i, a) in cat.iter().enumerate() {
             mask[i] = match a.op {
                 Op::Noop => true,
                 Op::CancelAll => has_orders,
                 Op::Close => self.acct.pos != 0,
                 _ => {
-                    if (locked && a.lev != self.acct.lev) || (a.op != Op::Ioc && self.orders.len() >= self.cfg.max_open_orders) {
+                    if a.op != Op::Ioc && self.orders.len() >= self.cfg.max_open_orders {
                         false
                     } else if let Some(px) = self.action_price(a) {
-                        let lots = self.order_lots(a.side, px, a.size_frac, a.lev);
+                        let lots = self.order_lots(a.side, px, a.size_frac, lev);
                         let alo_bad = a.op == Op::Alo
                             && ((a.side > 0 && self.best_ask().map(|b| px >= b).unwrap_or(false))
                                 || (a.side < 0 && self.best_bid().map(|b| px <= b).unwrap_or(false)));

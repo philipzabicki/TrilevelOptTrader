@@ -124,6 +124,7 @@ mod py {
         pool: rayon::ThreadPool,
         cfg: Arc<Config>,
         cat: Arc<Vec<ActionDef>>,
+        n_lev: usize,
         obs_dim: usize,
         obs: Vec<f32>,
         mask: Vec<bool>,
@@ -156,8 +157,9 @@ mod py {
                 .build()
                 .map_err(|e| PyValueError::new_err(e.to_string()))?;
             let obs_dim = Episode::obs_dim(&cfg);
-            Ok(HlEnv { eps, pool, obs_dim, obs: vec![0.0; batch * obs_dim], mask: vec![false; batch * cat.len()],
-                       cfg, cat })
+            let n_lev = cfg.leverages.len();
+            Ok(HlEnv { eps, pool, obs_dim, obs: vec![0.0; batch * obs_dim],
+                       mask: vec![false; batch * (cat.len() + n_lev)], cfg, cat, n_lev })
         }
 
         #[getter]
@@ -168,9 +170,19 @@ mod py {
         fn obs_dim(&self) -> usize {
             self.obs_dim
         }
+        /// size of the order element of the action
         #[getter]
         fn n_actions(&self) -> usize {
             self.cat.len()
+        }
+        /// size of the leverage element of the action (index into `leverages`)
+        #[getter]
+        fn n_leverages(&self) -> usize {
+            self.n_lev
+        }
+        #[getter]
+        fn leverages(&self) -> Vec<u32> {
+            self.cfg.leverages.clone()
         }
 
         fn catalog<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
@@ -179,7 +191,6 @@ mod py {
             d.set_item("side", PyArray1::from_vec(py, self.cat.iter().map(|a| a.side as i32).collect()))?;
             d.set_item("step", PyArray1::from_vec(py, self.cat.iter().map(|a| a.step).collect()))?;
             d.set_item("size_frac", PyArray1::from_vec(py, self.cat.iter().map(|a| a.size_frac).collect()))?;
-            d.set_item("lev", PyArray1::from_vec(py, self.cat.iter().map(|a| a.lev as i32).collect()))?;
             Ok(d)
         }
 
@@ -187,7 +198,7 @@ mod py {
             if seeds.len() != self.eps.len() {
                 return Err(PyValueError::new_err("one seed per episode"));
             }
-            let (d, a) = (self.obs_dim, self.cat.len());
+            let (d, a) = (self.obs_dim, self.cat.len() + self.n_lev);
             let (eps, obs, mask, pool) = (&mut self.eps, &mut self.obs, &mut self.mask, &self.pool);
             py.detach(|| {
                 pool.install(|| {
@@ -204,13 +215,42 @@ mod py {
             self.pack(py, false)
         }
 
+        /// Start every episode with its first decision at the given time (ns); same decision grid for
+        /// comparisons between fragments.
+        fn reset_at<'py>(&mut self, py: Python<'py>, t0: Vec<i64>) -> PyResult<Bound<'py, PyDict>> {
+            if t0.len() != self.eps.len() {
+                return Err(PyValueError::new_err("one start time per episode"));
+            }
+            let c = &self.cfg;
+            for (e, &t) in self.eps.iter().zip(t0.iter()) {
+                if t - c.obs_delay_ns <= e.m.t_start() || t + c.episode_len_ns >= e.m.t_end() {
+                    return Err(PyValueError::new_err("start time outside the fragment (needs obs delay before, episode after)"));
+                }
+            }
+            let (d, a) = (self.obs_dim, self.cat.len() + self.n_lev);
+            let (eps, obs, mask, pool) = (&mut self.eps, &mut self.obs, &mut self.mask, &self.pool);
+            py.detach(|| {
+                pool.install(|| {
+                    eps.par_iter_mut()
+                        .zip(obs.par_chunks_mut(d))
+                        .zip(mask.par_chunks_mut(a))
+                        .zip(t0.par_iter())
+                        .for_each(|(((e, o), m), &t)| {
+                            e.seek(t);
+                            e.initial_obs(o, m);
+                        })
+                })
+            });
+            self.pack(py, false)
+        }
+
         /// Reset only the episodes where `which` is true (TorchRL partial reset); others keep their state and
         /// their last observation / mask.
         fn reset_masked<'py>(&mut self, py: Python<'py>, seeds: Vec<u64>, which: Vec<bool>) -> PyResult<Bound<'py, PyDict>> {
             if seeds.len() != self.eps.len() || which.len() != self.eps.len() {
                 return Err(PyValueError::new_err("one seed and one flag per episode"));
             }
-            let (d, a) = (self.obs_dim, self.cat.len());
+            let (d, a) = (self.obs_dim, self.cat.len() + self.n_lev);
             let (eps, obs, mask, pool) = (&mut self.eps, &mut self.obs, &mut self.mask, &self.pool);
             py.detach(|| {
                 pool.install(|| {
@@ -228,16 +268,18 @@ mod py {
             });
             self.pack(py, false)
         }
-        fn step<'py>(&mut self, py: Python<'py>, actions: PyReadonlyArray1<'py, i64>) -> PyResult<Bound<'py, PyDict>> {
-            let acts = actions.as_slice()?.to_vec();
-            if acts.len() != self.eps.len() {
-                return Err(PyValueError::new_err("one action per episode"));
+        /// actions: int64 [B, 2] = (order element index, leverage element index)
+        fn step<'py>(&mut self, py: Python<'py>, actions: PyReadonlyArray2<'py, i64>) -> PyResult<Bound<'py, PyDict>> {
+            if actions.shape() != [self.eps.len(), 2] {
+                return Err(PyValueError::new_err("actions must be int64 [batch, 2] (order, leverage)"));
             }
-            let n = self.cat.len() as i64;
-            if acts.iter().any(|&x| x < 0 || x >= n) {
+            let flat = actions.as_slice()?.to_vec();
+            let acts: Vec<(i64, i64)> = flat.chunks(2).map(|c| (c[0], c[1])).collect();
+            let (n, nl) = (self.cat.len() as i64, self.n_lev as i64);
+            if acts.iter().any(|&(x, l)| x < 0 || x >= n || l < 0 || l >= nl) {
                 return Err(PyValueError::new_err("action index out of range"));
             }
-            let (d, a) = (self.obs_dim, self.cat.len());
+            let (d, a) = (self.obs_dim, self.cat.len() + self.n_lev);
             let (eps, obs, mask, pool) = (&mut self.eps, &mut self.obs, &mut self.mask, &self.pool);
             py.detach(|| {
                 pool.install(|| {
@@ -245,7 +287,7 @@ mod py {
                         .zip(obs.par_chunks_mut(d))
                         .zip(mask.par_chunks_mut(a))
                         .zip(acts.par_iter())
-                        .for_each(|(((e, o), m), &act)| e.step(act as usize, o, m))
+                        .for_each(|(((e, o), m), &(act, lev))| e.step(act as usize, lev as usize, o, m))
                 })
             });
             self.pack(py, true)
@@ -290,6 +332,7 @@ mod py {
             put!("o_queue_ahead", tr.o_queue_ahead);
             put!("d_t", tr.d_t);
             put!("d_action", tr.d_action);
+            put!("d_lev", tr.d_lev);
             put!("d_obs_t", tr.d_obs_t);
             let l = e.m.levels;
             let rows = tr.b_t.len();
@@ -310,10 +353,19 @@ mod py {
             let b = self.eps.len();
             let d = PyDict::new(py);
             d.set_item("obs", PyArray1::from_vec(py, self.obs.clone()).reshape([b, self.obs_dim])?)?;
-            let m: Vec<bool> = self.mask.clone();
-            let ma: Bound<'py, PyArray2<bool>> = PyArray1::from_vec(py, m).reshape([b, self.cat.len()])?;
+            let (na, w) = (self.cat.len(), self.cat.len() + self.n_lev);
+            let mut mo = Vec::with_capacity(b * na);
+            let mut ml = Vec::with_capacity(b * self.n_lev);
+            for r in self.mask.chunks(w) {
+                mo.extend_from_slice(&r[..na]);
+                ml.extend_from_slice(&r[na..]);
+            }
+            let ma: Bound<'py, PyArray2<bool>> = PyArray1::from_vec(py, mo).reshape([b, na])?;
             d.set_item("mask", ma)?;
+            let ml: Bound<'py, PyArray2<bool>> = PyArray1::from_vec(py, ml).reshape([b, self.n_lev])?;
+            d.set_item("lev_mask", ml)?;
             d.set_item("t", PyArray1::from_vec(py, self.eps.iter().map(|e| e.t_decision).collect()))?;
+            d.set_item("lev", PyArray1::from_vec(py, self.eps.iter().map(|e| e.acct.lev).collect()))?;
             if !with_step {
                 return Ok(d);
             }
@@ -351,7 +403,13 @@ mod py {
             put!(terminated);
             put!(truncated);
             put!(snapshot_age_s);
-            put!(lev_ignored);
+            put!(lev_changed);
+            put!(lev_reject);
+            put!(act_req_lots);
+            put!(act_fill_lots);
+            put!(act_fill_notional);
+            put!(act_status);
+            put!(act_reason);
             Ok(d)
         }
     }

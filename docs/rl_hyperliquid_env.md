@@ -16,6 +16,9 @@ Instrukcja użytkownika: `instrukcja-rl-hyperliquid.md`. Gałąź `rl/hyperliqui
 | Interwał decyzji | 1 min (instrukcja), konfigurowalny niezależnie od rozdzielczości symulacji |
 | Koniec epizodu | `mtm_v2` projektu: pozycja wyceniona po mark, bez wymuszonego zamknięcia i hipotetycznej opłaty wyjścia |
 | Reward startowy | zmiana equity netto (`equity_delta_v1`) |
+| Akcja | dźwignia i wielkość zlecenia to osobne elementy akcji (2026-11-24) |
+| Cechy obserwacji | minutowe cechy zwycięskiego trialu `t221` study v4; BASE25 zostaje jako punkt odniesienia do późniejszego porównania (2026-11-24) |
+| Porównanie źródeł arkusza | S3 `l2Book` vs Tardis L2 na 2026-07-01, start 100 USDC, te same akcje i czasy (2026-11-24); raport [rl_l2_vs_tardis_20260701](../reports/rl_l2_vs_tardis_20260701.md) |
 
 `configs/rl_env_v1.json` ma `null` dla wartości nieustalonych: `obs_delay_ms`, `action_latency_ms`,
 `episode_len_ms`, `warmup_ms`, `cancel_model`, `max_open_orders`, `min_equity_terminate_usd`, `close_slippage`,
@@ -77,9 +80,18 @@ Jednostki: tick 0,1 USD, lot 1e-5 BTC, czas ns, pieniądze USD (f64).
   do giełdy w t_d + `action_latency` i tam jest wykonywana; stan księgowy „po” = t_d + interwał. Zdarzenia między
   decyzjami są przetwarzane w całości. Ograniczenie: oba opóźnienia < interwał.
 - **Isolated, jedno konto, jedna pozycja (one-way):** margin = nominał / dźwignia przenoszony z salda do pozycji;
-  zamknięcie częściowe zwalnia margin proporcjonalnie, a PnL zrealizowany trafia do salda. Dźwignię ustala akcja,
-  gdy brak pozycji i zleceń; przy otwartej pozycji lub zleceniu jest zablokowana (maska + `lev_ignored`). To
-  założenie zachowawcze, nie zweryfikowana reguła HL. Rezerwa marginu dla zleceń w arkuszu.
+  zamknięcie częściowe zwalnia margin proporcjonalnie, a PnL zrealizowany trafia do salda. Rezerwa marginu dla
+  zleceń w arkuszu. Zmiana dźwigni (`update_leverage`, element dźwigni akcji, `updateLeverage` HL):
+  - **podniesienie z otwartą pozycją:** dozwolone, margin zostaje w pozycji. Dokumentacja HL („Margining”): „The
+    leverage of an existing position can be increased without closing the position. Leverage is only checked upon
+    opening a position.” Czy HL zwalnia przy tym margin, nie jest udokumentowane i nie jest modelowane.
+  - **obniżenie z otwartą pozycją:** dopłata marginu do |q|·mark/nowa dźwignia (wzór marginu początkowego HL)
+    z wolnego salda; przy braku środków odrzucenie `LEVERAGE_MARGIN` (kod 11). Tej reguły **nie ma w dokumentacji
+    HL**, potwierdzają ją tylko źródła zewnętrzne. Do sprawdzenia na testnecie.
+  - **zlecenia w arkuszu:** rezerwa przeliczana na nową dźwignię i wliczana do tej samej kontroli.
+
+  Pozycja ma jedną dźwignię: dokładanie do niej używa bieżącej dźwigni konta. Dawna blokada zmiany przy
+  pozycji lub zleceniu (`lev_ignored`) została usunięta 2026-11-24.
 - **Opłaty:** maker/taker z harmonogramu, z salda (niedobór z marginu pozycji). **Funding:** −q · cena_ref · stawka,
   do marginu pozycji (isolated). **Wycena:** mark z `asset_ctxs`.
 - **Likwidacja:** gdy margin + uPnL(mark) < |q| · mark · MMR, pozycja zamykana po mark z opłatą taker. Zlecenia
@@ -92,11 +104,41 @@ Jednostki: tick 0,1 USD, lot 1e-5 BTC, czas ns, pieniądze USD (f64).
 ## 5. Interfejs, obserwacje, akcje, reward
 
 - `hlsim.HlMarket(arrays, meta)` jest wspólny (Arc), a `hlsim.HlEnv(market, cfg, batch, n_threads, trace_envs)`.
-  Metody: `reset(seeds)`, `reset_masked(seeds, which)`, `step(actions) → dict tablic [B]`, `catalog()`,
+  Metody: `reset(seeds)`, `reset_masked(seeds, which)`, `reset_at(t0)` (start w zadanej chwili, ta sama
+  siatka decyzji w różnych fragmentach), `step(actions[B, 2]) → dict tablic [B]`, `catalog()`, `leverages`,
   `trace(i)`. Rayon po epizodach, GIL zwolniony, tablice na granicy (bez callbacków per zdarzenie).
-- `HlEnvTorch`: obserwacja float32 [B, 32 + 4·obs_levels] (nazwy `env.obs_names`), `action_mask` [B, A], akcja =
-  indeks katalogu: NOOP, CANCEL_ALL, CLOSE oraz {GTC, ALO, IOC} × strona × `price_steps` × `size_fracs` ×
-  `leverages`. Seed epizodu = splitmix(seed bazowy, slot, numer epizodu).
+- **Akcja = (element zlecenia, element dźwigni)**, `int64 [B, 2]`:
+  - **element zlecenia:** indeks katalogu: NOOP, CANCEL_ALL, CLOSE oraz {GTC, ALO, IOC} × strona × `price_steps`
+    × `size_fracs`;
+  - **element dźwigni:** indeks w `leverages`, czyli docelowa dźwignia stosowana przed zleceniem.
+
+  Maski: `action_mask` [B, A] dla zleceń, liczona przy bieżącej dźwigni, oraz `lev_mask` [B, L] (false = zmiana
+  zostałaby odrzucona). Polityka PPO (`train.py`) ma wspólny tułów i dwie głowice; rozkład łączny to iloczyn dwóch
+  maskowanych kategorycznych, log-prob i entropia są sumami.
+- **Wynik zlecenia w kroku:** `act_req_lots`, `act_fill_lots`, `act_fill_notional`, `act_status` (FULL /
+  PARTIAL / NO_FILL / REJECT / RESTED) i `act_reason` dla niepełnego IOC:
+  - **BOOK_LIMIT:** za limitem jest widoczny poziom, więc dostępny arkusz faktycznie nie pozwala na więcej;
+  - **NO_DATA:** widoczne poziomy skończyły się przed limitem albo strona jest pusta, więc płynność jest nieznana.
+
+  Do tego `lev_changed` i `lev_reject`. Cena zlecenia wymaga tylko strony, od której jest liczona.
+- `HlEnvTorch`: obserwacja float32 [B, 32 + 4·obs_levels (+ cechy + 1)] (nazwy `env.obs_names`). Seed epizodu =
+  splitmix(seed bazowy, slot, numer epizodu).
+- **Cechy minutowe** (`features.py`, klucz `features` w configu lub `--features`): wariant `t221` to BASE+
+  zwycięskiego trialu, 162 kolumny: BASE25 `base-2.1-mc` i 137 kolumn 17 zaakceptowanych konfiguracji
+  generatorów, czytane z magazynu cech study po ścieżce i sha256. Wariant `base25` to samo BASE25 jako punkt
+  odniesienia.
+  - **Standaryzacja:** skaler kalibracyjny trialu (dopasowany na wierszach do 2026-06-02, czyli przed każdym
+    fragmentem lipca). Skaler refitu sięga 2026-07-02 i nie jest używany.
+  - **Dostępność:** wiersz minuty m jest dostępny od max(decision_time, cummax(row_available_at)), czyli m + 1 min
+    przy opóźnieniu historii 0 s (ZAŁOŻONE w base-1.0), oraz po naprawie wcześniejszych luk. Obserwacja w chwili t
+    bierze ostatni wiersz dostępny w t; przy opóźnieniu obserwacji 200 ms jest to minuta m − 2.
+  - **Przyczynowość generatorów:** plik magazynu z treningu (dane do 2026-06-02) jest równy plikowi ewaluacyjnemu
+    na wszystkich swoich wierszach, czyli późniejsze dane nie zmieniły wcześniejszych wartości. Sprawdzone dla
+    17/17 konfiguracji przy budowie tabeli i w teście. Dodatkowa kolumna: `feat_row_age_min`.
+  - **Wybór trialu** (`python -m trilevel_v1.rl.features winner`): najwyższy cel study = log stosunku equity
+    Studenta w lipcowym replayu po kosztach, z regułą użytkownika −1 dla zerowego lipcowego zwrotu Oracle'a. Wygrywa
+    `t221` (−0,0749), zgodnie z `student_selection.json`. Najwyższy surowy wynik Studenta ma `t258` (−0,0527), ale
+    Oracle tego trialu ma w lipcu zwrot 0, więc jego cel wynosi −1.
 - `reward.py`: `reward_fn(transition, config) → RewardOut(reward, components, state)`, wybór po nazwie w configu,
   bez rekompilacji. `equity_delta_v1` (Δequity · scale) oraz stanowy przykład `drawdown_penalty_v1`. Składniki:
   `equity_delta`, `price_pnl`, `fees`, `funding`. Koszty liczone raz, przez equity. Każdy przebieg zapisuje config,
@@ -133,6 +175,19 @@ niewidocznej w ostatnim snapshocie. Strona arkusza bywa pusta między snapshotam
 testowych), a maska blokuje wtedy zlecenia limit tej strony. Luki > 30 s: 10 (wolumen na widocznym poziomie 2,8%).
 **Pozycja w kolejce nie jest zwalidowana (wymaga L4).**
 
+## 6a. Gęstszy L2 z Tardis (2026-07-01)
+
+- **Źródło:** `tardis.py` buduje fragment `btc_20260701_tardis` z bezpłatnego pliku Tardis
+  `incremental_book_L2`: 159 929 pełnych arkuszy, mediana co 538 ms, **5 poziomów na stronę**, czas giełdy.
+  Pozostałe wejścia są kopiowane z `btc_20260701`.
+- **Zgodność ze źródłem S3:** w 14 891 chwilach obecnych w obu źródłach 5 najlepszych poziomów zgadza się w 100%.
+- **Porównanie:** `compare_l2.py`, raport [rl_l2_vs_tardis_20260701](../reports/rl_l2_vs_tardis_20260701.md).
+  - **Status IOC:** ten sam w 95,8% z 56 800 prób.
+  - **Ilość i cena przy obu wykonaniach:** ta sama ilość w 92,9% par. Tardis daje średnio o 0,34 bp lepszą cenę,
+    bo stary arkusz S3 ma płynność zdjętą przez transakcje, a nie widzi nowo dodanej.
+  - **Odrzucenia z pustej strony arkusza:** 1 220 w S3 i 360 w Tardis.
+  - **Głębokość Tardis:** przy limitach głębiej niż 5 poziomów kończy się NO_DATA.
+
 ## 7. Wydajność (kod commitu `dbf4a86`, i7-13650HX 14C/20T, 64 GB, RTX 4060 Laptop 8 GB, Windows 11, Rust 1.100 GNU, Python 3.14.5, torch 2.14.1+cu130, torchrl 0.15.0)
 
 Samo środowisko (`bench.py`, 60 decyzji, 3 powtórzenia, mediana; RSS 0,72 GB):
@@ -145,7 +200,10 @@ Samo środowisko (`bench.py`, 60 decyzji, 3 powtórzenia, mediana; RSS 0,72 GB):
 | 1 024 | 78 413 | 518 430 | 497 741 | 6,61 / 6,35 |
 | 4 096 | 78 553 | 632 555 | 668 354 | 8,05 / 8,51 |
 
-(decyzje/s, wnętrze `HlEnv.step`; pętla z losowaniem akcji w NumPy ~315 tys./s przy 4 096 × 20). Znalezisko:
+(decyzje/s, wnętrze `HlEnv.step`; pętla z losowaniem akcji w NumPy ~315 tys./s przy 4 096 × 20). Po zmianie
+akcji na (zlecenie, dźwignia) 2026-11-24, w tej samej sesji pomiaru: 1 024 × 1 wątek 69 193, 4 096 × 1 wątek
+69 925, 1 024 × 20 545 223, 4 096 × 20 666 426 decyzji/s (mediana z 3; `data/rl/runs/bench_env_factored`),
+czyli bez spadku. Wyniki tej maszyny wahają się o ok. ±15% między sesjami. Znalezisko:
 klonowanie `Arc<Market>` w gorących ścieżkach (licznik atomowy wspólny dla wątków) dawało spowolnienie przy
 więcej niż 1 wątku. Po usunięciu wyniki są bitowo identyczne (przejścia i ślady), a skalowanie jak wyżej.
 
@@ -174,15 +232,41 @@ wersjami rewardu: `data/rl/runs/replay_trained_s37/render_trace_0_1.html`. Rende
 .venv-rl\Scripts\python.exe -m trilevel_v1.rl.render --run <katalog rolloutu> --trace trace_0_1 [--recomputed] --out <plik>.html
 ```
 
-Ślady zapisane przed dodaniem klatek po transakcjach są odrzucane z prośbą o ponowny rollout.
+Ślady zapisane przed dodaniem klatek po transakcjach są odrzucane z prośbą o ponowny rollout. Polityki
+i ślady sprzed 2026-11-24 (akcja z jednym elementem) wymagają ponownego treningu i rolloutu.
+
+Cechy, Tardis i porównanie źródeł:
+
+```powershell
+.venv-rl\Scripts\python.exe -m trilevel_v1.rl.features winner
+.venv-rl\Scripts\python.exe -m trilevel_v1.rl.features build --variant t221 --fragment btc_20260701
+.venv-rl\Scripts\python.exe -m trilevel_v1.rl.features build --variant base25 --trial t221 --fragment btc_20260701
+.venv-rl\Scripts\python.exe -m trilevel_v1.rl.tardis download --day 2026-07-01
+.venv-rl\Scripts\python.exe -m trilevel_v1.rl.tardis build --day 2026-07-01 --name btc_20260701_tardis --like btc_20260701
+.venv-rl\Scripts\python.exe -m trilevel_v1.rl.compare_l2 --config configs/rl_compare_l2_tardis_v1.json --out data/rl/runs/compare_l2_tardis_20260701
+```
+
+albo `scripts\run_rl_env.ps1 -Features -Tardis -CompareL2`. Trening z cechami: `train.py --features t221`.
 
 ## 9. Testy
 
-- Rust (`cargo test --no-default-features`, 13): reguła ceny, priorytet kolejki i częściowe wykonanie, trade-through,
+- Rust (`cargo test --no-default-features`, 19): reguła ceny, priorytet kolejki i częściowe wykonanie, trade-through,
   brak podwójnego użycia wolumenu, trzy modele anulowań, anulowanie tuż przed fillem i w chwili fillu, ALO/IOC
   i przejście po poziomach, rejestr zużycia przez snapshot i historię, fill przy przecięciu przez snapshot, margin,
   min. wartość i tick, funding isolated, likwidacja po mark, odwrócenie pozycji.
-- Python (`tests/test_rl_env.py`, 7): batch = pojedyncze epizody i 1 = 8 wątków (bitowo), tożsamość księgowa
+- Rust, testy z 2026-11-24:
+  - podniesienie dźwigni z pozycją (margin bez zmian, dokładanie po nowej dźwigni);
+  - obniżenie z dopłatą lub odrzuceniem;
+  - przeliczenie rezerwy zleceń;
+  - redukcja, zamknięcie i odwrócenie przy osobnej dźwigni;
+  - powód niedoboru IOC (BOOK_LIMIT / NO_DATA);
+  - wycena z jednej strony arkusza.
+- Python (`tests/test_rl_env.py`, 9; dodane 2026-11-24):
+  - element dźwigni zmienia dźwignię przy otwartej pozycji;
+  - każdy wiersz cech użyty w obserwacji był dostępny w chwili obserwacji, a następny nie był;
+  - 17/17 generatorów przyczynowych;
+  - BASE25 = pierwsze 25 kolumn `t221`.
+- Python, pozostałe testy: batch = pojedyncze epizody i 1 = 8 wątków (bitowo), tożsamość księgowa
   w każdym kroku, koszty liczone raz, rollout + przeliczenie rewardu (różnica 0) + payload renderera = log silnika
   (fille, kroki, klatki arkusza bitowo, equity i pozycja w klatkach decyzji = stan „przed” kroku), odmowa `null`
   i holdoutu.
@@ -193,10 +277,12 @@ wersjami rewardu: `data/rl/runs/replay_trained_s37/render_trace_0_1.html`. Rende
    z płynności niewidocznej w L2.
 2. Mark co minutę: likwidacja i wycena nie widzą ruchu wewnątrz minuty; likwidacja po mark bez przejścia po arkuszu
    i bez backstopu.
-3. Dźwignia zablokowana przy otwartej pozycji lub zleceniu (założenie zachowawcze, reguła HL niezweryfikowana);
-   brak dodawania i usuwania marginu isolated jako akcji.
+3. Obniżenie dźwigni przy otwartej pozycji (dopłata marginu albo odrzucenie) i brak zwolnienia marginu przy
+   podniesieniu to założenia niepotwierdzone dokumentacją HL (do sprawdzenia na testnecie). Brak dodawania
+   i usuwania marginu isolated jako akcji.
 4. Opłaty tier 0 bez zniżek i bez narastania wolumenu 14 dni; fragment w jednej wersji harmonogramu.
-5. Pusta strona arkusza między snapshotami (2,9% decyzji testowych).
+5. Pusta strona arkusza między snapshotami (2,9% decyzji testowych; w porównaniu IOC 61 stron w 57 minutach
+   doby w S3, 18 minut w Tardis). Silnik raportuje ją jako NO_DATA, nie jako brak płynności.
 6. Reguły kontraktu z 2026-11-23, historyczne wersje (max leverage, tabele marginu) niesprawdzone.
 7. Zmierzony fragment to 1 doba. Trening i replay wytrenowanej polityki są na tej samej dobie: to test techniczny,
    nie wynik ekonomiczny.

@@ -31,6 +31,11 @@ def masked_random(mask: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     return u.argmax(axis=1)
 
 
+def random_action(td, rng: np.random.Generator) -> np.ndarray:
+    """Uniform over the valid order elements and, independently, over the valid leverage elements."""
+    return np.stack([masked_random(td["action_mask"].numpy(), rng), masked_random(td["lev_mask"].numpy(), rng)], 1)
+
+
 def trace_frames(tr: dict) -> dict[str, pl.DataFrame]:
     ev = pl.DataFrame({k[2:]: np.asarray(tr[k]) for k in tr if k.startswith("e_")})
     L = np.asarray(tr["b_bid_px"]).shape[1]
@@ -41,16 +46,20 @@ def trace_frames(tr: dict) -> dict[str, pl.DataFrame]:
         a = np.asarray(tr[k])
         for j in range(L):
             book[f"{k[2:]}_{j}"] = a[:, j]
-    dec = pl.DataFrame({k[2:]: np.asarray(tr[k]) for k in ("d_t", "d_action", "d_obs_t")})
+    dec = pl.DataFrame({k[2:]: np.asarray(tr[k]) for k in ("d_t", "d_action", "d_lev", "d_obs_t")})
     orders = pl.DataFrame({k[2:]: np.asarray(tr[k]) for k in tr if k.startswith("o_")})
     return {"events": ev, "book": pl.DataFrame(book), "decisions": dec, "orders": orders}
 
 
 def run(cfg_path: str, fragment: str, batch: int, threads: int, seed: int, episodes_per_env: int,
-        record: list[int], policy, out: Path, command: str = "") -> dict:
+        record: list[int], policy, out: Path, command: str = "", features: str | None = None) -> dict:
     cfg = E.load_config(cfg_path)
     market, meta = E.make_market(fragment)
-    env = E.HlEnvTorch(market, cfg, batch, threads, seed, trace_envs=record)
+    if features is None and getattr(policy, "actor", None) is not None:
+        features = getattr(policy.actor, "features", None) or "none"
+    feats = E.make_features(cfg, fragment, features)
+    env = E.HlEnvTorch(market, cfg, batch, threads, seed, trace_envs=record, features=feats)
+    levs = list(env.core.leverages)
     rng = np.random.default_rng(seed)
     out.mkdir(parents=True, exist_ok=True)
     rows: list[dict] = []
@@ -61,11 +70,10 @@ def run(cfg_path: str, fragment: str, batch: int, threads: int, seed: int, episo
     rec = np.zeros(batch, bool)
     rec[record] = True
     while (done_count < episodes_per_env).any():
-        mask = td["action_mask"].numpy()
         if policy == "random":
-            act = masked_random(mask, rng)
+            act = random_action(td, rng)
         elif policy == "noop":
-            act = np.zeros(batch, np.int64)
+            act = np.stack([np.zeros(batch, np.int64), E.keep_leverage({"lev": env.cur_lev}, levs)], 1)
         else:
             act = policy(td)
         td.set("action", torch.from_numpy(np.asarray(act, np.int64)))
@@ -116,6 +124,7 @@ def main(argv=None) -> int:
     ap.add_argument("--episodes-per-env", type=int, default=1)
     ap.add_argument("--record", default="0")
     ap.add_argument("--policy", default="random", help="random | noop | ckpt:<path to train.py checkpoint>")
+    ap.add_argument("--features", default=None, help="observation feature variant (overrides the config)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     record = [int(x) for x in a.record.split(",") if x != ""]
@@ -124,7 +133,7 @@ def main(argv=None) -> int:
         from .train import load_policy
         policy = load_policy(policy[5:])
     info = run(a.config, a.fragment, a.batch, a.threads, a.seed, a.episodes_per_env, record, policy,
-               Path(a.out), " ".join(sys.argv))
+               Path(a.out), " ".join(sys.argv), a.features)
     print(json.dumps({k: info[k] for k in ("n_transitions", "n_traces", "config_sha256", "reward_source_sha256")}))
     return 0
 
