@@ -1,0 +1,55 @@
+{
+ "rebuilt": [
+  {
+   "fragment": "btc_20250506_7d",
+   "sha256_before": "856090f52b7cd1c31c388c1808893d8bf8b70dd080d1e666c82ed6f1c0e0784c",
+   "sha256_after": "4f674663b8e3af75e5f03d5fc06cf9ed57d5e266c6dc41b4a5d6675861284626",
+   "counts_before": {
+    "snapshots": 1084410,
+    "trades": 1,
+    "ctx": 10078,
+    "funding": 168
+   },
+   "counts_after": {
+    "snapshots": 1084410,
+    "trades": 2432506,
+    "ctx": 10078,
+    "funding": 168
+   }
+  },
+  {
+   "fragment": "btc_20250513_7d",
+   "sha256_before": "2775da95ea47e6ebec05ab1802d0292143d106cbd1e4a82c096e1690fd0d18ca",
+   "sha256_after": "bd9f4675c3b46739daa554ad65feaba1ee48d2d6257c2f2e2740609f862d9e0a",
+   "counts_before": {
+    "snapshots": 1086313,
+    "trades": 1,
+    "ctx": 10079,
+    "funding": 168
+   },
+   "counts_after": {
+    "snapshots": 1086313,
+    "trades": 2110309,
+    "ctx": 10079,
+    "funding": 168
+   }
+  },
+  {
+   "fragment": "btc_20250520_7d",
+   "sha256_before": "2ef123933a329d350ddaabaa518be3cedf378031493583d7db0dbb6719d9bc10",
+   "sha256_after": "7925ba147a7784e283de28d9ce48b8678e4242a6a72c5373b9dcc496562ed646",
+   "counts_before": {
+    "snapshots": 1086644,
+    "trades": 553199,
+    "ctx": 10072,
+    "funding": 168
+   },
+   "counts_after": {
+    "snapshots": 1086644,
+    "trades": 3489940,
+    "ctx": 10072,
+    "funding": 168
+   }
+  }
+ ]
+}

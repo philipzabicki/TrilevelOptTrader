@@ -57,15 +57,10 @@ def load_trades_any(start: dt.datetime, end: dt.datetime, coin: str = "BTC") -> 
         return {"tr_t": np.zeros(0, np.int64), "tr_px": np.zeros(0, np.int64), "tr_sz": np.zeros(0, np.int64),
                 "tr_side": np.zeros(0, np.int8)}
     lo, hi = int(start.timestamp() * NS), int(end.timestamp() * NS)
-    df = (pl.scan_parquet(files).select("time_ns", "block_number", "seq", "tid", "px_e8", "sz_e8", "side")
-          .filter((pl.col("time_ns") >= lo) & (pl.col("time_ns") < hi))
-          .unique(subset=["tid"], keep="first", maintain_order=True)
-          .sort(["block_number", "seq", "tid"]).collect())
+    df = rldata.order_trades(pl.scan_parquet(files).select("time_ns", "block_number", "seq", "tid", "px_e8", "sz_e8",
+                                                           "side")
+                             .filter((pl.col("time_ns") >= lo) & (pl.col("time_ns") < hi)))
     t = df["time_ns"].to_numpy()
-    if len(t) and (np.diff(t) < 0).any():
-        o = np.argsort(t, kind="stable")
-        df = df[o]
-        t = df["time_ns"].to_numpy()
     if (df["px_e8"] % 10_000_000 != 0).any() or (df["sz_e8"] % 1_000 != 0).any():
         raise ValueError("trade off the tick/lot grid")
     return {"tr_t": t, "tr_px": (df["px_e8"] // 10_000_000).to_numpy(), "tr_sz": (df["sz_e8"] // 1_000).to_numpy(),

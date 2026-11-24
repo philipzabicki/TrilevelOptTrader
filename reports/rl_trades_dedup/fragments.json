@@ -1,0 +1,1145 @@
+{
+ "rows": [
+  {
+   "fragment": "btc_20250506_7d",
+   "start": "2025-05-06T00:00:00+00:00",
+   "end": "2025-05-13T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 168,
+    "node_fills": 0,
+    "node_fills_by_block": 0
+   },
+   "trades_before": 1,
+   "trades_after": 2432506,
+   "empty_minutes_before": 10079,
+   "empty_minutes_after": 3,
+   "minutes": 10080,
+   "identical": false
+  },
+  {
+   "fragment": "btc_20250513_7d",
+   "start": "2025-05-13T00:00:00+00:00",
+   "end": "2025-05-20T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 168,
+    "node_fills": 0,
+    "node_fills_by_block": 0
+   },
+   "trades_before": 1,
+   "trades_after": 2110309,
+   "empty_minutes_before": 10079,
+   "empty_minutes_after": 4,
+   "minutes": 10080,
+   "identical": false
+  },
+  {
+   "fragment": "btc_20250520_7d",
+   "start": "2025-05-20T00:00:00+00:00",
+   "end": "2025-05-27T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 134,
+    "node_fills": 34,
+    "node_fills_by_block": 0
+   },
+   "trades_before": 553199,
+   "trades_after": 3489940,
+   "empty_minutes_before": 8074,
+   "empty_minutes_after": 35,
+   "minutes": 10080,
+   "identical": false
+  },
+  {
+   "fragment": "btc_20250527_7d",
+   "start": "2025-05-27T00:00:00+00:00",
+   "end": "2025-06-03T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 168,
+    "node_fills_by_block": 0
+   },
+   "trades_before": 2646812,
+   "trades_after": 2646812,
+   "empty_minutes_before": 4,
+   "empty_minutes_after": 4,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250603_7d",
+   "start": "2025-06-03T00:00:00+00:00",
+   "end": "2025-06-10T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 168,
+    "node_fills_by_block": 0
+   },
+   "trades_before": 2024853,
+   "trades_after": 2024853,
+   "empty_minutes_before": 48,
+   "empty_minutes_after": 48,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250610_7d",
+   "start": "2025-06-10T00:00:00+00:00",
+   "end": "2025-06-17T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 168,
+    "node_fills_by_block": 0
+   },
+   "trades_before": 2436970,
+   "trades_after": 2436970,
+   "empty_minutes_before": 4,
+   "empty_minutes_after": 4,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250617_7d",
+   "start": "2025-06-17T00:00:00+00:00",
+   "end": "2025-06-24T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 168,
+    "node_fills_by_block": 0
+   },
+   "trades_before": 3103456,
+   "trades_after": 3103456,
+   "empty_minutes_before": 15,
+   "empty_minutes_after": 15,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250624_7d",
+   "start": "2025-06-24T00:00:00+00:00",
+   "end": "2025-07-01T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 168,
+    "node_fills_by_block": 0
+   },
+   "trades_before": 1932752,
+   "trades_after": 1932752,
+   "empty_minutes_before": 16,
+   "empty_minutes_after": 16,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250701_7d",
+   "start": "2025-07-01T00:00:00+00:00",
+   "end": "2025-07-08T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 168,
+    "node_fills_by_block": 0
+   },
+   "trades_before": 1747400,
+   "trades_after": 1747400,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250708_7d",
+   "start": "2025-07-08T00:00:00+00:00",
+   "end": "2025-07-15T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 168,
+    "node_fills_by_block": 0
+   },
+   "trades_before": 2758150,
+   "trades_after": 2758150,
+   "empty_minutes_before": 10,
+   "empty_minutes_after": 10,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250715_7d",
+   "start": "2025-07-15T00:00:00+00:00",
+   "end": "2025-07-22T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 168,
+    "node_fills_by_block": 0
+   },
+   "trades_before": 2910447,
+   "trades_after": 2910447,
+   "empty_minutes_before": 23,
+   "empty_minutes_after": 23,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250722_7d",
+   "start": "2025-07-22T00:00:00+00:00",
+   "end": "2025-07-29T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 128,
+    "node_fills_by_block": 40
+   },
+   "trades_before": 2240274,
+   "trades_after": 2240274,
+   "empty_minutes_before": 87,
+   "empty_minutes_after": 87,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250729_7d",
+   "start": "2025-07-29T00:00:00+00:00",
+   "end": "2025-08-05T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2270539,
+   "trades_after": 2270539,
+   "empty_minutes_before": 5,
+   "empty_minutes_after": 5,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250805_7d",
+   "start": "2025-08-05T00:00:00+00:00",
+   "end": "2025-08-12T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 1915324,
+   "trades_after": 1915324,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250812_7d",
+   "start": "2025-08-12T00:00:00+00:00",
+   "end": "2025-08-19T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 1967645,
+   "trades_after": 1967645,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250819_7d",
+   "start": "2025-08-19T00:00:00+00:00",
+   "end": "2025-08-26T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2107495,
+   "trades_after": 2107495,
+   "empty_minutes_before": 10,
+   "empty_minutes_after": 10,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250826_7d",
+   "start": "2025-08-26T00:00:00+00:00",
+   "end": "2025-09-02T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 1966385,
+   "trades_after": 1966385,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250902_7d",
+   "start": "2025-09-02T00:00:00+00:00",
+   "end": "2025-09-09T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 1620468,
+   "trades_after": 1620468,
+   "empty_minutes_before": 3,
+   "empty_minutes_after": 3,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250909_7d",
+   "start": "2025-09-09T00:00:00+00:00",
+   "end": "2025-09-16T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 1537774,
+   "trades_after": 1537774,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250916_7d",
+   "start": "2025-09-16T00:00:00+00:00",
+   "end": "2025-09-23T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 1615636,
+   "trades_after": 1615636,
+   "empty_minutes_before": 1,
+   "empty_minutes_after": 1,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250923_7d",
+   "start": "2025-09-23T00:00:00+00:00",
+   "end": "2025-09-30T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 1630178,
+   "trades_after": 1630178,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20250930_7d",
+   "start": "2025-09-30T00:00:00+00:00",
+   "end": "2025-10-07T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2413345,
+   "trades_after": 2413345,
+   "empty_minutes_before": 0,
+   "empty_minutes_after": 0,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20251007_7d",
+   "start": "2025-10-07T00:00:00+00:00",
+   "end": "2025-10-14T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 3767163,
+   "trades_after": 3767163,
+   "empty_minutes_before": 4,
+   "empty_minutes_after": 4,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20251014_7d",
+   "start": "2025-10-14T00:00:00+00:00",
+   "end": "2025-10-21T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 3557745,
+   "trades_after": 3557745,
+   "empty_minutes_before": 8,
+   "empty_minutes_after": 8,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20251021_7d",
+   "start": "2025-10-21T00:00:00+00:00",
+   "end": "2025-10-28T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 3218718,
+   "trades_after": 3218718,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20251028_7d",
+   "start": "2025-10-28T00:00:00+00:00",
+   "end": "2025-11-04T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 3630994,
+   "trades_after": 3630994,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20251104_7d",
+   "start": "2025-11-04T00:00:00+00:00",
+   "end": "2025-11-11T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 4164773,
+   "trades_after": 4164773,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20251111_7d",
+   "start": "2025-11-11T00:00:00+00:00",
+   "end": "2025-11-18T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 4720957,
+   "trades_after": 4720957,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20251125_7d",
+   "start": "2025-11-25T00:00:00+00:00",
+   "end": "2025-12-02T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 3188840,
+   "trades_after": 3188840,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20251202_7d",
+   "start": "2025-12-02T00:00:00+00:00",
+   "end": "2025-12-09T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 3301318,
+   "trades_after": 3301318,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20251209_7d",
+   "start": "2025-12-09T00:00:00+00:00",
+   "end": "2025-12-16T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2771780,
+   "trades_after": 2771780,
+   "empty_minutes_before": 0,
+   "empty_minutes_after": 0,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20251216_7d",
+   "start": "2025-12-16T00:00:00+00:00",
+   "end": "2025-12-23T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2778352,
+   "trades_after": 2778352,
+   "empty_minutes_before": 3,
+   "empty_minutes_after": 3,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20251223_7d",
+   "start": "2025-12-23T00:00:00+00:00",
+   "end": "2025-12-30T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 1843641,
+   "trades_after": 1843641,
+   "empty_minutes_before": 0,
+   "empty_minutes_after": 0,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20251230_7d",
+   "start": "2025-12-30T00:00:00+00:00",
+   "end": "2026-01-06T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 1907696,
+   "trades_after": 1907696,
+   "empty_minutes_before": 3,
+   "empty_minutes_after": 3,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260106_7d",
+   "start": "2026-01-06T00:00:00+00:00",
+   "end": "2026-01-13T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2094768,
+   "trades_after": 2094768,
+   "empty_minutes_before": 0,
+   "empty_minutes_after": 0,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260113_7d",
+   "start": "2026-01-13T00:00:00+00:00",
+   "end": "2026-01-20T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2635757,
+   "trades_after": 2635757,
+   "empty_minutes_before": 3,
+   "empty_minutes_after": 3,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260120_7d",
+   "start": "2026-01-20T00:00:00+00:00",
+   "end": "2026-01-27T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2955200,
+   "trades_after": 2955200,
+   "empty_minutes_before": 3,
+   "empty_minutes_after": 3,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260127_7d",
+   "start": "2026-01-27T00:00:00+00:00",
+   "end": "2026-02-03T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 4488581,
+   "trades_after": 4488581,
+   "empty_minutes_before": 3,
+   "empty_minutes_after": 3,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260203_7d",
+   "start": "2026-02-03T00:00:00+00:00",
+   "end": "2026-02-10T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 4727745,
+   "trades_after": 4727745,
+   "empty_minutes_before": 1,
+   "empty_minutes_after": 1,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260210_7d",
+   "start": "2026-02-10T00:00:00+00:00",
+   "end": "2026-02-17T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2615082,
+   "trades_after": 2615082,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260217_7d",
+   "start": "2026-02-17T00:00:00+00:00",
+   "end": "2026-02-24T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2723240,
+   "trades_after": 2723240,
+   "empty_minutes_before": 3,
+   "empty_minutes_after": 3,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260224_7d",
+   "start": "2026-02-24T00:00:00+00:00",
+   "end": "2026-03-03T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 4046997,
+   "trades_after": 4046997,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260303_7d",
+   "start": "2026-03-03T00:00:00+00:00",
+   "end": "2026-03-10T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 4191203,
+   "trades_after": 4191203,
+   "empty_minutes_before": 0,
+   "empty_minutes_after": 0,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260310_7d",
+   "start": "2026-03-10T00:00:00+00:00",
+   "end": "2026-03-17T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 3752405,
+   "trades_after": 3752405,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260317_7d",
+   "start": "2026-03-17T00:00:00+00:00",
+   "end": "2026-03-24T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 3885931,
+   "trades_after": 3885931,
+   "empty_minutes_before": 3,
+   "empty_minutes_after": 3,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260324_7d",
+   "start": "2026-03-24T00:00:00+00:00",
+   "end": "2026-03-31T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 3493098,
+   "trades_after": 3493098,
+   "empty_minutes_before": 0,
+   "empty_minutes_after": 0,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260331_1d",
+   "start": "2026-03-31T00:00:00+00:00",
+   "end": "2026-04-01T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 24
+   },
+   "trades_before": 748371,
+   "trades_after": 748371,
+   "empty_minutes_before": 0,
+   "empty_minutes_after": 0,
+   "minutes": 1440,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260401_7d",
+   "start": "2026-04-01T00:00:00+00:00",
+   "end": "2026-04-08T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 3691540,
+   "trades_after": 3691540,
+   "empty_minutes_before": 3,
+   "empty_minutes_after": 3,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260408_7d",
+   "start": "2026-04-08T00:00:00+00:00",
+   "end": "2026-04-15T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 3983725,
+   "trades_after": 3983725,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260415_7d",
+   "start": "2026-04-15T00:00:00+00:00",
+   "end": "2026-04-22T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 3665402,
+   "trades_after": 3665402,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260422_7d",
+   "start": "2026-04-22T00:00:00+00:00",
+   "end": "2026-04-29T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 3039093,
+   "trades_after": 3039093,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260429_7d",
+   "start": "2026-04-29T00:00:00+00:00",
+   "end": "2026-05-06T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 3276793,
+   "trades_after": 3276793,
+   "empty_minutes_before": 3,
+   "empty_minutes_after": 3,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260506_7d",
+   "start": "2026-05-06T00:00:00+00:00",
+   "end": "2026-05-13T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2846868,
+   "trades_after": 2846868,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260513_7d",
+   "start": "2026-05-13T00:00:00+00:00",
+   "end": "2026-05-20T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2536977,
+   "trades_after": 2536977,
+   "empty_minutes_before": 0,
+   "empty_minutes_after": 0,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260520_7d",
+   "start": "2026-05-20T00:00:00+00:00",
+   "end": "2026-05-27T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2209318,
+   "trades_after": 2209318,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260527_3d",
+   "start": "2026-05-27T00:00:00+00:00",
+   "end": "2026-05-30T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 72
+   },
+   "trades_before": 1138840,
+   "trades_after": 1138840,
+   "empty_minutes_before": 0,
+   "empty_minutes_after": 0,
+   "minutes": 4320,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260531_2d",
+   "start": "2026-05-31T00:00:00+00:00",
+   "end": "2026-06-02T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 48
+   },
+   "trades_before": 768484,
+   "trades_after": 768484,
+   "empty_minutes_before": 0,
+   "empty_minutes_after": 0,
+   "minutes": 2880,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260602_21d",
+   "start": "2026-06-02T00:00:00+00:00",
+   "end": "2026-06-23T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 504
+   },
+   "trades_before": 11027341,
+   "trades_after": 11027341,
+   "empty_minutes_before": 7,
+   "empty_minutes_after": 7,
+   "minutes": 30240,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260602_7d",
+   "start": "2026-06-02T00:00:00+00:00",
+   "end": "2026-06-09T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 5770550,
+   "trades_after": 5770550,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260609_7d",
+   "start": "2026-06-09T00:00:00+00:00",
+   "end": "2026-06-16T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2729470,
+   "trades_after": 2729470,
+   "empty_minutes_before": 3,
+   "empty_minutes_after": 3,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260616_7d",
+   "start": "2026-06-16T00:00:00+00:00",
+   "end": "2026-06-23T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2527321,
+   "trades_after": 2527321,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260623_7d",
+   "start": "2026-06-23T00:00:00+00:00",
+   "end": "2026-06-30T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 3381310,
+   "trades_after": 3381310,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260623_9d",
+   "start": "2026-06-23T00:00:00+00:00",
+   "end": "2026-07-02T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 216
+   },
+   "trades_before": 4369549,
+   "trades_after": 4369549,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 12960,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260630_2d",
+   "start": "2026-06-30T00:00:00+00:00",
+   "end": "2026-07-02T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 48
+   },
+   "trades_before": 988239,
+   "trades_after": 988239,
+   "empty_minutes_before": 0,
+   "empty_minutes_after": 0,
+   "minutes": 2880,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260701",
+   "start": "2026-07-01T00:00:00+00:00",
+   "end": "2026-07-02T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 24
+   },
+   "trades_before": 564619,
+   "trades_after": 564619,
+   "empty_minutes_before": 0,
+   "empty_minutes_after": 0,
+   "minutes": 1440,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260702_6d",
+   "start": "2026-07-02T00:00:00+00:00",
+   "end": "2026-07-08T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 144
+   },
+   "trades_before": 2457154,
+   "trades_after": 2457154,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 8640,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260709_14d",
+   "start": "2026-07-09T00:00:00+00:00",
+   "end": "2026-07-23T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 336
+   },
+   "trades_before": 4101433,
+   "trades_after": 4101433,
+   "empty_minutes_before": 5,
+   "empty_minutes_after": 5,
+   "minutes": 20160,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260709_7d",
+   "start": "2026-07-09T00:00:00+00:00",
+   "end": "2026-07-16T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 2178373,
+   "trades_after": 2178373,
+   "empty_minutes_before": 3,
+   "empty_minutes_after": 3,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260716_7d",
+   "start": "2026-07-16T00:00:00+00:00",
+   "end": "2026-07-23T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 1923060,
+   "trades_after": 1923060,
+   "empty_minutes_before": 2,
+   "empty_minutes_after": 2,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260723_7d",
+   "start": "2026-07-23T00:00:00+00:00",
+   "end": "2026-07-30T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 168
+   },
+   "trades_before": 1975494,
+   "trades_after": 1975494,
+   "empty_minutes_before": 3,
+   "empty_minutes_after": 3,
+   "minutes": 10080,
+   "identical": true
+  },
+  {
+   "fragment": "btc_20260730_2d",
+   "start": "2026-07-30T00:00:00+00:00",
+   "end": "2026-08-01T00:00:00+00:00",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 48
+   },
+   "trades_before": 532218,
+   "trades_after": 532218,
+   "empty_minutes_before": 0,
+   "empty_minutes_after": 0,
+   "minutes": 2880,
+   "identical": true
+  }
+ ],
+ "changed": [
+  "btc_20250506_7d",
+  "btc_20250513_7d",
+  "btc_20250520_7d"
+ ]
+}

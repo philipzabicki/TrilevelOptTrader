@@ -1,0 +1,59 @@
+{
+ "schema": "rl-trials-top2-1.0",
+ "study": "data/results/trilevel/trilevel_full_oracle_v4",
+ "basis": "Y = log(Student equity end / start) of the July replay 2026-07-02..2026-08-01 after fees and funding (trials.json `Y`, the same field for every trial); X = Oracle July log return",
+ "excluded_zero_oracle": [
+  "t05",
+  "t29",
+  "t48",
+  "t49",
+  "t51",
+  "t53",
+  "t56",
+  "t57",
+  "t64",
+  "t179",
+  "t223",
+  "t240",
+  "t243",
+  "t258",
+  "t283",
+  "t286"
+ ],
+ "n_complete": 295,
+ "n_ranked": 279,
+ "top": [
+  {
+   "rank": 1,
+   "trial": "t221",
+   "teacher_id": "xo_c4446075a637f0be",
+   "student_Y": -0.07486144789845296,
+   "oracle_july_X": 0.6476068659325436
+  },
+  {
+   "rank": 2,
+   "trial": "t68",
+   "teacher_id": "xo_70c903222137085f",
+   "student_Y": -0.08962240366072093,
+   "oracle_july_X": 0.5917458882303939
+  }
+ ],
+ "next": [
+  {
+   "trial": "t183",
+   "student_Y": -0.09526111738844657,
+   "oracle_july_X": 0.3934925455082455
+  },
+  {
+   "trial": "t32",
+   "student_Y": -0.11469990962530395,
+   "oracle_july_X": 0.5917458882265412
+  },
+  {
+   "trial": "t233",
+   "student_Y": -0.1250334342647945,
+   "oracle_july_X": 0.10282260914848748
+  }
+ ],
+ "fixed_utc": "2026-11-24T17:58:30.500087+00:00"
+}

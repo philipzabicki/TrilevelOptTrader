@@ -1,0 +1,149 @@
+{
+ "rows": [
+  {
+   "day": "2025-07-01",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 48,
+    "node_fills_by_block": 0
+   },
+   "trades_old": 288003,
+   "trades_new": 288003,
+   "identical": true
+  },
+  {
+   "day": "2025-08-01",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 48
+   },
+   "trades_old": 580015,
+   "trades_new": 580015,
+   "identical": true
+  },
+  {
+   "day": "2025-09-01",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 48
+   },
+   "trades_old": 347892,
+   "trades_new": 347892,
+   "identical": true
+  },
+  {
+   "day": "2025-10-01",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 48
+   },
+   "trades_old": 341280,
+   "trades_new": 341280,
+   "identical": true
+  },
+  {
+   "day": "2025-11-01",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 48
+   },
+   "trades_old": 210179,
+   "trades_new": 210179,
+   "identical": true
+  },
+  {
+   "day": "2025-12-01",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 48
+   },
+   "trades_old": 797150,
+   "trades_new": 797150,
+   "identical": true
+  },
+  {
+   "day": "2026-01-01",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 48
+   },
+   "trades_old": 135302,
+   "trades_new": 135302,
+   "identical": true
+  },
+  {
+   "day": "2026-02-01",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 48
+   },
+   "trades_old": 748046,
+   "trades_new": 748046,
+   "identical": true
+  },
+  {
+   "day": "2026-03-01",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 48
+   },
+   "trades_old": 546935,
+   "trades_new": 546935,
+   "identical": true
+  },
+  {
+   "day": "2026-04-01",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 48
+   },
+   "trades_old": 640155,
+   "trades_new": 640155,
+   "identical": true
+  },
+  {
+   "day": "2026-05-01",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 48
+   },
+   "trades_old": 471213,
+   "trades_new": 471213,
+   "identical": true
+  },
+  {
+   "day": "2026-06-01",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 48
+   },
+   "trades_old": 543669,
+   "trades_new": 543669,
+   "identical": true
+  },
+  {
+   "day": "2026-07-01",
+   "hour_files": {
+    "node_trades": 0,
+    "node_fills": 0,
+    "node_fills_by_block": 48
+   },
+   "trades_old": 566491,
+   "trades_new": 566491,
+   "identical": true
+  }
+ ],
+ "all_identical": true,
+ "note": "calibration and control days of configs/rl_exec_model_v1.json read trades through execmodel.load_trades_any; identical = same rows in the same order before and after the fix"
+}

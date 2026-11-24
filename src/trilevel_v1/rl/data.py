@@ -128,6 +128,26 @@ def load_l2book(start: dt.datetime, end: dt.datetime, coin: str = "BTC") -> dict
 
 
 # ------------------------------------------------------------------------------------------- trades
+def order_trades(lf: pl.LazyFrame) -> pl.DataFrame:
+    """Deduplicate and order trade rows read in file order (shared by load_trades and execmodel.load_trades_any).
+
+    * rows with a real ``tid`` are deduplicated on it (first occurrence in file order kept);
+    * rows without ``tid`` (older ``node_trades``: tid and block_number are empty) are all kept, in file order: a
+      missing id is not a duplicate (before 2026-11-24 ``unique(tid)`` collapsed every such row of the range into one);
+    * order: (block_number, seq, tid) for identified rows as before; rows without tid keep their file position; then a
+      stable time sort (node_fills / node_trades: block order is not time order) keeps that order inside a timestamp.
+    """
+    df = lf.with_row_index("_ord").collect()
+    df = df.filter(pl.col("tid").is_null() | pl.col("tid").is_first_distinct())
+    no_tid = pl.col("tid").is_null()
+    df = df.sort([pl.col("block_number"), no_tid, pl.when(no_tid).then(pl.col("_ord").cast(pl.Int64))
+                  .otherwise(pl.col("seq")), pl.col("tid"), pl.col("_ord")], nulls_last=False, maintain_order=True)
+    t = df["time_ns"].to_numpy()
+    if len(t) and (np.diff(t) < 0).any():
+        df = df[np.argsort(t, kind="stable")]
+    return df.drop("_ord")
+
+
 def load_trades(start: dt.datetime, end: dt.datetime, coin: str = "BTC") -> dict:
     # node_fills_by_block (from 2025-07-27), else node_fills, else node_trades: same layout, chosen per hour file
     root = MARKET_ROOT / coin / "trades_v2"
@@ -143,17 +163,9 @@ def load_trades(start: dt.datetime, end: dt.datetime, coin: str = "BTC") -> dict
     if not files:
         raise FileNotFoundError(f"no trade parquet under {root} for range")
     lo, hi = int(start.timestamp() * NS), int(end.timestamp() * NS)
-    df = (pl.scan_parquet(files)
-          .select("time_ns", "block_number", "seq", "px_e8", "sz_e8", "side", "tid", "oid0", "oid1")
-          .filter((pl.col("time_ns") >= lo) & (pl.col("time_ns") < hi))
-          .unique(subset=["tid"], keep="first", maintain_order=True)
-          .sort(["block_number", "seq", "tid"])
-          .collect())
-    # node_fills / node_trades (before 2025-07-27): block order is not time order; then a stable time sort keeps the
-    # block / seq order inside each timestamp (same rule as execmodel.load_trades_any). No-op where already sorted.
-    t = df["time_ns"].to_numpy()
-    if len(t) and (np.diff(t) < 0).any():
-        df = df[np.argsort(t, kind="stable")]
+    df = order_trades(pl.scan_parquet(files)
+                      .select("time_ns", "block_number", "seq", "px_e8", "sz_e8", "side", "tid", "oid0", "oid1")
+                      .filter((pl.col("time_ns") >= lo) & (pl.col("time_ns") < hi)))
     # px_e8 / 1e7 = ticks of 0.1 USD; sz_e8 / 1e3 = lots of 1e-5 BTC. Both must be exact.
     if (df["px_e8"] % 10_000_000 != 0).any() or (df["sz_e8"] % 1_000 != 0).any():
         raise ValueError("trade price/size not representable on the BTC-PERP tick/lot grid")
