@@ -30,9 +30,12 @@ BBO_SINCE = dt.date(2025, 6, 26)
 SNAP_DIR = rldata.RL_ROOT / "history" / "l2book_daily"
 
 
-def dev_hours():
-    t = DEV_START.replace(minute=0)
-    while t < DEV_END:
+HOLDOUT_END = dt.datetime(2026, 11, 3, tzinfo=dt.timezone.utc)   # end of the frozen trade / ctx source range
+
+
+def dev_hours(start: dt.datetime = DEV_START, end: dt.datetime = DEV_END):
+    t = start.replace(minute=0)
+    while t < end:
         yield t
         t += dt.timedelta(hours=1)
 
@@ -47,7 +50,9 @@ def free_bbo_days() -> list[dt.date]:
 
 
 # --------------------------------------------------------------------------------------------- S3
-def download_l2(workers: int = 16) -> dict:
+def download_l2(workers: int = 16, holdout: bool = False) -> dict:
+    """holdout=True: the hours 2026-08-01 -> 2026-11-03 for the final test of frozen policies only (explicit flag,
+    instruction 2026-11-24); manifest_holdout.json."""
     import boto3
     from botocore.config import Config
     profile = os.environ.get("HLHIST_AWS_PROFILE", "hyperliquid-agent")
@@ -68,14 +73,15 @@ def download_l2(workers: int = 16) -> dict:
             rldata._atomic_write(dst, body)
         return {"hour": h.isoformat(), "key": key, "size": head["ContentLength"], "etag": head["ETag"].strip('"')}
 
-    hours = list(dev_hours())
+    rng = (DEV_END, HOLDOUT_END) if holdout else (DEV_START, DEV_END)
+    hours = list(dev_hours(*rng))
     with ThreadPoolExecutor(workers) as ex:
         res = list(ex.map(one, hours))
     man = {"source": f"s3://{rldata.ARCHIVE_BUCKET}/market_data/<YYYYMMDD>/<H>/l2Book/BTC.lz4",
-           "range": [DEV_START.isoformat(), DEV_END.isoformat()], "hours": len(hours),
+           "range": [rng[0].isoformat(), rng[1].isoformat()], "hours": len(hours),
            "present": [r for r in res if not r.get("missing")],
            "missing": [r["hour"] for r in res if r.get("missing")]}
-    out = rldata.RL_ROOT / "raw" / "l2book" / "manifest_dev.json"
+    out = rldata.RL_ROOT / "raw" / "l2book" / ("manifest_holdout.json" if holdout else "manifest_dev.json")
     rldata._atomic_write(out, json.dumps(man, indent=1).encode())
     return {"hours": len(hours), "present": len(man["present"]), "missing": len(man["missing"]), "manifest": str(out)}
 
@@ -130,12 +136,13 @@ def tardis_path(ds: str, day: dt.date) -> Path:
     return rldata.RL_ROOT / "tardis" / "raw" / f"hyperliquid_{ds}_{day:%Y-%m-%d}_BTC.csv.gz"
 
 
-def download_tardis(days, ds: str) -> list[dict]:
+def download_tardis(days, ds: str, holdout: bool = False) -> list[dict]:
+    """Free first-of-month days; holdout=True also allows the holdout days (final test of frozen policies only)."""
     import urllib.request
     out = []
     for day in days:
-        if day.day != 1 or day >= DEV_END.date():
-            raise ValueError("only free first-of-month dev days")
+        if day.day != 1 or (day >= DEV_END.date() and not holdout) or day >= HOLDOUT_END.date():
+            raise ValueError("only free first-of-month days (holdout days only with holdout=True)")
         dst = tardis_path(ds, day)
         if not dst.exists():
             req = urllib.request.Request(TARDIS_URL.format(ds=ds, d=day), headers={"User-Agent": "generic-client"})
@@ -246,6 +253,7 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("download-l2")
     p.add_argument("--workers", type=int, default=16)
+    p.add_argument("--holdout", action="store_true", help="hours 2026-08-01..2026-11-03 (final test only)")
     p = sub.add_parser("parse-l2")
     p.add_argument("--workers", type=int, default=8)
     sub.add_parser("download-bbo")
@@ -254,7 +262,7 @@ def main(argv=None) -> int:
     p.add_argument("--arrival-ms", type=int, default=300)
     a = ap.parse_args(argv)
     if a.cmd == "download-l2":
-        print(json.dumps(download_l2(a.workers), indent=1))
+        print(json.dumps(download_l2(a.workers, holdout=a.holdout), indent=1))
     elif a.cmd == "parse-l2":
         print(json.dumps(parse_l2(a.workers), indent=1))
     elif a.cmd == "download-bbo":

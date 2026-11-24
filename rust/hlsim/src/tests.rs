@@ -40,6 +40,7 @@ impl MB {
                 mmr: 0.0125,
                 max_leverage: 40,
                 min_notional: 10.0,
+                end_ns: 0,
             },
         }
     }
@@ -106,6 +107,7 @@ fn cfg(cm: CancelModel) -> Config {
         leverages: vec![1, 5],
         exec: ExecModel::S3,
         policy_input: PolicyInput::Engine,
+        data_limit_continue: false,
     }
 }
 

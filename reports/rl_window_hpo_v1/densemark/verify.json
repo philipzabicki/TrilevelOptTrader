@@ -1,0 +1,578 @@
+{
+ "days": [
+  {
+   "day": "2025-06-01",
+   "rows": 36790,
+   "first_utc": "2025-06-01 00:00:00.204107+00:00",
+   "last_utc": "2025-06-01 23:59:59.406448+00:00",
+   "mark_valid_share": 1.0,
+   "mark_null": 0,
+   "seconds_with_row_share": 0.42125,
+   "gap_s": {
+    "median": 1.820535,
+    "p99": 11.61665332000001,
+    "max": 337.808785,
+    "n_gt_10s": 593,
+    "n_gt_60s": 2
+   },
+   "timestamp_minus_local_ms": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "share_equal": 1.0
+   },
+   "mark_changes": 12483,
+   "mark_change_interval_s": {
+    "median": 4.199021,
+    "p90": 14.364247399999996,
+    "mean": 6.921269813251082
+   },
+   "rows_per_change": 2.9472082031562925,
+   "archive_minutes": 1439,
+   "archive_vs_last_tardis_at_or_before": {
+    "share_equal": 0.8456189151599444,
+    "rel_median": 0.0,
+    "rel_p99": 0.00013861942138163286,
+    "rel_max": 0.0003169846118379338
+   },
+   "archive_vs_first_tardis_at_or_after": {
+    "share_equal": 0.797776233495483,
+    "rel_median": 0.0,
+    "rel_max": 0.00022143276627284436
+   }
+  },
+  {
+   "day": "2025-07-01",
+   "rows": 48426,
+   "first_utc": "2025-07-01 00:00:00.194182+00:00",
+   "last_utc": "2025-07-01 23:59:59.949727+00:00",
+   "mark_valid_share": 1.0,
+   "mark_null": 0,
+   "seconds_with_row_share": 0.5504050925925926,
+   "gap_s": {
+    "median": 1.109849,
+    "p99": 6.406689400000011,
+    "max": 23.898353,
+    "n_gt_10s": 149,
+    "n_gt_60s": 0
+   },
+   "timestamp_minus_local_ms": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "share_equal": 1.0
+   },
+   "mark_changes": 14485,
+   "mark_change_interval_s": {
+    "median": 3.9450715,
+    "p90": 12.2118453,
+    "mean": 5.964954153203535
+   },
+   "rows_per_change": 3.3431826026924405,
+   "archive_minutes": 1440,
+   "archive_vs_last_tardis_at_or_before": {
+    "share_equal": 0.8033356497567755,
+    "rel_median": 0.0,
+    "rel_p99": 0.00017586463469447034,
+    "rel_max": 0.00041255285833496913
+   },
+   "archive_vs_first_tardis_at_or_after": {
+    "share_equal": 0.9173611111111111,
+    "rel_median": 0.0,
+    "rel_max": 0.0002554713446308865
+   }
+  },
+  {
+   "day": "2025-08-01",
+   "rows": 59284,
+   "first_utc": "2025-08-01 00:00:00.173823+00:00",
+   "last_utc": "2025-08-01 23:59:59.685614+00:00",
+   "mark_valid_share": 1.0,
+   "mark_null": 0,
+   "seconds_with_row_share": 0.6640046296296296,
+   "gap_s": {
+    "median": 1.101228,
+    "p99": 5.03995626,
+    "max": 12.487608,
+    "n_gt_10s": 16,
+    "n_gt_60s": 0
+   },
+   "timestamp_minus_local_ms": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "share_equal": 1.0
+   },
+   "mark_changes": 20461,
+   "mark_change_interval_s": {
+    "median": 3.2205105,
+    "p90": 7.233850700000002,
+    "mean": 4.222282433528837
+   },
+   "rows_per_change": 2.897414593617125,
+   "archive_minutes": 1440,
+   "archive_vs_last_tardis_at_or_before": {
+    "share_equal": 0.6949270326615705,
+    "rel_median": 0.0,
+    "rel_p99": 0.0002918051548219994,
+    "rel_max": 0.0005292566113694885
+   },
+   "archive_vs_first_tardis_at_or_after": {
+    "share_equal": 0.8868055555555555,
+    "rel_median": 0.0,
+    "rel_max": 0.00038428283216451753
+   }
+  },
+  {
+   "day": "2025-09-01",
+   "rows": 47105,
+   "first_utc": "2025-09-01 00:00:02.843053+00:00",
+   "last_utc": "2025-09-01 23:59:59.133146+00:00",
+   "mark_valid_share": 1.0,
+   "mark_null": 0,
+   "seconds_with_row_share": 0.5276851851851851,
+   "gap_s": {
+    "median": 1.2139224999999998,
+    "p99": 7.24613287,
+    "max": 24.888494,
+    "n_gt_10s": 144,
+    "n_gt_60s": 0
+   },
+   "timestamp_minus_local_ms": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "share_equal": 1.0
+   },
+   "mark_changes": 18322,
+   "mark_change_interval_s": {
+    "median": 3.488071,
+    "p90": 8.54114,
+    "mean": 4.715425118006659
+   },
+   "rows_per_change": 2.5709529527344177,
+   "archive_minutes": 1440,
+   "archive_vs_last_tardis_at_or_before": {
+    "share_equal": 0.7380125086865879,
+    "rel_median": 0.0,
+    "rel_p99": 0.00024513474789488967,
+    "rel_max": 0.00046046451660430865
+   },
+   "archive_vs_first_tardis_at_or_after": {
+    "share_equal": 0.825,
+    "rel_median": 0.0,
+    "rel_max": 0.0003407657097597161
+   }
+  },
+  {
+   "day": "2025-10-01",
+   "rows": 50800,
+   "first_utc": "2025-10-01 00:00:00.909003+00:00",
+   "last_utc": "2025-10-01 23:59:58.089127+00:00",
+   "mark_valid_share": 1.0,
+   "mark_null": 0,
+   "seconds_with_row_share": 0.5690393518518518,
+   "gap_s": {
+    "median": 1.152461,
+    "p99": 6.31742991999999,
+    "max": 22.969967,
+    "n_gt_10s": 107,
+    "n_gt_60s": 0
+   },
+   "timestamp_minus_local_ms": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "share_equal": 1.0
+   },
+   "mark_changes": 16730,
+   "mark_change_interval_s": {
+    "median": 3.286955,
+    "p90": 9.475335400000002,
+    "mean": 5.1642008155299175
+   },
+   "rows_per_change": 3.0364614465032873,
+   "archive_minutes": 1440,
+   "archive_vs_last_tardis_at_or_before": {
+    "share_equal": 0.7324530924252953,
+    "rel_median": 0.0,
+    "rel_p99": 0.0001789702582648811,
+    "rel_max": 0.00046222005162910307
+   },
+   "archive_vs_first_tardis_at_or_after": {
+    "share_equal": 0.8625,
+    "rel_median": 0.0,
+    "rel_max": 0.000400863135090912
+   }
+  },
+  {
+   "day": "2025-11-01",
+   "rows": 42668,
+   "first_utc": "2025-11-01 00:00:00.152766+00:00",
+   "last_utc": "2025-11-01 23:59:59.248374+00:00",
+   "mark_valid_share": 1.0,
+   "mark_null": 0,
+   "seconds_with_row_share": 0.48381944444444447,
+   "gap_s": {
+    "median": 1.234755,
+    "p99": 8.453893219999987,
+    "max": 91.762437,
+    "n_gt_10s": 276,
+    "n_gt_60s": 1
+   },
+   "timestamp_minus_local_ms": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "share_equal": 1.0
+   },
+   "mark_changes": 12939,
+   "mark_change_interval_s": {
+    "median": 4.075412999999999,
+    "p90": 13.2531814,
+    "mean": 6.67707176024115
+   },
+   "rows_per_change": 3.2976273282324753,
+   "archive_minutes": 1440,
+   "archive_vs_last_tardis_at_or_before": {
+    "share_equal": 0.8033356497567755,
+    "rel_median": 0.0,
+    "rel_p99": 0.00011818487161467493,
+    "rel_max": 0.0004174380195288707
+   },
+   "archive_vs_first_tardis_at_or_after": {
+    "share_equal": 0.8708333333333333,
+    "rel_median": 0.0,
+    "rel_max": 0.0003900297511065798
+   }
+  },
+  {
+   "day": "2025-12-01",
+   "rows": 69740,
+   "first_utc": "2025-12-01 00:00:01.142610+00:00",
+   "last_utc": "2025-12-01 23:59:59.896825+00:00",
+   "mark_valid_share": 1.0,
+   "mark_null": 0,
+   "seconds_with_row_share": 0.7793055555555556,
+   "gap_s": {
+    "median": 1.058078,
+    "p99": 3.2553656399999977,
+    "max": 11.655581,
+    "n_gt_10s": 1,
+    "n_gt_60s": 0
+   },
+   "timestamp_minus_local_ms": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "share_equal": 1.0
+   },
+   "mark_changes": 22644,
+   "mark_change_interval_s": {
+    "median": 3.175521,
+    "p90": 6.1373196,
+    "mean": 3.8152946173651903
+   },
+   "rows_per_change": 3.0798445504327856,
+   "archive_minutes": 1440,
+   "archive_vs_last_tardis_at_or_before": {
+    "share_equal": 0.6685198054204309,
+    "rel_median": 0.0,
+    "rel_p99": 0.00046821349654043327,
+    "rel_max": 0.0008087706685837581
+   },
+   "archive_vs_first_tardis_at_or_after": {
+    "share_equal": 0.9361111111111111,
+    "rel_median": 0.0,
+    "rel_max": 0.0007114170969592104
+   }
+  },
+  {
+   "day": "2026-01-01",
+   "rows": 31128,
+   "first_utc": "2026-01-01 00:00:16.026445+00:00",
+   "last_utc": "2026-01-01 23:59:57.940434+00:00",
+   "mark_valid_share": 1.0,
+   "mark_null": 0,
+   "seconds_with_row_share": 0.3553935185185185,
+   "gap_s": {
+    "median": 2.012411,
+    "p99": 15.346356899999964,
+    "max": 61.445057,
+    "n_gt_10s": 952,
+    "n_gt_60s": 2
+   },
+   "timestamp_minus_local_ms": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "share_equal": 1.0
+   },
+   "mark_changes": 9316,
+   "mark_change_interval_s": {
+    "median": 5.248114,
+    "p90": 19.5241376,
+    "mean": 9.272313759527643
+   },
+   "rows_per_change": 3.3413482181193643,
+   "archive_minutes": 1440,
+   "archive_vs_last_tardis_at_or_before": {
+    "share_equal": 0.8846421125781793,
+    "rel_median": 0.0,
+    "rel_p99": 0.00010882695716289639,
+    "rel_max": 0.0007287301876479635
+   },
+   "archive_vs_first_tardis_at_or_after": {
+    "share_equal": 0.8243055555555555,
+    "rel_median": 0.0,
+    "rel_max": 0.00037343834872349824
+   }
+  },
+  {
+   "day": "2026-02-01",
+   "rows": 64509,
+   "first_utc": "2026-02-01 00:00:21.963134+00:00",
+   "last_utc": "2026-02-01 23:59:59.609776+00:00",
+   "mark_valid_share": 1.0,
+   "mark_null": 0,
+   "seconds_with_row_share": 0.7245138888888889,
+   "gap_s": {
+    "median": 1.070734,
+    "p99": 4.1237718999999995,
+    "max": 24.494993,
+    "n_gt_10s": 30,
+    "n_gt_60s": 0
+   },
+   "timestamp_minus_local_ms": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "share_equal": 1.0
+   },
+   "mark_changes": 21665,
+   "mark_change_interval_s": {
+    "median": 3.186579,
+    "p90": 6.2618309000000005,
+    "mean": 3.9859742230428363
+   },
+   "rows_per_change": 2.9775675051927073,
+   "archive_minutes": 1440,
+   "archive_vs_last_tardis_at_or_before": {
+    "share_equal": 0.6803335649756775,
+    "rel_median": 0.0,
+    "rel_p99": 0.0004637691672156902,
+    "rel_max": 0.0010709401047714895
+   },
+   "archive_vs_first_tardis_at_or_after": {
+    "share_equal": 0.8743055555555556,
+    "rel_median": 0.0,
+    "rel_max": 0.0006387277585870876
+   }
+  },
+  {
+   "day": "2026-03-01",
+   "rows": 63285,
+   "first_utc": "2026-03-01 00:00:04.613371+00:00",
+   "last_utc": "2026-03-01 23:59:57.498852+00:00",
+   "mark_valid_share": 1.0,
+   "mark_null": 0,
+   "seconds_with_row_share": 0.7139467592592592,
+   "gap_s": {
+    "median": 1.065645,
+    "p99": 4.145640419999999,
+    "max": 154.902137,
+    "n_gt_10s": 4,
+    "n_gt_60s": 1
+   },
+   "timestamp_minus_local_ms": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "share_equal": 1.0
+   },
+   "mark_changes": 20740,
+   "mark_change_interval_s": {
+    "median": 3.16025,
+    "p90": 6.535649000000001,
+    "mean": 4.165595758763682
+   },
+   "rows_per_change": 3.051350048216008,
+   "archive_minutes": 1440,
+   "archive_vs_last_tardis_at_or_before": {
+    "share_equal": 0.7129951355107713,
+    "rel_median": 0.0,
+    "rel_p99": 0.00041300629748450144,
+    "rel_max": 0.0015349873806325132
+   },
+   "archive_vs_first_tardis_at_or_after": {
+    "share_equal": 0.9590277777777778,
+    "rel_median": 0.0,
+    "rel_max": 0.0009475251545367769
+   }
+  },
+  {
+   "day": "2026-04-01",
+   "rows": 68296,
+   "first_utc": "2026-04-01 00:00:00.857574+00:00",
+   "last_utc": "2026-04-01 23:59:59.824444+00:00",
+   "mark_valid_share": 1.0,
+   "mark_null": 0,
+   "seconds_with_row_share": 0.7686921296296296,
+   "gap_s": {
+    "median": 1.053471,
+    "p99": 3.721503479999996,
+    "max": 6.41697,
+    "n_gt_10s": 0,
+    "n_gt_60s": 0
+   },
+   "timestamp_minus_local_ms": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "share_equal": 1.0
+   },
+   "mark_changes": 20391,
+   "mark_change_interval_s": {
+    "median": 3.1578109999999997,
+    "p90": 7.153001900000003,
+    "mean": 4.236968219274154
+   },
+   "rows_per_change": 3.34932077877495,
+   "archive_minutes": 1440,
+   "archive_vs_last_tardis_at_or_before": {
+    "share_equal": 0.7317581653926337,
+    "rel_median": 0.0,
+    "rel_p99": 0.0003654949726864572,
+    "rel_max": 0.004026434417261138
+   },
+   "archive_vs_first_tardis_at_or_after": {
+    "share_equal": 0.9604166666666667,
+    "rel_median": 0.0,
+    "rel_max": 0.004026434417261138
+   }
+  },
+  {
+   "day": "2026-05-01",
+   "rows": 62851,
+   "first_utc": "2026-05-01 00:00:01.740791+00:00",
+   "last_utc": "2026-05-01 23:59:58.356446+00:00",
+   "mark_valid_share": 1.0,
+   "mark_null": 0,
+   "seconds_with_row_share": 0.7129861111111111,
+   "gap_s": {
+    "median": 1.043041,
+    "p99": 4.13452246,
+    "max": 8.083913,
+    "n_gt_10s": 0,
+    "n_gt_60s": 0
+   },
+   "timestamp_minus_local_ms": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "share_equal": 1.0
+   },
+   "mark_changes": 15637,
+   "mark_change_interval_s": {
+    "median": 3.1873155,
+    "p90": 10.162206000000001,
+    "mean": 5.523693073164491
+   },
+   "rows_per_change": 4.0193771183730895,
+   "archive_minutes": 1440,
+   "archive_vs_last_tardis_at_or_before": {
+    "share_equal": 0.7949965253648367,
+    "rel_median": 0.0,
+    "rel_p99": 0.0001920308377153423,
+    "rel_max": 0.0004329555583852951
+   },
+   "archive_vs_first_tardis_at_or_after": {
+    "share_equal": 0.9756944444444444,
+    "rel_median": 0.0,
+    "rel_max": 0.0004329555583852951
+   }
+  },
+  {
+   "day": "2026-06-01",
+   "rows": 57272,
+   "first_utc": "2026-06-01 00:00:03.567870+00:00",
+   "last_utc": "2026-06-01 23:59:59.600841+00:00",
+   "mark_valid_share": 1.0,
+   "mark_null": 0,
+   "seconds_with_row_share": 0.6407175925925926,
+   "gap_s": {
+    "median": 1.069969,
+    "p99": 5.728621500000147,
+    "max": 21.533584,
+    "n_gt_10s": 64,
+    "n_gt_60s": 0
+   },
+   "timestamp_minus_local_ms": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "share_equal": 1.0
+   },
+   "mark_changes": 18347,
+   "mark_change_interval_s": {
+    "median": 3.1670985,
+    "p90": 9.0096815,
+    "mean": 4.708936935299248
+   },
+   "rows_per_change": 3.1216002616231537,
+   "archive_minutes": 1440,
+   "archive_vs_last_tardis_at_or_before": {
+    "share_equal": 0.7366226546212647,
+    "rel_median": 0.0,
+    "rel_p99": 0.0002238913322812985,
+    "rel_max": 0.0010733053623450672
+   },
+   "archive_vs_first_tardis_at_or_after": {
+    "share_equal": 0.8611111111111112,
+    "rel_median": 0.0,
+    "rel_max": 0.0010733053623450672
+   }
+  },
+  {
+   "day": "2026-07-01",
+   "rows": 65034,
+   "first_utc": "2026-07-01 00:00:01.046968+00:00",
+   "last_utc": "2026-07-01 23:59:59.918155+00:00",
+   "mark_valid_share": 1.0,
+   "mark_null": 0,
+   "seconds_with_row_share": 0.7340162037037037,
+   "gap_s": {
+    "median": 1.048444,
+    "p99": 4.06739732,
+    "max": 11.362099,
+    "n_gt_10s": 2,
+    "n_gt_60s": 0
+   },
+   "timestamp_minus_local_ms": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "share_equal": 1.0
+   },
+   "mark_changes": 20033,
+   "mark_change_interval_s": {
+    "median": 3.1319065,
+    "p90": 7.1546814,
+    "mean": 4.312712770417333
+   },
+   "rows_per_change": 3.2463435331702692,
+   "archive_minutes": 1440,
+   "archive_vs_last_tardis_at_or_before": {
+    "share_equal": 0.7032661570535094,
+    "rel_median": 0.0,
+    "rel_p99": 0.0003231299152514388,
+    "rel_max": 0.0008361774744027883
+   },
+   "archive_vs_first_tardis_at_or_after": {
+    "share_equal": 0.9159722222222222,
+    "rel_median": 0.0,
+    "rel_max": 0.0002870312526381813
+   }
+  }
+ ]
+}

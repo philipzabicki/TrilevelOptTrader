@@ -76,6 +76,9 @@ pub struct Market {
     pub mmr: f64,
     pub max_leverage: u32,
     pub min_notional: f64,
+    /// nominal end of the fragment (ns; 0 = not given). Given only by the continuous evaluation fragments, whose
+    /// segment may end after the last snapshot (trades and marks up to the end are in the arrays).
+    pub end_ns: i64,
 }
 
 impl Market {
@@ -83,7 +86,7 @@ impl Market {
         self.snap_t[0].max(self.mk_t[0])
     }
     pub fn t_end(&self) -> i64 {
-        *self.snap_t.last().unwrap()
+        (*self.snap_t.last().unwrap()).max(self.end_ns)
     }
 }
 
@@ -292,6 +295,10 @@ pub struct Config {
     pub leverages: Vec<u32>,
     pub exec: ExecModel,
     pub policy_input: PolicyInput,
+    /// false (default, training): an order that hits a data limit truncates the episode at the end of the step.
+    /// true (continuous evaluation account): the unexecuted part is reported (`data_limited`, reason, lots) and the
+    /// account goes on; the caller counts these action-dependent non-executions.
+    pub data_limit_continue: bool,
 }
 
 impl Config {
@@ -598,6 +605,9 @@ pub struct StepOut {
     pub sl_n: i32,
     pub sl_trig_px: i64,
     pub sl_trig_mark: f64,
+    /// time (ns) of the last trigger of that kind in the step (the mark update that crossed it)
+    pub sl_trig_t: i64,
+    pub tp_trig_t: i64,
     pub sl_req_lots: i64,
     pub sl_fill_lots: i64,
     pub sl_fill_notional: f64,
@@ -1483,6 +1493,7 @@ impl Episode {
             o.sl_n += 1;
             o.sl_trig_px = g.px;
             o.sl_trig_mark = self.mark;
+            o.sl_trig_t = self.t;
             o.sl_req_lots += pos.abs();
             o.sl_fill_lots += fl;
             o.sl_fill_notional += fnot;
@@ -1492,6 +1503,7 @@ impl Episode {
             o.tp_n += 1;
             o.tp_trig_px = g.px;
             o.tp_trig_mark = self.mark;
+            o.tp_trig_t = self.t;
             o.tp_req_lots += pos.abs();
             o.tp_fill_lots += fl;
             o.tp_fill_notional += fnot;
@@ -2036,7 +2048,7 @@ impl Episode {
         o.tp_active = self.tp.is_some();
         o.lev_after = self.acct.lev;
         o.terminated = o.equity_after < c.min_equity_terminate;
-        o.truncated = !o.terminated && (t_next >= self.t_end || o.data_limited);
+        o.truncated = !o.terminated && (t_next >= self.t_end || (o.data_limited && !c.data_limit_continue));
         if o.terminated || o.truncated {
             self.done = true;
             // mtm_v2: no forced close, the open position is valued at the mark; resting orders lapse

@@ -66,6 +66,10 @@ mod py {
                 mmr: req(meta, "maintenance_margin_rate")?,
                 max_leverage: req(meta, "max_leverage")?,
                 min_notional: req(meta, "min_order_notional_usd")?,
+                end_ns: match meta.get_item("t_end_ns")? {
+                    Some(v) if !v.is_none() => v.extract::<i64>()?,
+                    _ => 0,
+                },
             };
             let sorted = |v: &Vec<i64>| v.windows(2).all(|w| w[0] <= w[1]);
             if m.snap_t.is_empty() || m.mk_t.is_empty() {
@@ -137,6 +141,10 @@ mod py {
                     _ => return Err(PyValueError::new_err("policy_input must be engine_obs|account")),
                 },
                 _ => PolicyInput::Engine,
+            },
+            data_limit_continue: match d.get_item("data_limit_continue")? {
+                Some(v) if !v.is_none() => v.extract::<bool>()?,
+                _ => false,
             },
         })
     }
@@ -327,7 +335,7 @@ mod py {
             }
             let c = &self.cfg;
             for (e, &t) in self.eps.iter().zip(t0.iter()) {
-                if t - c.obs_delay_ns <= e.m.t_start() || t + c.episode_len_ns >= e.m.t_end() {
+                if t - c.obs_delay_ns <= e.m.t_start() || t + c.episode_len_ns > e.m.t_end() {
                     return Err(PyValueError::new_err("start time outside the fragment (needs obs delay before, episode after)"));
                 }
             }
@@ -558,6 +566,8 @@ mod py {
             put!(sl_n);
             put!(sl_trig_px);
             put!(sl_trig_mark);
+            put!(sl_trig_t);
+            put!(tp_trig_t);
             put!(sl_req_lots);
             put!(sl_fill_lots);
             put!(sl_fill_notional);

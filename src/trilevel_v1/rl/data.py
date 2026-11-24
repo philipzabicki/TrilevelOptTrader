@@ -44,9 +44,17 @@ def _utc(s: str) -> dt.datetime:
     return t.replace(tzinfo=dt.timezone.utc) if t.tzinfo is None else t.astimezone(dt.timezone.utc)
 
 
-def _guard(start: dt.datetime, end: dt.datetime) -> None:
+HOLDOUT_END = dt.datetime(2026, 11, 3, tzinfo=dt.timezone.utc)   # end of the frozen trade / ctx source range
+
+
+def _guard(start: dt.datetime, end: dt.datetime, allow_holdout: bool = False) -> None:
+    """allow_holdout: only the final test of frozen policies (rl_window_hpo_v1 `holdout`) builds holdout fragments."""
     if not start < end:
         raise ValueError("empty range")
+    if allow_holdout:
+        if end > HOLDOUT_END:
+            raise ValueError(f"range end {end} after the frozen source range ({HOLDOUT_END})")
+        return
     if end > HOLDOUT_START:
         raise ValueError(f"range end {end} reaches into the holdout (starts {HOLDOUT_START}); refused")
 
@@ -225,10 +233,11 @@ def fee_rates(start: dt.datetime, end: dt.datetime) -> dict:
 
 
 # --------------------------------------------------------------------------------------------- build
-def build_fragment(start: dt.datetime, end: dt.datetime, name: str, coin: str = "BTC", daily: bool = False) -> Path:
+def build_fragment(start: dt.datetime, end: dt.datetime, name: str, coin: str = "BTC", daily: bool = False,
+                   allow_holdout: bool = False) -> Path:
     """daily=True reads the parsed daily snapshot arrays of `trilevel_v1.rl.history` (same parser) instead of
     re-parsing the hourly files."""
-    _guard(start, end)
+    _guard(start, end, allow_holdout)
     if daily:
         from . import history
         book = history.load_snapshots(start, end)

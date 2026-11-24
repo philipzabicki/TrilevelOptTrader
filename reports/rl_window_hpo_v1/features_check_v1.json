@@ -1,0 +1,236 @@
+{
+ "rows": [
+  {
+   "trial": "t221",
+   "family": "RP",
+   "key": "c39589c79ba53959",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "VP",
+   "key": "16f07dd6b28f7446",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "ADX",
+   "key": "8e9908cd60f46607",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "MACD",
+   "key": "0eec9262213f1fdd",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "CHAIKIN",
+   "key": "d4d5fd81efe8d45d",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "KC",
+   "key": "1e87a9d27e1abb16",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "BB",
+   "key": "3621d0314587cb6e",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "STOCH",
+   "key": "4e1be0e2dc91a262",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "MA",
+   "key": "1095ca1c0b5ba84b",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "RP",
+   "key": "2fe2893665903f2c",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "VP",
+   "key": "8bb993ab515acdea",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "ADX",
+   "key": "9adb17f5e72c56e1",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "MACD",
+   "key": "f920f61d804d2e3e",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "CHAIKIN",
+   "key": "e39e863d505b6854",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "BB",
+   "key": "811c9ebe15dd6f14",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "STOCH",
+   "key": "ced363d2a006dba9",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t221",
+   "family": "MA",
+   "key": "de2aa47fb460ca7c",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "RP",
+   "key": "8f03d00b50218ed0",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "VP",
+   "key": "907cdc89d5e32f5a",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "ADX",
+   "key": "714f8e23c1e0f8e0",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "MACD",
+   "key": "9579e135c9fb4313",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "CHAIKIN",
+   "key": "132cce1d5776e49e",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "BB",
+   "key": "f21534c4b9711588",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "STOCH",
+   "key": "cfc9205b349ccd21",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "MA",
+   "key": "51e2f85c2721dd75",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "RP",
+   "key": "abacf59cf9a68ab8",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "VP",
+   "key": "5a194d2febd823d8",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "ADX",
+   "key": "859d7cd6b53bd8cc",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "MACD",
+   "key": "5fefa2e41bf1575e",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "CHAIKIN",
+   "key": "6e76e1e57de21647",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "KC",
+   "key": "3478e21983fd79cc",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "BB",
+   "key": "bcc8e9fae69c87fc",
+   "rows": 715032,
+   "equal": true
+  },
+  {
+   "trial": "t68",
+   "family": "MA",
+   "key": "521cecc0b64cca63",
+   "rows": 715032,
+   "equal": true
+  }
+ ],
+ "all_equal": true
+}

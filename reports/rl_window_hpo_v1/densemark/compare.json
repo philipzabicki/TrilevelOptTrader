@@ -1,0 +1,1640 @@
+{
+ "design": {
+  "days": [
+   "2025-06-01",
+   "2025-07-01",
+   "2025-08-01",
+   "2025-09-01",
+   "2025-10-01",
+   "2025-11-01",
+   "2025-12-01",
+   "2026-01-01",
+   "2026-02-01",
+   "2026-03-01",
+   "2026-04-01",
+   "2026-05-01",
+   "2026-06-01",
+   "2026-07-01"
+  ],
+  "starts_min": [
+   5,
+   35,
+   65,
+   95,
+   125,
+   155,
+   185,
+   215,
+   245,
+   275,
+   305,
+   335,
+   365,
+   395,
+   425,
+   455,
+   485,
+   515,
+   545,
+   575,
+   605,
+   635,
+   665,
+   695,
+   725,
+   755,
+   785,
+   815,
+   845,
+   875,
+   905,
+   935,
+   965,
+   995,
+   1025,
+   1055
+  ],
+  "episode_min": 360,
+  "leverage": 5,
+  "size_frac": 1.0,
+  "config": "configs\\rl_env_taker_tpsl_v1.json",
+  "exec": "central calibration, replay_depth (config)"
+ },
+ "all_days": {
+  "episodes": 25200,
+  "groups": {
+   "SL_long": {
+    "dense_exits": 4743,
+    "minute_same_leg": 4607,
+    "minute_missed": 59,
+    "minute_other_leg": 77,
+    "delay_s": {
+     "mean": 325.28054746730805,
+     "median": 40.822665984000004,
+     "p90": 518.3808750080001,
+     "max": 17498.038141952
+    },
+    "exit_px_diff_bp": {
+     "mean": -2.6680233770894923,
+     "median": -1.371478728364923,
+     "p10": -8.972591095411701,
+     "p90": 1.8278642450292295
+    },
+    "pnl_diff_usd_per_episode": {
+     "mean": -0.018426648234834465,
+     "sum": -87.39759257781986
+    }
+   },
+   "TP_long": {
+    "dense_exits": 4668,
+    "minute_same_leg": 4491,
+    "minute_missed": 103,
+    "minute_other_leg": 74,
+    "delay_s": {
+     "mean": 220.89720617942731,
+     "median": 40.378797056,
+     "p90": 298.56443392,
+     "max": 20653.82064896
+    },
+    "exit_px_diff_bp": {
+     "mean": 2.9423828046403555,
+     "median": 1.2151917666097602,
+     "p10": -2.2327409127423192,
+     "p90": 10.247082783620039
+    },
+    "pnl_diff_usd_per_episode": {
+     "mean": 0.0013777592829193205,
+     "sum": 6.431380332667388
+    }
+   },
+   "SL_short": {
+    "dense_exits": 4668,
+    "minute_same_leg": 4491,
+    "minute_missed": 103,
+    "minute_other_leg": 74,
+    "delay_s": {
+     "mean": 220.89720617942731,
+     "median": 40.378797056,
+     "p90": 298.56443392,
+     "max": 20653.82064896
+    },
+    "exit_px_diff_bp": {
+     "mean": -2.9008821699615486,
+     "median": -1.212436130597952,
+     "p10": -10.005365195829647,
+     "p90": 2.1544711160462655
+    },
+    "pnl_diff_usd_per_episode": {
+     "mean": 0.012889916627338585,
+     "sum": 60.17013081641652
+    }
+   },
+   "TP_short": {
+    "dense_exits": 4743,
+    "minute_same_leg": 4607,
+    "minute_missed": 59,
+    "minute_other_leg": 77,
+    "delay_s": {
+     "mean": 325.28054746730805,
+     "median": 40.822665984000004,
+     "p90": 518.3808750080001,
+     "max": 17498.038141952
+    },
+    "exit_px_diff_bp": {
+     "mean": 2.7066093202588237,
+     "median": 1.3645240795871076,
+     "p10": -1.7271985798603422,
+     "p90": 8.773802595832699
+    },
+    "pnl_diff_usd_per_episode": {
+     "mean": 0.02695043503400275,
+     "sum": 127.82591336627505
+    }
+   }
+  },
+  "minute_exit_without_dense_exit": 0,
+  "pnl_diff_usd_per_episode_all": {
+   "mean": 0.004246712558417205,
+   "sum": 107.01715647211357
+  },
+  "dense_exit_share": 0.746904761904762,
+  "minute_exit_share": 0.7340476190476191,
+  "archive_vs_tardis_minute": {
+   "same_exit_kind_share": 0.993968253968254,
+   "same_exit_time_share": 0.9246825396825397,
+   "pnl_diff_usd_mean": -0.0005456248905965752
+  }
+ },
+ "per_day": {
+  "2025-06-01": {
+   "episodes": 1800,
+   "groups": {
+    "SL_long": {
+     "dense_exits": 259,
+     "minute_same_leg": 253,
+     "minute_missed": 5,
+     "minute_other_leg": 1,
+     "delay_s": {
+      "mean": 143.34857065840316,
+      "median": 53.579987968000005,
+      "p90": 536.600114944,
+      "max": 1044.145926912
+     },
+     "exit_px_diff_bp": {
+      "mean": -1.1594470538863466,
+      "median": -0.6699846860657112,
+      "p10": -4.763901063301331,
+      "p90": 1.6040873139448981
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.05701414915202748,
+      "sum": 14.766664630375118
+     }
+    },
+    "TP_long": {
+     "dense_exits": 326,
+     "minute_same_leg": 322,
+     "minute_missed": 4,
+     "minute_other_leg": 0,
+     "delay_s": {
+      "mean": 107.35212939050933,
+      "median": 38.189440000000005,
+      "p90": 280.50107008000003,
+      "max": 1131.30704512
+     },
+     "exit_px_diff_bp": {
+      "mean": 2.5432541977067746,
+      "median": 0.8622341444721211,
+      "p10": -1.0514242018720559,
+      "p90": 8.13179243838832
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.12226961734815993,
+      "sum": 39.859895255500135
+     }
+    },
+    "SL_short": {
+     "dense_exits": 326,
+     "minute_same_leg": 322,
+     "minute_missed": 4,
+     "minute_other_leg": 0,
+     "delay_s": {
+      "mean": 107.35212939050933,
+      "median": 38.189440000000005,
+      "p90": 280.50107008000003,
+      "max": 1131.30704512
+     },
+     "exit_px_diff_bp": {
+      "mean": -2.484742831556575,
+      "median": -0.8622258840224326,
+      "p10": -8.131714643783065,
+      "p90": 0.9558401835213153
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.11580499570858854,
+      "sum": -37.75242860099986
+     }
+    },
+    "TP_short": {
+     "dense_exits": 259,
+     "minute_same_leg": 253,
+     "minute_missed": 5,
+     "minute_other_leg": 1,
+     "delay_s": {
+      "mean": 143.34857065840316,
+      "median": 53.579987968000005,
+      "p90": 536.600114944,
+      "max": 1044.145926912
+     },
+     "exit_px_diff_bp": {
+      "mean": 1.153106225150822,
+      "median": 0.6699782735603076,
+      "p10": -1.5941464319644427,
+      "p90": 4.763855674227107
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.04992794214382396,
+      "sum": -12.931337015250406
+     }
+    }
+   },
+   "minute_exit_without_dense_exit": 0,
+   "pnl_diff_usd_per_episode_all": {
+    "mean": 0.002190441260902768,
+    "sum": 3.942794269624983
+   },
+   "dense_exit_share": 0.65,
+   "minute_exit_share": 0.64,
+   "archive_vs_tardis_minute": {
+    "same_exit_kind_share": 0.9966666666666667,
+    "same_exit_time_share": 0.96,
+    "pnl_diff_usd_mean": -0.00038646801583337736
+   }
+  },
+  "2025-07-01": {
+   "episodes": 1800,
+   "groups": {
+    "SL_long": {
+     "dense_exits": 399,
+     "minute_same_leg": 396,
+     "minute_missed": 0,
+     "minute_other_leg": 3,
+     "delay_s": {
+      "mean": 436.6406083626667,
+      "median": 36.81080192,
+      "p90": 206.754870016,
+      "max": 13665.422909952002
+     },
+     "exit_px_diff_bp": {
+      "mean": -2.0332042296595083,
+      "median": -1.0339706352339593,
+      "p10": -8.07281133681931,
+      "p90": 0.6567035358794668
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.08386581350898113,
+      "sum": -33.46245959008347
+     }
+    },
+    "TP_long": {
+     "dense_exits": 196,
+     "minute_same_leg": 192,
+     "minute_missed": 3,
+     "minute_other_leg": 1,
+     "delay_s": {
+      "mean": 96.67223080933333,
+      "median": 43.15400704,
+      "p90": 199.757932032,
+      "max": 1435.883948032
+     },
+     "exit_px_diff_bp": {
+      "mean": 1.335672140459904,
+      "median": 1.0238081941884924,
+      "p10": -1.5886514218430225,
+      "p90": 5.423727946096771
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.01633571410126199,
+      "sum": 3.2017999638473498
+     }
+    },
+    "SL_short": {
+     "dense_exits": 196,
+     "minute_same_leg": 192,
+     "minute_missed": 3,
+     "minute_other_leg": 1,
+     "delay_s": {
+      "mean": 96.67223080933336,
+      "median": 43.15400704,
+      "p90": 199.757932032,
+      "max": 1435.883948032
+     },
+     "exit_px_diff_bp": {
+      "mean": -1.2875274146756224,
+      "median": -1.0237986653388307,
+      "p10": -5.169690973763673,
+      "p90": 1.4952013382051976
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.007297322849602784,
+      "sum": -1.4302752785221458
+     }
+    },
+    "TP_short": {
+     "dense_exits": 399,
+     "minute_same_leg": 396,
+     "minute_missed": 0,
+     "minute_other_leg": 3,
+     "delay_s": {
+      "mean": 436.6406083626666,
+      "median": 36.81080192,
+      "p90": 206.754870016,
+      "max": 13665.422909952002
+     },
+     "exit_px_diff_bp": {
+      "mean": 2.0567305701994765,
+      "median": 1.1738690252092465,
+      "p10": -1.0347974148879127,
+      "p90": 7.503102402062284
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.0867967251426171,
+      "sum": 34.63189333190422
+     }
+    }
+   },
+   "minute_exit_without_dense_exit": 0,
+   "pnl_diff_usd_per_episode_all": {
+    "mean": 0.0016338657928588656,
+    "sum": 2.940958427145958
+   },
+   "dense_exit_share": 0.6611111111111111,
+   "minute_exit_share": 0.6577777777777778,
+   "archive_vs_tardis_minute": {
+    "same_exit_kind_share": 1.0,
+    "same_exit_time_share": 0.9566666666666667,
+    "pnl_diff_usd_mean": -8.436304499989136e-05
+   }
+  },
+  "2025-08-01": {
+   "episodes": 1800,
+   "groups": {
+    "SL_long": {
+     "dense_exits": 483,
+     "minute_same_leg": 454,
+     "minute_missed": 19,
+     "minute_other_leg": 10,
+     "delay_s": {
+      "mean": 321.4355450045463,
+      "median": 36.08486912,
+      "p90": 645.614242048,
+      "max": 15217.013974016001
+     },
+     "exit_px_diff_bp": {
+      "mean": -3.22076786123023,
+      "median": -1.3864938171028733,
+      "p10": -10.35088634900753,
+      "p90": 2.1471376179635686
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.10288898967403566,
+      "sum": 49.69538201255922
+     }
+    },
+    "TP_long": {
+     "dense_exits": 265,
+     "minute_same_leg": 258,
+     "minute_missed": 1,
+     "minute_other_leg": 6,
+     "delay_s": {
+      "mean": 135.02287765333335,
+      "median": 51.366907904,
+      "p90": 399.489490944,
+      "max": 3100.708592896
+     },
+     "exit_px_diff_bp": {
+      "mean": 2.6795225824257236,
+      "median": 1.8664598935814847,
+      "p10": -0.26019983347210657,
+      "p90": 6.419157412497889
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.0035508806673455106,
+      "sum": 0.9409833768465603
+     }
+    },
+    "SL_short": {
+     "dense_exits": 265,
+     "minute_same_leg": 258,
+     "minute_missed": 1,
+     "minute_other_leg": 6,
+     "delay_s": {
+      "mean": 135.02287765333335,
+      "median": 51.366907904,
+      "p90": 399.489490944,
+      "max": 3100.708592896
+     },
+     "exit_px_diff_bp": {
+      "mean": -2.5776143380641625,
+      "median": -1.4711239408347825,
+      "p10": -6.3690727150522495,
+      "p90": 0.26019757669197363
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.0030963950909774387,
+      "sum": 0.8205446991090213
+     }
+    },
+    "TP_short": {
+     "dense_exits": 483,
+     "minute_same_leg": 454,
+     "minute_missed": 19,
+     "minute_other_leg": 10,
+     "delay_s": {
+      "mean": 321.4355450045462,
+      "median": 36.08486912,
+      "p90": 645.614242048,
+      "max": 15217.013974016001
+     },
+     "exit_px_diff_bp": {
+      "mean": 3.3957091560782726,
+      "median": 1.3890938766992917,
+      "p10": -2.0099097288369614,
+      "p90": 10.3844878440407
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.07401058618641825,
+      "sum": -35.74711312804001
+     }
+    }
+   },
+   "minute_exit_without_dense_exit": 0,
+   "pnl_diff_usd_per_episode_all": {
+    "mean": 0.00872766497804155,
+    "sum": 15.70979696047479
+   },
+   "dense_exit_share": 0.8311111111111111,
+   "minute_exit_share": 0.8088888888888889,
+   "archive_vs_tardis_minute": {
+    "same_exit_kind_share": 0.9933333333333333,
+    "same_exit_time_share": 0.9288888888888889,
+    "pnl_diff_usd_mean": -0.0010399542659530268
+   }
+  },
+  "2025-09-01": {
+   "episodes": 1800,
+   "groups": {
+    "SL_long": {
+     "dense_exits": 316,
+     "minute_same_leg": 296,
+     "minute_missed": 8,
+     "minute_other_leg": 12,
+     "delay_s": {
+      "mean": 406.3757619398919,
+      "median": 46.608084992,
+      "p90": 577.233816064,
+      "max": 12818.353369088001
+     },
+     "exit_px_diff_bp": {
+      "mean": -2.594246296395968,
+      "median": -1.8344079906798727,
+      "p10": -8.97537343923968,
+      "p90": 2.3856712911987086
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.20364641943908257,
+      "sum": 64.3522685427501
+     }
+    },
+    "TP_long": {
+     "dense_exits": 383,
+     "minute_same_leg": 377,
+     "minute_missed": 2,
+     "minute_other_leg": 4,
+     "delay_s": {
+      "mean": 255.91099683446154,
+      "median": 41.084632064000004,
+      "p90": 573.5709939200001,
+      "max": 20653.82064896
+     },
+     "exit_px_diff_bp": {
+      "mean": 2.357425680550467,
+      "median": 1.0068281252873628,
+      "p10": -1.8384380630216568,
+      "p90": 9.621967692393094
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.07496135672976457,
+      "sum": 28.710199627499833
+     }
+    },
+    "SL_short": {
+     "dense_exits": 383,
+     "minute_same_leg": 377,
+     "minute_missed": 2,
+     "minute_other_leg": 4,
+     "delay_s": {
+      "mean": 255.9109968344616,
+      "median": 41.084632064000004,
+      "p90": 573.5709939200001,
+      "max": 20653.82064896
+     },
+     "exit_px_diff_bp": {
+      "mean": -2.36390946466753,
+      "median": -0.9179701843284132,
+      "p10": -9.621878671812016,
+      "p90": 1.8384211639044392
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.07444950892134275,
+      "sum": -28.514161916874272
+     }
+    },
+    "TP_short": {
+     "dense_exits": 316,
+     "minute_same_leg": 296,
+     "minute_missed": 8,
+     "minute_other_leg": 12,
+     "delay_s": {
+      "mean": 406.3757619398919,
+      "median": 46.608084992,
+      "p90": 577.233816064,
+      "max": 12818.353369088001
+     },
+     "exit_px_diff_bp": {
+      "mean": 2.6385178958908027,
+      "median": 1.834391165570812,
+      "p10": -1.7350172131984178,
+      "p90": 9.413849433784645
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.19412746045965146,
+      "sum": -61.34427750524986
+     }
+    }
+   },
+   "minute_exit_without_dense_exit": 0,
+   "pnl_diff_usd_per_episode_all": {
+    "mean": 0.0017800159711809963,
+    "sum": 3.2040287481257934
+   },
+   "dense_exit_share": 0.7766666666666666,
+   "minute_exit_share": 0.7655555555555555,
+   "archive_vs_tardis_minute": {
+    "same_exit_kind_share": 0.9922222222222222,
+    "same_exit_time_share": 0.9044444444444445,
+    "pnl_diff_usd_mean": -0.00024139134124899738
+   }
+  },
+  "2025-10-01": {
+   "episodes": 1800,
+   "groups": {
+    "SL_long": {
+     "dense_exits": 143,
+     "minute_same_leg": 134,
+     "minute_missed": 4,
+     "minute_other_leg": 5,
+     "delay_s": {
+      "mean": 260.5662469311045,
+      "median": 47.559816960000006,
+      "p90": 109.751759104,
+      "max": 10752.752896
+     },
+     "exit_px_diff_bp": {
+      "mean": -1.9308764501646245,
+      "median": -1.7083066410433099,
+      "p10": -5.45565328767217,
+      "p90": 0.7250924263993639
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.18448925470680033,
+      "sum": 26.38196342307245
+     }
+    },
+    "TP_long": {
+     "dense_exits": 530,
+     "minute_same_leg": 509,
+     "minute_missed": 15,
+     "minute_other_leg": 6,
+     "delay_s": {
+      "mean": 209.50931153125345,
+      "median": 41.074297088,
+      "p90": 425.15935590400005,
+      "max": 2875.9959590400003
+     },
+     "exit_px_diff_bp": {
+      "mean": 2.134318748800024,
+      "median": 0.7854911064951386,
+      "p10": -4.26014841031617,
+      "p90": 11.36326407299398
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.001943911092116157,
+      "sum": -1.0302728788215632
+     }
+    },
+    "SL_short": {
+     "dense_exits": 530,
+     "minute_same_leg": 509,
+     "minute_missed": 15,
+     "minute_other_leg": 6,
+     "delay_s": {
+      "mean": 209.50931153125345,
+      "median": 41.074297088,
+      "p90": 425.15935590400005,
+      "max": 2875.9959590400003
+     },
+     "exit_px_diff_bp": {
+      "mean": -2.2195353131819866,
+      "median": -0.7854842510394965,
+      "p10": -12.231317304319063,
+      "p90": 4.224574603646503
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.011358746131876945,
+      "sum": 6.020135449894781
+     }
+    },
+    "TP_short": {
+     "dense_exits": 143,
+     "minute_same_leg": 134,
+     "minute_missed": 4,
+     "minute_other_leg": 5,
+     "delay_s": {
+      "mean": 260.5662469311045,
+      "median": 47.559816960000006,
+      "p90": 109.751759104,
+      "max": 10752.752896
+     },
+     "exit_px_diff_bp": {
+      "mean": 1.9934297790541287,
+      "median": 1.3645240795871076,
+      "p10": -0.5310170633887495,
+      "p90": 5.619938861875991
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.1727644396731626,
+      "sum": -24.705314873262253
+     }
+    }
+   },
+   "minute_exit_without_dense_exit": 0,
+   "pnl_diff_usd_per_episode_all": {
+    "mean": 0.003703617289379674,
+    "sum": 6.666511120883413
+   },
+   "dense_exit_share": 0.7477777777777778,
+   "minute_exit_share": 0.7266666666666667,
+   "archive_vs_tardis_minute": {
+    "same_exit_kind_share": 1.0,
+    "same_exit_time_share": 0.9177777777777778,
+    "pnl_diff_usd_mean": -4.518664694418343e-05
+   }
+  },
+  "2025-11-01": {
+   "episodes": 1800,
+   "groups": {
+    "SL_long": {
+     "dense_exits": 217,
+     "minute_same_leg": 217,
+     "minute_missed": 0,
+     "minute_other_leg": 0,
+     "delay_s": {
+      "mean": 580.0330077268941,
+      "median": 33.836067072,
+      "p90": 501.359471104,
+      "max": 14911.900072960001
+     },
+     "exit_px_diff_bp": {
+      "mean": -1.4289308613900944,
+      "median": -0.8199260244493648,
+      "p10": -4.094147189139178,
+      "p90": 0.9107385178628108
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.07132574219527614,
+      "sum": -15.477686056374921
+     }
+    },
+    "TP_long": {
+     "dense_exits": 227,
+     "minute_same_leg": 227,
+     "minute_missed": 0,
+     "minute_other_leg": 0,
+     "delay_s": {
+      "mean": 111.90507434177974,
+      "median": 22.347220992,
+      "p90": 116.78388787200001,
+      "max": 1968.244985088
+     },
+     "exit_px_diff_bp": {
+      "mean": 2.2114904871446077,
+      "median": 1.6314396548598777,
+      "p10": -1.4436413897517582,
+      "p90": 8.819945807344611
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.1450187003452634,
+      "sum": 32.91924497837479
+     }
+    },
+    "SL_short": {
+     "dense_exits": 227,
+     "minute_same_leg": 227,
+     "minute_missed": 0,
+     "minute_other_leg": 0,
+     "delay_s": {
+      "mean": 111.90507434177974,
+      "median": 22.347220992,
+      "p90": 116.78388787200001,
+      "max": 1968.244985088
+     },
+     "exit_px_diff_bp": {
+      "mean": -2.2585724597905013,
+      "median": -1.6314248683517576,
+      "p10": -8.449782849665228,
+      "p90": 1.2689780194878768
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.11429167243612356,
+      "sum": -25.94420964300005
+     }
+    },
+    "TP_short": {
+     "dense_exits": 217,
+     "minute_same_leg": 217,
+     "minute_missed": 0,
+     "minute_other_leg": 0,
+     "delay_s": {
+      "mean": 580.0330077268941,
+      "median": 33.836067072,
+      "p90": 501.359471104,
+      "max": 14911.900072960001
+     },
+     "exit_px_diff_bp": {
+      "mean": 1.3029706046918232,
+      "median": 0.45506671278009353,
+      "p10": -0.9107302234945222,
+      "p90": 4.094109940498935
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.06650501092338577,
+      "sum": 14.431587370374714
+     }
+    }
+   },
+   "minute_exit_without_dense_exit": 0,
+   "pnl_diff_usd_per_episode_all": {
+    "mean": 0.0032938536940969637,
+    "sum": 5.928936649374535
+   },
+   "dense_exit_share": 0.49333333333333335,
+   "minute_exit_share": 0.49333333333333335,
+   "archive_vs_tardis_minute": {
+    "same_exit_kind_share": 1.0,
+    "same_exit_time_share": 0.96,
+    "pnl_diff_usd_mean": -0.004269068152430798
+   }
+  },
+  "2025-12-01": {
+   "episodes": 1800,
+   "groups": {
+    "SL_long": {
+     "dense_exits": 495,
+     "minute_same_leg": 489,
+     "minute_missed": 2,
+     "minute_other_leg": 4,
+     "delay_s": {
+      "mean": 171.4772330493906,
+      "median": 37.852592128000005,
+      "p90": 296.10363351039996,
+      "max": 5933.7032949760005
+     },
+     "exit_px_diff_bp": {
+      "mean": -3.8737161680326593,
+      "median": -2.8005647805640796,
+      "p10": -10.288371854329267,
+      "p90": 1.0498320268756998
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.14034678763889866,
+      "sum": -69.47165988125484
+     }
+    },
+    "TP_long": {
+     "dense_exits": 317,
+     "minute_same_leg": 293,
+     "minute_missed": 7,
+     "minute_other_leg": 17,
+     "delay_s": {
+      "mean": 237.87054074932425,
+      "median": 47.501088,
+      "p90": 278.3859665408,
+      "max": 6354.502636032001
+     },
+     "exit_px_diff_bp": {
+      "mean": 3.9053383447270362,
+      "median": 2.792321116926753,
+      "p10": -1.0233662144257991,
+      "p90": 9.451685550591554
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.23012632391251625,
+      "sum": -72.95004468026765
+     }
+    },
+    "SL_short": {
+     "dense_exits": 317,
+     "minute_same_leg": 293,
+     "minute_missed": 7,
+     "minute_other_leg": 17,
+     "delay_s": {
+      "mean": 237.87054074932425,
+      "median": 47.501088,
+      "p90": 278.3859665408,
+      "max": 6354.502636032001
+     },
+     "exit_px_diff_bp": {
+      "mean": -3.8301447993262503,
+      "median": -2.779734836354134,
+      "p10": -9.36530710191418,
+      "p90": 1.0434202051905406
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.24792820556795575,
+      "sum": 78.59324116504197
+     }
+    },
+    "TP_short": {
+     "dense_exits": 495,
+     "minute_same_leg": 489,
+     "minute_missed": 2,
+     "minute_other_leg": 4,
+     "delay_s": {
+      "mean": 171.4772330493906,
+      "median": 37.852592128000005,
+      "p90": 296.10363351039996,
+      "max": 5933.7032949760005
+     },
+     "exit_px_diff_bp": {
+      "mean": 3.9219946980030054,
+      "median": 2.6824972883434355,
+      "p10": -1.040558664386828,
+      "p90": 9.86210221135615
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.1475770759409273,
+      "sum": 73.05065259075901
+     }
+    }
+   },
+   "minute_exit_without_dense_exit": 0,
+   "pnl_diff_usd_per_episode_all": {
+    "mean": 0.005123438441265833,
+    "sum": 9.2221891942785
+   },
+   "dense_exit_share": 0.9022222222222223,
+   "minute_exit_share": 0.8922222222222222,
+   "archive_vs_tardis_minute": {
+    "same_exit_kind_share": 0.9933333333333333,
+    "same_exit_time_share": 0.8733333333333333,
+    "pnl_diff_usd_mean": -0.0003205375675826379
+   }
+  },
+  "2026-01-01": {
+   "episodes": 1800,
+   "groups": {
+    "SL_long": {
+     "dense_exits": 100,
+     "minute_same_leg": 95,
+     "minute_missed": 4,
+     "minute_other_leg": 1,
+     "delay_s": {
+      "mean": 126.81754548277901,
+      "median": 44.487571968000005,
+      "p90": 148.169427968,
+      "max": 1534.354134016
+     },
+     "exit_px_diff_bp": {
+      "mean": -0.3275353573242705,
+      "median": -0.34216889456635796,
+      "p10": -1.4806546771603322,
+      "p90": 0.9345403987237643
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.07712382211499616,
+      "sum": 7.712382211499616
+     }
+    },
+    "TP_long": {
+     "dense_exits": 304,
+     "minute_same_leg": 286,
+     "minute_missed": 18,
+     "minute_other_leg": 0,
+     "delay_s": {
+      "mean": 546.9022745233008,
+      "median": 30.706945024000003,
+      "p90": 91.852166912,
+      "max": 16662.075326976003
+     },
+     "exit_px_diff_bp": {
+      "mean": 1.2278686659742875,
+      "median": 0.34102534955098324,
+      "p10": -1.9670778968068086,
+      "p90": 3.8674158837061854
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.0198649834551813,
+      "sum": -6.038954970375116
+     }
+    },
+    "SL_short": {
+     "dense_exits": 304,
+     "minute_same_leg": 286,
+     "minute_missed": 18,
+     "minute_other_leg": 0,
+     "delay_s": {
+      "mean": 546.9022745233008,
+      "median": 30.706945024000003,
+      "p90": 91.852166912,
+      "max": 16662.075326976003
+     },
+     "exit_px_diff_bp": {
+      "mean": -1.2192175546714183,
+      "median": -0.34102147298541563,
+      "p10": -3.8673718933060344,
+      "p90": 1.3625989303598396
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.05002254617434323,
+      "sum": 15.20685403700034
+     }
+    },
+    "TP_short": {
+     "dense_exits": 100,
+     "minute_same_leg": 95,
+     "minute_missed": 4,
+     "minute_other_leg": 1,
+     "delay_s": {
+      "mean": 126.81754548277901,
+      "median": 44.487571968000005,
+      "p90": 148.169427968,
+      "max": 1534.354134016
+     },
+     "exit_px_diff_bp": {
+      "mean": 0.24814556866866327,
+      "median": 0.34216499195912264,
+      "p10": -1.374663666846046,
+      "p90": 1.480637813211845
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.06405814582874925,
+      "sum": -6.405814582874925
+     }
+    }
+   },
+   "minute_exit_without_dense_exit": 0,
+   "pnl_diff_usd_per_episode_all": {
+    "mean": 0.005819148164027731,
+    "sum": 10.474466695249916
+   },
+   "dense_exit_share": 0.4488888888888889,
+   "minute_exit_share": 0.42444444444444446,
+   "archive_vs_tardis_minute": {
+    "same_exit_kind_share": 1.0,
+    "same_exit_time_share": 0.9833333333333333,
+    "pnl_diff_usd_mean": -2.9640933333286373e-05
+   }
+  },
+  "2026-02-01": {
+   "episodes": 1800,
+   "groups": {
+    "SL_long": {
+     "dense_exits": 421,
+     "minute_same_leg": 406,
+     "minute_missed": 4,
+     "minute_other_leg": 11,
+     "delay_s": {
+      "mean": 291.5829811893596,
+      "median": 34.349249024,
+      "p90": 557.709959936,
+      "max": 17498.038141952
+     },
+     "exit_px_diff_bp": {
+      "mean": -3.058983221753486,
+      "median": -2.3099430214073395,
+      "p10": -11.367410018649517,
+      "p90": 2.7750792852581663
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.03696272418062161,
+      "sum": -15.561306880041698
+     }
+    },
+    "TP_long": {
+     "dense_exits": 336,
+     "minute_same_leg": 313,
+     "minute_missed": 13,
+     "minute_other_leg": 10,
+     "delay_s": {
+      "mean": 212.6431077557572,
+      "median": 45.365052928000004,
+      "p90": 298.56443392,
+      "max": 3706.109891072
+     },
+     "exit_px_diff_bp": {
+      "mean": 3.9857863681400763,
+      "median": 1.8963577289201436,
+      "p10": -4.171512362843892,
+      "p90": 12.585029500202575
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.1909919793948957,
+      "sum": -64.17330507668495
+     }
+    },
+    "SL_short": {
+     "dense_exits": 336,
+     "minute_same_leg": 313,
+     "minute_missed": 13,
+     "minute_other_leg": 10,
+     "delay_s": {
+      "mean": 212.6431077557572,
+      "median": 45.365052928000004,
+      "p90": 298.56443392,
+      "max": 3706.109891072
+     },
+     "exit_px_diff_bp": {
+      "mean": -3.9081060746813465,
+      "median": -1.8039842280236063,
+      "p10": -11.71709114270584,
+      "p90": 3.792431706584144
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.21618850209410698,
+      "sum": 72.63933670361995
+     }
+    },
+    "TP_short": {
+     "dense_exits": 421,
+     "minute_same_leg": 406,
+     "minute_missed": 4,
+     "minute_other_leg": 11,
+     "delay_s": {
+      "mean": 291.5829811893596,
+      "median": 34.349249024,
+      "p90": 557.709959936,
+      "max": 17498.038141952
+     },
+     "exit_px_diff_bp": {
+      "mean": 3.091312202221601,
+      "median": 2.3463425433102962,
+      "p10": -2.385331461913304,
+      "p90": 12.038679110950019
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.044348797592306456,
+      "sum": 18.67084378636102
+     }
+    }
+   },
+   "minute_exit_without_dense_exit": 0,
+   "pnl_diff_usd_per_episode_all": {
+    "mean": 0.006430871407363507,
+    "sum": 11.575568533254312
+   },
+   "dense_exit_share": 0.8411111111111111,
+   "minute_exit_share": 0.8222222222222222,
+   "archive_vs_tardis_minute": {
+    "same_exit_kind_share": 0.9944444444444445,
+    "same_exit_time_share": 0.9144444444444444,
+    "pnl_diff_usd_mean": -0.0011372757542372526
+   }
+  },
+  "2026-03-01": {
+   "episodes": 1800,
+   "groups": {
+    "SL_long": {
+     "dense_exits": 488,
+     "minute_same_leg": 467,
+     "minute_missed": 3,
+     "minute_other_leg": 18,
+     "delay_s": {
+      "mean": 442.30869491337046,
+      "median": 41.834949120000005,
+      "p90": 458.24039808000003,
+      "max": 12746.46247296
+     },
+     "exit_px_diff_bp": {
+      "mean": -4.361775528463379,
+      "median": -2.5441103844599753,
+      "p10": -15.26679265206695,
+      "p90": 1.7884022116574017
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.0310124688618009,
+      "sum": -15.134084804558839
+     }
+    },
+    "TP_long": {
+     "dense_exits": 313,
+     "minute_same_leg": 302,
+     "minute_missed": 4,
+     "minute_other_leg": 7,
+     "delay_s": {
+      "mean": 41.827381833748355,
+      "median": 37.279003904,
+      "p90": 159.12712704,
+      "max": 1851.6887339520001
+     },
+     "exit_px_diff_bp": {
+      "mean": 5.674962986484018,
+      "median": 2.8322909845954047,
+      "p10": -4.151684993071185,
+      "p90": 16.543706684551758
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.05480924087033467,
+      "sum": 17.15529239241475
+     }
+    },
+    "SL_short": {
+     "dense_exits": 313,
+     "minute_same_leg": 302,
+     "minute_missed": 4,
+     "minute_other_leg": 7,
+     "delay_s": {
+      "mean": 41.82738183374836,
+      "median": 37.279003904,
+      "p90": 159.12712704,
+      "max": 1851.6887339520001
+     },
+     "exit_px_diff_bp": {
+      "mean": -5.324086063153193,
+      "median": -3.1631746223018875,
+      "p10": -16.84752453756831,
+      "p90": 4.345285365378564
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.03301259667796076,
+      "sum": -10.332942760201718
+     }
+    },
+    "TP_short": {
+     "dense_exits": 488,
+     "minute_same_leg": 467,
+     "minute_missed": 3,
+     "minute_other_leg": 18,
+     "delay_s": {
+      "mean": 442.30869491337046,
+      "median": 41.834949120000005,
+      "p90": 458.24039808000003,
+      "max": 12746.46247296
+     },
+     "exit_px_diff_bp": {
+      "mean": 4.490765661367288,
+      "median": 2.3676344372428897,
+      "p10": -1.7883755588673622,
+      "p90": 15.28754065436669
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.040713983089653245,
+      "sum": 19.868423747750782
+     }
+    }
+   },
+   "minute_exit_without_dense_exit": 0,
+   "pnl_diff_usd_per_episode_all": {
+    "mean": 0.006418896076336304,
+    "sum": 11.554012937405346
+   },
+   "dense_exit_share": 0.89,
+   "minute_exit_share": 0.8822222222222222,
+   "archive_vs_tardis_minute": {
+    "same_exit_kind_share": 0.9911111111111112,
+    "same_exit_time_share": 0.9355555555555556,
+    "pnl_diff_usd_mean": -0.0005079362203986983
+   }
+  },
+  "2026-04-01": {
+   "episodes": 1800,
+   "groups": {
+    "SL_long": {
+     "dense_exits": 333,
+     "minute_same_leg": 321,
+     "minute_missed": 5,
+     "minute_other_leg": 7,
+     "delay_s": {
+      "mean": 335.17828014095954,
+      "median": 47.789755904,
+      "p90": 862.062046976,
+      "max": 12221.900065024001
+     },
+     "exit_px_diff_bp": {
+      "mean": -2.8929399744958197,
+      "median": -1.4619883040935673,
+      "p10": -8.671369782480893,
+      "p90": 1.3183915622940012
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.05697314734925846,
+      "sum": -18.972058067303067
+     }
+    },
+    "TP_long": {
+     "dense_exits": 383,
+     "minute_same_leg": 366,
+     "minute_missed": 6,
+     "minute_other_leg": 11,
+     "delay_s": {
+      "mean": 467.4220109905137,
+      "median": 46.464532992,
+      "p90": 1258.109264896,
+      "max": 14027.455719936
+     },
+     "exit_px_diff_bp": {
+      "mean": 1.758305728717679,
+      "median": 1.6016442961135375,
+      "p10": -6.5441165766061,
+      "p90": 8.59694881172682
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.14351434981220193,
+      "sum": -54.96599597807334
+     }
+    },
+    "SL_short": {
+     "dense_exits": 383,
+     "minute_same_leg": 366,
+     "minute_missed": 6,
+     "minute_other_leg": 11,
+     "delay_s": {
+      "mean": 467.4220109905137,
+      "median": 46.464532992,
+      "p90": 1258.109264896,
+      "max": 14027.455719936
+     },
+     "exit_px_diff_bp": {
+      "mean": -1.6148726118165235,
+      "median": -1.5998836448258307,
+      "p10": -8.596823546553985,
+      "p90": 6.776408603909638
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.16291951298385016,
+      "sum": 62.398173472814605
+     }
+    },
+    "TP_short": {
+     "dense_exits": 333,
+     "minute_same_leg": 321,
+     "minute_missed": 5,
+     "minute_other_leg": 7,
+     "delay_s": {
+      "mean": 335.17828014095954,
+      "median": 47.789755904,
+      "p90": 862.062046976,
+      "max": 12221.900065024001
+     },
+     "exit_px_diff_bp": {
+      "mean": 2.9955540968359653,
+      "median": 1.596169193934557,
+      "p10": -1.171869277982041,
+      "p90": 8.671242339177848
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.0700385516062529,
+      "sum": 23.322837684882217
+     }
+    }
+   },
+   "minute_exit_without_dense_exit": 0,
+   "pnl_diff_usd_per_episode_all": {
+    "mean": 0.006546087284622454,
+    "sum": 11.782957112320418
+   },
+   "dense_exit_share": 0.7955555555555556,
+   "minute_exit_share": 0.7833333333333333,
+   "archive_vs_tardis_minute": {
+    "same_exit_kind_share": 0.9822222222222222,
+    "same_exit_time_share": 0.8977777777777778,
+    "pnl_diff_usd_mean": -0.0002852167840745857
+   }
+  },
+  "2026-05-01": {
+   "episodes": 1800,
+   "groups": {
+    "SL_long": {
+     "dense_exits": 166,
+     "minute_same_leg": 161,
+     "minute_missed": 3,
+     "minute_other_leg": 2,
+     "delay_s": {
+      "mean": 598.619639016149,
+      "median": 33.407012096,
+      "p90": 1013.6158210560001,
+      "max": 8083.189943040001
+     },
+     "exit_px_diff_bp": {
+      "mean": -0.3240024833055471,
+      "median": 0.0,
+      "p10": -4.100198603371715,
+      "p90": 4.424490858221094
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.07011933110118944,
+      "sum": 11.639808962797446
+     }
+    },
+    "TP_long": {
+     "dense_exits": 498,
+     "minute_same_leg": 473,
+     "minute_missed": 23,
+     "minute_other_leg": 2,
+     "delay_s": {
+      "mean": 160.42495561769132,
+      "median": 30.844826112000003,
+      "p90": 203.181373952,
+      "max": 3210.844826112
+     },
+     "exit_px_diff_bp": {
+      "mean": 3.254030294929831,
+      "median": 0.9018410440742601,
+      "p10": -1.932026598015782,
+      "p90": 9.332590182633606
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.04725795399788621,
+      "sum": 23.53446109094733
+     }
+    },
+    "SL_short": {
+     "dense_exits": 498,
+     "minute_same_leg": 473,
+     "minute_missed": 23,
+     "minute_other_leg": 2,
+     "delay_s": {
+      "mean": 160.42495561769132,
+      "median": 30.844826112000003,
+      "p90": 203.181373952,
+      "max": 3210.844826112
+     },
+     "exit_px_diff_bp": {
+      "mean": -3.2656447301979172,
+      "median": -0.89171974522293,
+      "p10": -9.717807879495778,
+      "p90": 1.9068685404828192
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.027112190087640008,
+      "sum": -13.501870663644723
+     }
+    },
+    "TP_short": {
+     "dense_exits": 166,
+     "minute_same_leg": 161,
+     "minute_missed": 3,
+     "minute_other_leg": 2,
+     "delay_s": {
+      "mean": 598.619639016149,
+      "median": 33.407012096,
+      "p90": 1013.6158210560001,
+      "max": 8083.189943040001
+     },
+     "exit_px_diff_bp": {
+      "mean": 0.27126141526684683,
+      "median": 0.2564760194921775,
+      "p10": -5.0004691857205605,
+      "p90": 3.6292465424945886
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.06582523083057958,
+      "sum": -10.926988317876209
+     }
+    }
+   },
+   "minute_exit_without_dense_exit": 0,
+   "pnl_diff_usd_per_episode_all": {
+    "mean": 0.005969672817902136,
+    "sum": 10.745411072223845
+   },
+   "dense_exit_share": 0.7377777777777778,
+   "minute_exit_share": 0.7088888888888889,
+   "archive_vs_tardis_minute": {
+    "same_exit_kind_share": 0.9944444444444445,
+    "same_exit_time_share": 0.97,
+    "pnl_diff_usd_mean": -0.0018286616490182676
+   }
+  },
+  "2026-06-01": {
+   "episodes": 1800,
+   "groups": {
+    "SL_long": {
+     "dense_exits": 589,
+     "minute_same_leg": 588,
+     "minute_missed": 0,
+     "minute_other_leg": 1,
+     "delay_s": {
+      "mean": 259.08108931700684,
+      "median": 45.294217984,
+      "p90": 751.838918912,
+      "max": 4768.694114048
+     },
+     "exit_px_diff_bp": {
+      "mean": -2.266780063791633,
+      "median": -1.0427595837034767,
+      "p10": -8.31358856050214,
+      "p90": 2.8171791585085852
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.10894659208977044,
+      "sum": -64.16954274087479
+     }
+    },
+    "TP_long": {
+     "dense_exits": 138,
+     "minute_same_leg": 135,
+     "minute_missed": 0,
+     "minute_other_leg": 3,
+     "delay_s": {
+      "mean": 161.30440570311114,
+      "median": 52.685499904000004,
+      "p90": 177.44906147840007,
+      "max": 4858.480103936
+     },
+     "exit_px_diff_bp": {
+      "mean": 2.9988567920708955,
+      "median": 0.418894955108424,
+      "p10": -2.8449116722661754,
+      "p90": 11.6641801166418
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.0902512293097827,
+      "sum": 12.454669644750012
+     }
+    },
+    "SL_short": {
+     "dense_exits": 138,
+     "minute_same_leg": 135,
+     "minute_missed": 0,
+     "minute_other_leg": 3,
+     "delay_s": {
+      "mean": 161.30440570311112,
+      "median": 52.685499904000004,
+      "p90": 177.44906147840007,
+      "max": 4858.480103936
+     },
+     "exit_px_diff_bp": {
+      "mean": -3.037542549766962,
+      "median": -0.5498584114590493,
+      "p10": -12.206369012097866,
+      "p90": 2.8448731322053185
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.09434214603804554,
+      "sum": -13.019216153250284
+     }
+    },
+    "TP_short": {
+     "dense_exits": 589,
+     "minute_same_leg": 588,
+     "minute_missed": 0,
+     "minute_other_leg": 1,
+     "delay_s": {
+      "mean": 259.08108931700684,
+      "median": 45.294217984,
+      "p90": 751.838918912,
+      "max": 4768.694114048
+     },
+     "exit_px_diff_bp": {
+      "mean": 2.2792184358311594,
+      "median": 1.0879415929650886,
+      "p10": -2.8171394765754854,
+      "p90": 8.313473369173641
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.11187130742932842,
+      "sum": 65.89220007587444
+     }
+    }
+   },
+   "minute_exit_without_dense_exit": 0,
+   "pnl_diff_usd_per_episode_all": {
+    "mean": 0.0006433949036107675,
+    "sum": 1.1581108264993816
+   },
+   "dense_exit_share": 0.8077777777777778,
+   "minute_exit_share": 0.8077777777777778,
+   "archive_vs_tardis_minute": {
+    "same_exit_kind_share": 0.98,
+    "same_exit_time_share": 0.8488888888888889,
+    "pnl_diff_usd_mean": 0.0025989792033334186
+   }
+  },
+  "2026-07-01": {
+   "episodes": 1800,
+   "groups": {
+    "SL_long": {
+     "dense_exits": 334,
+     "minute_same_leg": 330,
+     "minute_missed": 2,
+     "minute_other_leg": 2,
+     "delay_s": {
+      "mean": 258.2971368704,
+      "median": 33.798187008,
+      "p90": 597.6821959680001,
+      "max": 12837.097505024001
+     },
+     "exit_px_diff_bp": {
+      "mean": -2.6552410018924864,
+      "median": -1.8763025635986414,
+      "p10": -8.543503519924695,
+      "p90": 2.578701205395249
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.08891396509096464,
+      "sum": -29.69726434038219
+     }
+    },
+    "TP_long": {
+     "dense_exits": 452,
+     "minute_same_leg": 438,
+     "minute_missed": 7,
+     "minute_other_leg": 7,
+     "delay_s": {
+      "mean": 231.8059897085662,
+      "median": 41.77956608,
+      "p90": 267.50372608000004,
+      "max": 4364.288669952
+     },
+     "exit_px_diff_bp": {
+      "mean": 4.397385752725607,
+      "median": 2.0426227275822155,
+      "p10": -3.2405300594491355,
+      "p90": 16.7115092163949
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.10356948581130364,
+      "sum": 46.813407586709246
+     }
+    },
+    "SL_short": {
+     "dense_exits": 452,
+     "minute_same_leg": 438,
+     "minute_missed": 7,
+     "minute_other_leg": 7,
+     "delay_s": {
+      "mean": 231.8059897085662,
+      "median": 41.77956608,
+      "p90": 267.50372608000004,
+      "max": 4364.288669952
+     },
+     "exit_px_diff_bp": {
+      "mean": -4.415776627677957,
+      "median": -2.0425879589452207,
+      "p10": -16.711229946524067,
+      "p90": 3.2404756481417296
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": -0.09958639312958206,
+      "sum": -45.013049694571095
+     }
+    },
+    "TP_short": {
+     "dense_exits": 334,
+     "minute_same_leg": 330,
+     "minute_missed": 2,
+     "minute_other_leg": 2,
+     "delay_s": {
+      "mean": 258.29713687040004,
+      "median": 33.798187008,
+      "p90": 597.6821959680001,
+      "max": 12837.097505024001
+     },
+     "exit_px_diff_bp": {
+      "mean": 2.5803471045367954,
+      "median": 1.8762705586442592,
+      "p10": -2.6729668296064104,
+      "p90": 8.543357539514272
+     },
+     "pnl_diff_usd_per_episode": {
+      "mean": 0.0898752101824021,
+      "sum": 30.018320200922304
+     }
+    }
+   },
+   "minute_exit_without_dense_exit": 0,
+   "pnl_diff_usd_per_episode_all": {
+    "mean": 0.0011730077362513214,
+    "sum": 2.1114139252523785
+   },
+   "dense_exit_share": 0.8733333333333333,
+   "minute_exit_share": 0.8633333333333333,
+   "archive_vs_tardis_minute": {
+    "same_exit_kind_share": 0.9977777777777778,
+    "same_exit_time_share": 0.8944444444444445,
+    "pnl_diff_usd_mean": -6.202729563046856e-05
+   }
+  }
+ }
+}
