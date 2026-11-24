@@ -384,6 +384,7 @@ Model wykonania (pobranie S3 dev i Tardis BBO, kalibracja, kontrola, długie rep
 [rl_exec_model_btc_perp §9](../reports/rl_exec_model_btc_perp.md).
 
 Porównanie skali nagrody: `python -m trilevel_v1.rl.reward_scale all --out data/rl/runs/reward_scale_v1`.
+Audyt wejścia PPO tego badania (pola obserwacji, tensory, maski, wydruk aktora / krytyka, mapa luk danych): `python -m trilevel_v1.rl.audit` → [reports/rl_audit_v1.md](../reports/rl_audit_v1.md).
 
 ## 9. Testy
 
