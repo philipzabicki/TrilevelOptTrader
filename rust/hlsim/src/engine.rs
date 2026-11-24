@@ -154,6 +154,11 @@ pub struct ExecCal {
     /// replay levels beyond the best are used only from a snapshot at most this old at execution (the age range of
     /// the 2026-07-01 depth check); older = archive gap: levels from before the gap never fill missing depth
     pub depth_max_age_ns: i64,
+    /// (beyond_best "curve") depth curve per side [buy, sell]: (cumulative notional USD from the best level, marginal
+    /// distance in bp from the best) ascending; the missing depth (beyond the usable replay levels, or everything
+    /// beyond the estimated best during an archive gap) is filled from it, anchored at the estimated best. Empty =
+    /// no curve (replay_depth behaviour: the rest is cancelled as DEPTH_NO_DATA).
+    pub depth_curve: [Vec<(f64, f64)>; 2],
 }
 
 impl ExecModel {
@@ -573,6 +578,8 @@ pub struct StepOut {
     pub est_wide: bool,
     /// (cal, beyond_replay_depth) lots filled from replay levels beyond the calibrated best (unverified depth)
     pub unverified_lots: i64,
+    /// (cal, beyond_best "curve") lots filled from the estimated depth curve
+    pub curve_lots: i64,
     /// (cal, beyond_replay_depth) IOC part cancelled because no deeper level was known within the limit
     /// (no depth data): not executed, the episode continues
     pub depth_missing_lots: i64,
@@ -1708,7 +1715,45 @@ impl Episode {
                     if !depth_fresh {
                         self.out.depth_stale = true;
                     }
-                    if rem > 0 && !last_known_beyond_limit {
+                    let curve = if let ExecModel::Cal(c) = &self.config().exec {
+                        &c.depth_curve[if side > 0 { 0 } else { 1 }]
+                    } else {
+                        unreachable!()
+                    };
+                    if rem > 0 && !last_known_beyond_limit && !curve.is_empty() {
+                        // fill the missing depth from the curve, anchored at the estimated best; a level is never
+                        // better than the last price walked; stop at the IOC limit (the rest expires, BOOK_LIMIT)
+                        let mut q_done: f64 = walked.iter().map(|&(p, l)| btc(l) * usd(p)).sum();
+                        let mut last = walked.last().map(|x| x.0).unwrap_or(est.0);
+                        let anchor = est.0 as f64;
+                        let n = curve.len();
+                        for i in 0..n {
+                            if rem == 0 {
+                                break;
+                            }
+                            let (qi, bp) = curve[i];
+                            let open_end = i == n - 1;
+                            if qi <= q_done && !open_end {
+                                continue;
+                            }
+                            let mut p = round_px_against(anchor * (1.0 + side as f64 * bp * 1e-4), side);
+                            p = if side > 0 { p.max(last) } else { p.min(last) };
+                            if (side as i64) * (p - px) > 0 {
+                                break;
+                            }
+                            let take = if open_end && qi <= q_done {
+                                rem
+                            } else {
+                                let cap = ((qi - q_done) / usd(p) * SZ_SCALE).floor() as i64;
+                                if open_end { rem } else { rem.min(cap.max(1)) }
+                            };
+                            walked.push((p, take));
+                            rem -= take;
+                            q_done += btc(take) * usd(p);
+                            last = p;
+                            self.out.curve_lots += take;
+                        }
+                    } else if rem > 0 && !last_known_beyond_limit {
                         let last = walked.last().map(|x| x.0).unwrap_or(est.0);
                         if (side as i64) * (px - last) >= step {
                             depth_missing = rem;

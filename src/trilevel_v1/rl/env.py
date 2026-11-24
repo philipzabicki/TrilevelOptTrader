@@ -43,7 +43,7 @@ STEP_FIELDS = ("t_before", "t_after", "equity_before", "equity_after", "balance_
                "n_taker_fills", "n_rejects", "last_reject", "liquidated", "bad_debt", "terminated", "truncated",
                "snapshot_age_s", "lev_changed", "lev_reject", "act_req_lots", "act_fill_lots",
                "act_fill_notional", "act_status", "act_reason", "data_limited", "data_limit_reason",
-               "data_limit_lots", "est_px", "est_sz", "est_wide", "unverified_lots", "depth_missing_lots", "est_source",
+               "data_limit_lots", "est_px", "est_sz", "est_wide", "unverified_lots", "curve_lots", "depth_missing_lots", "est_source",
                "arrival_snapshot_age_s", "depth_stale", "exec_vs_mark", "exec_vs_mark_maker", "fees_maker",
                "pnl_move", "act_req_notional", "act_reversal")
 # action_set "taker_tpsl": stop-loss / take-profit elements and triggers (prices in engine ticks, money USD)
@@ -136,11 +136,23 @@ def resolve_exec(env: dict) -> dict:
     if var not in tab.get("variants", {}):
         raise ValueError(f"exec_variant must be one of {sorted(tab.get('variants', {}))}")
     bb = env.get("exec_beyond_best")
-    if bb not in ("truncate", "replay_depth"):
-        raise ValueError("exec_beyond_best must be truncate | replay_depth")
-    return {**env, "exec_cal": {**tab["variants"][var], "beyond_best": bb},
-            "exec_cal_source": {"file": env["exec_cal"], "variant": var, "beyond_best": bb,
-                                "sha256": tab.get("sha256_of_variants")}}
+    if bb not in ("truncate", "replay_depth", "curve"):
+        raise ValueError("exec_beyond_best must be truncate | replay_depth | curve")
+    cal = {**tab["variants"][var], "beyond_best": bb}
+    src = {"file": env["exec_cal"], "variant": var, "beyond_best": bb, "sha256": tab.get("sha256_of_variants")}
+    if bb == "curve":
+        # depth curve (trilevel_v1.rl.execdepth fit): central = median, worse = 90th percentile of the marginal distance
+        cf = env.get("exec_depth_curve", "configs/rl_exec_depth_curve_v1.json")
+        dv = env.get("exec_depth_variant", "central")
+        cur = json.loads(Path(cf).read_text(encoding="utf-8"))["curves"]
+        if dv not in ("central", "worse"):
+            raise ValueError("exec_depth_variant must be central | worse")
+        for side in ("buy", "sell"):
+            c = cur[side][dv]
+            cal[f"depth_curve_{side}"] = [(float(q), float(b)) for q, b in zip(c["q_usd"], c["bp"])]
+        src.update({"depth_curve": cf, "depth_variant": dv,
+                    "depth_curve_sha256": hashlib.sha256(Path(cf).read_bytes()).hexdigest()})
+    return {**env, "exec_cal": cal, "exec_cal_source": src}
 
 
 def splitmix(*xs: int) -> int:

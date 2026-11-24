@@ -492,6 +492,7 @@ fn cal_cfg(dp: i32, size: i64, max_age_s: i64) -> Config {
         size: vec![size; n], max_age_ns: max_age_s * S, switch_age_ns: i64::MAX, tr_age_edges_ns: vec![],
         tr_dp: vec![], tr_size: vec![], level: vec![], tr_level: vec![], beyond_replay_depth: false,
         depth_max_age_ns: i64::MAX,
+        depth_curve: [vec![], vec![]],
     });
     c
 }
@@ -647,6 +648,72 @@ fn cal_replay_depth_from_before_an_archive_gap_never_fills_missing_depth() {
     assert_eq!(e.out.depth_missing_lots, 700);
     assert!(e.out.depth_stale && !e.out.data_limited);
     assert_eq!(e.out.act_reason, short_reason::DEPTH_NO_DATA);
+}
+
+fn curve_cfg(curve: Vec<(f64, f64)>) -> Config {
+    let mut c = cal_cfg(0, 300, 120);
+    if let ExecModel::Cal(x) = &mut c.exec {
+        x.beyond_replay_depth = true;
+        x.depth_max_age_ns = 6 * S;
+        x.depth_curve = [curve.clone(), curve];
+    }
+    c
+}
+
+#[test]
+fn curve_fills_missing_depth_in_an_archive_gap_without_cancelling() {
+    // snapshot at 0 only, order at 40 s: replay levels are too old; best estimate 50 001 with 300 lots, then the
+    // curve: 0 bp up to 1 000 USD, 2 bp up to 1 M USD (open end). 1 000 lots (~500 USD) fill completely.
+    let mb = MB::new().std_snap(0).trade(39 * S, 50_000, 10, -1).end(1000 * S);
+    let mut e = ep_cfg(mb, curve_cfg(vec![(1_000.0, 0.0), (1_000_000.0, 2.0)]), 40 * S);
+    e.process_until(40 * S);
+    e.update_leverage(5);
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_010), 1_000, 5, false);
+    assert_eq!(e.out.act_fill_lots, 1_000);
+    assert_eq!(e.out.act_status, act_status::FULL);
+    assert_eq!(e.out.curve_lots, 700);
+    assert_eq!(e.out.depth_missing_lots, 0);
+    assert!(!e.out.data_limited && e.out.depth_stale);
+    // all at the anchored best (0 bp segment): VWAP = 50 001
+    assert!((e.out.act_fill_notional / btc(1_000) - 50_001.0).abs() < 1e-6);
+    // a larger order reaches the 2 bp segment: price = 50 001 * (1 + 2e-4) rounded up to a valid price = 50 012
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_100), 10_000, 5, false);
+    assert_eq!(e.out.act_status, act_status::FULL);
+    assert!(e.out.act_fill_notional / btc(10_000) > 50_001.0);
+}
+
+#[test]
+fn curve_stops_at_the_ioc_limit_and_executes_the_covered_part() {
+    let mb = MB::new().std_snap(0).trade(39 * S, 50_000, 10, -1).end(1000 * S);
+    let mut e = ep_cfg(mb, curve_cfg(vec![(200.0, 0.0), (1_000_000.0, 10.0)]), 40 * S);
+    e.process_until(40 * S);
+    e.update_leverage(5);
+    e.out = StepOut::default();
+    // limit 50 005: the 10 bp segment (50 051) is beyond it; the 0 bp part up to 200 USD fills (best 300 lots =
+    // ~150 USD + curve to 200 USD), the rest expires as a book limit (no cancellation for missing data)
+    e.submit(Op::Ioc, 1, px(50_005), 1_000, 5, false);
+    assert_eq!(e.out.act_status, act_status::PARTIAL);
+    assert_eq!(e.out.act_reason, short_reason::BOOK_LIMIT);
+    assert_eq!(e.out.depth_missing_lots, 0);
+    let filled_usd = e.out.act_fill_notional;
+    assert!(filled_usd > 150.0 && filled_usd <= 200.5 + 50.0, "{filled_usd}");
+}
+
+#[test]
+fn curve_continues_after_fresh_replay_levels() {
+    // fresh snapshot: best 300 (estimate) + replay levels up to 50 003, then the curve continues; the price never
+    // improves on the last replay level
+    let mb = MB::new().std_snap(0).trade(S / 2, 50_000, 10, -1).end(1000 * S);
+    let mut e = ep_cfg(mb, curve_cfg(vec![(1_000_000.0, 0.0)]), 1 * S);
+    e.process_until(1 * S);
+    e.update_leverage(5);
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_010), 5_000, 5, false);
+    assert_eq!(e.out.act_status, act_status::FULL);
+    assert!(e.out.unverified_lots > 0 && e.out.curve_lots > 0);
+    assert_eq!(e.out.act_fill_lots, 5_000);
 }
 
 #[test]

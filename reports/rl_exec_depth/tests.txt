@@ -1,0 +1,2 @@
+59 passed, 4 warnings in 28.84s
+rust: cargo test --no-default-features --release: 42 passed, 0 failed

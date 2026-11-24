@@ -1,0 +1,565 @@
+{
+ "schema": "rl-window-hpo-plan-2.0",
+ "config": "configs/rl_window_hpo_v2.json",
+ "config_sha256": "6c291020cfb9f877e5a3b3b2eae6bf27bd3cd08ea45830c01856e1ee94ec8a99",
+ "base_plan": "data/rl/runs/window_hpo_v1/plan.json",
+ "base_plan_config_sha256": "161d0ac8d4cfc91b532df97de93a48d9bf647f2d8f85c2fc849c2d1dd1699da3",
+ "features": {
+  "sha256": "1147e674ac7dd3ba88e18ca94ba42c43aab5b0000fce219bce03fd4889467143",
+  "x_sha256": "3bce1fc64d06e249c9c21e6b3058dba16c12729b82e3ddd47e431cb8a837e59b",
+  "n_columns": 354,
+  "trials": [
+   {
+    "rank": 1,
+    "trial": "t221",
+    "teacher_id": "xo_c4446075a637f0be",
+    "student_Y": -0.07486144789845296,
+    "oracle_july_X": 0.6476068659325436
+   },
+   {
+    "rank": 2,
+    "trial": "t68",
+    "teacher_id": "xo_70c903222137085f",
+    "student_Y": -0.08962240366072093,
+    "oracle_july_X": 0.5917458882303939
+   }
+  ]
+ },
+ "segments": {
+  "feb": [
+   {
+    "name": "eval_feb_0",
+    "start": "2026-02-01T00:00:00+00:00",
+    "end": "2026-03-01T00:00:00+00:00",
+    "days": 28.0,
+    "fragment_sha256": "fe8b69f1d4becdef65270cbb4f99e20cb6e1316fae61e127c75a8848e34691a1",
+    "counts": {
+     "snapshots": 4287360,
+     "trades": 14454140,
+     "ctx": 40380,
+     "funding": 672
+    }
+   }
+  ],
+  "apr": [
+   {
+    "name": "eval_apr_0",
+    "start": "2026-04-01T00:00:00+00:00",
+    "end": "2026-05-01T00:00:00+00:00",
+    "days": 30.0,
+    "fragment_sha256": "1f5cd8c0e24b3d2ba812309c7af91e2e9e4cd57361077fb1386ac9d8f161b418",
+    "counts": {
+     "snapshots": 4666408,
+     "trades": 15349205,
+     "ctx": 43259,
+     "funding": 720
+    }
+   }
+  ],
+  "jul": [
+   {
+    "name": "eval_jul_0",
+    "start": "2026-07-01T00:00:00+00:00",
+    "end": "2026-07-08T00:00:00+00:00",
+    "days": 7.0,
+    "fragment_sha256": "140615ccaa1adcdc9ff2fecd0af4030b4dffe1a6be2ab80aa650ed9cc88a3ac2",
+    "counts": {
+     "snapshots": 109651,
+     "trades": 3028310,
+     "ctx": 10140,
+     "funding": 168
+    }
+   },
+   {
+    "name": "eval_jul_1",
+    "start": "2026-07-09T00:00:00+00:00",
+    "end": "2026-08-01T00:00:00+00:00",
+    "days": 23.0,
+    "fragment_sha256": "85ffbd78665e503b99e40b4a718e2c1f582994549979ce1cc4c6f94ed0d800fc",
+    "counts": {
+     "snapshots": 264680,
+     "trades": 6618160,
+     "ctx": 33121,
+     "funding": 552
+    }
+   }
+  ]
+ },
+ "segments_holdout": [
+  {
+   "name": "eval_holdout_0",
+   "start": "2026-08-01T00:00:00+00:00",
+   "end": "2026-08-08T00:00:00+00:00",
+   "days": 7.0
+  },
+  {
+   "name": "eval_holdout_1",
+   "start": "2026-08-10T00:00:00+00:00",
+   "end": "2026-08-27T00:00:00+00:00",
+   "days": 17.0
+  },
+  {
+   "name": "eval_holdout_2",
+   "start": "2026-08-28T00:00:00+00:00",
+   "end": "2026-08-30T00:00:00+00:00",
+   "days": 2.0
+  },
+  {
+   "name": "eval_holdout_3",
+   "start": "2026-08-31T00:00:00+00:00",
+   "end": "2026-09-15T00:00:00+00:00",
+   "days": 15.0
+  },
+  {
+   "name": "eval_holdout_4",
+   "start": "2026-09-17T00:00:00+00:00",
+   "end": "2026-09-18T00:00:00+00:00",
+   "days": 1.0
+  },
+  {
+   "name": "eval_holdout_5",
+   "start": "2026-09-19T00:00:00+00:00",
+   "end": "2026-09-22T00:00:00+00:00",
+   "days": 3.0
+  },
+  {
+   "name": "eval_holdout_6",
+   "start": "2026-10-03T00:00:00+00:00",
+   "end": "2026-10-04T00:00:00+00:00",
+   "days": 1.0
+  }
+ ],
+ "excluded_days": {
+  "feb": {
+   "mark_gap_inside_day": [],
+   "mark_missing_at_day_edge": [],
+   "all": []
+  },
+  "apr": {
+   "mark_gap_inside_day": [],
+   "mark_missing_at_day_edge": [],
+   "all": []
+  },
+  "jul": {
+   "mark_gap_inside_day": [
+    "2026-07-08"
+   ],
+   "mark_missing_at_day_edge": [],
+   "all": [
+    "2026-07-08"
+   ]
+  },
+  "holdout": {
+   "mark_gap_inside_day": [
+    "2026-08-08",
+    "2026-08-09",
+    "2026-08-27",
+    "2026-08-30",
+    "2026-09-15",
+    "2026-09-16",
+    "2026-09-18",
+    "2026-09-22",
+    "2026-09-23",
+    "2026-09-24",
+    "2026-09-25",
+    "2026-09-26",
+    "2026-09-27",
+    "2026-09-28",
+    "2026-09-29",
+    "2026-09-30",
+    "2026-10-01",
+    "2026-10-02",
+    "2026-10-04",
+    "2026-10-05",
+    "2026-10-06",
+    "2026-10-07",
+    "2026-10-08",
+    "2026-10-09",
+    "2026-10-10",
+    "2026-10-11",
+    "2026-10-12",
+    "2026-10-13",
+    "2026-10-14",
+    "2026-10-15",
+    "2026-10-16",
+    "2026-10-17",
+    "2026-10-18",
+    "2026-10-19",
+    "2026-10-20",
+    "2026-10-21",
+    "2026-10-22",
+    "2026-10-23",
+    "2026-10-24",
+    "2026-10-25",
+    "2026-10-26",
+    "2026-10-27",
+    "2026-10-28",
+    "2026-10-29",
+    "2026-10-30",
+    "2026-10-31",
+    "2026-11-01"
+   ],
+   "mark_missing_at_day_edge": [
+    "2026-11-02"
+   ],
+   "all": [
+    "2026-08-08",
+    "2026-08-09",
+    "2026-08-27",
+    "2026-08-30",
+    "2026-09-15",
+    "2026-09-16",
+    "2026-09-18",
+    "2026-09-22",
+    "2026-09-23",
+    "2026-09-24",
+    "2026-09-25",
+    "2026-09-26",
+    "2026-09-27",
+    "2026-09-28",
+    "2026-09-29",
+    "2026-09-30",
+    "2026-10-01",
+    "2026-10-02",
+    "2026-10-04",
+    "2026-10-05",
+    "2026-10-06",
+    "2026-10-07",
+    "2026-10-08",
+    "2026-10-09",
+    "2026-10-10",
+    "2026-10-11",
+    "2026-10-12",
+    "2026-10-13",
+    "2026-10-14",
+    "2026-10-15",
+    "2026-10-16",
+    "2026-10-17",
+    "2026-10-18",
+    "2026-10-19",
+    "2026-10-20",
+    "2026-10-21",
+    "2026-10-22",
+    "2026-10-23",
+    "2026-10-24",
+    "2026-10-25",
+    "2026-10-26",
+    "2026-10-27",
+    "2026-10-28",
+    "2026-10-29",
+    "2026-10-30",
+    "2026-10-31",
+    "2026-11-01",
+    "2026-11-02"
+   ]
+  }
+ },
+ "precision": {
+  "mode": "bf16",
+  "detail": "torch.autocast(cuda, bfloat16) for every forward pass in rollouts and updates; TF32 matmul / cuDNN allowed; parameters, Adam state, logits, values, GAE and accounting in float32 / float64. One setting for every trial (technical, chosen from the throughput check before the study)."
+ },
+ "micro_batch": "start: MLP 4096 (W <= 32) / 2048; sequence families 4096 (W <= 16) / 2048 (W <= 32) / 1024; halved on CUDA out-of-memory; the 4096 minibatch gradient does not depend on it",
+ "criterion": "block result = sum_segments ln(E_end/100) / total days (exhausted -> ln(1/100) / days); trial = mean over blocks (screening) / over blocks x seeds (runoff, per budget); ties -> earlier",
+ "configs": [
+  {
+   "name": "s00",
+   "params": {
+    "family": "mlp",
+    "window": 1,
+    "width": 128,
+    "lr": 0.0003,
+    "gamma": 0.999,
+    "entropy_coeff": 0.01,
+    "mlp_layers": 2
+   }
+  },
+  {
+   "name": "s01",
+   "params": {
+    "family": "mlp",
+    "window": 8,
+    "width": 64,
+    "lr": 0.00022942393541157345,
+    "gamma": 0.999,
+    "entropy_coeff": 0.001,
+    "mlp_layers": 1
+   }
+  },
+  {
+   "name": "s02",
+   "params": {
+    "family": "mlp",
+    "window": 32,
+    "width": 256,
+    "lr": 0.00010421547647022495,
+    "gamma": 0.999,
+    "entropy_coeff": 0.01,
+    "mlp_layers": 2
+   }
+  },
+  {
+   "name": "s03",
+   "params": {
+    "family": "mlp",
+    "window": 128,
+    "width": 256,
+    "lr": 5.7996542160245936e-05,
+    "gamma": 0.999,
+    "entropy_coeff": 0.001,
+    "mlp_layers": 1
+   }
+  },
+  {
+   "name": "s04",
+   "params": {
+    "family": "gru",
+    "window": 8,
+    "width": 128,
+    "lr": 0.0003528419383029882,
+    "gamma": 0.99,
+    "entropy_coeff": 0.01,
+    "gru_layers": 2
+   }
+  },
+  {
+   "name": "s05",
+   "params": {
+    "family": "gru",
+    "window": 16,
+    "width": 256,
+    "lr": 6.73351967376646e-05,
+    "gamma": 0.99,
+    "entropy_coeff": 0.01,
+    "gru_layers": 2
+   }
+  },
+  {
+   "name": "s06",
+   "params": {
+    "family": "gru",
+    "window": 64,
+    "width": 256,
+    "lr": 9.584675010587213e-05,
+    "gamma": 0.99,
+    "entropy_coeff": 0.001,
+    "gru_layers": 2
+   }
+  },
+  {
+   "name": "s07",
+   "params": {
+    "family": "gru",
+    "window": 128,
+    "width": 128,
+    "lr": 0.0001019672865053329,
+    "gamma": 0.99,
+    "entropy_coeff": 0.001,
+    "gru_layers": 2
+   }
+  },
+  {
+   "name": "s08",
+   "params": {
+    "family": "tcn",
+    "window": 8,
+    "width": 64,
+    "lr": 0.0001253112919498993,
+    "gamma": 0.995,
+    "entropy_coeff": 0.001,
+    "tcn_kernel": 5
+   }
+  },
+  {
+   "name": "s09",
+   "params": {
+    "family": "tcn",
+    "window": 32,
+    "width": 128,
+    "lr": 5.0602965089179065e-05,
+    "gamma": 0.999,
+    "entropy_coeff": 0.01,
+    "tcn_kernel": 3
+   }
+  },
+  {
+   "name": "s10",
+   "params": {
+    "family": "tcn",
+    "window": 64,
+    "width": 128,
+    "lr": 0.0003476450042260521,
+    "gamma": 0.99,
+    "entropy_coeff": 0.001,
+    "tcn_kernel": 3
+   }
+  },
+  {
+   "name": "s11",
+   "params": {
+    "family": "tcn",
+    "window": 128,
+    "width": 128,
+    "lr": 0.00031153663759717694,
+    "gamma": 0.995,
+    "entropy_coeff": 0.01,
+    "tcn_kernel": 3
+   }
+  },
+  {
+   "name": "s12",
+   "params": {
+    "family": "transformer",
+    "window": 16,
+    "width": 64,
+    "lr": 9.121629929124834e-05,
+    "gamma": 0.99,
+    "entropy_coeff": 0.01,
+    "transformer_blocks": 1,
+    "transformer_heads": 4
+   }
+  },
+  {
+   "name": "s13",
+   "params": {
+    "family": "transformer",
+    "window": 32,
+    "width": 128,
+    "lr": 0.00029213292252508813,
+    "gamma": 0.995,
+    "entropy_coeff": 0.01,
+    "transformer_blocks": 2,
+    "transformer_heads": 4
+   }
+  },
+  {
+   "name": "s14",
+   "params": {
+    "family": "transformer",
+    "window": 64,
+    "width": 64,
+    "lr": 0.0003519194714785567,
+    "gamma": 0.99,
+    "entropy_coeff": 0.01,
+    "transformer_blocks": 1,
+    "transformer_heads": 4
+   }
+  },
+  {
+   "name": "s15",
+   "params": {
+    "family": "transformer",
+    "window": 128,
+    "width": 128,
+    "lr": 8.508362207030924e-05,
+    "gamma": 0.999,
+    "entropy_coeff": 0.01,
+    "transformer_blocks": 1,
+    "transformer_heads": 4
+   }
+  }
+ ],
+ "budgets": {
+  "screening": 49,
+  "promotion": 98,
+  "final_stage": [
+   98,
+   196
+  ],
+  "_comment": "49 x 61 440 = 3 010 560 (~3 M), 98 -> 6 021 120 (~6 M), 196 -> 12 042 240 (~12 M)"
+ },
+ "schedule": "lowdisc, 1 iteration per visit",
+ "coverage_plan": {
+  "feb": {
+   "fragments": 38,
+   "first_checkpoint_iterations": 49,
+   "distinct_fragments_seed37_by_first_checkpoint": 38
+  },
+  "apr": {
+   "fragments": 47,
+   "first_checkpoint_iterations": 49,
+   "distinct_fragments_seed37_by_first_checkpoint": 47
+  },
+  "jul": {
+   "fragments": 62,
+   "first_checkpoint_iterations": 98,
+   "distinct_fragments_seed37_by_first_checkpoint": 62
+  },
+  "final": {
+   "fragments": 67,
+   "first_checkpoint_iterations": 98,
+   "distinct_fragments_seed37_by_first_checkpoint": 67
+  }
+ },
+ "v1_status": {
+  "runs": [
+   {
+    "run": "s00/apr_s37",
+    "checkpoints": [
+     "196"
+    ],
+    "evaluated": [
+     "196"
+    ],
+    "budget_decisions": 12042240
+   },
+   {
+    "run": "s00/feb_s37",
+    "checkpoints": [
+     "196"
+    ],
+    "evaluated": [
+     "196"
+    ],
+    "budget_decisions": 12042240
+   },
+   {
+    "run": "s01/apr_s37",
+    "checkpoints": [
+     "196"
+    ],
+    "evaluated": [
+     "196"
+    ],
+    "budget_decisions": 12042240
+   },
+   {
+    "run": "s01/feb_s37",
+    "checkpoints": [
+     "196"
+    ],
+    "evaluated": [
+     "196"
+    ],
+    "budget_decisions": 12042240
+   },
+   {
+    "run": "s02/apr_s37",
+    "checkpoints": [
+     "196"
+    ],
+    "evaluated": [],
+    "budget_decisions": 12042240
+   },
+   {
+    "run": "s02/feb_s37",
+    "checkpoints": [
+     "196"
+    ],
+    "evaluated": [
+     "196"
+    ],
+    "budget_decisions": 12042240
+   },
+   {
+    "run": "s03/feb_s37",
+    "checkpoints": [],
+    "evaluated": [],
+    "budget_decisions": null
+   }
+  ],
+  "stopped": "at the nearest checkpoint of the two running runs (user instruction); driver stopped before any further stage; runoff never started"
+ },
+ "v1_reuse": "none: every v1 checkpoint is at 12 M decisions on the v1 schedule (4 iterations per visit, random permutation); the v2 screening point is 3 M on the low-discrepancy 1-iteration schedule. v1 12 M results are reported separately, compared only with each other",
+ "git_head": "ea52d38a4dd81b03d96072ab393df8019e104ff4",
+ "frozen_utc": "2026-11-24T20:31:17.747804+00:00"
+}

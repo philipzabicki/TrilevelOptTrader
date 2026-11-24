@@ -200,8 +200,21 @@ mod py {
                         let b: String = req(t, "beyond_best")?;
                         match b.as_str() {
                             "truncate" => false,
-                            "replay_depth" => true,
-                            _ => return Err(PyValueError::new_err("beyond_best must be truncate|replay_depth")),
+                            "replay_depth" | "curve" => true,
+                            _ => return Err(PyValueError::new_err("beyond_best must be truncate|replay_depth|curve")),
+                        }
+                    },
+                    depth_curve: {
+                        let b: String = req(t, "beyond_best")?;
+                        if b == "curve" {
+                            let cb: Vec<(f64, f64)> = req(t, "depth_curve_buy")?;
+                            let cs: Vec<(f64, f64)> = req(t, "depth_curve_sell")?;
+                            if cb.is_empty() || cs.is_empty() {
+                                return Err(PyValueError::new_err("beyond_best curve needs non-empty depth curves"));
+                            }
+                            [cb, cs]
+                        } else {
+                            [vec![], vec![]]
                         }
                     },
                 }))
@@ -547,6 +560,7 @@ mod py {
             put!(est_sz);
             put!(est_wide);
             put!(unverified_lots);
+            put!(curve_lots);
             put!(depth_missing_lots);
             put!(est_source);
             put!(arrival_snapshot_age_s);

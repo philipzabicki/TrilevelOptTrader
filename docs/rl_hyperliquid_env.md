@@ -441,3 +441,26 @@ Audyt wejścia PPO tego badania (pola obserwacji, tensory, maski, wydruk aktora 
    sztucznym wstrzymaniem migawek.
 8. Zmierzony fragment to 1 doba. Trening i replay wytrenowanej polityki są na tej samej dobie: to test techniczny,
    nie wynik ekonomiczny.
+
+## 11. Okno historii × architektura (2026-11-24, wstrzymane)
+
+Raport [rl_window_hpo_v1](../reports/rl_window_hpo_v1.md), configi `configs/rl_window_hpo_v1.json` / `_v2.json`, kod
+`src/trilevel_v1/rl/{features2,densemark,hpo,hpo_*}.py`, sterowniki `scripts/run_rl_window_hpo{,_v2}.ps1`.
+
+- Deduplikacja transakcji: rekordy `node_trades` bez `tid` są zachowywane (`rl.data.order_trades`); przebudowane
+  tygodnie 2025-05-06 / 13 / 20 (`reports/rl_trades_dedup/`).
+- Cechy `rl-features-2.0`: BASE25 `base-2.2-mc` + generatory t221 i t68 na naprawie MC v2, 354 kolumny, skaler per blok.
+- Wejście polityki: okno W minut cech (po indeksie, na GPU) + 24 pola konta / SL-TP, bez `episode_progress`.
+- Ocena: jeden rachunek od 100 USDC na wspólny odcinek (`data_limit_continue`, `t_end_ns` fragmentu oceny).
+- Kampania v2 (16 × 3 M → 6 × 6 M → 2 finalistów) wstrzymana po przesiewie s00–s09 na polecenie użytkownika.
+
+## 12. Głębokość taker z krzywej (`exec_beyond_best: "curve"`, 2026-11-24)
+
+Raport [rl_exec_depth_btc_perp](../reports/rl_exec_depth_btc_perp.md), krzywa `configs/rl_exec_depth_curve_v1.json`
+(`python -m trilevel_v1.rl.execdepth measure|fit|validate|report`).
+
+- Najlepszy poziom z `hyb`, dalej poziomy replayu (migawka ≤ 6 s), brakująca głębokość z krzywej zmierzonej na 20
+  poziomach S3 (`exec_depth_variant`: `central` = mediana, `worse` = p90), zakotwiczonej w cenie `hyb`. Wykonuje się
+  wszystko w limicie IOC; koniec zapisu L2 nie anuluje reszty ani nie ucina epizodu. Wyjście kroku `curve_lots`.
+- Walidacja na 21 późniejszych dniach developmentu z ukrytymi migawkami: dla wielkości agenta (≤ 8 tys. USD, także
+  odwrócenia i SL/TP) wynik identyczny ze starym silnikiem; różnica dopiero od ~0,5 mln USD (stary anulował resztę).

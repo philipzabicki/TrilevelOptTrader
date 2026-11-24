@@ -1,0 +1,248 @@
+{
+ "rows": [
+  {
+   "name": "s00",
+   "params": {
+    "family": "mlp",
+    "window": 1,
+    "width": 128,
+    "lr": 0.0003,
+    "gamma": 0.999,
+    "entropy_coeff": 0.01,
+    "mlp_layers": 2
+   },
+   "feb": 0.004086444125151595,
+   "apr": -0.0019056023273772496,
+   "score": 0.0010904208988871725
+  },
+  {
+   "name": "s01",
+   "params": {
+    "family": "mlp",
+    "window": 8,
+    "width": 64,
+    "lr": 0.00022942393541157345,
+    "gamma": 0.999,
+    "entropy_coeff": 0.001,
+    "mlp_layers": 1
+   },
+   "feb": -0.002116890050805206,
+   "apr": 0.0009029426663437621,
+   "score": -0.000606973692230722
+  },
+  {
+   "name": "s02",
+   "params": {
+    "family": "mlp",
+    "window": 32,
+    "width": 256,
+    "lr": 0.00010421547647022495,
+    "gamma": 0.999,
+    "entropy_coeff": 0.01,
+    "mlp_layers": 2
+   },
+   "feb": -0.1372645631349768,
+   "apr": 0.0037167773873456075,
+   "score": -0.0667738928738156
+  },
+  {
+   "name": "s03",
+   "params": {
+    "family": "mlp",
+    "window": 128,
+    "width": 256,
+    "lr": 5.7996542160245936e-05,
+    "gamma": 0.999,
+    "entropy_coeff": 0.001,
+    "mlp_layers": 1
+   },
+   "feb": -0.08770080321057215,
+   "apr": -0.011015462224473721,
+   "score": -0.049358132717522936
+  },
+  {
+   "name": "s04",
+   "params": {
+    "family": "gru",
+    "window": 8,
+    "width": 128,
+    "lr": 0.0003528419383029882,
+    "gamma": 0.99,
+    "entropy_coeff": 0.01,
+    "gru_layers": 2
+   },
+   "feb": -0.016506313281083713,
+   "apr": -0.002781688241096889,
+   "score": -0.009644000761090302
+  },
+  {
+   "name": "s05",
+   "params": {
+    "family": "gru",
+    "window": 16,
+    "width": 256,
+    "lr": 6.73351967376646e-05,
+    "gamma": 0.99,
+    "entropy_coeff": 0.01,
+    "gru_layers": 2
+   },
+   "feb": -0.10939368232741874,
+   "apr": -0.007439923554979399,
+   "score": -0.05841680294119907
+  },
+  {
+   "name": "s06",
+   "params": {
+    "family": "gru",
+    "window": 64,
+    "width": 256,
+    "lr": 9.584675010587213e-05,
+    "gamma": 0.99,
+    "entropy_coeff": 0.001,
+    "gru_layers": 2
+   },
+   "feb": -0.16447036378528895,
+   "apr": -0.007657197600059483,
+   "score": -0.08606378069267422
+  },
+  {
+   "name": "s07",
+   "params": {
+    "family": "gru",
+    "window": 128,
+    "width": 128,
+    "lr": 0.0001019672865053329,
+    "gamma": 0.99,
+    "entropy_coeff": 0.001,
+    "gru_layers": 2
+   },
+   "feb": -0.08709711058878279,
+   "apr": 0.0029770485695103086,
+   "score": -0.04206003100963624
+  },
+  {
+   "name": "s08",
+   "params": {
+    "family": "tcn",
+    "window": 8,
+    "width": 64,
+    "lr": 0.0001253112919498993,
+    "gamma": 0.995,
+    "entropy_coeff": 0.001,
+    "tcn_kernel": 5
+   },
+   "feb": -0.16447036378528895,
+   "apr": -0.0244830620908833,
+   "score": -0.09447671293808613
+  },
+  {
+   "name": "s09",
+   "params": {
+    "family": "tcn",
+    "window": 32,
+    "width": 128,
+    "lr": 5.0602965089179065e-05,
+    "gamma": 0.999,
+    "entropy_coeff": 0.01,
+    "tcn_kernel": 3
+   },
+   "feb": -0.06935237030854137,
+   "apr": -0.004261070854592246,
+   "score": -0.03680672058156681
+  },
+  {
+   "name": "s10",
+   "params": {
+    "family": "tcn",
+    "window": 64,
+    "width": 128,
+    "lr": 0.0003476450042260521,
+    "gamma": 0.99,
+    "entropy_coeff": 0.001,
+    "tcn_kernel": 3
+   },
+   "feb": -0.0016622751544307563,
+   "apr": null,
+   "score": null
+  },
+  {
+   "name": "s11",
+   "params": {
+    "family": "tcn",
+    "window": 128,
+    "width": 128,
+    "lr": 0.00031153663759717694,
+    "gamma": 0.995,
+    "entropy_coeff": 0.01,
+    "tcn_kernel": 3
+   },
+   "feb": null,
+   "apr": null,
+   "score": null
+  },
+  {
+   "name": "s12",
+   "params": {
+    "family": "transformer",
+    "window": 16,
+    "width": 64,
+    "lr": 9.121629929124834e-05,
+    "gamma": 0.99,
+    "entropy_coeff": 0.01,
+    "transformer_blocks": 1,
+    "transformer_heads": 4
+   },
+   "feb": null,
+   "apr": null,
+   "score": null
+  },
+  {
+   "name": "s13",
+   "params": {
+    "family": "transformer",
+    "window": 32,
+    "width": 128,
+    "lr": 0.00029213292252508813,
+    "gamma": 0.995,
+    "entropy_coeff": 0.01,
+    "transformer_blocks": 2,
+    "transformer_heads": 4
+   },
+   "feb": null,
+   "apr": null,
+   "score": null
+  },
+  {
+   "name": "s14",
+   "params": {
+    "family": "transformer",
+    "window": 64,
+    "width": 64,
+    "lr": 0.0003519194714785567,
+    "gamma": 0.99,
+    "entropy_coeff": 0.01,
+    "transformer_blocks": 1,
+    "transformer_heads": 4
+   },
+   "feb": null,
+   "apr": null,
+   "score": null
+  },
+  {
+   "name": "s15",
+   "params": {
+    "family": "transformer",
+    "window": 128,
+    "width": 128,
+    "lr": 8.508362207030924e-05,
+    "gamma": 0.999,
+    "entropy_coeff": 0.01,
+    "transformer_blocks": 1,
+    "transformer_heads": 4
+   },
+   "feb": null,
+   "apr": null,
+   "score": null
+  }
+ ]
+}

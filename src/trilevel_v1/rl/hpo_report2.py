@@ -190,7 +190,10 @@ def main() -> None:
         a("")
     # ---- holdout
     hp = V.V2 / "holdout" / "results.json"
-    verdict = "Kampania w toku: brak wyniku holdoutu."
+    verdict = ("Kampania v2 WSTRZYMANA 2026-11-24 na polecenie użytkownika (przejście do modelu wykonania taker, "
+               "reports/rl_exec_depth_btc_perp.md) po przesiewie s00–s09 i lutym s10; awans, finał, trening końcowy i "
+               "holdout nie zostały uruchomione. Ostatnie zapisy: v2/runs/s10/apr_s37/ckpt_0049.pt, "
+               "v2/runs/s11/feb_s37/ckpt_0049.pt (wznawialne, nieocenione).")
     if hp.exists():
         res = R._j(hp)
         ch = R._j(V.V2 / "final" / "frozen_choice.json")

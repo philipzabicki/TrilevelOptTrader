@@ -28,7 +28,7 @@ from . import hpo_data as HD
 from . import hpo_run as R
 
 CFG2 = Path("configs/rl_window_hpo_v2.json")
-V1 = R.STUDY
+V1 = rldata_root = R.rldata.RL_ROOT / "runs" / "window_hpo_v1"
 V2 = V1 / "v2"
 REPORT = Path("reports/rl_window_hpo_v1")
 
