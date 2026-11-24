@@ -116,6 +116,14 @@ mod py {
             size_fracs: req(d, "size_fracs")?,
             leverages: req(d, "leverages")?,
             exec: parse_exec(d)?,
+            policy_input: match d.get_item("policy_input")? {
+                Some(v) if !v.is_none() => match v.extract::<String>()?.as_str() {
+                    "engine_obs" => PolicyInput::Engine,
+                    "account" => PolicyInput::Account,
+                    _ => return Err(PyValueError::new_err("policy_input must be engine_obs|account")),
+                },
+                _ => PolicyInput::Engine,
+            },
         })
     }
 
@@ -128,6 +136,11 @@ mod py {
         };
         match kind.as_deref() {
             None | Some("s3") => Ok(ExecModel::S3),
+            Some("simple") => {
+                let t = d.get_item("exec_simple")?.ok_or_else(|| PyValueError::new_err("exec_model simple needs exec_simple"))?;
+                let t = t.cast::<PyDict>()?;
+                Ok(ExecModel::Simple { half_spread_bps: req(t, "half_spread_bps")?, slip_bps: req(t, "slip_bps")? })
+            }
             Some("cal") => {
                 let t = d.get_item("exec_cal")?.ok_or_else(|| PyValueError::new_err("exec_model cal needs exec_cal"))?;
                 let t = t.cast::<PyDict>()?;
@@ -171,7 +184,7 @@ mod py {
                     },
                 }))
             }
-            Some(o) => Err(PyValueError::new_err(format!("exec_model must be s3|cal, got {o}"))),
+            Some(o) => Err(PyValueError::new_err(format!("exec_model must be s3|cal|simple, got {o}"))),
         }
     }
 
@@ -478,6 +491,12 @@ mod py {
             put!(est_source);
             put!(arrival_snapshot_age_s);
             put!(depth_stale);
+            put!(exec_vs_mark);
+            put!(exec_vs_mark_maker);
+            put!(fees_maker);
+            put!(pnl_move);
+            put!(act_req_notional);
+            put!(act_reversal);
             Ok(d)
         }
     }
@@ -510,6 +529,7 @@ mod py {
         m.add_function(wrap_pyfunction!(validate_l2, m)?)?;
         m.add("OBS_FIXED", OBS_FIXED)?;
         m.add("OBS_EXEC", OBS_EXEC)?;
+        m.add("OBS_ACCOUNT", OBS_ACCOUNT)?;
         Ok(())
     }
 }

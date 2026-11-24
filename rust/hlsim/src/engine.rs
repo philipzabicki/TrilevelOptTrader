@@ -153,6 +153,20 @@ pub struct ExecCal {
     pub depth_max_age_ns: i64,
 }
 
+impl ExecModel {
+    /// the best opposite level is an estimate (cal, simple), not the replay book
+    pub fn estimated(&self) -> bool {
+        !matches!(self, ExecModel::S3)
+    }
+}
+
+/// Round a price (ticks) to a valid price away from the trader (buy: up, sell: down).
+fn round_px_against(raw: f64, side: i8) -> i64 {
+    let r = raw.round() as i64;
+    let st = price_step(r.max(1));
+    if side > 0 { (r + st - 1).div_euclid(st) * st } else { r.div_euclid(st) * st }
+}
+
 impl ExecCal {
     pub fn n_age(&self) -> usize {
         self.age_edges_ns.len() + 1
@@ -170,13 +184,31 @@ pub enum ExecModel {
     /// Replay book (last S3 snapshot net of historical trades since), all visible levels.
     S3,
     Cal(ExecCal),
+    /// Simple IOC baseline: best = last trade +/- half spread; a crossing taker order fills in full (no depth model)
+    /// at best +/- slippage, never beyond its limit. Resting orders keep the replay queue model.
+    Simple { half_spread_bps: f64, slip_bps: f64 },
 }
+
+/// What the policy observes (`policy_input`): the engine's market observation (`Engine`, default) or only the
+/// observable state of the own account, position and orders (`Account`), valued at the exchange mark price (market
+/// data, identical across execution variants); the action mask then uses the mark too. Simulated bid / ask, S3
+/// snapshot age, estimate source and calibration flags stay in the engine and the step diagnostics.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PolicyInput {
+    Engine,
+    Account,
+}
+
+/// Size of the `Account` policy observation (names in trilevel_v1.rl.env.OBS_NAMES_ACCOUNT).
+pub const OBS_ACCOUNT: usize = 19;
 
 /// Source of the calibrated best-level estimate (observation one-hot, StepOut::est_source).
 pub mod est_source {
     pub const NONE: u8 = 0;
     pub const SNAPSHOT: u8 = 1;
     pub const TRADE: u8 = 2;
+    /// simple IOC baseline (last trade +/- half spread)
+    pub const SIMPLE: u8 = 3;
 }
 
 /// Extra observation block when `exec_model = "cal"`: estimated bid / ask (bps vs the last trade, log1p BTC size),
@@ -213,6 +245,7 @@ pub struct Config {
     pub size_fracs: Vec<f64>,
     pub leverages: Vec<u32>,
     pub exec: ExecModel,
+    pub policy_input: PolicyInput,
 }
 
 impl Config {
@@ -243,6 +276,11 @@ impl Config {
             let nt = 2 * (c.tr_age_edges_ns.len() + 1);
             if c.switch_age_ns != i64::MAX && (c.tr_dp.len() != nt || c.tr_size.len() != nt) {
                 return Err("exec_model cal: trade table size".into());
+            }
+        }
+        if let ExecModel::Simple { half_spread_bps, slip_bps } = self.exec {
+            if !(half_spread_bps >= 0.0 && slip_bps >= 0.0) {
+                return Err("exec_model simple: half_spread_bps and slip_bps must be >= 0".into());
             }
         }
         let span = m.t_end() - m.t_start();
@@ -441,6 +479,17 @@ pub struct StepOut {
     pub arrival_snapshot_age_s: f64,
     /// (cal, replay_depth) the replay levels were too old to be used as depth (archive gap)
     pub depth_stale: bool,
+    /// PnL decomposition (USD): sum over fills of signed qty * (mark at the fill - fill price) (execution price
+    /// vs mark), its maker part, maker fees, and the mark move of the held position (sum pos * dmark at every
+    /// mark update). equity_after - equity_before = pnl_move + exec_vs_mark - fees + funding + bad_debt.
+    pub exec_vs_mark: f64,
+    pub exec_vs_mark_maker: f64,
+    pub fees_maker: f64,
+    pub pnl_move: f64,
+    /// order element: requested notional (USD at the limit) and whether it was a non-reduce-only order against the
+    /// position larger than it (reversal; margin checked by the assumed rule: new side vs free before the close)
+    pub act_req_notional: f64,
+    pub act_reversal: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -589,7 +638,10 @@ impl Episode {
         unsafe { &*Arc::as_ptr(&self.cfg) }
     }
     pub fn obs_dim(cfg: &Config) -> usize {
-        OBS_FIXED + 4 * cfg.obs_levels + if matches!(cfg.exec, ExecModel::Cal(_)) { OBS_EXEC } else { 0 }
+        if cfg.policy_input == PolicyInput::Account {
+            return OBS_ACCOUNT;
+        }
+        OBS_FIXED + 4 * cfg.obs_levels + if cfg.exec.estimated() { OBS_EXEC } else { 0 }
     }
 
     /// Deterministic start from the seed: decision grid aligned to the decision interval.
@@ -690,6 +742,16 @@ impl Episode {
     /// As `est_top`, plus whether the estimate comes from a wider calibration group (few observations) and its
     /// source (est_source::SNAPSHOT: calibrated replay best; est_source::TRADE: last-trade table).
     pub fn est_top_ext(&self, side: i8) -> Result<(i64, i64, bool, u8), i32> {
+        if let ExecModel::Simple { half_spread_bps, .. } = self.config().exec {
+            if self.i_tr == 0 {
+                return Err(data_limit::NO_TRADE);
+            }
+            let lt = self.market().tr_px[self.i_tr - 1] as f64;
+            let px = round_px_against(lt * (1.0 + side as f64 * half_spread_bps * 1e-4), side);
+            // no size model: the replay's visible size at its best (engine observation only)
+            let sz = if side > 0 { self.asks.first() } else { self.bids.first() }.map(|x| x.1).unwrap_or(0);
+            return Ok((px, sz, false, est_source::SIMPLE));
+        }
         let ExecModel::Cal(c) = &self.config().exec else {
             let b = if side > 0 { self.asks.first() } else { self.bids.first() };
             return b.map(|x| (x.0, x.1, false, est_source::SNAPSHOT)).ok_or(data_limit::UNCALIBRATED);
@@ -755,7 +817,7 @@ impl Episode {
     fn top_px(&self, side: i8) -> Option<i64> {
         match self.config().exec {
             ExecModel::S3 => if side > 0 { self.best_ask() } else { self.best_bid() },
-            ExecModel::Cal(_) => self.est_top(side).ok().map(|x| x.0),
+            ExecModel::Cal(_) | ExecModel::Simple { .. } => self.est_top(side).ok().map(|x| x.0),
         }
     }
 
@@ -768,7 +830,11 @@ impl Episode {
     }
 
     fn apply_ctx(&mut self, i: usize) {
-        self.mark = self.m.mark_px[i];
+        let new = self.m.mark_px[i];
+        if self.acct.pos != 0 && self.mark > 0.0 {
+            self.out.pnl_move += btc(self.acct.pos) * (new - self.mark);
+        }
+        self.mark = new;
         self.oracle = self.m.oracle_px[i];
         self.ctx_funding = self.m.ctx_funding[i];
     }
@@ -1067,6 +1133,12 @@ impl Episode {
         let notional = btc(q) * p;
         let rate = if taker { self.m.taker_rate } else { self.m.maker_rate };
         let fee = notional * rate;
+        let ex = side as f64 * btc(q) * (self.mark - p);
+        self.out.exec_vs_mark += ex;
+        if !taker {
+            self.out.exec_vs_mark_maker += ex;
+            self.out.fees_maker += fee;
+        }
         self.book_position(side as i64 * q, p, lev);
         self.charge(fee);
         self.out.fees += fee;
@@ -1223,13 +1295,16 @@ impl Episode {
             return reject::MIN_NOTIONAL;
         }
         let opposite = pos != 0 && pos.signum() != side as i64;
+        self.out.act_req_notional = btc(lots) * p;
+        self.out.act_reversal = opposite && !reduce_only && lots > pos.abs();
         let increase = if opposite { (lots - pos.abs()).max(0) } else { lots };
         let need = btc(increase) * p / lev as f64;
         if need > self.acct.free() + 1e-9 {
             self.reject(reject::MARGIN, side, px, lots);
             return reject::MARGIN;
         }
-        let cal = matches!(self.config().exec, ExecModel::Cal(_));
+        let cal = self.config().exec.estimated();
+        let simple = matches!(self.config().exec, ExecModel::Simple { .. });
         let mut est = (0i64, 0i64);
         if cal {
             match self.est_top_ext(side) {
@@ -1272,7 +1347,15 @@ impl Episode {
         // (cal) the rest beyond the calibrated best level, when the limit leaves room for an unseen price
         let mut beyond_best = 0i64;
         let mut depth_missing = 0i64;
-        if crosses && cal {
+        if crosses && simple {
+            // simple baseline: the whole order at best +/- slippage, bounded by the limit; the book is not touched
+            let ExecModel::Simple { half_spread_bps, slip_bps } = self.config().exec else { unreachable!() };
+            let lt = self.market().tr_px[self.i_tr - 1] as f64;
+            let raw = round_px_against(lt * (1.0 + side as f64 * (half_spread_bps + slip_bps) * 1e-4), side);
+            let fpx = if side > 0 { raw.min(px) } else { raw.max(px) };
+            walked.push((fpx, rem));
+            rem = 0;
+        } else if crosses && cal {
             let take = rem.min(est.1);
             if take > 0 {
                 let (book, dep) = if side > 0 { (&mut self.asks, &mut self.dep_ask) } else { (&mut self.bids, &mut self.dep_bid) };
@@ -1544,7 +1627,7 @@ impl Episode {
             Op::Gtc | Op::Alo | Op::Ioc => {
                 let lev = self.acct.lev;
                 let Some(px) = self.action_price(&a) else {
-                    if let ExecModel::Cal(_) = self.config().exec {
+                    if self.config().exec.estimated() {
                         // the price reference itself is not available from the data
                         let pricing_side: i8 = if (a.op == Op::Ioc) == (a.side > 0) { 1 } else { -1 };
                         let r = self.est_top(pricing_side).err().unwrap_or(data_limit::UNCALIBRATED);
@@ -1644,6 +1727,9 @@ impl Episode {
 
     /// mask[..A] = order element at the current leverage, mask[A..A + n_lev] = leverage element.
     pub fn fill_mask(&self, mask: &mut [bool]) {
+        if self.cfg.policy_input == PolicyInput::Account {
+            return self.fill_mask_account(mask);
+        }
         let cat = &self.catalog;
         let has_orders = !self.orders.is_empty();
         let mid = self.mid();
@@ -1675,8 +1761,92 @@ impl Episode {
         }
     }
 
+    /// `Account` policy input: the mask follows only the own account and the exchange mark price (order size and
+    /// minimum notional valued at the mark); whether an order crosses, rests or fills is decided by the execution
+    /// model at arrival (e.g. ALO_CROSS reject), not revealed to the policy beforehand.
+    fn fill_mask_account(&self, mask: &mut [bool]) {
+        let cat = &self.catalog;
+        let lev = self.acct.lev;
+        let free = self.acct.free();
+        for (j, &l) in self.cfg.leverages.iter().enumerate() {
+            mask[cat.len() + j] = l == lev || self.leverage_need(l) <= free + 1e-9;
+        }
+        let pm = (self.mark * PX_SCALE).round() as i64;
+        for (i, a) in cat.iter().enumerate() {
+            mask[i] = match a.op {
+                Op::Noop => true,
+                Op::CancelAll => !self.orders.is_empty(),
+                Op::Close => self.acct.pos != 0,
+                _ => {
+                    if a.op != Op::Ioc && self.orders.len() >= self.cfg.max_open_orders {
+                        false
+                    } else if pm > 0 {
+                        let lots = self.order_lots(a.side, pm, a.size_frac, lev);
+                        lots > 0 && btc(lots) * self.mark >= self.m.min_notional
+                    } else {
+                        false
+                    }
+                }
+            };
+        }
+    }
+
+    /// `Account` policy observation (OBS_ACCOUNT fields): position, entry, margin, upnl, equity, leverage, free
+    /// balance, liquidation price, own resting orders (price and remaining size; not the simulated queue ahead),
+    /// episode progress and own events of the last step. Prices in bps vs the mark (market data).
+    fn fill_obs_account(&self, o: &mut [f32]) {
+        let c = &self.cfg;
+        let mark = self.mark;
+        let eq0 = c.equity0;
+        let bps = |p: f64| ((p / mark - 1.0) * 1e4) as f32;
+        let a = &self.acct;
+        let mut k = 0;
+        let mut put = |v: f32, k: &mut usize| {
+            o[*k] = if v.is_finite() { v } else { 0.0 };
+            *k += 1;
+        };
+        put((btc(a.pos) * mark / eq0) as f32, &mut k);
+        put(if a.pos != 0 { bps(a.entry) } else { 0.0 }, &mut k);
+        put((a.margin / eq0) as f32, &mut k);
+        put((a.upnl(mark) / eq0) as f32, &mut k);
+        put((a.equity(mark) / eq0 - 1.0) as f32, &mut k);
+        put((a.lev as f64 / self.m.max_leverage as f64) as f32, &mut k);
+        put((a.free() / eq0) as f32, &mut k);
+        let liq = if a.pos != 0 {
+            let q = btc(a.pos);
+            bps((a.margin - q * a.entry) / (q.abs() * self.m.mmr - q))
+        } else {
+            0.0
+        };
+        put(liq, &mut k);
+        put(self.orders.len() as f32, &mut k);
+        for s in [1i8, -1i8] {
+            let best = self.orders.iter().filter(|x| x.side == s).min_by_key(|x| if s > 0 { -x.px } else { x.px });
+            match best {
+                Some(x) => {
+                    put(1.0, &mut k);
+                    put(bps(usd(x.px)), &mut k);
+                    put(btc(x.remaining).ln_1p() as f32, &mut k);
+                }
+                None => {
+                    for _ in 0..3 {
+                        put(0.0, &mut k);
+                    }
+                }
+            }
+        }
+        put(self.step_idx as f32 / ((c.episode_len_ns / c.decision_interval_ns) as f32), &mut k);
+        put(if self.out.liquidated { 1.0 } else { 0.0 }, &mut k);
+        put(self.out.last_reject as f32, &mut k);
+        put(self.out.n_fills as f32, &mut k);
+        assert_eq!(k, OBS_ACCOUNT);
+    }
+
     pub fn fill_obs(&self, o: &mut [f32]) {
         let c = &self.cfg;
+        if c.policy_input == PolicyInput::Account {
+            return self.fill_obs_account(o);
+        }
         let mid = self.mid();
         let eq0 = c.equity0;
         let bps = |p: f64| ((p / mid - 1.0) * 1e4) as f32;
@@ -1759,7 +1929,7 @@ impl Episode {
             put(p, &mut k);
             put(s, &mut k);
         }
-        if matches!(c.exec, ExecModel::Cal(_)) {
+        if c.exec.estimated() {
             // estimate at the observation time; prices in bps vs the last trade (robust in archive gaps)
             let lt = if self.i_tr > 0 { usd(self.m.tr_px[self.i_tr - 1]) } else { mid };
             for side in [-1i8, 1i8] {

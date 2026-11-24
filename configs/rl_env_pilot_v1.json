@@ -1,0 +1,61 @@
+{
+  "schema": "rl_env_v1",
+  "status": "pilot_runnable",
+  "_comment": "RL pilot (user instruction 2026-11-24): execution model of 532bfdd (hyb, central calibration, replay_depth), 100 USDC, t221, one decision per minute, order size and leverage as independent action elements. The policy observes only t221 and the observable state of its own account, position and orders (policy_input = account); simulated bid / ask, S3 snapshot age, estimate source and calibration flags stay in the engine and the step diagnostics. Keys of configs/rl_env_v1.json that are still null there are written here explicitly (pilot_values); they are the technical values of configs/rl_env_exec_hyb_smoke_v1.json, NOT user decisions, and do not change the target config.",
+  "base_config": "configs/rl_env_v1.json",
+  "pilot_values": {
+    "_comment": "explicit values of the keys that configs/rl_env_v1.json leaves null; source: configs/rl_env_exec_hyb_smoke_v1.json (latencies = reference of the earlier S3/Tardis comparison, not live measurements)",
+    "obs_delay_ms": 200,
+    "action_latency_ms": 300,
+    "episode_len_ms": 3600000,
+    "warmup_ms": 300000,
+    "cancel_model": "proportional",
+    "max_open_orders": 4,
+    "min_equity_terminate_usd": 1.0,
+    "close_slippage": 0.01,
+    "price_steps": [-1, 0, 1, 5, 20],
+    "size_fracs": [0.1, 0.25, 0.5, 1.0],
+    "leverages": [1, 2, 3, 5, 10, 20, 40]
+  },
+  "env": {
+    "decision_interval_ms": 60000,
+    "equity0_usd": 100.0,
+    "obs_delay_ms": 200,
+    "action_latency_ms": 300,
+    "episode_len_ms": 3600000,
+    "warmup_ms": 300000,
+    "cancel_model": "proportional",
+    "max_open_orders": 4,
+    "min_equity_terminate_usd": 1.0,
+    "close_slippage": 0.01,
+    "obs_levels": 10,
+    "price_steps": [-1, 0, 1, 5, 20],
+    "size_fracs": [0.1, 0.25, 0.5, 1.0],
+    "leverages": [1, 2, 3, 5, 10, 20, 40],
+    "policy_input": "account",
+    "exec_model": "cal",
+    "exec_cal": "configs/rl_exec_table_hyb_v1.json",
+    "exec_variant": "central",
+    "exec_beyond_best": "replay_depth",
+    "exec_simple": {
+      "_comment": "evaluation-only baseline (exec_variant simple): best = last trade +/- half_spread_bps, a crossing IOC fills in full at best +/- slip_bps, never beyond its limit; no depth, resting orders keep the replay queue model. half_spread_bps = median half spread of the Tardis BBO calibration days at minute + 300 ms (11 507 samples, 2025-07..2026-02; reports/rl_pilot_v1.md). slip_bps = 1.0 is a pilot value, not measured and not agreed.",
+      "half_spread_bps": 0.0467,
+      "slip_bps": 1.0
+    }
+  },
+  "reward": {"module": "trilevel_v1.rl.reward", "name": "equity_delta_v1", "scale": 0.0001},
+  "features": {"variant": "t221", "reference": "base25"},
+  "pilot": {
+    "_comment": "pilot periods and training values (technical, not agreed). All periods are after the t221 feature-fit cutoff 2026-06-02 and before the holdout 2026-08-01. 2026-06-02..07-02 was the Student's epoch-selection window and 2026-07-02..08-01 the July replay that ranked the trials (t221 won there): neither evaluation period is independent of the choice of t221.",
+    "train_fragment": {"name": "btc_20260602_21d", "start": "2026-06-02T00:00", "end": "2026-06-23T00:00"},
+    "eval_fragments": [
+      {"name": "btc_20260623_9d", "start": "2026-06-23T00:00", "end": "2026-07-02T00:00", "role": "adjacent after training"},
+      {"name": "btc_20260709_14d", "start": "2026-07-09T00:00", "end": "2026-07-23T00:00", "role": "later, July replay window"}
+    ],
+    "eval_variants": ["central", "adverse", "simple"],
+    "train": {"batch": 1024, "threads": 14, "seed": 37, "horizon": 60, "iterations": 300, "hidden": 128, "lr": 0.0003,
+              "epochs": 4, "minibatch": 4096},
+    "eval": {"batch": 256, "threads": 14, "seed": 4037, "episodes_per_env": 4, "deterministic": true},
+    "large_order_usd": 4000.0
+  }
+}

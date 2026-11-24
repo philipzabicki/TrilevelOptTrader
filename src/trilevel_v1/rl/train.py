@@ -92,8 +92,8 @@ def make_actor(d: int, a: int, n_lev: int, hidden: int, device) -> Probabilistic
 
 
 class LoadedPolicy:
-    def __init__(self, actor, device):
-        self.actor, self.device, self.name = actor, device, "ckpt"
+    def __init__(self, actor, device, meta=None):
+        self.actor, self.device, self.name, self.meta = actor, device, "ckpt", meta or {}
 
     @torch.no_grad()
     def __call__(self, td):
@@ -108,7 +108,7 @@ def load_policy(path: str):
     actor.features = ck.get("features")
     actor.load_state_dict(ck["actor"])
     actor.eval()
-    return LoadedPolicy(actor, dev)
+    return LoadedPolicy(actor, dev, {k: ck.get(k) for k in ("obs_dim", "policy_input", "obs_names", "features")})
 
 
 def main(argv=None) -> int:
@@ -128,6 +128,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     torch.manual_seed(a.seed)
+    from trilevel_v1.featgen.campaign4 import high_qos
+    qos = high_qos()  # Windows EcoQoS would confine the simulator threads to the E-cores (execution only)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -190,13 +192,16 @@ def main(argv=None) -> int:
     total_s = time.perf_counter() - t_all
     collector.shutdown()
     torch.save({"actor": actor.state_dict(), "obs_dim": env.D, "n_actions": env.A, "n_leverages": env.L,
-                "hidden": a.hidden, "features": None if feats is None else feats.meta["variant"]},
+                "hidden": a.hidden, "features": None if feats is None else feats.meta["variant"],
+                "policy_input": cfg["env"].get("policy_input", "engine_obs"),
+                "obs_names": E.obs_names(cfg["env"]["obs_levels"], feats, cfg["env"].get("exec_model") == "cal",
+                                         cfg["env"].get("policy_input", "engine_obs"))},
                out / "policy.pt")
     atomic_write_parquet(pl.DataFrame(metrics), out / "metrics.parquet")
     info = {**env.run_record(), "fragment": a.fragment, "fragment_meta_sha256": meta["sha256"],
             "hyperparameters": {k: v for k, v in vars(a).items() if k not in ("config", "fragment", "out")},
             "hyperparameter_status": "technical smoke values, not tuned, not agreed",
-            "device": str(dev), "gpu": torch.cuda.get_device_name(0) if dev.type == "cuda" else None,
+            "qos": qos, "device": str(dev), "gpu": torch.cuda.get_device_name(0) if dev.type == "cuda" else None,
             "torch": torch.__version__, "python": sys.version, "total_s": total_s,
             "created_utc": dt.datetime.now(dt.timezone.utc).isoformat(), "command": " ".join(sys.argv)}
     atomic_write_json(info, out / "run.json")

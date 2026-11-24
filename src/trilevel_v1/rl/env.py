@@ -43,7 +43,8 @@ STEP_FIELDS = ("t_before", "t_after", "equity_before", "equity_after", "balance_
                "snapshot_age_s", "lev_changed", "lev_reject", "act_req_lots", "act_fill_lots",
                "act_fill_notional", "act_status", "act_reason", "data_limited", "data_limit_reason",
                "data_limit_lots", "est_px", "est_sz", "est_wide", "unverified_lots", "depth_missing_lots", "est_source",
-               "arrival_snapshot_age_s", "depth_stale")
+               "arrival_snapshot_age_s", "depth_stale", "exec_vs_mark", "exec_vs_mark_maker", "fees_maker",
+               "pnl_move", "act_req_notional", "act_reversal")
 
 OBS_NAMES_FIXED = ["log_mid_rel_pct", "spread_bps", "flow_buy_log1p_btc", "flow_sell_log1p_btc",
                    "flow_n_log1p", "flow_vwap_bps", "mark_bps", "oracle_bps", "ctx_funding_bp",
@@ -58,9 +59,20 @@ OBS_NAMES_EXEC = [f"est_{side}_{k}" for side in ("bid", "ask")
                   for k in ("bps_vs_last_trade", "log1p_btc", "available", "src_snapshot", "src_trade", "wide_group")]
 
 
-def obs_names(obs_levels: int, features=None, exec_obs: bool = False) -> list[str]:
+# policy_input "account": the observable state of the own account, position and orders (prices in bps vs the
+# exchange mark price); no simulated bid / ask, snapshot age, estimate source or calibration flag
+OBS_NAMES_ACCOUNT = ["pos_notional_rel", "entry_bps_vs_mark", "margin_rel", "upnl_rel", "equity_ret", "leverage_rel",
+                     "free_rel", "liq_px_bps_vs_mark", "n_orders", "bid_order_on", "bid_order_bps_vs_mark",
+                     "bid_order_rem_log1p", "ask_order_on", "ask_order_bps_vs_mark", "ask_order_rem_log1p",
+                     "episode_progress", "liquidated_this_step", "last_reject_code", "n_fills_this_step"]
+
+
+def obs_names(obs_levels: int, features=None, exec_obs: bool = False, policy_input: str = "engine_obs") -> list[str]:
     """exec_obs: the engine's calibrated-execution block (exec_model "cal"), estimated at the observation time; the
-    snapshot age is the fixed field `snapshot_age_s`."""
+    snapshot age is the fixed field `snapshot_age_s`. policy_input "account": only the account block (then
+    obs_levels / exec_obs do not apply)."""
+    if policy_input == "account":
+        return list(OBS_NAMES_ACCOUNT) + (list(features.names) if features is not None else [])
     names = list(OBS_NAMES_FIXED)
     for side in ("bid", "ask"):
         for j in range(obs_levels):
@@ -77,7 +89,8 @@ def feature_variant(cfg: dict) -> str | None:
 
 
 def load_config(path: str | Path, exec_variant: str | None = None) -> dict:
-    """exec_variant overrides the config's calibration (e.g. "adverse" to evaluate a policy trained on "central")."""
+    """exec_variant overrides the config's calibration (e.g. "adverse" to evaluate a policy trained on "central"), or
+    "simple" for the spread + slippage IOC baseline (`exec_simple` in the config)."""
     cfg = json.loads(Path(path).read_text(encoding="utf-8"))
     if exec_variant is not None:
         cfg["env"]["exec_variant"] = exec_variant
@@ -93,6 +106,13 @@ def resolve_exec(env: dict) -> dict:
     `exec_variant` ("central" | "adverse") and `exec_beyond_best` ("truncate": the part of an order beyond the
     calibrated best level is a data limit that truncates the episode; "replay_depth": it walks the replay levels
     beyond the estimated best and is counted as unverified): replace the path by that table."""
+    if env.get("exec_variant") == "simple":
+        sp = env.get("exec_simple")
+        if not isinstance(sp, dict) or sp.get("half_spread_bps") is None or sp.get("slip_bps") is None:
+            raise ValueError("exec_variant simple needs exec_simple {half_spread_bps, slip_bps}")
+        return {**env, "exec_model": "simple",
+                "exec_cal_source": {"variant": "simple", "half_spread_bps": sp["half_spread_bps"],
+                                    "slip_bps": sp["slip_bps"]}}
     if env.get("exec_model") != "cal" or isinstance(env.get("exec_cal"), dict):
         return env
     tab = json.loads(Path(env["exec_cal"]).read_text(encoding="utf-8"))
@@ -244,6 +264,7 @@ class HlEnvTorch(EnvBase):
     def run_record(self) -> dict:
         return {"config": self.cfg, "reward_source_sha256": self.reward_hash, "base_seed": self.base_seed,
                 "batch": self.B, "obs_dim": self.D, "n_actions": self.A, "n_leverages": self.L,
+                "policy_input": self.cfg["env"].get("policy_input", "engine_obs"),
                 "features": None if self.features is None else {k: self.features.meta[k] for k in
                                                                 ("variant", "trial", "n_columns", "sha256")},
                 "config_sha256": hashlib.sha256(json.dumps(self.cfg, sort_keys=True).encode()).hexdigest(),

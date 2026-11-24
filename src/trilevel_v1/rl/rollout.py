@@ -53,13 +53,22 @@ def trace_frames(tr: dict) -> dict[str, pl.DataFrame]:
 
 def run(cfg_path: str, fragment: str, batch: int, threads: int, seed: int, episodes_per_env: int,
         record: list[int], policy, out: Path, command: str = "", features: str | None = None,
-        exec_variant: str | None = None) -> dict:
+        exec_variant: str | None = None, trace: list[int] | None = None) -> dict:
+    """trace: envs whose engine trace is written (default: the recorded envs)."""
     cfg = E.load_config(cfg_path, exec_variant)
+    trace = record if trace is None else trace
     market, meta = E.make_market(fragment)
     if features is None and getattr(policy, "actor", None) is not None:
         features = getattr(policy.actor, "features", None) or "none"
     feats = E.make_features(cfg, fragment, features)
-    env = E.HlEnvTorch(market, cfg, batch, threads, seed, trace_envs=record, features=feats)
+    env = E.HlEnvTorch(market, cfg, batch, threads, seed, trace_envs=trace, features=feats)
+    pm = getattr(policy, "meta", None) or {}
+    if pm.get("obs_dim") is not None and pm["obs_dim"] != env.D:
+        raise ValueError(f"policy expects {pm['obs_dim']} inputs, environment gives {env.D}")
+    if pm.get("policy_input") is not None and pm["policy_input"] != cfg["env"].get("policy_input", "engine_obs"):
+        raise ValueError("policy was trained with a different policy_input")
+    tr_on = np.zeros(batch, bool)
+    tr_on[trace] = True
     levs = list(env.core.leverages)
     rng = np.random.default_rng(seed)
     out.mkdir(parents=True, exist_ok=True)
@@ -89,7 +98,7 @@ def run(cfg_path: str, fragment: str, batch: int, threads: int, seed: int, episo
             rows.append(r)
         step_in_ep += 1
         done = nxt["done"].reshape(-1).numpy()
-        for i in np.flatnonzero(done & rec & active):
+        for i in np.flatnonzero(done & tr_on & active):
             fr = trace_frames(env.core.trace(int(i)))
             d = out / f"trace_{i}_{int(env.episode_no[i])}"
             for name, df in fr.items():
@@ -123,20 +132,22 @@ def main(argv=None) -> int:
     ap.add_argument("--threads", type=int, required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--episodes-per-env", type=int, default=1)
-    ap.add_argument("--record", default="0")
+    ap.add_argument("--record", default="0", help="envs whose transitions are recorded: list or 'all'")
+    ap.add_argument("--trace", default=None, help="envs whose engine trace is written (default: --record)")
     ap.add_argument("--policy", default="random", help="random | noop | ckpt:<path to train.py checkpoint>")
     ap.add_argument("--features", default=None, help="observation feature variant (overrides the config)")
     ap.add_argument("--exec-variant", default=None,
                     help="override the execution calibration, e.g. adverse to evaluate a policy trained on central")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    record = [int(x) for x in a.record.split(",") if x != ""]
+    record = list(range(a.batch)) if a.record == "all" else [int(x) for x in a.record.split(",") if x != ""]
+    trace = None if a.trace is None else [int(x) for x in a.trace.split(",") if x != ""]
     policy = a.policy
     if policy.startswith("ckpt:"):
         from .train import load_policy
         policy = load_policy(policy[5:])
     info = run(a.config, a.fragment, a.batch, a.threads, a.seed, a.episodes_per_env, record, policy,
-               Path(a.out), " ".join(sys.argv), a.features, a.exec_variant)
+               Path(a.out), " ".join(sys.argv), a.features, a.exec_variant, trace)
     print(json.dumps({k: info[k] for k in ("n_transitions", "n_traces", "config_sha256", "reward_source_sha256")}))
     return 0
 

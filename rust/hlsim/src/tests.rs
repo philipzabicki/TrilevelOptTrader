@@ -101,6 +101,7 @@ fn cfg(cm: CancelModel) -> Config {
         size_fracs: vec![0.5, 1.0],
         leverages: vec![1, 5],
         exec: ExecModel::S3,
+        policy_input: PolicyInput::Engine,
     }
 }
 
@@ -657,6 +658,7 @@ fn reversal_needs_free_margin_for_the_new_side_assumed_rule() {
     e.out = StepOut::default();
     let code = e.submit(Op::Ioc, -1, px(49_990), 2_400, 1, false);
     assert_eq!(code, reject::MARGIN);
+    assert!(e.out.act_reversal);
     assert_eq!(e.acct.pos, 1_200);
     // the same as two orders: close (reduce-only), then open short: succeeds
     e.out = StepOut::default();
@@ -665,4 +667,103 @@ fn reversal_needs_free_margin_for_the_new_side_assumed_rule() {
     e.out = StepOut::default();
     e.submit(Op::Ioc, -1, px(49_990), 1_150, 1, false);
     assert_eq!(e.acct.pos, -1_150);
+}
+
+fn simple_cfg(hs: f64, slip: f64) -> Config {
+    let mut c = cfg(CancelModel::Back);
+    c.exec = ExecModel::Simple { half_spread_bps: hs, slip_bps: slip };
+    c
+}
+
+#[test]
+fn simple_ioc_fills_whole_order_at_best_plus_slippage_never_beyond_the_limit() {
+    // last trade 50 000; half spread 0.2 bp -> ask 50 001; + 2 bp slippage -> 50 011
+    let mb = MB::new().std_snap(0).trade(S / 2, 50_000, 10, -1).end(1000 * S);
+    let mut e = ep_cfg(mb, simple_cfg(0.2, 2.0), 1 * S);
+    e.process_until(1 * S);
+    e.update_leverage(5);
+    assert_eq!(e.est_top(1).unwrap().0, px(50_001));
+    assert_eq!(e.est_top(-1).unwrap().0, px(49_999));
+    // 0.5 BTC, far more than the replay shows at the best (500 lots): no depth model, filled in full
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_020), 50_000, 5, false);
+    assert_eq!((e.out.act_fill_lots, e.out.act_status), (50_000, act_status::FULL));
+    assert!((e.out.act_fill_notional - 0.5 * 50_011.0).abs() < 1e-6);
+    assert!((e.out.exec_vs_mark - 0.5 * (50_000.0 - 50_011.0)).abs() < 1e-6);
+    assert_eq!(e.out.est_source, est_source::SIMPLE as i32);
+    // limit between the best and best + slippage: filled at the limit
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, -1, px(49_995), 10_000, 5, true);
+    assert_eq!(e.out.act_fill_lots, 10_000);
+    assert!((e.out.act_fill_notional - 0.1 * 49_995.0).abs() < 1e-6);
+    // limit below the spread-based best: no fill
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_000), 10_000, 5, false);
+    assert_eq!((e.out.act_fill_lots, e.out.act_status), (0, act_status::NO_FILL));
+}
+
+#[test]
+fn pnl_decomposition_adds_up_to_the_equity_change() {
+    // taker buy, mark moves, funding, then a maker sell fill from a historical buy aggressor
+    let mb = MB::new().std_snap(0).mark(5 * S, 50_050.0).funding(8 * S, 0.0001, 50_050.0).mark(9 * S, 49_980.0)
+        .trade(12 * S, 50_010, 2_000, 1).mark(14 * S, 50_020.0).end(1000 * S);
+    let mut e = ep(mb, CancelModel::Back, 1 * S);
+    e.process_until(1 * S);
+    e.update_leverage(5);
+    let eq0 = e.acct.equity(e.mark);
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_002), 1_000, 5, false);
+    e.submit(Op::Gtc, -1, px(50_010), 400, 5, true);
+    e.process_until(20 * S);
+    let o = &e.out;
+    assert!(o.n_maker_fills == 1 && o.funding != 0.0 && o.pnl_move != 0.0);
+    let lhs = e.acct.equity(e.mark) - eq0;
+    let rhs = o.pnl_move + o.exec_vs_mark - o.fees + o.funding + o.bad_debt;
+    assert!((lhs - rhs).abs() < 1e-9, "{lhs} vs {rhs}");
+    // maker part: sold 400 lots at 50 010 while the mark was 49 980
+    assert!((o.exec_vs_mark_maker - (-1.0) * 0.004 * (49_980.0 - 50_010.0)).abs() < 1e-9);
+    assert!((o.fees_maker - 0.004 * 50_010.0 * 0.00015).abs() < 1e-12);
+}
+
+#[test]
+fn account_policy_input_is_identical_across_execution_variants() {
+    // same market, same own account / position / resting order; S3, calibrated and simple execution
+    let mk = || MB::new().std_snap(0).trade(S / 2, 50_000, 10, -1).trade(20 * S, 50_003, 10, 1).mark(30 * S, 50_004.0)
+        .snap(25 * S, [(50_000, 50), (49_999, 70), (49_990, 90)], [(50_006, 40), (50_007, 60), (50_009, 80)])
+        .end(1000 * S);
+    let mut variants = vec![cfg(CancelModel::Back), cal_cfg(1, 300, 120), simple_cfg(0.2, 2.0)];
+    let mut engine_obs = vec![];
+    for c in variants.iter_mut() {
+        let mut c2 = c.clone();
+        c2.policy_input = PolicyInput::Engine;
+        let mut e = ep_cfg(mk(), c2, 40 * S);
+        e.process_until(40 * S);
+        let mut o = vec![0f32; Episode::obs_dim(&e.cfg)];
+        e.fill_obs(&mut o);
+        engine_obs.push(o);
+        c.policy_input = PolicyInput::Account;
+    }
+    // the engine observation does differ (simulated bid / ask, estimate block): the test below is not vacuous
+    assert_ne!(engine_obs[1][OBS_FIXED + 4 * L..], engine_obs[2][OBS_FIXED + 4 * L..]);
+    let mut seen: Vec<(Vec<f32>, Vec<bool>)> = vec![];
+    for c in variants {
+        let mut e = ep_cfg(mk(), c, 40 * S);
+        e.process_until(40 * S);
+        e.update_leverage(5);
+        e.acct.pos = 3_000;
+        e.acct.entry = 49_990.0;
+        e.acct.margin = 0.03 * 49_990.0 / 5.0;
+        e.acct.balance = 10_000.0 - e.acct.margin;
+        assert_eq!(e.submit(Op::Gtc, 1, px(49_900), 2_000, 5, false), reject::NONE);
+        let mut o = vec![0f32; Episode::obs_dim(&e.cfg)];
+        assert_eq!(o.len(), OBS_ACCOUNT);
+        let mut m = vec![false; e.catalog.len() + e.cfg.leverages.len()];
+        e.fill_obs(&mut o);
+        e.fill_mask(&mut m);
+        seen.push((o, m));
+    }
+    for v in &seen[1..] {
+        assert_eq!(v.0, seen[0].0, "policy observation differs between execution variants");
+        assert_eq!(v.1, seen[0].1, "action mask differs between execution variants");
+    }
 }

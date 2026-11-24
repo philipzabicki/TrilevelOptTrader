@@ -11,7 +11,7 @@
 param(
   [switch]$Build, [switch]$Download, [switch]$Fragment, [switch]$Validate, [switch]$RustTests, [switch]$PyTests,
   [switch]$Rollout, [switch]$Bench, [switch]$Train, [switch]$Replay, [switch]$All,
-  [switch]$Features, [switch]$Tardis, [switch]$CompareL2, [switch]$ExecModel, [switch]$ExecDownload,
+  [switch]$Features, [switch]$Tardis, [switch]$CompareL2, [switch]$ExecModel, [switch]$ExecDownload, [switch]$Pilot,
   [string]$Start = "2026-07-01T00:00", [string]$End = "2026-07-02T00:00", [string]$Name = "btc_20260701",
   [string]$Config = "configs/rl_env_smoke_v1.json", [int]$Threads = 14, [int]$Batch = 1024, [int]$Seed = 37,
   [int]$Iterations = 20
@@ -83,6 +83,20 @@ if ($ExecModel) {
   foreach ($v in "central", "adverse") { Step "policy rollout, $v calibration" {
     & $py -m trilevel_v1.rl.rollout --config configs/rl_env_exec_hyb_smoke_v1.json --fragment btc_20260701 --batch 64 --threads 8 --seed ($Seed + 2000) --episodes-per-env 1 --record $rec --policy "ckpt:$pt/policy.pt" --exec-variant $v --out "$runs/policy_exec_$v" } }
   Step "same policy, central vs adverse" { & $py -m trilevel_v1.rl.execeval --runs "$runs/policy_exec_central" "$runs/policy_exec_adverse" --out "$runs/policy_exec_eval.json" }
+}
+if ($Pilot) {
+  # RL pilot (configs/rl_env_pilot_v1.json, reports/rl_pilot_v1.md): policy input t221 + own account; trained on
+  # 2026-06-02..06-23 (central calibration), frozen, evaluated on 06-23..07-02 and 07-09..07-23 under central,
+  # adverse and simple (spread + slippage) execution
+  $pc = "configs/rl_env_pilot_v1.json"; $po = "$runs/pilot_v1"
+  Step "fragment 2026-06-02 21d" { & $py -m trilevel_v1.rl.data build --start 2026-06-02T00:00 --end 2026-06-23T00:00 --name btc_20260602_21d --daily }
+  Step "fragment 2026-06-23 9d" { & $py -m trilevel_v1.rl.data build --start 2026-06-23T00:00 --end 2026-07-02T00:00 --name btc_20260623_9d --daily }
+  foreach ($f in "btc_20260602_21d", "btc_20260623_9d", "btc_20260709_14d") { Step "t221 features $f" { & $py -m trilevel_v1.rl.features build --variant t221 --fragment $f } }
+  Step "half spread of the calibration days (exec_simple)" { & $py -m trilevel_v1.rl.pilot half-spread --out reports/rl_pilot_v1/half_spread_calibration_days.json }
+  Step "PPO training (pilot)" {
+    & $py -m trilevel_v1.rl.train --config $pc --fragment btc_20260602_21d --batch 1024 --threads 14 --seed 37 --horizon 60 --iterations 300 --hidden 128 --lr 0.0003 --epochs 4 --minibatch 4096 --out "$po/train" }
+  Step "frozen policy, out-of-training evaluation" { & $py -m trilevel_v1.rl.pilot eval --config $pc --policy "$po/train/policy.pt" --out "$po/eval" }
+  Step "pilot report tables" { & $py -m trilevel_v1.rl.pilot report --config $pc --out "$po/eval" }
 }
 if ($Replay -or $All) {
   $out = "$runs/replay_trained_s$Seed"

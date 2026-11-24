@@ -62,6 +62,7 @@ pub fn validate_l2(m: Arc<Market>, cmp_levels: usize) -> L2Validation {
         size_fracs: vec![],
         leverages: vec![1],
         exec: ExecModel::S3,
+        policy_input: PolicyInput::Engine,
     });
     let cat = Arc::new(Vec::new());
     let mut e = Episode::new(m.clone(), cfg, cat, false);

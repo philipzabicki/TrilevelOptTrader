@@ -289,3 +289,64 @@ def test_exec_cal_engine_estimate_equals_python_reference(market):
         px, sz = np.array(px), np.array(sz)
         assert np.array_equal(px[:, 0], ref["ask"][0]) and np.array_equal(sz[:, 0], ref["ask"][1])
         assert np.array_equal(px[:, 1], ref["bid"][0]) and np.array_equal(sz[:, 1], ref["bid"][1])
+
+
+PILOT = ROOT / "configs" / "rl_env_pilot_v1.json"
+
+
+def test_pilot_config_explicit_values_and_policy_input():
+    """The pilot fills every key the target config leaves null, with the recorded pilot values; the policy input is
+    t221 plus the own account (no simulated bid / ask, snapshot age, estimate source or calibration flag)."""
+    from trilevel_v1.rl import env as E
+    pc = json.loads(PILOT.read_text(encoding="utf-8"))
+    v1 = json.loads((ROOT / "configs" / "rl_env_v1.json").read_text(encoding="utf-8"))
+    nulls = {k for k, v in v1["env"].items() if v is None}
+    assert nulls == set(pc["pilot_values"]) - {"_comment"}
+    assert all(pc["env"][k] == pc["pilot_values"][k] for k in nulls)
+    for k, v in v1["env"].items():
+        if v is not None:
+            assert pc["env"][k] == v, k
+    assert pc["env"]["policy_input"] == "account" and pc["features"]["variant"] == "t221"
+    cfg = E.load_config(PILOT)
+    names = E.obs_names(cfg["env"]["obs_levels"], None, True, "account")
+    banned = ("snapshot_age", "src_", "wide", "est_", "spread", "bid0", "ask0", "flow_", "mid")
+    assert not [n for n in names if any(b in n for b in banned)]
+    sim = E.load_config(PILOT, exec_variant="simple")["env"]
+    assert sim["exec_model"] == "simple" and sim["exec_simple"]["slip_bps"] == 1.0
+
+
+@pytest.mark.parametrize("seed", [11, 12])
+def test_policy_input_does_not_depend_on_the_execution_variant(market, seed):
+    """Same t221 features and the same own-account state: central, adverse and simple execution give the same
+    policy input tensor and masks, while the engine's own observation (simulated bid / ask) differs."""
+    from trilevel_v1.rl import env as E
+    from trilevel_v1.rl import features as F
+    if not (F.out_dir("t221", FRAG) / "features.npz").exists():
+        pytest.skip("feature table t221 not built")
+    obs, masks, engine_est = {}, {}, {}
+    for v in ("central", "adverse", "simple"):
+        cfg = E.load_config(PILOT, exec_variant=v)
+        env = E.HlEnvTorch(market, cfg, 8, 2, seed, features=E.make_features(cfg, FRAG))
+        levs = list(env.core.leverages)
+        td = env.reset()
+        o, m = [td["observation"].clone()], [torch.cat([td["action_mask"], td["lev_mask"]], 1).clone()]
+        for _ in range(30):
+            # no order: the own account stays identical across variants
+            act = np.stack([np.zeros(8, np.int64), E.keep_leverage({"lev": env.cur_lev}, levs)], 1)
+            td.set("action", torch.from_numpy(act))
+            td = env.step(td)["next"]
+            o.append(td["observation"].clone())
+            m.append(torch.cat([td["action_mask"], td["lev_mask"]], 1).clone())
+        obs[v], masks[v] = torch.stack(o), torch.stack(m)
+        assert obs[v].shape[-1] == hlsim.OBS_ACCOUNT + env.features.dim
+        ecfg = {**cfg["env"], "policy_input": "engine_obs"}
+        core = hlsim.HlEnv(market, ecfg, 8, 2, [])
+        r = core.reset([E.splitmix(seed, i, 1) for i in range(8)])
+        engine_est[v] = np.asarray(r["obs"])[:, -hlsim.OBS_EXEC:]
+    for v in ("adverse", "simple"):
+        assert torch.equal(obs[v], obs["central"]), v
+        assert torch.equal(masks[v], masks["central"]), v
+    # not vacuous: the simulated best levels the engine keeps internally do differ between variants
+    assert not np.array_equal(engine_est["central"], engine_est["simple"])
+    # the t221 columns move over the 30 minutes
+    assert (obs["central"][-1, :, hlsim.OBS_ACCOUNT:] != obs["central"][0, :, hlsim.OBS_ACCOUNT:]).any()

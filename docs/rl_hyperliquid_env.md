@@ -221,6 +221,28 @@ Raport: [rl_exec_model_btc_perp](../reports/rl_exec_model_btc_perp.md).
   dotarcia zlecenia. Wiek migawki to pole `snapshot_age_s`. Poziomy arkusza replayu S3 zostają w obserwacji, przy
   długiej luce są nieaktualne.
 
+## 6c. Pilot RL: wejście polityki, proste IOC, rozkład PnL (2026-11-24)
+
+- **Wejście polityki w pilocie** (`policy_input: "account"`, config `configs/rl_env_pilot_v1.json`): cechy t221
+  i obserwowalny stan własnego konta, pozycji i zleceń (19 pól, nazwy `env.OBS_NAMES_ACCOUNT`): pozycja, wejście,
+  margin, upnl, kapitał, dźwignia, wolne saldo, cena likwidacji, własne zlecenia (cena, pozostała ilość),
+  postęp epizodu, własne zdarzenia ostatniego kroku. Ceny w bp względem ceny mark z danych giełdy (ta sama w każdym
+  wariancie wykonania). Bez symulowanego bid / ask, poziomów arkusza, przepływu, wieku migawki S3, źródła estymacji,
+  flag kalibracji i symulowanej kolejki przed własnym zleceniem: zostają w silniku i w diagnostyce kroku.
+- **Maska akcji** w tym trybie zależy tylko od konta i ceny mark (ilość i minimalny nominał liczone po mark).
+  Czy zlecenie przecina arkusz, czeka czy się wykonuje, rozstrzyga model wykonania w chwili dotarcia (np. odrzucenie
+  ALO_CROSS). Testy: `account_policy_input_is_identical_across_execution_variants` (Rust, ten sam stan konta z
+  pozycją i zleceniem) i `test_policy_input_does_not_depend_on_the_execution_variant` (Python, cały tensor z t221).
+- **Proste IOC** (`exec_variant: "simple"`, tylko do oceny): najlepsza cena = ostatnia transakcja ± połowa spreadu
+  (`half_spread_bps`), zlecenie przecinające wykonuje się w całości po najlepszej cenie ± poślizg (`slip_bps`),
+  nigdy poza limitem. Bez modelu głębokości; zlecenia oczekujące mają ten sam model kolejki co pozostałe warianty.
+- **Rozkład PnL** (wyjścia kroku): `pnl_move` (pozycja × zmiana mark), `exec_vs_mark` (Σ ilość ze znakiem ×
+  (mark w chwili filla − cena filla); część maker w `exec_vs_mark_maker`), `fees` / `fees_maker`, `funding`,
+  `bad_debt`. Tożsamość: zmiana kapitału = ruch + wykonanie − opłaty + funding + bad debt (test
+  `pnl_decomposition_adds_up_to_the_equity_change`).
+- **Odwrócenia:** `act_reversal` oznacza zlecenie bez reduce-only przeciwne pozycji i większe od niej (reguła
+  marginu przyjęta jako założenie); `act_req_notional` to żądany nominał po limicie (raport zleceń > 4 000 USD).
+
 ## 7. Wydajność (kod commitu `dbf4a86`, i7-13650HX 14C/20T, 64 GB, RTX 4060 Laptop 8 GB, Windows 11, Rust 1.100 GNU, Python 3.14.5, torch 2.14.1+cu130, torchrl 0.15.0)
 
 Samo środowisko (`bench.py`, 60 decyzji, 3 powtórzenia, mediana; RSS 0,72 GB):

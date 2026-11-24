@@ -1,0 +1,796 @@
+{
+ "config": "configs/rl_env_pilot_v1.json",
+ "large_order_usd": 4000.0,
+ "fragments": {
+  "btc_20260623_9d": {
+   "role": "adjacent after training",
+   "range": [
+    "2026-06-23T00:00",
+    "2026-07-02T00:00"
+   ],
+   "variants": {
+    "central": {
+     "run": "data\\rl\\runs\\pilot_v1\\eval\\btc_20260623_9d__central",
+     "episodes": 1024,
+     "decisions": 61440,
+     "mean_equity_end": 99.89523615504848,
+     "mean_pnl": -0.10476384495152351,
+     "median_pnl": -0.008806169334029335,
+     "share_episodes_positive": 0.48828125,
+     "terminated_episodes": 0,
+     "liquidations": 0,
+     "pnl_split_total": {
+      "pnl": -107.27817723036007,
+      "move": -50.15682,
+      "exec": 23.97967,
+      "exec_taker": -1.24898,
+      "exec_maker": 25.228649999999995,
+      "fees": 80.70874831799999,
+      "fees_maker": 45.351195394499996,
+      "funding": -0.39227891236186696,
+      "bad_debt": 0.0,
+      "residual": 1.7835842666073104e-12,
+      "fees_taker": 35.357552923499995
+     },
+     "pnl_split_per_episode": {
+      "pnl": -0.10476384495152351,
+      "move": -0.04898126953125,
+      "exec": 0.023417646484375,
+      "exec_taker": -0.00121970703125,
+      "exec_maker": 0.024637353515624995,
+      "fees": 0.07881713702929687,
+      "fees_maker": 0.0442882767524414,
+      "funding": -0.0003830848753533857,
+      "bad_debt": 0.0,
+      "residual": 1.7417815103587016e-15,
+      "fees_taker": 0.034528860276855464
+     },
+     "max_abs_residual_episode": 4.760636329592671e-13,
+     "orders": {
+      "steps": 59329,
+      "fill_steps": 504.0,
+      "fill_btc": 1.30708,
+      "fill_notional_usd": 78572.33983000001,
+      "exec_taker_usd": -1.24898,
+      "fees_taker_usd": 35.3575529235,
+      "req_notional_usd": 4755625.8204499995,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 18.0
+     },
+     "orders_le_large": {
+      "steps": 59329,
+      "fill_steps": 504.0,
+      "fill_btc": 1.30708,
+      "fill_notional_usd": 78572.33983000001,
+      "exec_taker_usd": -1.24898,
+      "fees_taker_usd": 35.3575529235,
+      "req_notional_usd": 4755625.8204499995,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 18.0
+     },
+     "orders_gt_large": {
+      "fill_steps": 0.0,
+      "fill_btc": 0.0,
+      "fill_notional_usd": 0.0,
+      "exec_taker_usd": 0.0,
+      "fees_taker_usd": 0.0,
+      "req_notional_usd": 0.0,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 0.0,
+      "steps": 0
+     },
+     "reversals": {
+      "steps": 23,
+      "fill_steps": 0.0,
+      "fill_btc": 0.0,
+      "fill_notional_usd": 0.0,
+      "exec_taker_usd": 0.0,
+      "fees_taker_usd": 0.0,
+      "req_notional_usd": 39949.868030000005,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 0.0
+     },
+     "maker_unverified_queue": {
+      "steps": 1372,
+      "maker_fills": 4859.0,
+      "exec_maker_usd": 25.22865,
+      "fees_maker_usd": 45.351195394499996,
+      "maker_notional_usd": 302341.30263,
+      "share_of_turnover": 0.7937266323081328
+     },
+     "turnover_usd": 380913.64246,
+     "action_mix": {
+      "op": {
+       "noop": 0.02255859375,
+       "cancel_all": 0.009798177083333333,
+       "close": 0.0,
+       "gtc": 0.0248046875,
+       "alo": 0.34597981770833336,
+       "ioc": 0.5968587239583333
+      },
+      "leverage": {
+       "1": 0.34503580729166666,
+       "2": 0.08779296875,
+       "3": 0.2823079427083333,
+       "5": 0.12522786458333332,
+       "10": 0.11251627604166667,
+       "20": 0.04611002604166667,
+       "40": 0.0010091145833333334
+      }
+     }
+    },
+    "adverse": {
+     "run": "data\\rl\\runs\\pilot_v1\\eval\\btc_20260623_9d__adverse",
+     "episodes": 1024,
+     "decisions": 61440,
+     "mean_equity_end": 99.91487994540105,
+     "mean_pnl": -0.08512005459894573,
+     "median_pnl": -0.0029030666720615272,
+     "share_episodes_positive": 0.498046875,
+     "terminated_episodes": 0,
+     "liquidations": 0,
+     "pnl_split_total": {
+      "pnl": -87.16293590932042,
+      "move": -31.224249999999998,
+      "exec": 24.81901,
+      "exec_taker": -1.2950599999999999,
+      "exec_maker": 26.11407,
+      "fees": 80.34904392,
+      "fees_maker": 45.584402729999994,
+      "funding": -0.408651989323071,
+      "bad_debt": 0.0,
+      "residual": 2.6307815789109595e-12,
+      "fees_taker": 34.764641190000006
+     },
+     "pnl_split_per_episode": {
+      "pnl": -0.08512005459894573,
+      "move": -0.030492431640624998,
+      "exec": 0.024237314453125,
+      "exec_taker": -0.0012647070312499999,
+      "exec_maker": 0.025502021484375,
+      "fees": 0.078465863203125,
+      "fees_maker": 0.04451601829101562,
+      "funding": -0.00039907420832331153,
+      "bad_debt": 0.0,
+      "residual": 2.569122635655234e-15,
+      "fees_taker": 0.03394984491210938
+     },
+     "max_abs_residual_episode": 4.760636329592671e-13,
+     "orders": {
+      "steps": 59326,
+      "fill_steps": 495.0,
+      "fill_btc": 1.28523,
+      "fill_notional_usd": 77254.75820000001,
+      "exec_taker_usd": -1.2950599999999999,
+      "fees_taker_usd": 34.76464119,
+      "req_notional_usd": 4692593.08619,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 18.0
+     },
+     "orders_le_large": {
+      "steps": 59326,
+      "fill_steps": 495.0,
+      "fill_btc": 1.28523,
+      "fill_notional_usd": 77254.75820000001,
+      "exec_taker_usd": -1.2950599999999999,
+      "fees_taker_usd": 34.76464119,
+      "req_notional_usd": 4692593.08619,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 18.0
+     },
+     "orders_gt_large": {
+      "fill_steps": 0.0,
+      "fill_btc": 0.0,
+      "fill_notional_usd": 0.0,
+      "exec_taker_usd": 0.0,
+      "fees_taker_usd": 0.0,
+      "req_notional_usd": 0.0,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 0.0,
+      "steps": 0
+     },
+     "reversals": {
+      "steps": 22,
+      "fill_steps": 0.0,
+      "fill_btc": 0.0,
+      "fill_notional_usd": 0.0,
+      "exec_taker_usd": 0.0,
+      "fees_taker_usd": 0.0,
+      "req_notional_usd": 37933.912099999994,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 0.0
+     },
+     "maker_unverified_queue": {
+      "steps": 1503,
+      "maker_fills": 5077.0,
+      "exec_maker_usd": 26.114069999999998,
+      "fees_maker_usd": 45.584402729999994,
+      "maker_notional_usd": 303896.0182,
+      "share_of_turnover": 0.797311817308422
+     },
+     "turnover_usd": 381150.7764,
+     "action_mix": {
+      "op": {
+       "noop": 0.022509765625,
+       "cancel_all": 0.00986328125,
+       "close": 0.0,
+       "gtc": 0.024576822916666668,
+       "alo": 0.340234375,
+       "ioc": 0.6028157552083333
+      },
+      "leverage": {
+       "1": 0.34568684895833335,
+       "2": 0.08857421875,
+       "3": 0.2825846354166667,
+       "5": 0.12639973958333334,
+       "10": 0.10963541666666667,
+       "20": 0.04611002604166667,
+       "40": 0.0010091145833333334
+      }
+     }
+    },
+    "simple": {
+     "run": "data\\rl\\runs\\pilot_v1\\eval\\btc_20260623_9d__simple",
+     "episodes": 1024,
+     "decisions": 61440,
+     "mean_equity_end": 99.98644136281271,
+     "mean_pnl": -0.013558637187283645,
+     "median_pnl": -0.005996379662775553,
+     "share_episodes_positive": 0.4951171875,
+     "terminated_episodes": 0,
+     "liquidations": 0,
+     "pnl_split_total": {
+      "pnl": -13.884044479778453,
+      "move": 43.426349999999985,
+      "exec": 20.67693,
+      "exec_taker": -1.47993,
+      "exec_maker": 22.156859999999998,
+      "fees": 77.4416481735,
+      "fees_maker": 60.97161881999999,
+      "funding": -0.545676306276195,
+      "bad_debt": 0.0,
+      "residual": -2.2553412045919763e-12,
+      "fees_taker": 16.47002935350001
+     },
+     "pnl_split_per_episode": {
+      "pnl": -0.013558637187283645,
+      "move": 0.042408544921874985,
+      "exec": 0.020192314453125,
+      "exec_taker": -0.001445244140625,
+      "exec_maker": 0.021637558593749998,
+      "fees": 0.07562660954443359,
+      "fees_maker": 0.05954259650390624,
+      "funding": -0.0005328870178478467,
+      "bad_debt": 0.0,
+      "residual": -2.202481645109352e-15,
+      "fees_taker": 0.016084013040527353
+     },
+     "max_abs_residual_episode": 1.2176926134088717e-12,
+     "orders": {
+      "steps": 59114,
+      "fill_steps": 106.0,
+      "fill_btc": 0.60839,
+      "fill_notional_usd": 36600.06523,
+      "exec_taker_usd": -1.47993,
+      "fees_taker_usd": 16.4700293535,
+      "req_notional_usd": 4267370.145599999,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 0.0
+     },
+     "orders_le_large": {
+      "steps": 59114,
+      "fill_steps": 106.0,
+      "fill_btc": 0.60839,
+      "fill_notional_usd": 36600.06523,
+      "exec_taker_usd": -1.47993,
+      "fees_taker_usd": 16.4700293535,
+      "req_notional_usd": 4267370.145599999,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 0.0
+     },
+     "orders_gt_large": {
+      "fill_steps": 0.0,
+      "fill_btc": 0.0,
+      "fill_notional_usd": 0.0,
+      "exec_taker_usd": 0.0,
+      "fees_taker_usd": 0.0,
+      "req_notional_usd": 0.0,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 0.0,
+      "steps": 0
+     },
+     "reversals": {
+      "steps": 13,
+      "fill_steps": 0.0,
+      "fill_btc": 0.0,
+      "fill_notional_usd": 0.0,
+      "exec_taker_usd": 0.0,
+      "fees_taker_usd": 0.0,
+      "req_notional_usd": 22199.926110000004,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 0.0
+     },
+     "maker_unverified_queue": {
+      "steps": 8923,
+      "maker_fills": 15137.0,
+      "exec_maker_usd": 22.15686,
+      "fees_maker_usd": 60.97161882,
+      "maker_notional_usd": 406477.4588000001,
+      "share_of_turnover": 0.9173957981503892
+     },
+     "turnover_usd": 443077.52403,
+     "action_mix": {
+      "op": {
+       "noop": 0.014664713541666667,
+       "cancel_all": 0.021256510416666666,
+       "close": 0.0,
+       "gtc": 0.017659505208333332,
+       "alo": 0.15978190104166667,
+       "ioc": 0.7866373697916667
+      },
+      "leverage": {
+       "1": 0.378271484375,
+       "2": 0.06560872395833334,
+       "3": 0.33234049479166666,
+       "5": 0.08082682291666667,
+       "10": 0.10958658854166667,
+       "20": 0.032373046875,
+       "40": 0.0009928385416666666
+      }
+     }
+    }
+   },
+   "paired": {
+    "adverse_minus_central": {
+     "episodes": 1024,
+     "mean_pnl_diff": 0.01964379035257778,
+     "ci95": [
+      -0.008907198875843274,
+      0.049818335044519914
+     ],
+     "share_episodes_lower": 0.0625,
+     "parts_mean_diff": {
+      "move": 0.018488837890625002,
+      "exec": 0.00081966796875,
+      "fees": -0.00035127382617187525,
+      "funding": -1.5989332969925777e-05
+     }
+    },
+    "simple_minus_central": {
+     "episodes": 1024,
+     "mean_pnl_diff": 0.09120520776423986,
+     "ci95": [
+      -0.02329445201664065,
+      0.21452434601012368
+     ],
+     "share_episodes_lower": 0.39453125,
+     "parts_mean_diff": {
+      "move": 0.09138981445312501,
+      "exec": -0.00322533203125,
+      "fees": -0.003190527484863281,
+      "funding": -0.000149802142494461
+     }
+    }
+   }
+  },
+  "btc_20260709_14d": {
+   "role": "later, July replay window",
+   "range": [
+    "2026-07-09T00:00",
+    "2026-07-23T00:00"
+   ],
+   "variants": {
+    "central": {
+     "run": "data\\rl\\runs\\pilot_v1\\eval\\btc_20260709_14d__central",
+     "episodes": 1024,
+     "decisions": 61440,
+     "mean_equity_end": 99.93185350698046,
+     "mean_pnl": -0.06814649301954541,
+     "median_pnl": -0.03232496574999999,
+     "share_episodes_positive": 0.44140625,
+     "terminated_episodes": 0,
+     "liquidations": 0,
+     "pnl_split_total": {
+      "pnl": -69.7820088520145,
+      "move": -1.3193289999999536,
+      "exec": 22.626240999999904,
+      "exec_taker": -0.20775700000001654,
+      "exec_maker": 22.833997999999923,
+      "fees": 91.66642272749999,
+      "fees_maker": 56.034145969499995,
+      "funding": 0.5775018754857542,
+      "bad_debt": 0.0,
+      "residual": -2.0076008997588213e-13,
+      "fees_taker": 35.632276757999996
+     },
+     "pnl_split_per_episode": {
+      "pnl": -0.06814649301954541,
+      "move": -0.0012884072265624547,
+      "exec": 0.022095938476562407,
+      "exec_taker": -0.00020288769531251615,
+      "exec_maker": 0.022298826171874925,
+      "fees": 0.08951799094482421,
+      "fees_maker": 0.05472084567333984,
+      "funding": 0.0005639666752790568,
+      "bad_debt": 0.0,
+      "residual": -1.960547753670724e-16,
+      "fees_taker": 0.03479714527148437
+     },
+     "max_abs_residual_episode": 7.851497230149107e-13,
+     "orders": {
+      "steps": 56415,
+      "fill_steps": 1516.0,
+      "fill_btc": 1.23589,
+      "fill_notional_usd": 79182.83724000001,
+      "exec_taker_usd": -0.20775700000001654,
+      "fees_taker_usd": 35.632276757999996,
+      "req_notional_usd": 4517800.87459,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 11.0
+     },
+     "orders_le_large": {
+      "steps": 56415,
+      "fill_steps": 1516.0,
+      "fill_btc": 1.23589,
+      "fill_notional_usd": 79182.83724000001,
+      "exec_taker_usd": -0.20775700000001654,
+      "fees_taker_usd": 35.632276757999996,
+      "req_notional_usd": 4517800.87459,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 11.0
+     },
+     "orders_gt_large": {
+      "fill_steps": 0.0,
+      "fill_btc": 0.0,
+      "fill_notional_usd": 0.0,
+      "exec_taker_usd": 0.0,
+      "fees_taker_usd": 0.0,
+      "req_notional_usd": 0.0,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 0.0,
+      "steps": 0
+     },
+     "reversals": {
+      "steps": 2,
+      "fill_steps": 0.0,
+      "fill_btc": 0.0,
+      "fill_notional_usd": 0.0,
+      "exec_taker_usd": 0.0,
+      "fees_taker_usd": 0.0,
+      "req_notional_usd": 1072.1656,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 0.0
+     },
+     "maker_unverified_queue": {
+      "steps": 1081,
+      "maker_fills": 3402.0,
+      "exec_maker_usd": 22.833997999999923,
+      "fees_maker_usd": 56.034145969499995,
+      "maker_notional_usd": 373560.97313,
+      "share_of_turnover": 0.8251045394186864
+     },
+     "turnover_usd": 452743.81037,
+     "action_mix": {
+      "op": {
+       "noop": 0.06953125,
+       "cancel_all": 0.009830729166666666,
+       "close": 0.0,
+       "gtc": 0.03616536458333333,
+       "alo": 0.46682942708333336,
+       "ioc": 0.4176432291666667
+      },
+      "leverage": {
+       "1": 0.38473307291666664,
+       "2": 0.1982421875,
+       "3": 0.15631510416666666,
+       "5": 0.06725260416666666,
+       "10": 0.07801106770833334,
+       "20": 0.110888671875,
+       "40": 0.004557291666666667
+      }
+     }
+    },
+    "adverse": {
+     "run": "data\\rl\\runs\\pilot_v1\\eval\\btc_20260709_14d__adverse",
+     "episodes": 1024,
+     "decisions": 61440,
+     "mean_equity_end": 99.93277306764048,
+     "mean_pnl": -0.06722693235951646,
+     "median_pnl": -0.032068350249993216,
+     "share_episodes_positive": 0.4423828125,
+     "terminated_episodes": 0,
+     "liquidations": 0,
+     "pnl_split_total": {
+      "pnl": -68.84037873614486,
+      "move": -0.5184399999999538,
+      "exec": 22.648706999999902,
+      "exec_taker": -0.14732900000001645,
+      "exec_maker": 22.796035999999923,
+      "fees": 91.55407914749999,
+      "fees_maker": 56.11211550299999,
+      "funding": 0.5834334113544202,
+      "bad_debt": 0.0,
+      "residual": 7.734146439605794e-13,
+      "fees_taker": 35.4419636445
+     },
+     "pnl_split_per_episode": {
+      "pnl": -0.06722693235951646,
+      "move": -0.0005062890624999549,
+      "exec": 0.022117877929687405,
+      "exec_taker": -0.00014387597656251606,
+      "exec_maker": 0.022261753906249925,
+      "fees": 0.08940828041748046,
+      "fees_maker": 0.05479698779589843,
+      "funding": 0.000569759190775801,
+      "bad_debt": 0.0,
+      "residual": 7.552877382427533e-16,
+      "fees_taker": 0.03461129262158203
+     },
+     "max_abs_residual_episode": 7.558398351648066e-13,
+     "orders": {
+      "steps": 56399,
+      "fill_steps": 1517.0,
+      "fill_btc": 1.22936,
+      "fill_notional_usd": 78759.91921,
+      "exec_taker_usd": -0.1473290000000164,
+      "fees_taker_usd": 35.4419636445,
+      "req_notional_usd": 4511517.07317,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 11.0
+     },
+     "orders_le_large": {
+      "steps": 56399,
+      "fill_steps": 1517.0,
+      "fill_btc": 1.22936,
+      "fill_notional_usd": 78759.91921,
+      "exec_taker_usd": -0.1473290000000164,
+      "fees_taker_usd": 35.4419636445,
+      "req_notional_usd": 4511517.07317,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 11.0
+     },
+     "orders_gt_large": {
+      "fill_steps": 0.0,
+      "fill_btc": 0.0,
+      "fill_notional_usd": 0.0,
+      "exec_taker_usd": 0.0,
+      "fees_taker_usd": 0.0,
+      "req_notional_usd": 0.0,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 0.0,
+      "steps": 0
+     },
+     "reversals": {
+      "steps": 2,
+      "fill_steps": 0.0,
+      "fill_btc": 0.0,
+      "fill_notional_usd": 0.0,
+      "exec_taker_usd": 0.0,
+      "fees_taker_usd": 0.0,
+      "req_notional_usd": 1072.1656,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 0.0
+     },
+     "maker_unverified_queue": {
+      "steps": 1116,
+      "maker_fills": 3447.0,
+      "exec_maker_usd": 22.796035999999923,
+      "fees_maker_usd": 56.112115503,
+      "maker_notional_usd": 374080.77002,
+      "share_of_turnover": 0.8260758781550273
+     },
+     "turnover_usd": 452840.68922999996,
+     "action_mix": {
+      "op": {
+       "noop": 0.06953125,
+       "cancel_all": 0.010091145833333334,
+       "close": 0.0,
+       "gtc": 0.03631184895833333,
+       "alo": 0.46393229166666666,
+       "ioc": 0.42013346354166664
+      },
+      "leverage": {
+       "1": 0.3871256510416667,
+       "2": 0.19791666666666666,
+       "3": 0.155224609375,
+       "5": 0.06627604166666666,
+       "10": 0.07801106770833334,
+       "20": 0.110888671875,
+       "40": 0.004557291666666667
+      }
+     }
+    },
+    "simple": {
+     "run": "data\\rl\\runs\\pilot_v1\\eval\\btc_20260709_14d__simple",
+     "episodes": 1024,
+     "decisions": 61440,
+     "mean_equity_end": 99.87963109694718,
+     "mean_pnl": -0.12036890305282749,
+     "median_pnl": -0.03955334500000163,
+     "share_episodes_positive": 0.4228515625,
+     "terminated_episodes": 0,
+     "liquidations": 0,
+     "pnl_split_total": {
+      "pnl": -123.25775672609535,
+      "move": -38.50209299999995,
+      "exec": 21.42576499999992,
+      "exec_taker": -0.302156999999997,
+      "exec_maker": 21.727921999999914,
+      "fees": 106.806501699,
+      "fees_maker": 98.02428105749999,
+      "funding": 0.6250729728903668,
+      "bad_debt": 0.0,
+      "residual": 1.4310443997335442e-11,
+      "fees_taker": 8.782220641500004
+     },
+     "pnl_split_per_episode": {
+      "pnl": -0.12036890305282749,
+      "move": -0.037599700195312453,
+      "exec": 0.020923598632812422,
+      "exec_taker": -0.0002950751953124971,
+      "exec_maker": 0.021218673828124916,
+      "fees": 0.10430322431542968,
+      "fees_maker": 0.09572683697021483,
+      "funding": 0.0006104228250882488,
+      "bad_debt": 0.0,
+      "residual": 1.3975042966147893e-14,
+      "fees_taker": 0.008576387345214848
+     },
+     "max_abs_residual_episode": 2.1759261059628443e-12,
+     "orders": {
+      "steps": 53016,
+      "fill_steps": 106.0,
+      "fill_btc": 0.30328,
+      "fill_notional_usd": 19516.04587,
+      "exec_taker_usd": -0.302156999999997,
+      "fees_taker_usd": 8.782220641499999,
+      "req_notional_usd": 3962593.0033,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 8.0
+     },
+     "orders_le_large": {
+      "steps": 53016,
+      "fill_steps": 106.0,
+      "fill_btc": 0.30328,
+      "fill_notional_usd": 19516.04587,
+      "exec_taker_usd": -0.302156999999997,
+      "fees_taker_usd": 8.782220641499999,
+      "req_notional_usd": 3962593.0033,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 8.0
+     },
+     "orders_gt_large": {
+      "fill_steps": 0.0,
+      "fill_btc": 0.0,
+      "fill_notional_usd": 0.0,
+      "exec_taker_usd": 0.0,
+      "fees_taker_usd": 0.0,
+      "req_notional_usd": 0.0,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 0.0,
+      "steps": 0
+     },
+     "reversals": {
+      "steps": 3,
+      "fill_steps": 0.0,
+      "fill_btc": 0.0,
+      "fill_notional_usd": 0.0,
+      "exec_taker_usd": 0.0,
+      "fees_taker_usd": 0.0,
+      "req_notional_usd": 3042.22027,
+      "unverified_depth_btc": 0.0,
+      "depth_missing_btc": 0.0,
+      "data_limited_steps": 0.0,
+      "margin_rejects": 0.0
+     },
+     "maker_unverified_queue": {
+      "steps": 16949,
+      "maker_fills": 22828.0,
+      "exec_maker_usd": 21.727921999999918,
+      "fees_maker_usd": 98.02428105749999,
+      "maker_notional_usd": 653495.20705,
+      "share_of_turnover": 0.9710019025902976
+     },
+     "turnover_usd": 673011.25292,
+     "action_mix": {
+      "op": {
+       "noop": 0.08859049479166667,
+       "cancel_all": 0.046305338541666664,
+       "close": 0.0,
+       "gtc": 0.049788411458333334,
+       "alo": 0.2811360677083333,
+       "ioc": 0.5341796875
+      },
+      "leverage": {
+       "1": 0.4146321614583333,
+       "2": 0.21297200520833334,
+       "3": 0.1578125,
+       "5": 0.05481770833333333,
+       "10": 0.07107747395833333,
+       "20": 0.081982421875,
+       "40": 0.006705729166666666
+      }
+     }
+    }
+   },
+   "paired": {
+    "adverse_minus_central": {
+     "episodes": 1024,
+     "mean_pnl_diff": 0.000919560660028948,
+     "ci95": [
+      -0.0015740856767564623,
+      0.004043966678109145
+     ],
+     "share_episodes_lower": 0.0234375,
+     "parts_mean_diff": {
+      "move": 0.0007821181640625015,
+      "exec": 2.1939453124999366e-05,
+      "fees": -0.00010971052734375001,
+      "funding": 5.792515496744142e-06
+     }
+    },
+    "simple_minus_central": {
+     "episodes": 1024,
+     "mean_pnl_diff": -0.05222241003328208,
+     "ci95": [
+      -0.11658046986868309,
+      0.008004322289903793
+     ],
+     "share_episodes_lower": 0.4423828125,
+     "parts_mean_diff": {
+      "move": -0.03631129296875,
+      "exec": -0.0011723398437499836,
+      "fees": 0.014785233370605468,
+      "funding": 4.645614980919218e-05
+     }
+    }
+   }
+  }
+ }
+}
