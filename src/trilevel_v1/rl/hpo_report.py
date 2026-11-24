@@ -119,6 +119,125 @@ def chart_holdout(res: dict, variant: str, path: Path) -> None:
     plt.close(fig)
 
 
+def narrative(a, plan: dict) -> None:
+    R = Path("reports")
+    # data fix
+    fr = _j(R / "rl_trades_dedup" / "fragments.json")
+    cal = _j(R / "rl_trades_dedup" / "calibration.json")
+    a("## 1. Naprawa deduplikacji transakcji\n")
+    a("Starsze rekordy `node_trades` mają pusty `tid` (i numer bloku). `unique(tid)` zostawiało z całego zakresu jedną "
+      "taką transakcję. Wspólne `rl.data.order_trades` (używane przez `data.load_trades` i "
+      "`execmodel.load_trades_any`) zachowuje każdy rekord bez `tid` w kolejności pliku, deduplikuje tylko prawdziwe "
+      "`tid` i zachowuje porządek (blok, seq, tid) + stabilne sortowanie po czasie. Test: "
+      "`tests/test_rl_trades_dedup.py` (rekordy bez `tid` z tym samym czasem, powtórzony niepusty `tid`).\n")
+    a("| fragment | transakcje przed | po | minuty bez transakcji przed | po | z 10 080 |")
+    a("|---|---:|---:|---:|---:|---:|")
+    for r in fr["rows"]:
+        if not r["identical"]:
+            a(f"| {r['fragment']} | {r['trades_before']:,} | {r['trades_after']:,} | {r['empty_minutes_before']:,} | "
+              f"{r['empty_minutes_after']:,} | {r['minutes']:,} |")
+    a(f"\nPozostałe {sum(r['identical'] for r in fr['rows'])} fragmentów: identyczne tablice transakcji przed i po. "
+      f"Dni kalibracji i kontroli modelu wykonania ({len(cal['rows'])}): "
+      f"{'identyczne wiersze i kolejność' if cal['all_identical'] else 'RÓŻNICE'} — poprawka nie zmieniła danych "
+      "kalibracji (wszystkie te dni pochodzą z `node_fills` / `node_fills_by_block`, które mają `tid`). Trzy fragmenty "
+      "przebudowano (`reports/rl_trades_dedup/rebuild.json`). Wcześniejsze badania RL trenowały na tych trzech "
+      "tygodniach z pustym przepływem transakcji.\n")
+    # trials + features
+    t2 = _j(R / "rl_window_hpo_v1" / "trials_top2.json")
+    fm = _j(R / "rl_window_hpo_v1" / "features_manifest.json")
+    a("## 2. Triale, naprawa MC v2 i wspólny zestaw cech\n")
+    a(f"Ranking Studenta (`Y` = log stosunku kapitału Studenta w lipcowym replayu po kosztach, ta sama podstawa dla "
+      f"wszystkich triali) po odrzuceniu {len(t2['excluded_zero_oracle'])} triali z dokładnie zerowym zwrotem Oracle'a "
+      f"({', '.join(t2['excluded_zero_oracle'])}):\n")
+    a("| miejsce | trial | wynik Studenta Y | zwrot Oracle'a X |")
+    a("|---:|---|---:|---:|")
+    for t in t2["top"]:
+        a(f"| {t['rank']} | {t['trial']} | {t['student_Y']:+.5f} | {t['oracle_july_X']:+.5f} |")
+    a(f"\nUstalone przed budową cech ({t2['fixed_utc'][:19]} UTC, `reports/rl_window_hpo_v1/trials_top2.json`).\n")
+    nb = sum(1 for p in fm["provenance"] if p["source"] == "BASE25")
+    per = {}
+    for c in fm["configurations"]:
+        per.setdefault(c["trials"][0]["trial"], 0)
+        per[c["trials"][0]["trial"]] += len(c["columns"])
+    shared = sum(1 for c in fm["configurations"] if len(c["trials"]) > 1)
+    dv = fm["data_version"]
+    a(f"Tabela cech `rl-features-2.0`: {fm['rows']:,} minut × **{fm['n_columns']} kolumn** "
+      f"({fm['range_utc'][0][:16]} → {fm['range_utc'][1][:16]}): BASE25 `{dv['base_schema']}` raz ({nb}), "
+      + ", ".join(f"{k}: {v}" for k, v in per.items())
+      + f". Konfiguracji wspólnych dla obu triali: {shared} (każdy generator ma w t221 i t68 inne parametry, więc "
+      f"zachowano obie wersje). Naprawa `{dv['repair_version']}` (widok `{dv['repair_view_key']}`), flagi "
+      f"`synthetic` w tabeli i diagnostyce ({fm['checks']['synthetic_rows']} minut), nigdy na wejściu polityki. "
+      "Kontrole: prefiks developmentu BASE25 identyczny z zapisanym `base-2.2-mc`; każda kolumna generatora na "
+      "pełnym zakresie ma prefiks identyczny z przebiegiem tylko na developmencie; ten sam potok odtwarza bitowo "
+      "wszystkie 33 kolumny v1 obu Studentów. Manifest z kolejnością i pochodzeniem każdej kolumny: "
+      "`reports/rl_window_hpo_v1/features_manifest.json`. Standaryzacja: osobny skaler na danych treningowych każdego "
+      "bloku, w treningu końcowym na całym okresie przed holdoutem (`data/rl/runs/window_hpo_v1/scalers/`).\n")
+    # observation / replay
+    a("## 3. Obserwacja i ciągły replay\n")
+    a("- Wejście polityki: okno `W` kolejnych minut gotowych cech (wiersze r−W+1…r tabeli, r = ostatni wiersz dostępny "
+      "w chwili obserwacji, decyzja − 200 ms) + 24 pola własnego konta, pozycji i SL/TP. `episode_progress` usunięte. "
+      "Okno budowane po indeksie na GPU z jednej kopii tabeli; rollout zapisuje tylko r. Okno sięga przed start "
+      "epizodu i przed początek fragmentu.\n"
+      "- Testy (`tests/test_rl_window_hpo.py`): kolejne minuty od najstarszej do najnowszej; ta sama chwila w "
+      "fragmencie tygodniowym i w fragmencie ciągłej oceny daje identyczne okno i konto; wejście i wszystkie maski "
+      "identyczne w wariantach wykonania central / adverse / simple; pozycja otwarta przed północą (granica pliku "
+      "dziennego i godzinowego `l2Book`) zamyka się przez SL/TP po niej na jednym rachunku.\n"
+      "- Ocena: jeden rachunek od 100 USDC na wspólny odcinek bloku, kapitał, pozycja, dźwignia i SL/TP "
+      "przechodzą przez granice godzin, dni i plików; koniec odcinka = wycena mtm_v2. Zlecenie, którego dane nie "
+      "pozwalają wykonać, nie jest wykonane i jest liczone (`data_limit_continue`), rachunek trwa. Trening: epizody "
+      "1 h (bieżąca konfiguracja, wspólna dla wszystkich triali).\n")
+    a("Wspólne odcinki (z samego pokrycia mark/oracle, przed oceną polityk; reguła: doba z luką mark > 1 h lub "
+      "bez mark na brzegu doby jest wyłączona):\n")
+    for b, segs in plan["segments"].items():
+        a(f"- {b}: " + ", ".join(f"{s['start'][:10]} → {s['end'][:10]}" for s in segs)
+          + f" ({sum(s['days'] for s in segs):.0f} dni); wyłączone: {plan['excluded_days'][b]['all'] or 'brak'}")
+    a(f"- holdout: " + ", ".join(f"{s['start'][:10]} → {s['end'][:10]}" for s in plan["segments_holdout"])
+      + f" ({sum(s['days'] for s in plan['segments_holdout']):.0f} z 94 dni; pliki `asset_ctxs` od połowy "
+      "września są w archiwum obcięte, więc mark brakuje przez większość doby)")
+    a("\nLuki S3 `l2Book` (np. 16–17 lipca 2026) nie dzielą odcinków: model wykonania wycenia wtedy z ostatniej "
+      "transakcji (migawka starsza niż 1 s), a reszta poza najlepszym poziomem jest anulowana jako brak danych o "
+      "głębokości. Odcinek zaczynający się w luce dostaje jako stan początkowy arkusza ostatnią wcześniejszą migawkę.\n")
+    # dense mark
+    v = _j(R / "rl_window_hpo_v1" / "densemark" / "verify.json")["days"]
+    c = _j(R / "rl_window_hpo_v1" / "densemark" / "compare.json")
+    a("## 4. SL/TP na gęstszym mark (Tardis `derivative_ticker`)\n")
+    a(f"Pobrano 19 bezpłatnych dni (1. dzień miesiąca 2025-05 … 2026-11; dni holdoutu tylko do testu końcowego). "
+      f"Weryfikacja na {len(v)} dniach developmentu: `timestamp` = `local_timestamp` (czas odbioru, wiadomość "
+      f"activeAssetCtx nie ma czasu giełdy), mediana odstępu wierszy "
+      f"{np.median([d['gap_s']['median'] for d in v]):.2f} s, mark zmienia się średnio co "
+      f"{np.median([d['mark_change_interval_s']['median'] for d in v]):.1f} s (mediana), "
+      f"{min(d['mark_valid_share'] for d in v) * 100:.0f}% poprawnych wartości, maks. luka "
+      f"{max(d['gap_s']['max'] for d in v):.0f} s. Minutowy mark archiwum równa się pierwszej wartości Tardis po "
+      f"hh:mm:00 w {np.median([d['archive_vs_first_tardis_at_or_after']['share_equal'] for d in v]) * 100:.0f}% minut "
+      f"(ostatniej przed: {np.median([d['archive_vs_last_tardis_at_or_before']['share_equal'] for d in v]) * 100:.0f}%), "
+      "czyli migawka archiwum jest robiona chwilę po pełnej minucie.\n")
+    g = c["all_days"]
+    a(f"Porównanie ({g['episodes']:,} epizodów: starty co 30 min, 6 h, long i short, 5 × 5 progów SL/TP, dźwignia 5, "
+      "100% siły nabywczej; te same pozycje, progi, arkusz, transakcje i model wykonania; różni się tylko seria mark — "
+      "gęsta Tardis vs ta sama seria odczytana raz na minutę):\n")
+    a("| wyjście | gęsty: wyjścia | minutowy ta sama noga | pominięte | druga noga | opóźnienie mediana / średnia [s] | "
+      "cena wyjścia minutowy − gęsty [bp, na korzyść pozycji] | Δ PnL / epizod [USD] |")
+    a("|---|---:|---:|---:|---:|---:|---:|---:|")
+    for k, x in g["groups"].items():
+        a(f"| {k} | {x['dense_exits']} | {x['minute_same_leg']} | {x['minute_missed']} | {x['minute_other_leg']} | "
+          f"{x['delay_s']['median']:.0f} / {x['delay_s']['mean']:.0f} | {x['exit_px_diff_bp']['mean']:+.2f} | "
+          f"{x['pnl_diff_usd_per_episode']['mean']:+.4f} |")
+    a(f"\nŁącznie Δ PnL (minutowy − gęsty) {g['pnl_diff_usd_per_episode_all']['mean']:+.4f} USD na epizod; udział "
+      f"epizodów z wyjściem {g['dense_exit_share'] * 100:.1f}% vs {g['minute_exit_share'] * 100:.1f}%. Siatka jest "
+      "symetryczna (long z SL=a, TP=b ↔ short z SL=b, TP=a), stąd lustrzane wiersze. Mark archiwum vs Tardis co "
+      f"minutę: ten sam rodzaj wyjścia w {g['archive_vs_tardis_minute']['same_exit_kind_share'] * 100:.1f}% epizodów. "
+      "Pełna historia ma tylko minutowy mark, więc HPO liczono na nim; finalistów porównano też na dniach z gęstym "
+      "mark, a w holdoucie wariant `dense_mixed` podstawia gęsty mark w dostępnych dniach.\n")
+    b = _j(R / "rl_window_hpo_v1" / "bench.json")
+    a("## 5. Przepustowość i VRAM przed startem (W = 128, najcięższe ustawienia)\n")
+    a("| rodzina | W | wariant | decyzje/s | VRAM maks. [GB] |")
+    a("|---|---:|---|---:|---:|")
+    for r in b["rows"]:
+        a(f"| {r['family']} | {r['W']} | {r['precision']} {r.get('variant', '')} | {r['steps_per_s']:,} | "
+          f"{_f(r.get('cuda_max_alloc_gb'), 2)} |")
+    a("\n" + " ".join(b["notes"]) + "\n")
+
+
 def main() -> None:
     cfg = HD.load_cfg()
     REPORT.mkdir(parents=True, exist_ok=True)
@@ -130,6 +249,7 @@ def main() -> None:
     a("# RL BTC-PERP: okno historii × architektura × PPO na ciągłym replayu (rl_window_hpo_v1)\n")
     a(f"Plan zamrożony {plan['frozen_utc']} (commit `{plan['git_head'][:7]}`), config `{plan['config']}` "
       f"(sha256 `{plan['config_sha256'][:12]}…`). Duże pliki: `data/rl/runs/window_hpo_v1/` worktree.\n")
+    narrative(a, plan)
     # ---- screening
     a("## Przesiew (32 konfiguracje, seed 37, 12 M decyzji na blok, luty + kwiecień 2026)\n")
     a(f"Ukończone: {len(rows)} / 32. Wynik = średnie dzienne tempo wzrostu kapitału ln(E/100)/dni, FLAT = 0, "
