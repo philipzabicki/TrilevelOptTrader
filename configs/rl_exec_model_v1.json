@@ -1,31 +1,97 @@
 {
-  "schema": "rl_exec_model_v1",
-  "status": "test_only_not_agreed",
-  "_comment": "Execution-model study for BTC-PERP (user instruction instrukcja-model-wykonania-btc-perp.md, 2026-11-24). The calibration/control split below was written BEFORE any parameter was fitted (commit history of this file). Probe grid, latencies and bins are technical study values, not agreed experiment values.",
-  "dev": {"start": "2025-04-21T10:48:00Z", "end_exclusive": "2026-08-01T00:00:00Z", "source": "AGENTS.md calendar / configs/trilevel_next_search_space.json"},
-  "bbo_days": {
-    "source": "Tardis book_ticker = Hyperliquid websocket channel bbo (api.tardis.dev/v1/exchanges/hyperliquid channelDetails: bbo sourceFor book_ticker, availableSince 2025-06-26)",
-    "calibration": ["2025-07-01", "2025-08-01", "2025-09-01", "2025-10-01", "2025-11-01", "2025-12-01", "2026-01-01", "2026-02-01"],
-    "control": ["2026-03-01", "2026-04-01", "2026-05-01", "2026-06-01", "2026-07-01"],
-    "depth_control": "2026-07-01",
-    "split_rule": "chronological: first 8 free days calibrate, last 5 are later control; 2026-07-01 (Tardis fastBook, 5 levels) also checks depth"
+ "schema": "rl_exec_model_v1",
+ "status": "test_only_not_agreed",
+ "_comment": "Execution-model study for BTC-PERP (user instruction instrukcja-model-wykonania-btc-perp.md, 2026-11-24). The calibration/control split below was written BEFORE any parameter was fitted (commit history of this file). Probe grid, latencies and bins are technical study values, not agreed experiment values.",
+ "dev": {
+  "start": "2025-04-21T10:48:00Z",
+  "end_exclusive": "2026-08-01T00:00:00Z",
+  "source": "AGENTS.md calendar / configs/trilevel_next_search_space.json"
+ },
+ "bbo_days": {
+  "source": "Tardis book_ticker = Hyperliquid websocket channel bbo (api.tardis.dev/v1/exchanges/hyperliquid channelDetails: bbo sourceFor book_ticker, availableSince 2025-06-26)",
+  "calibration": [
+   "2025-07-01",
+   "2025-08-01",
+   "2025-09-01",
+   "2025-10-01",
+   "2025-11-01",
+   "2025-12-01",
+   "2026-01-01",
+   "2026-02-01"
+  ],
+  "control": [
+   "2026-03-01",
+   "2026-04-01",
+   "2026-05-01",
+   "2026-06-01",
+   "2026-07-01"
+  ],
+  "depth_control": "2026-07-01",
+  "split_rule": "chronological: first 8 free days calibrate, last 5 are later control; 2026-07-01 (Tardis fastBook, 5 levels) also checks depth"
+ },
+ "timing": {
+  "_comment": "decision on the minute grid after the features of the last closed candle are available; the market state used for execution is what is known at the order's arrival",
+  "feature_delay_ms": 0,
+  "reference": {
+   "obs_delay_ms": 200,
+   "action_latency_ms": 300
   },
-  "timing": {
-    "_comment": "decision on the minute grid after the features of the last closed candle are available; the market state used for execution is what is known at the order's arrival",
-    "feature_delay_ms": 0,
-    "reference": {"obs_delay_ms": 200, "action_latency_ms": 300},
-    "arrival_after_minute_ms": [100, 300, 1000, 3000],
-    "arrival_reference_ms": 300
-  },
-  "probes": {
-    "sides": ["buy", "sell"],
-    "limit_anchor": "last trade price known at the decision (decision = minute boundary, obs 200 ms earlier)",
-    "limit_offsets_bp": [-2, 0, 2, 10, 100],
-    "notional_usd": [15, 400, 4000, 40000, 400000]
-  },
-  "synthetic_gaps": {
-    "_comment": "withhold the latest S3 snapshots so that the snapshot used at arrival is older; measures error for ages beyond the natural ~5.4 s cadence",
-    "ages_s": [10, 30, 60, 120, 300, 600]
-  },
-  "min_bin_count": 200
+  "arrival_after_minute_ms": [
+   100,
+   300,
+   1000,
+   3000
+  ],
+  "arrival_reference_ms": 300
+ },
+ "probes": {
+  "sides": [
+   "buy",
+   "sell"
+  ],
+  "limit_anchor": "last trade price known at the decision (decision = minute boundary, obs 200 ms earlier)",
+  "limit_offsets_bp": [
+   -2,
+   0,
+   2,
+   10,
+   100
+  ],
+  "notional_usd": [
+   15,
+   400,
+   4000,
+   40000,
+   400000
+  ]
+ },
+ "synthetic_gaps": {
+  "_comment": "withhold the latest S3 snapshots so that the snapshot used at a query is at least `age` old (trades since it are applied). Needed because S3 l2Book cadence changed inside dev (~0.55 s in 2025, ~5.4 s by 2026-07); ages 1-6 s reproduce the 5.4 s regime, longer ones the archive gaps. Extended from [10..600] after the cadence was seen in the data, before any fit.",
+  "ages_s": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   10,
+   30,
+   60,
+   120,
+   300,
+   600
+  ],
+  "grid_ms": 10000,
+  "natural_grid_ms": 1000
+ },
+ "min_bin_count": 200,
+ "reference": {
+  "bbo_max_update_gap_s": 5
+ },
+ "selection_rule": {
+  "_comment": "written after the first control-day probe summary showed that the best estimator depends on the snapshot age, BEFORE probes on calibration days were run: the switch is chosen on calibration days only and then checked on control days",
+  "scope": "IOC probes with notional <= 4000 USD (the 100 USDC account at <= 40x), arrival 300 ms",
+  "criterion": "per snapshot-age bin (age_edges of the calibration), the estimator among cal_c / trade_c with the higher share of probes whose filled quantity equals the BBO reference (reference and model outcome known); ties -> cal_c",
+  "switch": "the smallest age edge from which trade_c wins in every later bin with >= 200 minutes; below it cal_c"
+ }
 }
