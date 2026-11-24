@@ -1,0 +1,120 @@
+{
+ "schema": "rl-window-hpo-bench-1.0",
+ "machine": "i7-13650HX 14C/20T, 64 GB, RTX 4060 Laptop 8 GB, Windows 11, torch 2.14.1+cu130, torchrl 0.15.0",
+ "setup": "trainer of this study, batch 1024 x horizon 60, 4 epochs x minibatch 4096, fragment btc_20250527_7d, 14 simulator threads, 2nd iteration (decisions per second of collection + update); W = 128 with the heaviest setting of each family; fragment builds ran in parallel during part of the measurements",
+ "rows": [
+  {
+   "family": "transformer",
+   "W": 128,
+   "width": 128,
+   "blocks": 2,
+   "precision": "fp32",
+   "steps_per_s": 998,
+   "cuda_max_alloc_gb": 5.05
+  },
+  {
+   "family": "transformer",
+   "W": 128,
+   "width": 128,
+   "blocks": 2,
+   "precision": "tf32",
+   "steps_per_s": 997,
+   "cuda_max_alloc_gb": 5.05
+  },
+  {
+   "family": "transformer",
+   "W": 128,
+   "width": 128,
+   "blocks": 2,
+   "precision": "bf16",
+   "steps_per_s": 1805,
+   "cuda_max_alloc_gb": 3.6
+  },
+  {
+   "family": "transformer",
+   "W": 128,
+   "width": 128,
+   "blocks": 2,
+   "precision": "bf16",
+   "variant": "last block: newest token only",
+   "steps_per_s": 1997
+  },
+  {
+   "family": "gru",
+   "W": 128,
+   "width": 256,
+   "layers": 2,
+   "precision": "bf16",
+   "steps_per_s": 2330,
+   "cuda_max_alloc_gb": 3.87
+  },
+  {
+   "family": "tcn",
+   "W": 128,
+   "width": 256,
+   "kernel": 3,
+   "precision": "bf16",
+   "steps_per_s": 880,
+   "cuda_max_alloc_gb": 3.87
+  },
+  {
+   "family": "tcn",
+   "W": 128,
+   "width": 256,
+   "kernel": 3,
+   "precision": "bf16",
+   "variant": "cudnn.benchmark",
+   "steps_per_s": 978
+  },
+  {
+   "family": "tcn",
+   "W": 128,
+   "width": 256,
+   "kernel": 3,
+   "precision": "bf16",
+   "variant": "pruned to the output's positions (stride-2 grid)",
+   "steps_per_s": 3656
+  },
+  {
+   "family": "mlp",
+   "W": 128,
+   "width": 256,
+   "layers": 2,
+   "precision": "bf16",
+   "steps_per_s": 7676,
+   "cuda_max_alloc_gb": 3.29
+  },
+  {
+   "family": "transformer",
+   "W": 16,
+   "width": 128,
+   "blocks": 2,
+   "precision": "bf16",
+   "steps_per_s": 11711,
+   "cuda_max_alloc_gb": 2.47
+  },
+  {
+   "family": "gru",
+   "W": 16,
+   "width": 256,
+   "layers": 2,
+   "precision": "bf16",
+   "steps_per_s": 16482,
+   "cuda_max_alloc_gb": 2.58
+  },
+  {
+   "family": "mlp",
+   "W": 1,
+   "width": 128,
+   "layers": 2,
+   "precision": "fp32",
+   "steps_per_s": 58589,
+   "cuda_max_alloc_gb": 1.2
+  }
+ ],
+ "notes": [
+  "fp32 vs bf16 on the same run (transformer W128): critic loss 1.200 vs 1.191, explained variance 0.068 vs 0.065 after 2 iterations: same learning signal; bf16 1.8x faster",
+  "micro-batch 2048 at W 128 exceeded the 8 GB card (Windows spills to system memory, ~5x slower): heavy configurations start at 1024 and halve on out-of-memory",
+  "continuous evaluation: 10 080 decisions (7 days) for a W128 transformer + FLAT in 32 s"
+ ]
+}

@@ -53,3 +53,4 @@ typing_extensions==4.16.0
 tzdata==2026.6
 urllib3==2.8.0
 xarray==2026.9.0
+optuna==5.0.0

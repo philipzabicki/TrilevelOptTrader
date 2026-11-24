@@ -1,0 +1,239 @@
+{
+  "schema": "rl_window_hpo_v1",
+  "_comment": "Window length x architecture x PPO hyperparameter study on the continuous Hyperliquid BTC-PERP replay (user instruction 2026-11-24, branch rl/hyperliquid-env). Values under user_decisions come from the instruction; values under research_parameters are technical choices of this study written before any policy result (this file is hashed into plan.json before the first training starts). Nothing here is tuned on results.",
+  "base_config": "configs/rl_env_taker_tpsl_v1.json",
+  "user_decisions": {
+    "split": "everything before 2026-08-01 00:00 UTC trains; chronological blocks compare configurations; the winner is retrained from scratch on the whole pre-holdout period; the holdout (>= 2026-08-01) tests frozen policies",
+    "features": "BASE25 base-2.2-mc once + the generator configurations of the top-1 and top-2 trials by Student result (zero-Oracle trials excluded), recomputed on repair v2; one scaler per block fitted on its training rows, the final one on all pre-holdout rows",
+    "policy_input": "window of W consecutive minutes of ready market features + the current own account / position / SL-TP state; no episode_progress; snapshot age / source, calibration flags and repair flags only in diagnostics",
+    "ppo": "PyTorch / TorchRL PPO, one decision per minute, 100 USDC, taker execution, leverage as its own action element, separate SL and TP, reward = net equity change in USDC",
+    "ranking": "central execution calibration; adverse calibration only as a robustness check of finalists",
+    "metric": "mean daily log equity growth: sum over the common segments of a block of ln(equity_end / 100 USDC) divided by the block's total segment days; equal weight over blocks and seeds; FLAT = 0; exhausted capital = worst block result",
+    "screening": "32 configurations: 16 startup (4 per family, short and long windows, the current MLP W = 1 included) + 16 Optuna TPE; seed 37; 12 M decisions per block; blocks February and April 2026; each block trained only on data before its start; checkpoints of the same budget compared",
+    "runoff": "8 configurations (best of each family, then by rank); blocks February, April, July 2026; seeds 37 / 38 / 39; up to 24 M decisions, checkpoints at ~12 / 18 / 24 M; one (configuration, budget) chosen on the mean over blocks and seeds; a run resumed from screening keeps optimizer and RNG state",
+    "final": "winner retrained from scratch on the whole pre-holdout period, seeds 37 / 38 / 39, frozen, evaluated on the holdout with FLAT as reference"
+  },
+  "search_space": {
+    "family": [
+      "mlp",
+      "gru",
+      "tcn",
+      "transformer"
+    ],
+    "window": {
+      "mlp": [
+        1,
+        8,
+        16,
+        32,
+        64,
+        128
+      ],
+      "gru": [
+        8,
+        16,
+        32,
+        64,
+        128
+      ],
+      "tcn": [
+        8,
+        16,
+        32,
+        64,
+        128
+      ],
+      "transformer": [
+        8,
+        16,
+        32,
+        64,
+        128
+      ]
+    },
+    "mlp_layers": [
+      1,
+      2,
+      3
+    ],
+    "gru_layers": [
+      1,
+      2
+    ],
+    "tcn_kernel": [
+      3,
+      5
+    ],
+    "transformer_blocks": [
+      1,
+      2
+    ],
+    "transformer_heads": 4,
+    "width": {
+      "mlp": [
+        64,
+        128,
+        256
+      ],
+      "gru": [
+        64,
+        128,
+        256
+      ],
+      "tcn": [
+        64,
+        128,
+        256
+      ],
+      "transformer": [
+        64,
+        128
+      ]
+    },
+    "lr": {
+      "low": 5e-05,
+      "high": 0.0005,
+      "log": true
+    },
+    "gamma": [
+      0.99,
+      0.995,
+      0.999
+    ],
+    "entropy_coeff": [
+      0.001,
+      0.003,
+      0.01
+    ]
+  },
+  "blocks": {
+    "_comment": "calendar months, end exclusive; training data of a block = training fragments that end at or before its start",
+    "feb": {
+      "start": "2026-02-01T00:00",
+      "end": "2026-03-01T00:00"
+    },
+    "apr": {
+      "start": "2026-04-01T00:00",
+      "end": "2026-05-01T00:00"
+    },
+    "jul": {
+      "start": "2026-07-01T00:00",
+      "end": "2026-08-01T00:00"
+    },
+    "holdout": {
+      "start": "2026-08-01T00:00",
+      "end": "2026-11-03T00:00",
+      "_comment": "end = end of the frozen trade / context source range; read only by the final test"
+    }
+  },
+  "research_parameters": {
+    "_comment": "technical settings fixed before any result (not agreed, not tuned)",
+    "train_start": "2025-05-06T00:00",
+    "train_start_rule": "first whole day after the only fee-schedule change in dev (as rl_env_taker_tpsl_v1 / reward_scale_v1)",
+    "fragment_days": 7,
+    "fragment_cuts": [
+      "2026-02-01T00:00",
+      "2026-03-01T00:00",
+      "2026-04-01T00:00",
+      "2026-05-01T00:00",
+      "2026-07-01T00:00",
+      "2026-08-01T00:00"
+    ],
+    "episode": "training episode 1 h, warm-up 5 min, uniform seeded start inside a fragment (current configuration, common to every trial)",
+    "ppo": {
+      "batch": 1024,
+      "horizon": 60,
+      "epochs": 4,
+      "minibatch": 4096,
+      "lmbda": 0.95,
+      "clip_epsilon": 0.2,
+      "loss_critic_type": "smooth_l1",
+      "critic_coeff": 1.0,
+      "clip_value": null,
+      "average_gae": true,
+      "normalize_advantage": "per minibatch of 4096 (computed before micro-batching, identical to ClipPPOLoss normalize_advantage)",
+      "max_grad_norm": 1.0,
+      "optimizer": "Adam (actor + critic parameters, one lr)",
+      "_comment": "as rl_reward_scale_v1 / train.py except lr, gamma and entropy coefficient, which are searched"
+    },
+    "iters_per_fragment": 4,
+    "decisions_per_iteration": 61440,
+    "budget_iterations": {
+      "screening": 196,
+      "runoff": 391,
+      "runoff_checkpoints": [
+        196,
+        293,
+        391
+      ],
+      "_comment": "196 x 61 440 = 12 042 240 (~12 M), 293 -> 18 002 920 (~18 M), 391 -> 24 023 040 (~24 M)"
+    },
+    "schedule": "infinite seeded sequence: pass p visits every training fragment of the block once in the order np.random.default_rng([seed, p]).permutation; iters_per_fragment iterations per visit; cut at the budget (a longer budget extends a shorter one: same first iterations)",
+    "env_seed": "training visit v of run seed s uses base seed splitmix(s, 7919, v); episode e of env slot i: splitmix(base, i, e)",
+    "torch_seed": "torch.manual_seed(seed) before building the networks; minibatch permutations from the torch RNG",
+    "architecture": {
+      "account_input": "24 own account / position / SL-TP fields (25 of the engine minus episode_progress), LayerNorm",
+      "head": "sequence families: concat(encoder output, LayerNorm(account)) -> Linear(width) -> tanh -> one linear head per action element (order, leverage, SL, TP) for the actor, one scalar for the critic",
+      "actor_critic": "separate actor and critic networks of the same family and settings (as train.py: separate policy and value nets)",
+      "mlp": "LayerNorm(concat(flattened window W x F, account)) -> `mlp_layers` x (Linear(width), tanh) -> heads (W = 1, 2 layers, 128 = the current MLP of train.py)",
+      "gru": "Linear(F, width) per minute, GRU(width, `gru_layers`) over the window oldest -> newest, last hidden state",
+      "tcn": "Linear(F, width), causal dilated residual Conv1d blocks (kernel k, dilations 1, 2, 4, ... until the receptive field 1 + (k-1)(2^L - 1) >= W), GELU, output at the newest minute; computed only on the positions that output depends on (a grid of step 2^l per level = stride-2 convolution with the same weights; same function and gradients as the full TCN, test_tcn_pruned_equals_full_causal_tcn)",
+      "transformer": "Linear(F, width) + learned position embedding (W), `transformer_blocks` pre-LN encoder blocks, 4 heads, feed-forward 2 x width, GELU, no dropout, output token = newest minute; the last block computes only that token (its attention reads all keys / values; same function, test_transformer_last_token_equals_full_encoder)"
+    },
+    "features_window": "rows r-W+1 .. r of the shared table, r = last row available at the observation time (decision - 200 ms); built by index on the GPU from one standardised copy of the table; rollouts store only r",
+    "startup": {
+      "_comment": "16 startup configurations: windows assigned per family (short and long), other settings drawn uniformly from their domains with numpy default_rng(37) in this listed order; the first MLP is the current configuration",
+      "windows": {
+        "mlp": [
+          1,
+          8,
+          32,
+          128
+        ],
+        "gru": [
+          8,
+          16,
+          64,
+          128
+        ],
+        "tcn": [
+          8,
+          32,
+          64,
+          128
+        ],
+        "transformer": [
+          16,
+          32,
+          64,
+          128
+        ]
+      },
+      "current_mlp": {
+        "family": "mlp",
+        "window": 1,
+        "mlp_layers": 2,
+        "width": 128,
+        "lr": 0.0003,
+        "gamma": 0.999,
+        "entropy_coeff": 0.01
+      }
+    },
+    "tpe": {
+      "sampler": "optuna.samplers.TPESampler(seed=37, multivariate=True, group=True, n_startup_trials=16)",
+      "sequential": "one proposal at a time after the previous trial's score",
+      "names": "family-specific parameter names (e.g. gru_window) so that conditional choices are separate"
+    },
+    "evaluation": {
+      "policy": "deterministic (mode of every action element)",
+      "account": "one account from 100 USDC per common segment of a block; capital, position, leverage and active SL / TP carry over hours, days and data files; the segment ends with mtm_v2 (open position valued at the mark, no forced close)",
+      "data_limits": "data_limit_continue = true: an order the data cannot execute is not executed, counted per reason, and the account goes on (no silent truncation)",
+      "exhausted": "equity < min_equity_terminate_usd (1 USDC) ends the account; the block result is then ln(1 / 100) / block days (worst)",
+      "segments": "common segments from data coverage only (mark / oracle missing > 1 h removes the UTC day, as rl_env_taker_tpsl_v1), fixed in plan.json before any policy is evaluated",
+      "mark": "archive minute mark for the ranking (the only variant covering every day); finalists also on the Tardis dense-mark days inside the blocks (first day of each month)"
+    },
+    "tie": "earlier trial / earlier budget",
+    "precision": "bf16 autocast for every network forward pass (rollouts and updates), TF32 allowed, parameters / Adam / logits / values / GAE / accounting in float32 / float64; one setting for all trials, chosen from the throughput check (reports/rl_window_hpo_v1/bench.json)",
+    "parallel": "startup configurations may run in 2 worker processes (each 10 simulator threads, GPU memory fraction 0.48); TPE trials run one at a time; runoff runs in 2 workers. The engine result does not depend on the thread count; the micro-batch only changes memory, not the minibatch gradient"
+  }
+}

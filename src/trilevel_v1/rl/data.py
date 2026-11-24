@@ -187,7 +187,10 @@ def load_trades(start: dt.datetime, end: dt.datetime, coin: str = "BTC") -> dict
 
 
 # ------------------------------------------------------------------------------ mark, oracle, funding
-def load_ctx(start: dt.datetime, end: dt.datetime, coin: str = "BTC") -> tuple[dict, dict]:
+def load_ctx(start: dt.datetime, end: dt.datetime, coin: str = "BTC",
+             fund_start: dt.datetime | None = None) -> tuple[dict, dict]:
+    """fund_start: funding settlements only after this time (default: start). Continuous evaluation fragments start
+    one hour before their segment for the book; settlements before the segment cannot touch its flat account."""
     files, d = [], (start - dt.timedelta(days=1)).date()
     while d <= end.date():
         p = MARKET_ROOT / coin / "oracle" / f"asset_ctxs_{d:%Y%m%d}.parquet"
@@ -206,9 +209,10 @@ def load_ctx(start: dt.datetime, end: dt.datetime, coin: str = "BTC") -> tuple[d
         raise ValueError("missing mark/oracle snapshots for range")
     mk = {"mk_t": c["t"].to_numpy(), "mark_px": c["mark_px"].to_numpy(), "oracle_px": c["oracle_px"].to_numpy(),
           "ctx_funding": c["funding"].to_numpy()}
+    flo = lo if fund_start is None else int(fund_start.timestamp() * NS)
     fe = (pl.read_parquet(MARKET_ROOT / coin / "funding_events" / "funding_events.parquet")
           .select((pl.col("time") * 1_000_000).alias("t"), pl.col("funding_rate_f64").alias("rate"))
-          .filter((pl.col("t") > lo) & (pl.col("t") < hi)).sort("t"))
+          .filter((pl.col("t") > flo) & (pl.col("t") < hi)).sort("t"))
     ref = fe.join_asof(ctx.select("t", pl.col("oracle_px").alias("ref_px"), pl.col("t").alias("ref_t")),
                        on="t", strategy="backward")
     ref = ref.with_columns(((pl.col("t") - pl.col("ref_t")) / NS).alias("age_s"))
@@ -234,19 +238,29 @@ def fee_rates(start: dt.datetime, end: dt.datetime) -> dict:
 
 # --------------------------------------------------------------------------------------------- build
 def build_fragment(start: dt.datetime, end: dt.datetime, name: str, coin: str = "BTC", daily: bool = False,
-                   allow_holdout: bool = False) -> Path:
+                   allow_holdout: bool = False, fund_start: dt.datetime | None = None,
+                   seed_book_days: int = 0) -> Path:
     """daily=True reads the parsed daily snapshot arrays of `trilevel_v1.rl.history` (same parser) instead of
-    re-parsing the hourly files."""
+    re-parsing the hourly files. seed_book_days > 0 (continuous evaluation fragments): when the range starts inside an
+    S3 archive gap, the last snapshot of the up to `seed_book_days` previous days is prepended as the initial book (the
+    execution model treats it by its age: trade-based estimate, no depth beyond the best level)."""
     _guard(start, end, allow_holdout)
     if daily:
         from . import history
         book = history.load_snapshots(start, end)
+        if seed_book_days and (not book or book["snap_t"][0] > int(start.timestamp() * NS)):
+            for k in range(1, seed_book_days + 1):
+                prev = history.load_snapshots(start - dt.timedelta(days=k), start - dt.timedelta(days=k - 1))
+                if prev:
+                    last = {kk: v[-1:] for kk, v in prev.items()}
+                    book = last if not book else {kk: np.concatenate([last[kk], book[kk]]) for kk in book}
+                    break
         if not book:
             raise FileNotFoundError("no parsed daily snapshots for range")
     else:
         book = load_l2book(start, end, coin)
     tr = load_trades(start, end, coin)
-    mk, fund = load_ctx(start, end, coin)
+    mk, fund = load_ctx(start, end, coin, fund_start=fund_start)
     fees = fee_rates(start, end)
     out = RL_ROOT / "fragments" / name
     out.mkdir(parents=True, exist_ok=True)

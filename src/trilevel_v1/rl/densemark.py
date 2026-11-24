@@ -100,7 +100,31 @@ def verify_day(day: dt.date) -> dict:
 
 
 # -------------------------------------------------------------------------------------------- compare
-def day_market(day: dt.date, variant: str):
+def splice_dense(arrays: dict, day: dt.date) -> dict:
+    """Replace the mark updates of `day` inside a fragment by the dense Tardis series (archive oracle / funding of the
+    minute carried forward); other days keep the archive minute mark."""
+    s_ns = int(dt.datetime.combine(day, dt.time(), dt.timezone.utc).timestamp()) * NS
+    e_ns = s_ns + 86400 * NS
+    df = load_day(day)
+    tt, tm = df["t"].to_numpy(), df["mark_price"].cast(pl.Float64).to_numpy()
+    keep = np.isfinite(tm) & (tm > 0) & (tt >= s_ns) & (tt < e_ns)
+    tt, tm = tt[keep], tm[keep]
+    mt = arrays["mk_t"]
+    out_day = (mt < s_ns) | (mt >= e_ns)
+    k = np.searchsorted(mt, tt, side="right") - 1
+    if (k < 0).any():
+        raise ValueError("dense mark before the first archive context of the fragment")
+    t_new = np.concatenate([mt[out_day], tt])
+    o = np.argsort(t_new, kind="stable")
+    res = dict(arrays)
+    res["mk_t"] = t_new[o]
+    res["mark_px"] = np.concatenate([arrays["mark_px"][out_day], tm])[o]
+    res["oracle_px"] = np.concatenate([arrays["oracle_px"][out_day], arrays["oracle_px"][k]])[o]
+    res["ctx_funding"] = np.concatenate([arrays["ctx_funding"][out_day], arrays["ctx_funding"][k]])[o]
+    return res
+
+
+def day_market(day: dt.date, variant: str, end_ns: bool = False):
     """Arrays of the day [00:00 - 1 h, 24:00) with the mark series of `variant` (dense | minute | archive)."""
     import hlsim
     s = dt.datetime.combine(day, dt.time(), dt.timezone.utc)
@@ -130,6 +154,8 @@ def day_market(day: dt.date, variant: str):
     arrays = {**book, **tr, **mk, **fund}
     meta = {"levels": rldata.LEVELS, "max_leverage": 40, "maintenance_margin_rate": 1.0 / 80,
             "min_order_notional_usd": 10.0, **fees}
+    if end_ns:
+        meta["t_end_ns"] = e_ns
     return hlsim.HlMarket(arrays, meta), {"marks_in_day": int(((mk["mk_t"] >= s_ns) & (mk["mk_t"] < e_ns)).sum())}
 
 
