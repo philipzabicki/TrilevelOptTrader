@@ -80,28 +80,31 @@ def download_l2(workers: int = 16) -> dict:
     return {"hours": len(hours), "present": len(man["present"]), "missing": len(man["missing"]), "manifest": str(out)}
 
 
-def parse_l2(workers: int = 8) -> dict:
-    """Hourly lz4 JSONL -> one npz per UTC day (snap_t, 20 levels px/sz/n per side)."""
+def _parse_day(day: str, paths: list[str]) -> tuple[str, str]:
     from hlhist.array_cache import write_npz
-    days: dict[str, list[Path]] = {}
+    dst = SNAP_DIR / f"{day}.npz"
+    if dst.exists():
+        return day, "kept"
+    parts = [rldata.parse_l2book_file(Path(p)) for p in paths]
+    arr = {k: np.concatenate([q[k] for q in parts]) for k in parts[0]}
+    o = np.argsort(arr["snap_t"], kind="stable")
+    arr = {k: v[o] for k, v in arr.items()}
+    SNAP_DIR.mkdir(parents=True, exist_ok=True)
+    if not write_npz(dst, arr):
+        raise OSError(f"{dst} not written")
+    return day, "built"
+
+
+def parse_l2(workers: int = 8) -> dict:
+    """Hourly lz4 JSONL -> one npz per UTC day (snap_t, 20 levels px/sz/n per side). Processes (the JSON
+    parser holds the GIL)."""
+    from concurrent.futures import ProcessPoolExecutor
+    days: dict[str, list[str]] = {}
     for p in sorted((rldata.RL_ROOT / "raw" / "l2book").glob("*/*_BTC.lz4")):
-        days.setdefault(p.parent.name, []).append(p)
-
-    def one(day):
-        dst = SNAP_DIR / f"{day}.npz"
-        if dst.exists():
-            return day, "kept"
-        parts = [rldata.parse_l2book_file(p) for p in days[day]]
-        arr = {k: np.concatenate([q[k] for q in parts]) for k in parts[0]}
-        o = np.argsort(arr["snap_t"], kind="stable")
-        arr = {k: v[o] for k, v in arr.items()}
-        SNAP_DIR.mkdir(parents=True, exist_ok=True)
-        if not write_npz(dst, arr):
-            raise OSError(f"{dst} not written")
-        return day, "built"
-
-    with ThreadPoolExecutor(workers) as ex:
-        res = dict(ex.map(one, sorted(days)))
+        days.setdefault(p.parent.name, []).append(str(p))
+    todo = sorted(days, key=lambda d: -sum(Path(p).stat().st_size for p in days[d]))
+    with ProcessPoolExecutor(workers) as ex:
+        res = dict(ex.map(_parse_day, todo, [days[d] for d in todo]))
     return {"days": len(res), "built": sum(v == "built" for v in res.values())}
 
 
@@ -148,6 +151,96 @@ def download_tardis(days, ds: str) -> list[dict]:
     return out
 
 
+def snap_times(day: str) -> np.ndarray:
+    with np.load(SNAP_DIR / f"{day}.npz") as z:
+        return z["snap_t"]
+
+
+def coverage(arrival_ms: int = 300, gap_breaks_s=(30, 60), ctx_max_age_s: int = 120) -> dict:
+    """Dev coverage for episodes: S3 hours, per-minute snapshot age at the order's arrival, mark/oracle
+    (asset_ctxs) and trade availability, and continuous segments (no snapshot gap > G and no ctx gap)."""
+    import polars as pl
+    man = json.loads((rldata.RL_ROOT / "raw" / "l2book" / "manifest_dev.json").read_text())
+    days = sorted(p.stem for p in SNAP_DIR.glob("*.npz"))
+    st = np.concatenate([snap_times(d) for d in days])
+    st = st[(st >= int(DEV_START.timestamp() * rldata.NS)) & (st < int(DEV_END.timestamp() * rldata.NS))]
+    if (np.diff(st) <= 0).any():
+        st = np.unique(st)
+    # decision minutes of dev; arrival = minute + arrival_ms
+    m0 = int(DEV_START.timestamp()) // 60
+    m1 = int(DEV_END.timestamp()) // 60
+    minutes = np.arange(m0, m1, dtype=np.int64) * 60 * rldata.NS
+    arr = minutes + arrival_ms * 1_000_000
+    k = np.searchsorted(st, arr, side="right") - 1
+    age = np.where(k >= 0, (arr - st[np.maximum(k, 0)]) / rldata.NS, np.inf)
+    # mark / oracle snapshots
+    ctx_files = sorted((rldata.MARKET_ROOT / "BTC" / "oracle").glob("asset_ctxs_*.parquet"))
+    ct = (pl.scan_parquet(ctx_files).select(pl.col("time").dt.epoch("ns").alias("t"))
+          .filter((pl.col("t") >= minutes[0] - 3600 * rldata.NS) & (pl.col("t") < int(DEV_END.timestamp() * rldata.NS)))
+          .unique().sort("t").collect()["t"].to_numpy())
+    kc = np.searchsorted(ct, arr, side="right") - 1
+    ctx_age = np.where(kc >= 0, (arr - ct[np.maximum(kc, 0)]) / rldata.NS, np.inf)
+    # trades: hour files of any source
+    root = rldata.MARKET_ROOT / "BTC" / "trades_v2"
+    trade_hours = set()
+    for src in ("node_trades", "node_fills", "node_fills_by_block"):
+        for p in root.glob(f"{src}/date=*/*.parquet"):
+            trade_hours.add(f"{p.parent.name[5:]}T{p.stem}")
+    hr = np.array([dt.datetime.fromtimestamp(x // rldata.NS, dt.timezone.utc).strftime("%Y-%m-%dT%H")
+                   for x in minutes[::60]])
+    has_tr_hour = np.array([h in trade_hours for h in hr])
+    has_tr = np.repeat(has_tr_hour, 60)[: len(minutes)]
+    out = {"dev": [DEV_START.isoformat(), DEV_END.isoformat()], "arrival_after_minute_ms": arrival_ms,
+           "s3_hours": {"calendar": man["hours"], "with_file": len(man["present"]), "missing": len(man["missing"])},
+           "minutes": int(len(minutes)),
+           "minutes_by_snapshot_age_at_arrival_s": {f"<={a}": int((age <= a).sum()) for a in (1, 6, 10, 30, 60, 300)},
+           "minutes_with_ctx_age_le_s": {str(ctx_max_age_s): int((ctx_age <= ctx_max_age_s).sum())},
+           "minutes_with_trade_hour_file": int(has_tr.sum())}
+    # cadence by month
+    mon = (st[1:] // rldata.NS).astype("datetime64[s]").astype("datetime64[M]").astype(str)
+    gaps = np.diff(st) / 1e9
+    cad = pl.DataFrame({"m": mon, "g": gaps}).group_by("m").agg(
+        pl.col("g").median().alias("median_s"), pl.col("g").quantile(0.99).alias("p99_s"), pl.len().alias("n")).sort("m")
+    out["snapshot_cadence_by_month"] = cad.to_dict(as_series=False)
+    # continuous segments: a minute is usable when snapshot age <= G and ctx age <= ctx_max_age and trades exist
+    segs = {}
+    for G in gap_breaks_s:
+        ok = (age <= G) & (ctx_age <= ctx_max_age_s) & has_tr
+        # also break on any snapshot gap > G inside the minute before the arrival
+        big = np.flatnonzero(np.diff(st) > G * rldata.NS)
+        gap_end = st[big + 1]
+        bad_min = np.unique(np.searchsorted(minutes, gap_end, side="left"))
+        bad_min = bad_min[bad_min < len(ok)]
+        ok[bad_min] = False
+        d = np.diff(np.concatenate([[0], ok.astype(np.int8), [0]]))
+        starts, ends = np.flatnonzero(d == 1), np.flatnonzero(d == -1)
+        L = (ends - starts)  # minutes
+        segs[f"G{G}s"] = {
+            "usable_minutes": int(ok.sum()), "segments": int(len(L)),
+            "length_min_quantiles": {q: float(np.percentile(L, q)) for q in (50, 90, 99)} if len(L) else {},
+            "longest": {"minutes": int(L.max()), "start": dt.datetime.fromtimestamp(
+                int(minutes[starts[L.argmax()]] // rldata.NS), dt.timezone.utc).isoformat()} if len(L) else {},
+            "minutes_in_segments_ge": {f"{h}h": int(L[L >= h * 60].sum()) for h in (1, 6, 24, 72, 168)},
+            "segments_ge": {f"{h}h": int((L >= h * 60).sum()) for h in (1, 6, 24, 72, 168)},
+            "top10": [{"start": dt.datetime.fromtimestamp(int(minutes[s] // rldata.NS), dt.timezone.utc).isoformat(),
+                       "hours": round(int(n) / 60, 2)} for s, n in sorted(zip(starts, L), key=lambda x: -x[1])[:10]]}
+    # calibrated execution (hyb): IOC execution does not need a fresh snapshot (trade-based table from 1 s), so a
+    # minute is usable with mark/oracle and trades; the observation's book levels are still the (stale) replay
+    ok = (ctx_age <= ctx_max_age_s) & has_tr
+    d = np.diff(np.concatenate([[0], ok.astype(np.int8), [0]]))
+    starts, ends = np.flatnonzero(d == 1), np.flatnonzero(d == -1)
+    L = ends - starts
+    segs["hyb_exec_ctx_trades_only"] = {
+        "usable_minutes": int(ok.sum()), "segments": int(len(L)),
+        "minutes_in_segments_ge": {f"{h}h": int(L[L >= h * 60].sum()) for h in (1, 6, 24, 72, 168)},
+        "segments_ge": {f"{h}h": int((L >= h * 60).sum()) for h in (1, 6, 24, 72, 168)},
+        "minutes_with_snapshot_older_than_60s": int((ok & (age > 60)).sum()),
+        "top10": [{"start": dt.datetime.fromtimestamp(int(minutes[s] // rldata.NS), dt.timezone.utc).isoformat(),
+                   "hours": round(int(n) / 60, 2)} for s, n in sorted(zip(starts, L), key=lambda x: -x[1])[:10]]}
+    out["segments"] = segs
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m trilevel_v1.rl.history")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -156,6 +249,9 @@ def main(argv=None) -> int:
     p = sub.add_parser("parse-l2")
     p.add_argument("--workers", type=int, default=8)
     sub.add_parser("download-bbo")
+    p = sub.add_parser("coverage")
+    p.add_argument("--out", required=True)
+    p.add_argument("--arrival-ms", type=int, default=300)
     a = ap.parse_args(argv)
     if a.cmd == "download-l2":
         print(json.dumps(download_l2(a.workers), indent=1))
@@ -166,6 +262,10 @@ def main(argv=None) -> int:
         man = rldata.RL_ROOT / "tardis" / "raw" / "manifest_bbo.json"
         rldata._atomic_write(man, json.dumps(res, indent=1).encode())
         print(json.dumps([{k: r[k] for k in ("day", "size")} for r in res], indent=1))
+    elif a.cmd == "coverage":
+        res = coverage(a.arrival_ms)
+        rldata._atomic_write(Path(a.out), json.dumps(res, indent=1).encode())
+        print(json.dumps({k: v for k, v in res.items() if k != "snapshot_cadence_by_month"}, indent=1)[:4000])
     return 0
 
 

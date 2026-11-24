@@ -12,6 +12,7 @@
     "end_of_episode": "mtm_v2: open position valued at mark, no forced close, no hypothetical exit fee",
     "reward": {"name": "equity_delta_v1", "scale": 0.0001},
     "action": "two elements: order (type, side, price step, size fraction) and target leverage (2026-11-24)",
+    "execution": "calibrated best-level IOC model hyb (cal below 1 s snapshot age, trade-based above), chosen per the instruction of 2026-11-24 on Tardis BBO control days (reports/rl_exec_model_btc_perp.md); open: central vs adverse calibration (exec_variant) and the part of an order beyond the calibrated best level (exec_beyond_best: truncate = data limit ends the episode, replay_depth = replay levels, unverified)",
     "decided_by_user": "2026-11-23: isolated, 10k USDC, leverage in actions, latencies as parameters, L2+fills with L4 marked missing; decision interval 1 min from the instruction"
   },
   "env": {
@@ -28,7 +29,11 @@
     "obs_levels": 10,
     "price_steps": null,
     "size_fracs": null,
-    "leverages": null
+    "leverages": null,
+    "exec_model": "cal",
+    "exec_cal": "configs/rl_exec_table_hyb_v1.json",
+    "exec_variant": null,
+    "exec_beyond_best": null
   },
   "reward": {"module": "trilevel_v1.rl.reward", "name": "equity_delta_v1", "scale": 0.0001},
   "features": {"variant": "t221", "reference": "base25",

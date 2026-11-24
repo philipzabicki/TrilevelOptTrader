@@ -38,6 +38,8 @@ OPS = {0: "NOOP", 1: "CANCEL_ALL", 2: "CLOSE", 3: "GTC", 4: "ALO", 5: "IOC"}
 REJECT = {0: "", 1: "price tick", 2: "size zero", 3: "below min notional", 4: "insufficient margin",
           5: "ALO would cross", 6: "no book", 7: "max open orders", 8: "leverage locked", 9: "no position",
           10: "IOC no fill", 11: "leverage change needs more margin than free"}
+DATA_LIMIT = {1: "S3 archive gap", 2: "no calibrated estimate", 3: "needs depth beyond the calibrated best level",
+              4: "no trade yet"}
 PX, SZ = 10.0, 100_000.0
 HEAT_DT_MS = 500          # heat map column width (simulated time)
 
@@ -170,12 +172,19 @@ def build_payload(run: Path, trace: str, recomputed: bool = False) -> dict:
                  for i, (t, ot, a, lv, lb) in enumerate(zip((dec["t"] / 1e6).to_list(), (dec["obs_t"] / 1e6).to_list(),
                                                             acts, levs, lev0))]
     env_cfg = info["config"]["env"]
+    src = env_cfg.get("exec_cal_source") or {}
+    if env_cfg.get("exec_model") == "cal":
+        exec_txt = (f"execution: calibrated best level (hyb, {src.get('variant', '?')}; beyond the best level: "
+                    f"{src.get('beyond_best', '?')}) · maker fills not validated")
+    else:
+        exec_txt = "execution: S3 replay book (last snapshot net of trades) · maker fills not validated"
+    col = lambda c, d=0: tr[c].to_list() if c in tr.columns else [d] * len(tr)  # noqa: E731
     return {
         "run": str(run), "trace": trace, "env": env_id, "episode": ep_id, "levels": L,
         "policy": info.get("policy"), "fragment": info["fragment"],
         "config_sha256": info["config_sha256"], "reward_source_sha256": info["reward_source_sha256"],
-        "config": {k: env_cfg[k] for k in ("decision_interval_ms", "obs_delay_ms", "action_latency_ms",
-                                           "cancel_model", "equity0_usd", "max_open_orders")},
+        "config": {**{k: env_cfg[k] for k in ("decision_interval_ms", "obs_delay_ms", "action_latency_ms",
+                                              "cancel_model", "equity0_usd", "max_open_orders")}, "exec": exec_txt},
         "market": {"mmr": meta["maintenance_margin_rate"], "taker_rate": meta["taker_rate"],
                    "maker_rate": meta["maker_rate"], "coin": meta["coin"]},
         "t0_ms": t0_ns / 1e6, "t1_ms": t1_ns / 1e6,
@@ -191,7 +200,11 @@ def build_payload(run: Path, trace: str, recomputed: bool = False) -> dict:
                   "equity": tr["equity_after"].to_list(), "equity_before": tr["equity_before"].to_list(),
                   "pos_btc": (tr["pos_after"] / SZ).to_list(), "fees": tr["fees"].to_list(),
                   "funding": tr["funding"].to_list(), "n_fills": tr["n_fills"].to_list(),
-                  "n_rejects": tr["n_rejects"].to_list(), "lev_reject": tr["lev_reject"].to_list()},
+                  "n_rejects": tr["n_rejects"].to_list(), "lev_reject": tr["lev_reject"].to_list(),
+                  "data_limited": col("data_limited", False),
+                  "data_limit": [DATA_LIMIT.get(int(r), "") for r in col("data_limit_reason")],
+                  "est_px": [x / PX for x in col("est_px")], "est_sz": [x / SZ for x in col("est_sz")],
+                  "est_wide": col("est_wide", False), "unverified_btc": [x / SZ for x in col("unverified_lots")]},
         "rewards": rewards, "components": comps, "decisions": decisions,
     }
 
@@ -422,7 +435,7 @@ async function init() {
   heatImg = new Image(); heatImg.src = P.heat.src; await heatImg.decode();
   $('hname').textContent = `${P.market.coin}-PERP · episode ${P.episode} · env ${P.env}`;
   $('hsub').textContent = `policy ${P.policy} · decision every ${P.config.decision_interval_ms / 1000} s · obs delay ${P.config.obs_delay_ms} ms · ` +
-    `latency ${P.config.action_latency_ms} ms · cancels ${P.config.cancel_model} · ${F.n.toLocaleString()} engine states`;
+    `latency ${P.config.action_latency_ms} ms · cancels ${P.config.cancel_model} · ${F.n.toLocaleString()} engine states · ${P.config.exec}`;
   $('goto').max = D.length - 1;
   buildLadder(); buildLog(); buildHist();
   now = D.length ? D[0].t_ms : P.t0_ms;
@@ -715,6 +728,9 @@ function drawDecision(k) {
   let res = `observed at ${fmtT(d.obs_t_ms)} · reaches the exchange ${fmtT(arrive)}`;
   if (now >= arrive) res += ` · ${placed} placed, ${nf} fills${rej.length ? ', rejected: ' + rej.map(j => E.reason[j]).join(', ') : ''}`;
   if (S.lev_reject[k] && now >= arrive) res += ' · leverage change refused (needs more margin than free)';
+  if (now >= arrive && S.est_px[k] > 0) res += ` · estimated best ${pxs(S.est_px[k])} for ${btc(S.est_sz[k])}${S.est_wide[k] ? ' (wider calibration group)' : ''}`;
+  if (now >= arrive && S.unverified_btc[k] > 0) res += ` · ${btc(S.unverified_btc[k])} from replay depth (unverified)`;
+  if (now >= arrive && S.data_limited[k]) res += ` · DATA LIMIT: ${S.data_limit[k]} — the episode ends here (no exchange reject, no forced close)`;
   $('dRes').textContent = res;
   if (!done) { $('rw').innerHTML = `<span style="color:var(--faint)">reward known at ${fmtTs(d.t_ms + P.config.decision_interval_ms)}</span>`; return; }
   const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : 'flat';
@@ -743,6 +759,7 @@ function buildLog() {
     if (k === 'fill') det = `${btc(E.sz[j])} @ ${pxs(E.px[j])} · ${['taker', 'queue', 'trade-through', 'snapshot cross', 'liquidation'][E.fill_kind[j]]}`;
     else if (k === 'place') det = `${{3: 'GTC', 4: 'ALO', 5: 'IOC'}[E.fill_kind[j]]} ${btc(E.sz[j])} @ ${pxs(E.px[j])}`;
     else if (k === 'reject') det = E.reason[j];
+    else if (k === 'ioc_expire' && E.code[j] === 3) det = `data limit: ${btc(E.sz[j])} not executable from the data`;
     else if (k === 'cancel' || k === 'ioc_expire') det = `${btc(E.sz[j])} @ ${pxs(E.px[j])}`;
     else if (k === 'funding') det = `${usd(E.fee[j], 4)}`;
     else if (k === 'liquidation') det = `${btc(E.sz[j])} @ ${pxs(E.px[j])}`;

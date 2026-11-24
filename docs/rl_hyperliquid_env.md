@@ -19,10 +19,11 @@ Instrukcja użytkownika: `instrukcja-rl-hyperliquid.md`. Gałąź `rl/hyperliqui
 | Akcja | dźwignia i wielkość zlecenia to osobne elementy akcji (2026-11-24) |
 | Cechy obserwacji | minutowe cechy zwycięskiego trialu `t221` study v4; BASE25 zostaje jako punkt odniesienia do późniejszego porównania (2026-11-24) |
 | Porównanie źródeł arkusza | S3 `l2Book` vs Tardis L2 na 2026-07-01, start 100 USDC, te same akcje i czasy (2026-11-24); raport [rl_l2_vs_tardis_20260701](../reports/rl_l2_vs_tardis_20260701.md) |
+| Model wykonania | skalibrowana najlepsza oferta `hyb` z polecenia 2026-11-24 (kalibracja na Tardis BBO, wybór na dniach kontrolnych); raport [rl_exec_model_btc_perp](../reports/rl_exec_model_btc_perp.md). Otwarte: `exec_variant` (central / adverse) i `exec_beyond_best` (truncate / replay_depth) |
 
 `configs/rl_env_v1.json` ma `null` dla wartości nieustalonych: `obs_delay_ms`, `action_latency_ms`,
 `episode_len_ms`, `warmup_ms`, `cancel_model`, `max_open_orders`, `min_equity_terminate_usd`, `close_slippage`,
-`price_steps`, `size_fracs`, `leverages`. Loader i silnik odmawiają `null`. Wszystkie przebiegi poniżej używają
+`price_steps`, `size_fracs`, `leverages`, `exec_variant`, `exec_beyond_best`. Loader i silnik odmawiają `null`. Wszystkie przebiegi poniżej używają
 `configs/rl_env_smoke_v1.json` (`status: test_only_not_agreed`). Są to wartości techniczne, nie wyniki
 eksperymentu. Wartość kary w `configs/rl_reward_drawdown_penalty_demo.json` służy tylko do pokazu porównania.
 
@@ -31,7 +32,7 @@ eksperymentu. Wartość kary w `configs/rl_reward_drawdown_penalty_demo.json` s�
 | Źródło | Zakres / pokrycie | Uwagi |
 | --- | --- | --- |
 | L4 (statusy zleceń, diffy arkusza) | **brak** lokalnie, na E: i w publicznym S3 | `hl-mainnet-node-data` ma tylko `explorer_blocks`, `misc_events_by_block`, `node_fills`, `node_fills_by_block`, `node_trades`, `replica_cmds` |
-| `l2Book` BTC (`hyperliquid-archive/market_data`, requester pays) | dev 2025-04-21…2026-07-31: 10 669 / 11 208 godzin, 21 brakujących dni (np. 2025-10-17…22, 2025-11-18…21), najdłuższy ciągły odcinek 5 376 h od 2025-11-26 | snapshot co ~5,4 s, 20 poziomów na stronę, `n` = liczba zleceń na poziomie; mapa pokrycia `TrilevelOptTrader/tmp/l2book_btc_dev_coverage.json` |
+| `l2Book` BTC (`hyperliquid-archive/market_data`, requester pays) | dev 2025-04-21…2026-07-31: 10 669 / 11 208 godzin, 21 brakujących dni (np. 2025-10-17…22, 2025-11-18…21), najdłuższy ciągły odcinek 5 376 h od 2025-11-26 | 20 poziomów na stronę, `n` = liczba zleceń na poziomie. **Kadencja:** ~0,54 s od 04.2025 do 05.2026, ~5,4 s od drugiej połowy 06.2026 (wcześniejsze „~5,4 s” opisywało tylko końcówkę). Cały dev pobrany 2026-11-24 (`history.py`, 11 GB na D:); pokrycie minut i ciągłe odcinki: [rl_exec_model_btc_perp §2](../reports/rl_exec_model_btc_perp.md) |
 | fills / trades | lokalne `node_fills_by_block` od 2025-07-27 (wcześniej `node_fills`, `node_trades`) | `side` = strona taker, `oid0` taker, `oid1` maker, numer bloku i `seq` |
 | mark / oracle / funding bieżący | lokalne `asset_ctxs`, co 1 min | między minutami mark stały (ograniczenie) |
 | rozliczenia fundingu | lokalne `funding_events`, cena referencyjna = oracle ≤ rozliczenie, wiek ≤ 300 s (jak `benchmark.funding_reference`) | |
@@ -188,6 +189,29 @@ testowych), a maska blokuje wtedy zlecenia limit tej strony. Luki > 30 s: 10 (wo
   - **Odrzucenia z pustej strony arkusza:** 1 220 w S3 i 360 w Tardis.
   - **Głębokość Tardis:** przy limitach głębiej niż 5 poziomów kończy się NO_DATA.
 
+## 6b. Model wykonania IOC (`exec_model`, 2026-11-24)
+
+Raport: [rl_exec_model_btc_perp](../reports/rl_exec_model_btc_perp.md).
+
+- **`exec_model: "s3"`:** obecny replay arkusza (rozdział 3). Domyślny, gdy klucza brak.
+- **`exec_model: "cal"`:** z tabelą `exec_cal` (`configs/rl_exec_table_hyb_v1.json`, wybierana przez `exec_variant`).
+  - Część taker zlecenia idzie po estymacie najlepszej oferty w chwili dotarcia.
+  - Migawka < 1 s: najlepsza oferta replayu skorygowana empirycznym błędem (wiek × odległość od ostatniej transakcji ×
+    liczba transakcji od migawki).
+  - Migawka ≥ 1 s: ostatnia transakcja plus skalibrowany offset i ilość.
+  - Cena i ilość kalibrowane łącznie na Tardis BBO (kanał `bbo`), osiem dni kalibracji. Sprawdzone na pięciu
+    późniejszych dniach.
+  - Ta sama estymata ustala cenę akcji i krzyżowanie ALO.
+  - Zlecenia oczekujące zachowują model kolejki replayu, **bez walidacji** (brak L4).
+- **Reszta poza najlepszym poziomem** (`exec_beyond_best`):
+  - **`truncate`:** ograniczenie danych kończy epizod (`data_limited`, `truncated`), bez odrzucenia giełdy;
+  - **`replay_depth`:** dalsze poziomy replayu, liczone w `unverified_lots`. Głębokość sprawdzona tylko na
+    2026-07-01.
+- **Wyjścia kroku:** `est_px`, `est_sz`, `est_wide` (szersza grupa kalibracji), `unverified_lots`, `data_limited`,
+  `data_limit_reason` (1 luka S3, 2 brak kalibracji, 3 poza najlepszym poziomem, 4 brak transakcji),
+  `data_limit_lots`.
+- **Ograniczenie:** obserwacja agenta nadal pokazuje poziomy replayu S3, przy długiej luce nieaktualne.
+
 ## 7. Wydajność (kod commitu `dbf4a86`, i7-13650HX 14C/20T, 64 GB, RTX 4060 Laptop 8 GB, Windows 11, Rust 1.100 GNU, Python 3.14.5, torch 2.14.1+cu130, torchrl 0.15.0)
 
 Samo środowisko (`bench.py`, 60 decyzji, 3 powtórzenia, mediana; RSS 0,72 GB):
@@ -206,6 +230,13 @@ akcji na (zlecenie, dźwignia) 2026-11-24, w tej samej sesji pomiaru: 1 024 × 1
 czyli bez spadku. Wyniki tej maszyny wahają się o ok. ±15% między sesjami. Znalezisko:
 klonowanie `Arc<Market>` w gorących ścieżkach (licznik atomowy wspólny dla wątków) dawało spowolnienie przy
 więcej niż 1 wątku. Po usunięciu wyniki są bitowo identyczne (przejścia i ślady), a skalowanie jak wyżej.
+
+**Pomiar 2026-11-24** (konfiguracje 100 USDC `rl_env_exec_{s3,hyb}_smoke_v1.json`, 7 dźwigni, 4 wielkości):
+- S3 i `hyb` mają tę samą przepustowość: 4 096 × 1 wątek 77 / 77 tys., 4 096 × 8 477 / 477 tys., 4 096 × 20 672 /
+  689 tys. decyzji/s;
+- **dławienie Windows (EcoQoS):** proces uruchomiony z sesji agenta działał tylko na rdzeniach E (~350 tys./s przy
+  4 096 × 20). `bench.py` wyłącza teraz dławienie (`featgen.campaign4.high_qos`) i zapisuje to w wyniku;
+- wcześniejszy wynik 666 tys./s jest odtwarzalny z wyłączonym dławieniem.
 
 Pełna iteracja PPO (`train.py`, batch 1 024, horyzont 60 = 61 440 kroków, model MLP 2×128 na GPU, symulator na
 CPU): 14 wątków: zbieranie ~218 tys. kroków/s, iteracja z GAE i 4 epokami aktualizacji ~100 tys./s, 20 iteracji
@@ -248,6 +279,10 @@ Cechy, Tardis i porównanie źródeł:
 
 albo `scripts\run_rl_env.ps1 -Features -Tardis -CompareL2`. Trening z cechami: `train.py --features t221`.
 
+Model wykonania (pobranie S3 dev i Tardis BBO, kalibracja, kontrola, długie replaye, benchmark, rollout, render):
+`scripts\run_rl_env.ps1 -ExecModel [-ExecDownload]`. Pojedyncze komendy w
+[rl_exec_model_btc_perp §9](../reports/rl_exec_model_btc_perp.md).
+
 ## 9. Testy
 
 - Rust (`cargo test --no-default-features`, 19): reguła ceny, priorytet kolejki i częściowe wykonanie, trade-through,
@@ -266,6 +301,17 @@ albo `scripts\run_rl_env.ps1 -Features -Tardis -CompareL2`. Trening z cechami: `
   - każdy wiersz cech użyty w obserwacji był dostępny w chwili obserwacji, a następny nie był;
   - 17/17 generatorów przyczynowych;
   - BASE25 = pierwsze 25 kolumn `t221`.
+- Rust, testy z 2026-11-24 (model wykonania, razem 24):
+  - wykonanie po estymacie i granica limitu;
+  - ograniczenie danych poza najlepszym poziomem;
+  - długa luka S3 jako ograniczenie danych, a nie odrzucenie;
+  - ALO na estymacie;
+  - przełączenie na tabelę transakcji;
+  - dalsze poziomy replayu jako niezweryfikowane.
+- Python, testy z 2026-11-24 (razem 13 w `test_rl_env.py`):
+  - konfiguracja i odmowa otwartych wyborów;
+  - `cal`: batch = pojedyncze = wątki z tożsamością księgową;
+  - estymata silnika równa referencji w Pythonie.
 - Python, pozostałe testy: batch = pojedyncze epizody i 1 = 8 wątków (bitowo), tożsamość księgowa
   w każdym kroku, koszty liczone raz, rollout + przeliczenie rewardu (różnica 0) + payload renderera = log silnika
   (fille, kroki, klatki arkusza bitowo, equity i pozycja w klatkach decyzji = stan „przed” kroku), odmowa `null`
@@ -284,5 +330,8 @@ albo `scripts\run_rl_env.ps1 -Features -Tardis -CompareL2`. Trening z cechami: `
 5. Pusta strona arkusza między snapshotami (2,9% decyzji testowych; w porównaniu IOC 61 stron w 57 minutach
    doby w S3, 18 minut w Tardis). Silnik raportuje ją jako NO_DATA, nie jako brak płynności.
 6. Reguły kontraktu z 2026-11-23, historyczne wersje (max leverage, tabele marginu) niesprawdzone.
-7. Zmierzony fragment to 1 doba. Trening i replay wytrenowanej polityki są na tej samej dobie: to test techniczny,
+7. Model wykonania: głębokość poza najlepszym poziomem zweryfikowana tylko na 2026-07-01. Dni kontrolne BBO to
+   5 pojedynczych dni, z czego tylko 07-01 jest w reżimie 5,4 s. Wiek migawki 1–6 s i luki oceniono głównie
+   sztucznym wstrzymaniem migawek.
+8. Zmierzony fragment to 1 doba. Trening i replay wytrenowanej polityki są na tej samej dobie: to test techniczny,
    nie wynik ekonomiczny.

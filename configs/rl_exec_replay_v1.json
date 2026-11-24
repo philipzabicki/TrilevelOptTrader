@@ -1,0 +1,24 @@
+{
+  "schema": "rl_exec_replay_v1",
+  "status": "test_only_not_agreed",
+  "_comment": "Longer replays on identical actions: S3 replay vs calibrated execution (hyb central / adverse). 100 USDC from the instruction (2026-11-24); latencies 200/300 ms are the reference of the earlier comparison, not live measurements; the other env values are the same technical smoke values as configs/rl_compare_l2_tardis_v1.json.",
+  "fragments": ["btc_20260401_7d", "btc_20260709_14d"],
+  "exec_table": "configs/rl_exec_table_hyb_v1.json",
+  "seed": 37,
+  "env": {
+    "decision_interval_ms": 60000,
+    "equity0_usd": 100.0,
+    "obs_delay_ms": 200,
+    "action_latency_ms": 300,
+    "episode_len_ms": 3600000,
+    "warmup_ms": 300000,
+    "cancel_model": "proportional",
+    "max_open_orders": 4,
+    "min_equity_terminate_usd": 1.0,
+    "close_slippage": 0.01,
+    "obs_levels": 5,
+    "price_steps": [-1, 0, 1, 5, 20],
+    "size_fracs": [0.1, 0.25, 0.5, 1.0],
+    "leverages": [1, 2, 3, 5, 10, 20, 40]
+  }
+}

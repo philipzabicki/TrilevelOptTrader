@@ -1,0 +1,27 @@
+{
+  "schema": "rl_env_v1",
+  "status": "test_only_not_agreed",
+  "_comment": "Selected execution variant (calibrated best level, hyb) in an environment config. 100 USDC and t221 observations from the instruction (2026-11-24); BASE25 is the comparison variant. Latencies 200/300 ms are the reference of the earlier comparison, not live measurements. exec_variant / exec_beyond_best: central + replay_depth here for the technical runs; adverse and truncate are the alternatives (configs/rl_env_v1.json leaves the choice open). Other env values are the technical smoke values.",
+  "env": {
+    "decision_interval_ms": 60000,
+    "equity0_usd": 100.0,
+    "obs_delay_ms": 200,
+    "action_latency_ms": 300,
+    "episode_len_ms": 3600000,
+    "warmup_ms": 300000,
+    "cancel_model": "proportional",
+    "max_open_orders": 4,
+    "min_equity_terminate_usd": 1.0,
+    "close_slippage": 0.01,
+    "obs_levels": 10,
+    "price_steps": [-1, 0, 1, 5, 20],
+    "size_fracs": [0.1, 0.25, 0.5, 1.0],
+    "leverages": [1, 2, 3, 5, 10, 20, 40],
+    "exec_model": "cal",
+    "exec_cal": "configs/rl_exec_table_hyb_v1.json",
+    "exec_variant": "central",
+    "exec_beyond_best": "replay_depth"
+  },
+  "reward": {"module": "trilevel_v1.rl.reward", "name": "equity_delta_v1", "scale": 0.0001},
+  "features": {"variant": "t221", "reference": "base25"}
+}

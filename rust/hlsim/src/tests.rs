@@ -100,6 +100,7 @@ fn cfg(cm: CancelModel) -> Config {
         price_steps: vec![0, 1],
         size_fracs: vec![0.5, 1.0],
         leverages: vec![1, 5],
+        exec: ExecModel::S3,
     }
 }
 
@@ -467,4 +468,129 @@ fn one_sided_book_prices_only_from_its_side() {
     e.execute_action_for_test(sell, 1);
     assert!(e.out.act_fill_lots > 0 && e.out.act_status != act_status::REJECT);
     assert!(e.acct.pos < 0);
+}
+
+/// Calibration table with uniform answers: best = replay best + `dp` steps, size `size` (no ratio), every cell.
+fn cal_cfg(dp: i32, size: i64, max_age_s: i64) -> Config {
+    let age = vec![10 * S, 60 * S];
+    let (d_edges, act_edges) = (vec![0i64, 1, 2], vec![1i64, 10]);
+    let n = (age.len() + 1) * (d_edges.len() + 2) * (act_edges.len() + 1);
+    let mut c = cfg(CancelModel::Back);
+    c.exec = ExecModel::Cal(ExecCal {
+        age_edges_ns: age, d_edges, act_edges, step: 10, dp: vec![dp; n], ratio: vec![f64::NAN; n],
+        size: vec![size; n], max_age_ns: max_age_s * S, switch_age_ns: i64::MAX, tr_age_edges_ns: vec![],
+        tr_dp: vec![], tr_size: vec![], level: vec![], tr_level: vec![], beyond_replay_depth: false,
+    });
+    c
+}
+
+fn ep_cfg(mb: MB, c: Config, t0: i64) -> Episode {
+    let m = Arc::new(mb.m);
+    let c = Arc::new(c);
+    let cat = Arc::new(c.catalog());
+    let mut e = Episode::new(m, c, cat, true);
+    e.seek(t0);
+    e
+}
+
+#[test]
+fn cal_executes_at_estimated_best_and_flags_beyond_best() {
+    // replay ask 50 001; calibration says the true ask is one step higher with 300 lots
+    let mb = MB::new().std_snap(0).trade(S / 2, 50_000, 10, -1).end(1000 * S);
+    let mut e = ep_cfg(mb, cal_cfg(1, 300, 120), 1 * S);
+    e.process_until(1 * S);
+    e.update_leverage(5);
+    assert_eq!(e.est_top(1), Ok((px(50_002), 300)));
+    // limit at the estimated best: fills 300, the rest is a book limit (no price between), not a data limit
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_002), 500, 5, false);
+    assert_eq!((e.out.act_fill_lots, e.out.act_status, e.out.act_reason), (300, act_status::PARTIAL, short_reason::BOOK_LIMIT));
+    assert!(!e.out.data_limited);
+    assert!((e.out.act_fill_notional - 0.003 * 50_002.0).abs() < 1e-9);
+    // limit below the estimated best: known no fill
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_001), 100, 5, false);
+    assert_eq!((e.out.act_fill_lots, e.out.act_status, e.out.act_reason), (0, act_status::NO_FILL, short_reason::BOOK_LIMIT));
+    // a limit with room beyond the best: the part above the calibrated size is a data limit
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_010), 500, 5, false);
+    assert_eq!(e.out.act_fill_lots, 300);
+    assert!(e.out.data_limited);
+    assert_eq!((e.out.data_limit_reason, e.out.data_limit_lots), (data_limit::BEYOND_BEST, 200));
+    assert_eq!(e.out.act_reason, short_reason::DATA_LIMIT);
+}
+
+#[test]
+fn cal_long_snapshot_gap_is_a_data_limit_not_a_reject_and_truncates() {
+    // no snapshot after t = 0: at 200 s the replay book is older than the verified 120 s
+    let mb = MB::new().std_snap(0).trade(S / 2, 50_000, 10, -1).end(1000 * S);
+    let mut e = ep_cfg(mb, cal_cfg(0, 300, 120), 200 * S);
+    let cat = e.catalog.clone();
+    let buy = cat.iter().position(|a| a.op == Op::Ioc && a.side > 0 && a.step == 0 && a.size_frac == 0.5).unwrap();
+    let mut obs = vec![0f32; Episode::obs_dim(&e.cfg)];
+    let mut mask = vec![false; cat.len() + e.cfg.leverages.len()];
+    e.step(buy, 0, &mut obs, &mut mask);
+    assert!(e.out.data_limited && e.out.truncated && !e.out.terminated);
+    assert_eq!(e.out.data_limit_reason, data_limit::S3_GAP);
+    assert_eq!(e.out.n_rejects, 0);
+    assert_eq!(e.acct.pos, 0);
+}
+
+#[test]
+fn cal_alo_uses_estimated_best_for_crossing() {
+    let mb = MB::new().std_snap(0).trade(S / 2, 50_000, 10, -1).end(1000 * S);
+    // estimated ask two steps above the replay ask: a buy at 50 002 rests instead of crossing
+    let mut e = ep_cfg(mb, cal_cfg(2, 300, 120), 1 * S);
+    e.process_until(1 * S);
+    e.update_leverage(5);
+    e.out = StepOut::default();
+    e.submit(Op::Alo, 1, px(50_002), 100, 5, false);
+    assert_eq!(e.out.act_status, act_status::RESTED);
+    e.out = StepOut::default();
+    e.submit(Op::Alo, 1, px(50_003), 100, 5, false);
+    assert_eq!(e.out.last_reject, reject::ALO_CROSS);
+}
+
+#[test]
+fn cal_switches_to_trade_table_on_old_snapshots() {
+    // snapshot at 0, last trade a buy at 50 005 (asks below it swept) at 2 s; at 5 s the snapshot is 5 s old
+    let mb = MB::new().std_snap(0).trade(2 * S, 50_005, 10, 1).end(1000 * S);
+    let mut c = cal_cfg(0, 300, 120);
+    if let ExecModel::Cal(x) = &mut c.exec {
+        x.switch_age_ns = 1 * S;
+        x.tr_age_edges_ns = vec![1 * S, 5 * S];
+        // [other side: ages <1, 1-5, >=5][this side: ...]: this side -> best = last trade, other -> +1 step
+        x.tr_dp = vec![1, 1, 1, 0, 0, 0];
+        x.tr_size = vec![111, 111, 111, 222, 222, 222];
+    }
+    let mut e = ep_cfg(mb, c, 5 * S);
+    e.process_until(5 * S);
+    // buyer: the last trade took the asks -> ask = 50 005, size 222
+    assert_eq!(e.est_top(1), Ok((px(50_005), 222)));
+    // seller: the last trade took the other side -> bid = 50 005 - 1 step
+    assert_eq!(e.est_top(-1), Ok((px(50_004), 111)));
+}
+
+#[test]
+fn cal_beyond_best_can_walk_replay_depth_flagged_as_unverified() {
+    let mb = MB::new().std_snap(0).trade(S / 2, 50_000, 10, -1).end(1000 * S);
+    let mut c = cal_cfg(0, 300, 120);
+    if let ExecModel::Cal(x) = &mut c.exec {
+        x.beyond_replay_depth = true;
+    }
+    let mut e = ep_cfg(mb, c, 1 * S);
+    e.process_until(1 * S);
+    e.update_leverage(5);
+    // estimated best = replay best 50 001 with 300 lots; then replay levels 50 002 (500) and 50 003 (500)
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_002), 1_000, 5, false);
+    assert_eq!(e.out.act_fill_lots, 800);
+    assert_eq!(e.out.unverified_lots, 500);
+    assert!(!e.out.data_limited);
+    assert_eq!(e.out.act_reason, short_reason::BOOK_LIMIT);
+    // beyond every replay level with room left: data limit for the rest
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_010), 2_000, 5, false);
+    assert!(e.out.data_limited);
+    assert_eq!(e.out.data_limit_reason, data_limit::BEYOND_BEST);
 }

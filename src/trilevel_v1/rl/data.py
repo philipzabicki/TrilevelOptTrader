@@ -129,18 +129,24 @@ def load_l2book(start: dt.datetime, end: dt.datetime, coin: str = "BTC") -> dict
 
 # ------------------------------------------------------------------------------------------- trades
 def load_trades(start: dt.datetime, end: dt.datetime, coin: str = "BTC") -> dict:
-    root = MARKET_ROOT / coin / "trades_v2" / "node_fills_by_block"
+    # node_fills_by_block (from 2025-07-27), else node_fills, else node_trades: same layout, chosen per hour file
+    root = MARKET_ROOT / coin / "trades_v2"
     files = []
     d = start.date()
     while d <= (end - dt.timedelta(microseconds=1)).date():
-        files += sorted((root / f"date={d.isoformat()}").glob("*.parquet"))
+        have = {}
+        for src in ("node_trades", "node_fills", "node_fills_by_block"):     # later wins
+            for p in (root / src / f"date={d.isoformat()}").glob("*.parquet"):
+                have[p.stem] = p
+        files += [have[k] for k in sorted(have)]
         d += dt.timedelta(days=1)
     if not files:
-        raise FileNotFoundError(f"no node_fills_by_block parquet under {root} for range")
+        raise FileNotFoundError(f"no trade parquet under {root} for range")
     lo, hi = int(start.timestamp() * NS), int(end.timestamp() * NS)
     df = (pl.scan_parquet(files)
           .select("time_ns", "block_number", "seq", "px_e8", "sz_e8", "side", "tid", "oid0", "oid1")
           .filter((pl.col("time_ns") >= lo) & (pl.col("time_ns") < hi))
+          .unique(subset=["tid"], keep="first", maintain_order=True)
           .sort(["block_number", "seq", "tid"])
           .collect())
     # px_e8 / 1e7 = ticks of 0.1 USD; sz_e8 / 1e3 = lots of 1e-5 BTC. Both must be exact.
@@ -202,9 +208,17 @@ def fee_rates(start: dt.datetime, end: dt.datetime) -> dict:
 
 
 # --------------------------------------------------------------------------------------------- build
-def build_fragment(start: dt.datetime, end: dt.datetime, name: str, coin: str = "BTC") -> Path:
+def build_fragment(start: dt.datetime, end: dt.datetime, name: str, coin: str = "BTC", daily: bool = False) -> Path:
+    """daily=True reads the parsed daily snapshot arrays of `trilevel_v1.rl.history` (same parser) instead of
+    re-parsing the hourly files."""
     _guard(start, end)
-    book = load_l2book(start, end, coin)
+    if daily:
+        from . import history
+        book = history.load_snapshots(start, end)
+        if not book:
+            raise FileNotFoundError("no parsed daily snapshots for range")
+    else:
+        book = load_l2book(start, end, coin)
     tr = load_trades(start, end, coin)
     mk, fund = load_ctx(start, end, coin)
     fees = fee_rates(start, end)
@@ -245,6 +259,7 @@ def main(argv=None) -> int:
         p.add_argument("--start", required=True)
         p.add_argument("--end", required=True)
         p.add_argument("--name")
+        p.add_argument("--daily", action="store_true")
     a = ap.parse_args(argv)
     s, e = _utc(a.start), _utc(a.end)
     if a.cmd == "download":
@@ -253,7 +268,7 @@ def main(argv=None) -> int:
         _atomic_write(man, json.dumps(res, indent=1).encode())
         print(f"files {len(res['files'])} missing {len(res['missing'])} -> {man}")
     else:
-        print(build_fragment(s, e, a.name or f"{s:%Y%m%dT%H%M}_{e:%Y%m%dT%H%M}"))
+        print(build_fragment(s, e, a.name or f"{s:%Y%m%dT%H%M}_{e:%Y%m%dT%H%M}", daily=a.daily))
     return 0
 
 

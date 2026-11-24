@@ -41,7 +41,8 @@ STEP_FIELDS = ("t_before", "t_after", "equity_before", "equity_after", "balance_
                "pos_before", "pos_after", "realized", "fees", "funding", "turnover", "n_fills", "n_maker_fills",
                "n_taker_fills", "n_rejects", "last_reject", "liquidated", "bad_debt", "terminated", "truncated",
                "snapshot_age_s", "lev_changed", "lev_reject", "act_req_lots", "act_fill_lots",
-               "act_fill_notional", "act_status", "act_reason")
+               "act_fill_notional", "act_status", "act_reason", "data_limited", "data_limit_reason",
+               "data_limit_lots", "est_px", "est_sz", "est_wide", "unverified_lots")
 
 OBS_NAMES_FIXED = ["log_mid_rel_pct", "spread_bps", "flow_buy_log1p_btc", "flow_sell_log1p_btc",
                    "flow_n_log1p", "flow_vwap_bps", "mark_bps", "oracle_bps", "ctx_funding_bp",
@@ -71,7 +72,27 @@ def load_config(path: str | Path) -> dict:
     missing = [k for k, v in cfg["env"].items() if v is None]
     if missing:
         raise ValueError(f"config {path}: undecided keys (null): {missing}. These need a user decision.")
+    cfg["env"] = resolve_exec(cfg["env"])
     return cfg
+
+
+def resolve_exec(env: dict) -> dict:
+    """`exec_model: "cal"` with `exec_cal` given as a table file (configs/rl_exec_table_*.json),
+    `exec_variant` ("central" | "adverse") and `exec_beyond_best` ("truncate": the part of an order beyond the
+    calibrated best level is a data limit that truncates the episode; "replay_depth": it walks the replay levels
+    beyond the estimated best and is counted as unverified): replace the path by that table."""
+    if env.get("exec_model") != "cal" or isinstance(env.get("exec_cal"), dict):
+        return env
+    tab = json.loads(Path(env["exec_cal"]).read_text(encoding="utf-8"))
+    var = env.get("exec_variant")
+    if var not in tab.get("variants", {}):
+        raise ValueError(f"exec_variant must be one of {sorted(tab.get('variants', {}))}")
+    bb = env.get("exec_beyond_best")
+    if bb not in ("truncate", "replay_depth"):
+        raise ValueError("exec_beyond_best must be truncate | replay_depth")
+    return {**env, "exec_cal": {**tab["variants"][var], "beyond_best": bb},
+            "exec_cal_source": {"file": env["exec_cal"], "variant": var, "beyond_best": bb,
+                                "sha256": tab.get("sha256_of_variants")}}
 
 
 def splitmix(*xs: int) -> int:

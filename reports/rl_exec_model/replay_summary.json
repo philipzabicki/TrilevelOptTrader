@@ -1,0 +1,1241 @@
+{
+ "config": "configs/rl_exec_replay_v1.json",
+ "status": "test_only_not_agreed",
+ "command": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-rl\\src\\trilevel_v1\\rl\\execreplay.py --config configs/rl_exec_replay_v1.json --out data/rl/runs/exec_replay_v1",
+ "fragments": {
+  "btc_20260401_7d": {
+   "meta": {
+    "start": "2026-04-01T00:00:00+00:00",
+    "end": "2026-04-08T00:00:00+00:00",
+    "counts": {
+     "snapshots": 1089219,
+     "trades": 3691540,
+     "ctx": 10080,
+     "funding": 168
+    },
+    "snapshot_gap_s": {
+     "median": 0.537,
+     "max": 404.902,
+     "n_gt_30s": 46
+    },
+    "sha256": "28b749ec78b150876ac4f162ed6728cd88f476bb1440f8ae559e98b89547f41c"
+   },
+   "decisions": 10073,
+   "cycle": {
+    "s3": {
+     "decisions": 10073,
+     "truncated_at": 10072,
+     "final_equity": 4.014052496825429,
+     "min_equity": 4.00245554782543,
+     "fees": 92.0992001355,
+     "funding": -0.055717367674738,
+     "exec_vs_mark_usd": 3.4501099999997775,
+     "fills": 2788,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 2763,
+      "NONE": 3996,
+      "market:NO_FILL/BOOK_LIMIT": 424,
+      "market:NO_FILL/NO_DATA": 10,
+      "market:PARTIAL/BOOK_LIMIT": 25,
+      "other:NO_BOOK": 72,
+      "rule:MIN_NOTIONAL": 2783
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 574
+     },
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 1.0,
+     "max_abs_pos_diff_lots_vs_s3": 0
+    },
+    "hyb_c": {
+     "decisions": 1,
+     "truncated_at": 0,
+     "final_equity": 99.98815576,
+     "min_equity": 99.98815576,
+     "fees": 0.00521424,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 0.001020000000000465,
+     "fills": 1,
+     "liquidations": 0,
+     "outcomes": {
+      "data_limit:BEYOND_BEST": 1
+     },
+     "lev_rejects": {},
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 0.0,
+     "max_abs_pos_diff_lots_vs_s3": 203
+    },
+    "hyb_a": {
+     "decisions": 1,
+     "truncated_at": 0,
+     "final_equity": 99.98815576,
+     "min_equity": 99.98815576,
+     "fees": 0.00521424,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 0.001020000000000465,
+     "fills": 1,
+     "liquidations": 0,
+     "outcomes": {
+      "data_limit:BEYOND_BEST": 1
+     },
+     "lev_rejects": {},
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 0.0,
+     "max_abs_pos_diff_lots_vs_s3": 203
+    },
+    "hyb_c_deep": {
+     "decisions": 10073,
+     "truncated_at": 10072,
+     "final_equity": 4.001943241603171,
+     "min_equity": 3.990346292603171,
+     "fees": 93.143669661,
+     "funding": -0.054927097397063,
+     "exec_vs_mark_usd": 2.037559999999001,
+     "fills": 2808,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 2783,
+      "NONE": 3998,
+      "market:NO_FILL/BOOK_LIMIT": 428,
+      "market:PARTIAL/BOOK_LIMIT": 25,
+      "rule:MIN_NOTIONAL": 2839
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 571
+     },
+     "est_wide_steps": 8,
+     "unverified_lots": 5930,
+     "unverified_fill_share": 0.01937009622985412,
+     "same_effect_as_s3": 0.9928521790926238,
+     "same_position_path_as_s3": 0.7058473146033952,
+     "max_abs_pos_diff_lots_vs_s3": 522
+    },
+    "hyb_a_deep": {
+     "decisions": 10073,
+     "truncated_at": 10072,
+     "final_equity": 4.006135461646593,
+     "min_equity": 3.9945385126465935,
+     "fees": 92.7831670425,
+     "funding": -0.054567495853622,
+     "exec_vs_mark_usd": 2.4026599999991496,
+     "fills": 2799,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 2774,
+      "NONE": 4001,
+      "market:NO_FILL/BOOK_LIMIT": 427,
+      "market:PARTIAL/BOOK_LIMIT": 25,
+      "rule:MIN_NOTIONAL": 2846
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 569
+     },
+     "est_wide_steps": 8,
+     "unverified_lots": 6116,
+     "unverified_fill_share": 0.02005587837926466,
+     "same_effect_as_s3": 0.9919587014792018,
+     "same_position_path_as_s3": 0.6498560508289487,
+     "max_abs_pos_diff_lots_vs_s3": 522
+    }
+   },
+   "cycle_by_label": [
+    {
+     "label": "IOC sell above the bid (cannot cross)",
+     "n": 839,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -0.1923600000000154,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "IOC sell above the bid (cannot cross)",
+     "n": 839,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -0.1967800000000932,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "IOC sell above the bid (cannot cross)",
+     "n": 839,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -0.21856999999998905,
+     "variant": "s3"
+    },
+    {
+     "label": "close",
+     "n": 1678,
+     "fills": 1035,
+     "exec_vs_mark_usd": 1.5644400000044931,
+     "fees": 28.019364385499994,
+     "equity_delta": -29.583804385499825,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "close",
+     "n": 1678,
+     "fills": 1038,
+     "exec_vs_mark_usd": 1.4481500000045031,
+     "fees": 28.1216548665,
+     "equity_delta": -29.56980486649988,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "close",
+     "n": 1678,
+     "fills": 1030,
+     "exec_vs_mark_usd": 1.791720000004605,
+     "fees": 27.995720283000008,
+     "equity_delta": -29.616540282999786,
+     "variant": "s3"
+    },
+    {
+     "label": "increase long",
+     "n": 840,
+     "fills": 41,
+     "exec_vs_mark_usd": 0.013779999999972148,
+     "fees": 0.2195545275,
+     "equity_delta": 0.6383054724999644,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "increase long",
+     "n": 840,
+     "fills": 41,
+     "exec_vs_mark_usd": 0.01243999999996781,
+     "fees": 0.21924530100000003,
+     "equity_delta": 0.6394746990000231,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "increase long",
+     "n": 840,
+     "fills": 41,
+     "exec_vs_mark_usd": 0.01307999999997378,
+     "fees": 0.221812218,
+     "equity_delta": 0.5671777819998951,
+     "variant": "s3"
+    },
+    {
+     "label": "leverage change while flat",
+     "n": 839,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": 0.0,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "leverage change while flat",
+     "n": 839,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": 0.0,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "leverage change while flat",
+     "n": 839,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -0.07251000000000829,
+     "variant": "s3"
+    },
+    {
+     "label": "leverage down to 1x, short open",
+     "n": 839,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -1.2570474958535804,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "leverage down to 1x, short open",
+     "n": 839,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -1.2599670973969728,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "leverage down to 1x, short open",
+     "n": 839,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -1.2213473676747082,
+     "variant": "s3"
+    },
+    {
+     "label": "leverage down, position open",
+     "n": 840,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -1.142990000000002,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "leverage down, position open",
+     "n": 840,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -1.1459700000000375,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "leverage down, position open",
+     "n": 840,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -1.1634699999999878,
+     "variant": "s3"
+    },
+    {
+     "label": "leverage up, position open",
+     "n": 840,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -0.40462999999993166,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "leverage up, position open",
+     "n": 840,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -0.40052999999992167,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "leverage up, position open",
+     "n": 840,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -0.3767299999999745,
+     "variant": "s3"
+    },
+    {
+     "label": "open long",
+     "n": 840,
+     "fills": 460,
+     "exec_vs_mark_usd": 0.08265999999807683,
+     "fees": 10.529607059999998,
+     "equity_delta": -9.644767059999982,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "open long",
+     "n": 840,
+     "fills": 461,
+     "exec_vs_mark_usd": 0.03751999999803779,
+     "fees": 10.570651006500002,
+     "equity_delta": -9.638911006500015,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "open long",
+     "n": 840,
+     "fills": 462,
+     "exec_vs_mark_usd": 0.09137999999808244,
+     "fees": 10.599680038500003,
+     "equity_delta": -9.690800038499946,
+     "variant": "s3"
+    },
+    {
+     "label": "open short",
+     "n": 839,
+     "fills": 575,
+     "exec_vs_mark_usd": 0.9384800000027944,
+     "fees": 17.854391614499995,
+     "equity_delta": -18.515661614499948,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "open short",
+     "n": 839,
+     "fills": 577,
+     "exec_vs_mark_usd": 0.8819600000027279,
+     "fees": 17.927801545499996,
+     "equity_delta": -18.53830154549991,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "open short",
+     "n": 839,
+     "fills": 569,
+     "exec_vs_mark_usd": 1.5792800000030294,
+     "fees": 17.657762958,
+     "equity_delta": -18.706962958000016,
+     "variant": "s3"
+    },
+    {
+     "label": "reduce long",
+     "n": 840,
+     "fills": 113,
+     "exec_vs_mark_usd": 0.014470000000100569,
+     "fees": 0.7372172745,
+     "equity_delta": -0.8393572745000553,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "reduce long",
+     "n": 840,
+     "fills": 114,
+     "exec_vs_mark_usd": 0.00971000000010136,
+     "fees": 0.7427504789999999,
+     "equity_delta": -0.8375604790000475,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "reduce long",
+     "n": 840,
+     "fills": 114,
+     "exec_vs_mark_usd": 0.03508000000010547,
+     "fees": 0.7403991165,
+     "equity_delta": -0.8182291164999604,
+     "variant": "s3"
+    },
+    {
+     "label": "reverse to long",
+     "n": 839,
+     "fills": 575,
+     "exec_vs_mark_usd": -0.2111700000062875,
+     "fees": 35.4230321805,
+     "equity_delta": -35.05155218050003,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "reverse to long",
+     "n": 839,
+     "fills": 577,
+     "exec_vs_mark_usd": -0.35222000000633713,
+     "fees": 35.5615664625,
+     "equity_delta": -35.04970646249997,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "reverse to long",
+     "n": 839,
+     "fills": 572,
+     "exec_vs_mark_usd": -0.0604300000060185,
+     "fees": 34.88382552150001,
+     "equity_delta": -34.66796552150009,
+     "variant": "s3"
+    }
+   ],
+   "random": {
+    "s3": {
+     "decisions": 6198,
+     "truncated_at": null,
+     "final_equity": 0.9997546532615305,
+     "min_equity": 0.9997546532615305,
+     "fees": 113.73012434249999,
+     "funding": -0.0053910042365640076,
+     "exec_vs_mark_usd": 16.41054000000032,
+     "fills": 879,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 867,
+      "NONE": 4576,
+      "market:NO_FILL/BOOK_LIMIT": 157,
+      "market:PARTIAL/BOOK_LIMIT": 12,
+      "other:NO_BOOK": 17,
+      "rule:MIN_NOTIONAL": 419,
+      "rule:SIZE_ZERO": 150
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 230
+     },
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 1.0,
+     "max_abs_pos_diff_lots_vs_s3": 0
+    },
+    "hyb_c": {
+     "decisions": 11,
+     "truncated_at": 10,
+     "final_equity": 99.644870362,
+     "min_equity": 99.574242286,
+     "fees": 0.24634963799999998,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 0.020369999999985566,
+     "fills": 3,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 2,
+      "NONE": 7,
+      "data_limit:BEYOND_BEST": 1,
+      "market:NO_FILL/BOOK_LIMIT": 1
+     },
+     "lev_rejects": {},
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 0.9090909090909091,
+     "max_abs_pos_diff_lots_vs_s3": 1245
+    },
+    "hyb_a": {
+     "decisions": 11,
+     "truncated_at": 10,
+     "final_equity": 99.644870362,
+     "min_equity": 99.574242286,
+     "fees": 0.24634963799999998,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 0.020369999999985566,
+     "fills": 3,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 2,
+      "NONE": 7,
+      "data_limit:BEYOND_BEST": 1,
+      "market:NO_FILL/BOOK_LIMIT": 1
+     },
+     "lev_rejects": {},
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 0.9090909090909091,
+     "max_abs_pos_diff_lots_vs_s3": 1245
+    },
+    "hyb_c_deep": {
+     "decisions": 6327,
+     "truncated_at": null,
+     "final_equity": 0.9934556177142427,
+     "min_equity": 0.9934556177142427,
+     "fees": 124.17792174449998,
+     "funding": -0.008552637785990993,
+     "exec_vs_mark_usd": 5.7017699999983025,
+     "fills": 919,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 908,
+      "NONE": 4668,
+      "market:NO_FILL/BOOK_LIMIT": 162,
+      "market:PARTIAL/BOOK_LIMIT": 11,
+      "rule:MIN_NOTIONAL": 435,
+      "rule:SIZE_ZERO": 143
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 236
+     },
+     "est_wide_steps": 3,
+     "unverified_lots": 7742,
+     "unverified_fill_share": 0.01903427250823622,
+     "same_effect_as_s3": 0.9912875121006777,
+     "same_position_path_as_s3": 0.537270087124879,
+     "max_abs_pos_diff_lots_vs_s3": 1307
+    },
+    "hyb_a_deep": {
+     "decisions": 6541,
+     "truncated_at": null,
+     "final_equity": 0.997684576269934,
+     "min_equity": 0.997684576269934,
+     "fees": 124.19194368149999,
+     "funding": -0.008781742229254994,
+     "exec_vs_mark_usd": 6.252850000000648,
+     "fills": 934,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 923,
+      "NONE": 4838,
+      "market:NO_FILL/BOOK_LIMIT": 166,
+      "market:PARTIAL/BOOK_LIMIT": 11,
+      "rule:MIN_NOTIONAL": 462,
+      "rule:SIZE_ZERO": 141
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 236
+     },
+     "est_wide_steps": 3,
+     "unverified_lots": 9992,
+     "unverified_fill_share": 0.024562619685002594,
+     "same_effect_as_s3": 0.9883833494675702,
+     "same_position_path_as_s3": 0.5525976121329461,
+     "max_abs_pos_diff_lots_vs_s3": 1287
+    }
+   },
+   "random_by_label": [
+    {
+     "label": "random",
+     "n": 6541,
+     "fills": 934,
+     "exec_vs_mark_usd": 6.252850000000648,
+     "fees": 124.19194368149999,
+     "equity_delta": -99.00231542373011,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "random",
+     "n": 6327,
+     "fills": 919,
+     "exec_vs_mark_usd": 5.7017699999983025,
+     "fees": 124.17792174450003,
+     "equity_delta": -99.0065443822857,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "random",
+     "n": 6198,
+     "fills": 879,
+     "exec_vs_mark_usd": 16.41054000000032,
+     "fees": 113.73012434250003,
+     "equity_delta": -99.00024534673844,
+     "variant": "s3"
+    }
+   ]
+  },
+  "btc_20260709_14d": {
+   "meta": {
+    "start": "2026-07-09T00:00:00+00:00",
+    "end": "2026-07-23T00:00:00+00:00",
+    "counts": {
+     "snapshots": 119896,
+     "trades": 4101433,
+     "ctx": 20160,
+     "funding": 336
+    },
+    "snapshot_gap_s": {
+     "median": 5.383,
+     "max": 558725.71,
+     "n_gt_30s": 28
+    },
+    "sha256": "36cc5ca514960719c92f250bf523d3867ccd33d98201c576ccef50001f631c38"
+   },
+   "decisions": 20153,
+   "cycle": {
+    "s3": {
+     "decisions": 20153,
+     "truncated_at": 20152,
+     "final_equity": 3.9952092681116147,
+     "min_equity": 3.9952092681116147,
+     "fees": 90.9868547385,
+     "funding": 0.17405400661188802,
+     "exec_vs_mark_usd": 5.0430299999998525,
+     "fills": 2714,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 2705,
+      "NONE": 7514,
+      "market:NO_FILL/BOOK_LIMIT": 411,
+      "market:NO_FILL/NO_DATA": 1571,
+      "market:PARTIAL/BOOK_LIMIT": 9,
+      "other:NO_BOOK": 4657,
+      "rule:MIN_NOTIONAL": 3284,
+      "rule:SIZE_ZERO": 2
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 2909
+     },
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 1.0,
+     "max_abs_pos_diff_lots_vs_s3": 0
+    },
+    "hyb_c": {
+     "decisions": 43,
+     "truncated_at": 42,
+     "final_equity": 97.90010659799998,
+     "min_equity": 97.79938194599998,
+     "fees": 1.9159234019999998,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 0.10587000000001723,
+     "fills": 26,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 25,
+      "NONE": 14,
+      "data_limit:BEYOND_BEST": 1,
+      "market:NO_FILL/BOOK_LIMIT": 3
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 3
+     },
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 0.9767441860465116,
+     "max_abs_pos_diff_lots_vs_s3": 34
+    },
+    "hyb_a": {
+     "decisions": 43,
+     "truncated_at": 42,
+     "final_equity": 97.90010659799998,
+     "min_equity": 97.79938194599998,
+     "fees": 1.9159234019999998,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 0.10587000000001723,
+     "fills": 26,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 25,
+      "NONE": 14,
+      "data_limit:BEYOND_BEST": 1,
+      "market:NO_FILL/BOOK_LIMIT": 3
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 3
+     },
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 0.9767441860465116,
+     "max_abs_pos_diff_lots_vs_s3": 34
+    },
+    "hyb_c_deep": {
+     "decisions": 20153,
+     "truncated_at": 20152,
+     "final_equity": 3.9919685136250878,
+     "min_equity": 3.9919685136250878,
+     "fees": 93.66398849249998,
+     "funding": 0.09996700612500001,
+     "exec_vs_mark_usd": 1.0221599999995288,
+     "fills": 2774,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 2772,
+      "NONE": 9056,
+      "market:NO_FILL/BOOK_LIMIT": 412,
+      "market:PARTIAL/BOOK_LIMIT": 2,
+      "rule:MIN_NOTIONAL": 7911
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 575
+     },
+     "est_wide_steps": 3,
+     "unverified_lots": 254,
+     "unverified_fill_share": 0.0007722477273418261,
+     "same_effect_as_s3": 0.8891480176648638,
+     "same_position_path_as_s3": 0.3196546419887858,
+     "max_abs_pos_diff_lots_vs_s3": 717
+    },
+    "hyb_a_deep": {
+     "decisions": 20153,
+     "truncated_at": 20152,
+     "final_equity": 3.9918788216250616,
+     "min_equity": 3.9918788216250616,
+     "fees": 93.57174055799999,
+     "funding": 0.099779379625,
+     "exec_vs_mark_usd": 1.0789599999997357,
+     "fills": 2768,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 2766,
+      "NONE": 9058,
+      "market:NO_FILL/BOOK_LIMIT": 412,
+      "market:PARTIAL/BOOK_LIMIT": 2,
+      "rule:MIN_NOTIONAL": 7915
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 573
+     },
+     "est_wide_steps": 3,
+     "unverified_lots": 253,
+     "unverified_fill_share": 0.0007699705402575901,
+     "same_effect_as_s3": 0.8894457400883243,
+     "same_position_path_as_s3": 0.3191584379496849,
+     "max_abs_pos_diff_lots_vs_s3": 717
+    }
+   },
+   "cycle_by_label": [
+    {
+     "label": "IOC sell above the bid (cannot cross)",
+     "n": 1679,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -1.323609999999932,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "IOC sell above the bid (cannot cross)",
+     "n": 1679,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -1.3265299999999636,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "IOC sell above the bid (cannot cross)",
+     "n": 1679,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -1.5392359999999883,
+     "variant": "s3"
+    },
+    {
+     "label": "close",
+     "n": 3358,
+     "fills": 1018,
+     "exec_vs_mark_usd": -1.3166199999949377,
+     "fees": 27.985761625499997,
+     "equity_delta": -26.66914162550001,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "close",
+     "n": 3358,
+     "fills": 1020,
+     "exec_vs_mark_usd": -1.321299999994828,
+     "fees": 28.013809027499995,
+     "equity_delta": -26.692509027500023,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "close",
+     "n": 3358,
+     "fills": 991,
+     "exec_vs_mark_usd": 0.08725900000465181,
+     "fees": 27.21982117050001,
+     "equity_delta": -27.33828217050023,
+     "variant": "s3"
+    },
+    {
+     "label": "increase long",
+     "n": 1680,
+     "fills": 40,
+     "exec_vs_mark_usd": 0.017930000000001556,
+     "fees": 0.19761598350000004,
+     "equity_delta": -0.04029598350014574,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "increase long",
+     "n": 1680,
+     "fills": 40,
+     "exec_vs_mark_usd": 0.016370000000001994,
+     "fees": 0.1978948935,
+     "equity_delta": -0.04005489350017122,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "increase long",
+     "n": 1680,
+     "fills": 50,
+     "exec_vs_mark_usd": 0.03483999999998666,
+     "fees": 0.30338502300000003,
+     "equity_delta": -0.17686902299999518,
+     "variant": "s3"
+    },
+    {
+     "label": "leverage change while flat",
+     "n": 1679,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": 0.0,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "leverage change while flat",
+     "n": 1679,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": 0.0,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "leverage change while flat",
+     "n": 1679,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": 0.11160399999998649,
+     "variant": "s3"
+    },
+    {
+     "label": "leverage down to 1x, short open",
+     "n": 1679,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -0.9904637526250157,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "leverage down to 1x, short open",
+     "n": 1679,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -0.9718141452499767,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "leverage down to 1x, short open",
+     "n": 1679,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -0.24381576388821724,
+     "variant": "s3"
+    },
+    {
+     "label": "leverage down, position open",
+     "n": 1680,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": 0.8810800000000034,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "leverage down, position open",
+     "n": 1680,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": 0.8840700000000075,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "leverage down, position open",
+     "n": 1680,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": 0.793135999999973,
+     "variant": "s3"
+    },
+    {
+     "label": "leverage up, position open",
+     "n": 1680,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -0.04481999999993658,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "leverage up, position open",
+     "n": 1680,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -0.044789999999912844,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "leverage up, position open",
+     "n": 1680,
+     "fills": 0,
+     "exec_vs_mark_usd": 0.0,
+     "fees": 0.0,
+     "equity_delta": -0.032943000000007494,
+     "variant": "s3"
+    },
+    {
+     "label": "open long",
+     "n": 1680,
+     "fills": 444,
+     "exec_vs_mark_usd": 0.7290399999983546,
+     "fees": 10.4209606665,
+     "equity_delta": -10.473100666500116,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "open long",
+     "n": 1680,
+     "fills": 444,
+     "exec_vs_mark_usd": 0.7066299999983219,
+     "fees": 10.426952776499999,
+     "equity_delta": -10.457432776500028,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "open long",
+     "n": 1680,
+     "fills": 441,
+     "exec_vs_mark_usd": 1.2148469999983362,
+     "fees": 10.135865555999999,
+     "equity_delta": -10.306957556000155,
+     "variant": "s3"
+    },
+    {
+     "label": "open short",
+     "n": 1679,
+     "fills": 574,
+     "exec_vs_mark_usd": -0.3600799999970761,
+     "fees": 18.039535177499996,
+     "equity_delta": -19.73915204524996,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "open short",
+     "n": 1679,
+     "fills": 576,
+     "exec_vs_mark_usd": -0.37580999999715203,
+     "fees": 18.057632476499993,
+     "equity_delta": -19.726301325124947,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "open short",
+     "n": 1679,
+     "fills": 556,
+     "exec_vs_mark_usd": 0.3003420000031891,
+     "fees": 17.7033650625,
+     "equity_delta": -20.170951291999927,
+     "variant": "s3"
+    },
+    {
+     "label": "reduce long",
+     "n": 1680,
+     "fills": 118,
+     "exec_vs_mark_usd": -0.034219999999955064,
+     "fees": 0.7600028400000001,
+     "equity_delta": -0.7806228400000004,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "reduce long",
+     "n": 1680,
+     "fills": 118,
+     "exec_vs_mark_usd": -0.034219999999955064,
+     "fees": 0.7600028400000001,
+     "equity_delta": -0.7825028400000305,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "reduce long",
+     "n": 1680,
+     "fills": 119,
+     "exec_vs_mark_usd": 0.007940000000063563,
+     "fees": 0.7937136585,
+     "equity_delta": -0.8016246584998474,
+     "variant": "s3"
+    },
+    {
+     "label": "reverse to long",
+     "n": 1679,
+     "fills": 574,
+     "exec_vs_mark_usd": 2.0429099999933484,
+     "fees": 36.167864265,
+     "equity_delta": -36.82799426499983,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "reverse to long",
+     "n": 1679,
+     "fills": 576,
+     "exec_vs_mark_usd": 2.03048999999314,
+     "fees": 36.2076964785,
+     "equity_delta": -36.850166478499865,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "reverse to long",
+     "n": 1679,
+     "fills": 557,
+     "exec_vs_mark_usd": 3.397801999993625,
+     "fees": 34.830704268,
+     "equity_delta": -36.29885126799997,
+     "variant": "s3"
+    }
+   ],
+   "random": {
+    "s3": {
+     "decisions": 14785,
+     "truncated_at": null,
+     "final_equity": 0.9830011384675006,
+     "min_equity": 0.9830011384675006,
+     "fees": 102.271193334,
+     "funding": -0.03958552753179802,
+     "exec_vs_mark_usd": 6.185709999998708,
+     "fills": 895,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 890,
+      "NONE": 10515,
+      "market:NO_FILL/BOOK_LIMIT": 176,
+      "market:NO_FILL/NO_DATA": 735,
+      "market:PARTIAL/BOOK_LIMIT": 5,
+      "other:NO_BOOK": 2071,
+      "rule:MIN_NOTIONAL": 256,
+      "rule:SIZE_ZERO": 137
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 817
+     },
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 1.0,
+     "max_abs_pos_diff_lots_vs_s3": 0
+    },
+    "hyb_c": {
+     "decisions": 6325,
+     "truncated_at": null,
+     "final_equity": 0.99801127512497,
+     "min_equity": 0.99801127512497,
+     "fees": 107.1874930815,
+     "funding": -0.085965643375,
+     "exec_vs_mark_usd": 1.1765199999990035,
+     "fills": 955,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 955,
+      "NONE": 4655,
+      "market:NO_FILL/BOOK_LIMIT": 184,
+      "rule:MIN_NOTIONAL": 375,
+      "rule:SIZE_ZERO": 156
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 245
+     },
+     "est_wide_steps": 2,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "same_effect_as_s3": 0.9479841897233201,
+     "same_position_path_as_s3": 0.2755731225296443,
+     "max_abs_pos_diff_lots_vs_s3": 1414
+    },
+    "hyb_a": {
+     "decisions": 6325,
+     "truncated_at": null,
+     "final_equity": 0.9977947599993958,
+     "min_equity": 0.9977947599993958,
+     "fees": 107.16631339050001,
+     "funding": -0.08594184950000001,
+     "exec_vs_mark_usd": 1.2020299999980977,
+     "fills": 955,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 955,
+      "NONE": 4655,
+      "market:NO_FILL/BOOK_LIMIT": 184,
+      "rule:MIN_NOTIONAL": 375,
+      "rule:SIZE_ZERO": 156
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 245
+     },
+     "est_wide_steps": 2,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "same_effect_as_s3": 0.9476679841897233,
+     "same_position_path_as_s3": 0.2747826086956522,
+     "max_abs_pos_diff_lots_vs_s3": 1414
+    },
+    "hyb_c_deep": {
+     "decisions": 6325,
+     "truncated_at": null,
+     "final_equity": 0.99801127512497,
+     "min_equity": 0.99801127512497,
+     "fees": 107.1874930815,
+     "funding": -0.085965643375,
+     "exec_vs_mark_usd": 1.1765199999990035,
+     "fills": 955,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 955,
+      "NONE": 4655,
+      "market:NO_FILL/BOOK_LIMIT": 184,
+      "rule:MIN_NOTIONAL": 375,
+      "rule:SIZE_ZERO": 156
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 245
+     },
+     "est_wide_steps": 2,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "same_effect_as_s3": 0.9479841897233201,
+     "same_position_path_as_s3": 0.2755731225296443,
+     "max_abs_pos_diff_lots_vs_s3": 1414
+    },
+    "hyb_a_deep": {
+     "decisions": 6325,
+     "truncated_at": null,
+     "final_equity": 0.9977947599993958,
+     "min_equity": 0.9977947599993958,
+     "fees": 107.16631339050001,
+     "funding": -0.08594184950000001,
+     "exec_vs_mark_usd": 1.2020299999980977,
+     "fills": 955,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 955,
+      "NONE": 4655,
+      "market:NO_FILL/BOOK_LIMIT": 184,
+      "rule:MIN_NOTIONAL": 375,
+      "rule:SIZE_ZERO": 156
+     },
+     "lev_rejects": {
+      "LEVERAGE_MARGIN_assumed": 245
+     },
+     "est_wide_steps": 2,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "same_effect_as_s3": 0.9476679841897233,
+     "same_position_path_as_s3": 0.2747826086956522,
+     "max_abs_pos_diff_lots_vs_s3": 1414
+    }
+   },
+   "random_by_label": [
+    {
+     "label": "random",
+     "n": 6325,
+     "fills": 955,
+     "exec_vs_mark_usd": 1.2020299999980977,
+     "fees": 107.16631339050004,
+     "equity_delta": -99.00220524000055,
+     "variant": "hyb_a_deep"
+    },
+    {
+     "label": "random",
+     "n": 6325,
+     "fills": 955,
+     "exec_vs_mark_usd": 1.1765199999990035,
+     "fees": 107.18749308150001,
+     "equity_delta": -99.00198872487498,
+     "variant": "hyb_c_deep"
+    },
+    {
+     "label": "random",
+     "n": 14785,
+     "fills": 895,
+     "exec_vs_mark_usd": 6.185709999998708,
+     "fees": 102.27119333399997,
+     "equity_delta": -99.0169988615326,
+     "variant": "s3"
+    }
+   ]
+  }
+ }
+}

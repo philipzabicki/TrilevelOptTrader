@@ -193,3 +193,74 @@ def test_engine_rejects_null_key(market, cfg):
     bad["action_latency_ms"] = None
     with pytest.raises(KeyError):
         hlsim.HlEnv(market, bad, 1, 1, [])
+
+
+EXEC = ROOT / "configs" / "rl_env_exec_hyb_smoke_v1.json"
+
+
+def test_exec_config_resolves_table_and_refuses_open_choices():
+    from trilevel_v1.rl import env as E
+    cfg = E.load_config(EXEC)
+    t = cfg["env"]["exec_cal"]
+    assert isinstance(t, dict) and t["beyond_best"] == "replay_depth" and t["switch_age_s"] == 1.0
+    base = json.loads(EXEC.read_text(encoding="utf-8"))["env"]
+    with pytest.raises(ValueError):
+        E.resolve_exec({**base, "exec_variant": "median"})
+    with pytest.raises(ValueError):
+        E.resolve_exec({**base, "exec_beyond_best": None})
+    # the user-facing config keeps both choices open
+    with pytest.raises(ValueError, match="exec_variant"):
+        E.load_config(ROOT / "configs" / "rl_env_v1.json")
+
+
+@pytest.mark.parametrize("variant,beyond", [("central", "replay_depth"), ("adverse", "truncate")])
+def test_exec_cal_batch_equals_single_threads_and_identity(market, variant, beyond):
+    from trilevel_v1.rl import env as E
+    cfg = E.load_config(EXEC)
+    base = json.loads(EXEC.read_text(encoding="utf-8"))["env"]
+    cfg["env"] = E.resolve_exec({**base, "exec_variant": variant, "exec_beyond_best": beyond})
+    seeds = [3, 14, 15, 92, 65, 35]
+    steps = 40
+    b6 = run_core(market, cfg, seeds, 6, steps)
+    b1 = run_core(market, cfg, seeds, 1, steps)
+    singles = [run_core(market, cfg, [s], 1, steps) for s in seeds]
+    for t in range(steps):
+        for k in b6[t]:
+            assert np.array_equal(b6[t][k], b1[t][k], equal_nan=True), (t, k)
+            stacked = np.concatenate([singles[i][t][k] for i in range(len(seeds))])
+            assert np.array_equal(b6[t][k].reshape(stacked.shape), stacked, equal_nan=True), (t, k)
+        o = b6[t]
+        live = o["t_after"] > o["t_before"]
+        d_eq = o["equity_after"] - o["equity_before"]
+        rhs = (o["upnl_after"] - o["upnl_before"]) + o["realized"] + o["funding"] - o["fees"] + o["bad_debt"]
+        assert np.allclose(d_eq[live], rhs[live], atol=1e-6, rtol=0)
+        # a data limit is never an exchange reject and always ends the episode
+        dl = o["data_limited"]
+        assert (o["truncated"][dl] | o["terminated"][dl]).all()
+
+
+def test_exec_cal_engine_estimate_equals_python_reference(market):
+    """The engine's best-level estimate at the order's arrival equals the Python model evaluated on control days."""
+    fits_dir = rldata.RL_ROOT / "runs" / "exec_model_v1" / "fits"
+    if not (fits_dir / "fits.json").exists():
+        pytest.skip("calibration fits not built (python -m trilevel_v1.rl.execstudy calibrate)")
+    from trilevel_v1.rl import execmodel as X, execstudy as S
+    from trilevel_v1.rl.compare_l2 import action_index
+    arrays, _ = rldata.load_fragment(FRAG)
+    fits = S.load_fits(fits_dir)
+    env = json.loads((ROOT / "configs" / "rl_compare_l2_tardis_v1.json").read_text())["env"]
+    for var in ("c", "a"):
+        c = {**env, "exec_model": "cal", "exec_cal": X.engine_table(fits, var, float("inf"), X.SWITCH_AGE_S)}
+        core = hlsim.HlEnv(market, c, 2, 2, [])
+        cat = core.catalog()
+        acts = np.array([[action_index(cat, "IOC", 1, -1, 1.0), 0], [action_index(cat, "IOC", -1, -1, 1.0), 0]])
+        t0 = int(np.datetime64("2026-07-01T00:10:00").astype("datetime64[ns]").astype(np.int64))
+        core.reset_at([t0, t0])
+        px, sz, tb = [], [], []
+        for _ in range(240):
+            o = core.step(acts)
+            px.append(o["est_px"].copy()), sz.append(o["est_sz"].copy()), tb.append(int(o["t_before"][0]))
+        ref = X.estimate(arrays, np.array(tb) + int(env["action_latency_ms"] * 1e6), fits, var, X.SWITCH_AGE_S)
+        px, sz = np.array(px), np.array(sz)
+        assert np.array_equal(px[:, 0], ref["ask"][0]) and np.array_equal(sz[:, 0], ref["ask"][1])
+        assert np.array_equal(px[:, 1], ref["bid"][0]) and np.array_equal(sz[:, 1], ref["bid"][1])

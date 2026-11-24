@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   rl_env_v1 (Hyperliquid BTC-PERP RL environment): build, validate, benchmark, train, replay.
 .DESCRIPTION
@@ -11,7 +11,7 @@
 param(
   [switch]$Build, [switch]$Download, [switch]$Fragment, [switch]$Validate, [switch]$RustTests, [switch]$PyTests,
   [switch]$Rollout, [switch]$Bench, [switch]$Train, [switch]$Replay, [switch]$All,
-  [switch]$Features, [switch]$Tardis, [switch]$CompareL2,
+  [switch]$Features, [switch]$Tardis, [switch]$CompareL2, [switch]$ExecModel, [switch]$ExecDownload,
   [string]$Start = "2026-07-01T00:00", [string]$End = "2026-07-02T00:00", [string]$Name = "btc_20260701",
   [string]$Config = "configs/rl_env_smoke_v1.json", [int]$Threads = 14, [int]$Batch = 1024, [int]$Seed = 37,
   [int]$Iterations = 20
@@ -54,6 +54,28 @@ if ($Tardis) {
   Step "build Tardis fragment" { & $py -m trilevel_v1.rl.tardis build --day 2026-07-01 --name btc_20260701_tardis --like btc_20260701 } }
 if ($CompareL2) { Step "S3 L2 vs Tardis L2 (IOC probes + scenario, 100 USDC)" {
   & $py -m trilevel_v1.rl.compare_l2 --config configs/rl_compare_l2_tardis_v1.json --out "$runs/compare_l2_tardis_20260701" } }
+if ($ExecModel) {
+  # execution model (reports/rl_exec_model_btc_perp.md); -ExecDownload also fetches S3 l2Book dev + Tardis BBO
+  $env:AWS_SHARED_CREDENTIALS_FILE = "E:\Other\philipz\.aws\credentials"; $env:AWS_CONFIG_FILE = "E:\Other\philipz\.aws\config"
+  $xo = "$runs/exec_model_v1"
+  if ($ExecDownload) {
+    Step "S3 l2Book, whole dev" { & $py -m trilevel_v1.rl.history download-l2 --workers 24 }
+    Step "Tardis BBO (bbo channel) free days" { & $py -m trilevel_v1.rl.history download-bbo } }
+  Step "parse l2Book to daily arrays" { & $py -m trilevel_v1.rl.history parse-l2 --workers 14 }
+  Step "dev coverage (arrival 300 ms)" { & $py -m trilevel_v1.rl.history coverage --out "$xo/coverage_arrival300.json" }
+  Step "dev coverage (arrival 1000 ms)" { & $py -m trilevel_v1.rl.history coverage --arrival-ms 1000 --out "$xo/coverage_arrival1000.json" }
+  foreach ($c in "bbo-check", "calibrate", "probes-cal", "control", "probes", "export-table") {
+    Step "execstudy $c" { & $py -m trilevel_v1.rl.execstudy $c --out $xo } }
+  Step "execution report tables" { & $py -m trilevel_v1.rl.execreport --run $xo --out "$xo/report" }
+  Step "fragment 2026-04-01 7d" { & $py -m trilevel_v1.rl.data build --start 2026-04-01T00:00 --end 2026-04-08T00:00 --name btc_20260401_7d --daily }
+  Step "fragment 2026-07-09 14d" { & $py -m trilevel_v1.rl.data build --start 2026-07-09T00:00 --end 2026-07-23T00:00 --name btc_20260709_14d --daily }
+  Step "long replays, identical actions" { & $py -m trilevel_v1.rl.execreplay --config configs/rl_exec_replay_v1.json --out "$runs/exec_replay_v1" }
+  foreach ($v in "s3", "hyb") { Step "benchmark exec $v" {
+    & $py -m trilevel_v1.rl.bench --config "configs/rl_env_exec_${v}_smoke_v1.json" --fragment btc_20260701 --batches 1,1024,4096 --threads 1,8,20 --steps 60 --repeats 3 --out "$runs/bench_exec_$v" } }
+  Step "technical rollout (hyb, t221)" {
+    & $py -m trilevel_v1.rl.rollout --config configs/rl_env_exec_hyb_smoke_v1.json --fragment btc_20260701 --batch 64 --threads 8 --seed 37 --episodes-per-env 2 --record 0,5 --policy random --out "$runs/rollout_exec_hyb_s37" }
+  Step "render" { & $py -m trilevel_v1.rl.render --run "$runs/rollout_exec_hyb_s37" --trace trace_0_1 --out "$runs/rollout_exec_hyb_s37/render_trace_0_1.html" }
+}
 if ($Replay -or $All) {
   $out = "$runs/replay_trained_s$Seed"
   Step "rollout of the trained policy" {

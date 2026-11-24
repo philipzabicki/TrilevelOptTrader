@@ -57,6 +57,10 @@ def main(argv=None) -> int:
     ap.add_argument("--seed", type=int, default=37)
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
+    # Windows power throttling (EcoQoS) confines a session-started process to the E-cores and halves the measured
+    # throughput (2026-11-24: 4096 x 20 threads 347k vs 671k decisions/s); execution only, recorded in the output
+    from trilevel_v1.featgen.campaign4 import high_qos
+    qos = high_qos()
     cfg = E.load_config(a.config)
     market, meta = E.make_market(a.fragment)
     one(market, cfg, 8, 2, 5, a.seed)  # warm-up
@@ -82,12 +86,12 @@ def main(argv=None) -> int:
     atomic_write_parquet(df, out / "bench_env.parquet")
     import subprocess
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    atomic_write_json({"columns": {c: df[c].to_list() for c in df.columns}, "fragment": a.fragment, "fragment_sha256": meta["sha256"],
+    atomic_write_json({"columns": df.to_dict(as_series=False), "fragment": a.fragment, "fragment_sha256": meta["sha256"],
                        "config": cfg["env"], "config_status": cfg.get("status"), "git_commit": commit,
                        "cpu": platform.processor(), "logical_cpus": psutil.cpu_count(),
                        "physical_cpus": psutil.cpu_count(logical=False),
                        "ram_gb": psutil.virtual_memory().total / 2**30, "python": sys.version,
-                       "command": " ".join(sys.argv)}, out / "bench_env.json")
+                       "power_throttling": qos, "command": " ".join(sys.argv)}, out / "bench_env.json")
     return 0
 
 

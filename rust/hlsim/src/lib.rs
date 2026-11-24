@@ -115,7 +115,60 @@ mod py {
             price_steps: req(d, "price_steps")?,
             size_fracs: req(d, "size_fracs")?,
             leverages: req(d, "leverages")?,
+            exec: parse_exec(d)?,
         })
+    }
+
+    /// `exec_model`: absent or "s3" = replay book; "cal" needs `exec_cal` (dict built by
+    /// trilevel_v1.rl.execmodel.engine_table): age_edges_s, d_edges, act_edges, step, dp, ratio, size, max_age_s.
+    fn parse_exec(d: &Bound<'_, PyDict>) -> PyResult<ExecModel> {
+        let kind: Option<String> = match d.get_item("exec_model")? {
+            Some(v) if !v.is_none() => Some(v.extract()?),
+            _ => None,
+        };
+        match kind.as_deref() {
+            None | Some("s3") => Ok(ExecModel::S3),
+            Some("cal") => {
+                let t = d.get_item("exec_cal")?.ok_or_else(|| PyValueError::new_err("exec_model cal needs exec_cal"))?;
+                let t = t.cast::<PyDict>()?;
+                let age: Vec<f64> = req(t, "age_edges_s")?;
+                // null / absent = no snapshot-age limit (the trade-based table covers old snapshots)
+                let max_age: f64 = match t.get_item("max_age_s")? {
+                    Some(v) if !v.is_none() => v.extract()?,
+                    _ => f64::INFINITY,
+                };
+                let switch: Option<f64> = match t.get_item("switch_age_s")? {
+                    Some(v) if !v.is_none() => Some(v.extract()?),
+                    _ => None,
+                };
+                let tr_age: Vec<f64> = if switch.is_some() { req(t, "tr_age_edges_s")? } else { vec![] };
+                Ok(ExecModel::Cal(ExecCal {
+                    age_edges_ns: age.iter().map(|x| (x * 1e9).round() as i64).collect(),
+                    d_edges: req(t, "d_edges")?,
+                    act_edges: req(t, "act_edges")?,
+                    step: req(t, "step")?,
+                    dp: req(t, "dp")?,
+                    ratio: req(t, "ratio")?,
+                    size: req(t, "size")?,
+                    max_age_ns: if max_age.is_finite() { (max_age * 1e9).round() as i64 } else { i64::MAX },
+                    switch_age_ns: switch.map(|x| (x * 1e9).round() as i64).unwrap_or(i64::MAX),
+                    tr_age_edges_ns: tr_age.iter().map(|x| (x * 1e9).round() as i64).collect(),
+                    tr_dp: if switch.is_some() { req(t, "tr_dp")? } else { vec![] },
+                    tr_size: if switch.is_some() { req(t, "tr_size")? } else { vec![] },
+                    level: match t.get_item("level")? { Some(v) if !v.is_none() => v.extract()?, _ => vec![] },
+                    tr_level: match t.get_item("tr_level")? { Some(v) if !v.is_none() => v.extract()?, _ => vec![] },
+                    beyond_replay_depth: {
+                        let b: String = req(t, "beyond_best")?;
+                        match b.as_str() {
+                            "truncate" => false,
+                            "replay_depth" => true,
+                            _ => return Err(PyValueError::new_err("beyond_best must be truncate|replay_depth")),
+                        }
+                    },
+                }))
+            }
+            Some(o) => Err(PyValueError::new_err(format!("exec_model must be s3|cal, got {o}"))),
+        }
     }
 
     #[pyclass]
@@ -410,6 +463,13 @@ mod py {
             put!(act_fill_notional);
             put!(act_status);
             put!(act_reason);
+            put!(data_limited);
+            put!(data_limit_reason);
+            put!(data_limit_lots);
+            put!(est_px);
+            put!(est_sz);
+            put!(est_wide);
+            put!(unverified_lots);
             Ok(d)
         }
     }
