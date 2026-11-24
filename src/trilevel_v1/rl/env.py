@@ -50,7 +50,10 @@ STEP_FIELDS = ("t_before", "t_after", "equity_before", "equity_after", "balance_
 STEP_FIELDS_TPSL = ("sl_set", "sl_cancel", "sl_reject", "tp_set", "tp_cancel", "tp_reject", "sl_n", "sl_trig_px",
                     "sl_trig_mark", "sl_req_lots", "sl_fill_lots", "sl_fill_notional", "sl_status", "tp_n",
                     "tp_trig_px", "tp_trig_mark", "tp_req_lots", "tp_fill_lots", "tp_fill_notional", "tp_status",
-                    "tpsl_auto_cancel", "sl_active", "tp_active", "sl_pos_side", "tp_pos_side")
+                    "tpsl_auto_cancel", "sl_active", "tp_active", "sl_pos_side", "tp_pos_side",
+                    # fees / turnover (USD) of SL / TP fills and of liquidations (agent part = total - both),
+                    # account leverage at the end of the step
+                    "fees_tpsl", "turnover_tpsl", "fees_liq", "turnover_liq", "lev_after")
 
 OBS_NAMES_FIXED = ["log_mid_rel_pct", "spread_bps", "flow_buy_log1p_btc", "flow_sell_log1p_btc",
                    "flow_n_log1p", "flow_vwap_bps", "mark_bps", "oracle_bps", "ctx_funding_bp",

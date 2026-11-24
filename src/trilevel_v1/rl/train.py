@@ -5,7 +5,10 @@
 
 Hyperparameters on the command line are technical values for a smoke run, not tuned and not agreed.
 Writes run.json (config, reward hash, hyperparameters, timings, RAM/VRAM), metrics.parquet per iteration and
-policy.pt (state dict + shapes) usable by rollout.py --policy ckpt:<path>.
+policy.pt (state dict + shapes) usable by rollout.py --policy ckpt:<path>. --max-iterations cuts the block schedule
+after that many iterations; --ckpt-every N saves ckpt_<decisions>.pt (actor + critic) at the end of the first
+iteration whose cumulative decisions reach k * N. Critic diagnostics per iteration: value-target scale, explained
+variance before / after the update and the critic / actor gradient norms before clipping.
 """
 from __future__ import annotations
 
@@ -120,6 +123,35 @@ class LoadedPolicy:
         return self.actor(t)["action"].cpu().numpy()
 
 
+def explained_variance(target: torch.Tensor, pred: torch.Tensor) -> float:
+    """1 - Var(target - pred) / Var(target): 0 = as good as the constant forecast mean(target), < 0 worse."""
+    t, p = target.reshape(-1).double(), pred.reshape(-1).double()
+    v = t.var()
+    return float(1.0 - (t - p).var() / v) if float(v) > 0 else float("nan")
+
+
+def grad_norm(params) -> float:
+    g = [p.grad.detach().reshape(-1) for p in params if p.grad is not None]
+    return float(torch.linalg.vector_norm(torch.cat(g))) if g else 0.0
+
+
+def save_checkpoint(path: Path, actor, critic, meta: dict) -> None:
+    """Actor (+ critic) state dicts and the shapes load_policy / load_critic need; written atomically."""
+    tmp = path.with_suffix(".tmp")
+    torch.save({"actor": actor.state_dict(), "critic": None if critic is None else critic.state_dict(), **meta}, tmp)
+    tmp.replace(path)
+
+
+def load_critic(path: str, device=None):
+    ck = torch.load(path, map_location="cpu", weights_only=False)
+    if ck.get("critic") is None:
+        raise ValueError(f"{path}: checkpoint without critic")
+    dev = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    critic = ValueOperator(ValueNet(ck["obs_dim"], ck["hidden"]), in_keys=["observation"])
+    critic.load_state_dict(ck["critic"])
+    return critic.to(dev).eval()
+
+
 def load_policy(path: str):
     ck = torch.load(path, map_location="cpu", weights_only=False)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -162,6 +194,8 @@ def main(argv=None) -> int:
     ap.add_argument("--epochs", type=int, default=4)
     ap.add_argument("--minibatch", type=int, default=4096)
     ap.add_argument("--features", default=None, help="observation feature variant (overrides the config)")
+    ap.add_argument("--max-iterations", type=int, default=None, help="stop after this many iterations in total")
+    ap.add_argument("--ckpt-every", type=int, default=None, help="save a checkpoint every N decisions")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     if (a.fragment is None) == (a.fragments is None):
@@ -192,9 +226,28 @@ def main(argv=None) -> int:
     frag_meta = {}
     t_all = time.perf_counter()
     it = 0
+    decisions = 0
+    next_ckpt = a.ckpt_every
+    ckpts = []
     feats = None
     env = None
+
+    def ck_meta():
+        D, A, L, S_, T_ = dims
+        return {"obs_dim": D, "n_actions": A, "n_leverages": L, "n_sl": S_, "n_tp": T_, "hidden": a.hidden,
+                "features": None if feats is None else feats.meta["variant"],
+                "policy_input": env_cfg.get("policy_input", "engine_obs"),
+                "action_set": env_cfg.get("action_set", "limit"),
+                "obs_names": E.obs_names(env_cfg["obs_levels"], feats, env_cfg.get("exec_model") == "cal",
+                                         env_cfg.get("policy_input", "engine_obs"),
+                                         env_cfg.get("action_set", "limit")),
+                "reward": cfg["reward"], "seed": a.seed, "iteration": it, "decisions": decisions}
+
     for bi, (pss, frag, n_it) in enumerate(blocks):
+        if a.max_iterations is not None and it >= a.max_iterations:
+            break
+        if a.max_iterations is not None:
+            n_it = min(n_it, a.max_iterations - it)
         t_load = time.perf_counter()
         market, meta = E.make_market(frag)
         feats = E.make_features(cfg, frag, a.features)
@@ -223,7 +276,13 @@ def main(argv=None) -> int:
                 adv(batch)
             flat = batch.reshape(-1)
             n = flat.shape[0]
+            vt, v0 = flat["value_target"], flat["state_value"]
+            diag = {"value_target_mean": float(vt.mean()), "value_target_std": float(vt.std()),
+                    "value_target_abs_mean": float(vt.abs().mean()), "value_pred_std": float(v0.std()),
+                    "reward_std": float(flat["next", "reward"].std()),
+                    "explained_variance_pre": explained_variance(vt, v0)}
             last = {}
+            gn_c, gn_a = [], []
             for _ in range(a.epochs):
                 perm = torch.randperm(n, device=dev)
                 for s in range(0, n, a.minibatch):
@@ -232,9 +291,15 @@ def main(argv=None) -> int:
                     tot = ld["loss_objective"] + ld["loss_critic"] + ld["loss_entropy"]
                     opt.zero_grad(set_to_none=True)
                     tot.backward()
+                    gn_c.append(grad_norm(critic.parameters()))
+                    gn_a.append(grad_norm(actor.parameters()))
                     nn.utils.clip_grad_norm_(loss.parameters(), 1.0)
                     opt.step()
                     last = {k: float(v.detach()) for k, v in ld.items() if v.numel() == 1}
+            with torch.no_grad():
+                diag["explained_variance_post"] = explained_variance(vt, critic(flat.select("observation"))["state_value"])
+            diag["critic_grad_norm"] = float(np.mean(gn_c))
+            diag["actor_grad_norm"] = float(np.mean(gn_a))
             if dev.type == "cuda":
                 torch.cuda.synchronize()
             t_update = time.perf_counter() - t0
@@ -249,31 +314,34 @@ def main(argv=None) -> int:
                    "episodes_done": int(done.sum()), "rss_gb": proc.memory_info().rss / 2**30,
                    "cuda_max_alloc_gb": torch.cuda.max_memory_allocated() / 2**30 if dev.type == "cuda" else 0.0,
                    "cuda_max_reserved_gb": torch.cuda.max_memory_reserved() / 2**30 if dev.type == "cuda" else 0.0,
-                   **last}
+                   **diag, **last}
             load_s = 0.0
+            decisions += n
+            row["decisions"] = decisions
             metrics.append(row)
             print(json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in row.items()}), flush=True)
             collector.update_policy_weights_()
             it += 1
+            if next_ckpt is not None and decisions >= next_ckpt:
+                p = out / f"ckpt_{decisions:09d}.pt"
+                save_checkpoint(p, actor, critic, ck_meta())
+                ckpts.append({"path": p.name, "iteration": it, "decisions": decisions})
+                while next_ckpt <= decisions:
+                    next_ckpt += a.ckpt_every
             t_collect0 = time.perf_counter()
         collector.shutdown()
         del collector, env, market
     total_s = time.perf_counter() - t_all
     D, A, L, S_, T_ = dims
-    torch.save({"actor": actor.state_dict(), "obs_dim": D, "n_actions": A, "n_leverages": L, "n_sl": S_, "n_tp": T_,
-                "hidden": a.hidden, "features": None if feats is None else feats.meta["variant"],
-                "policy_input": env_cfg.get("policy_input", "engine_obs"),
-                "action_set": env_cfg.get("action_set", "limit"),
-                "obs_names": E.obs_names(env_cfg["obs_levels"], feats, env_cfg.get("exec_model") == "cal",
-                                         env_cfg.get("policy_input", "engine_obs"),
-                                         env_cfg.get("action_set", "limit"))},
-               out / "policy.pt")
+    save_checkpoint(out / "policy.pt", actor, critic, ck_meta())
+    if a.ckpt_every is not None:
+        ckpts.append({"path": "policy.pt", "iteration": it, "decisions": decisions, "final": True})
     atomic_write_parquet(pl.DataFrame(metrics), out / "metrics.parquet")
     info = {"config": cfg, "reward_source_sha256": reward_hash, "config_sha256": hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest(),
             "obs_dim": D, "n_actions": A, "n_leverages": L, "n_sl": S_, "n_tp": T_,
             "policy_input": env_cfg.get("policy_input", "engine_obs"), "action_set": env_cfg.get("action_set", "limit"),
             "blocks": [{"pass": p, "fragment": f, "iterations": n} for p, f, n in blocks],
-            "fragment_meta_sha256": frag_meta, "iterations": it,
+            "fragment_meta_sha256": frag_meta, "iterations": it, "decisions": decisions, "checkpoints": ckpts,
             "hyperparameters": {k: v for k, v in vars(a).items() if k not in ("config", "out")},
             "hyperparameter_status": "technical values, not tuned, not agreed",
             "qos": qos, "device": str(dev), "gpu": torch.cuda.get_device_name(0) if dev.type == "cuda" else None,

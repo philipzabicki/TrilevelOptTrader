@@ -574,6 +574,11 @@ mod py {
             put!(tp_pos_side);
             put!(sl_active);
             put!(tp_active);
+            put!(fees_tpsl);
+            put!(turnover_tpsl);
+            put!(fees_liq);
+            put!(turnover_liq);
+            put!(lev_after);
             Ok(d)
         }
     }

@@ -337,6 +337,10 @@ fn isolated_liquidation_at_mark() {
     assert!(e.out.liquidated);
     assert_eq!(e.acct.pos, 0);
     assert!(e.acct.margin.abs() < 1e-9);
+    // source split: the liquidation's fee / turnover are attributed to it, never to SL / TP
+    assert!((e.out.turnover_liq - 49_200.0).abs() < 1e-6);
+    assert!(e.out.fees_liq > 0.0 && e.out.fees_liq < e.out.fees);
+    assert_eq!(e.out.fees_tpsl, 0.0);
     // loss = 1 BTC * (50 001 - 49 200) + fees; equity never negative
     let eq = e.acct.equity(e.mark);
     assert!(eq > 0.0 && eq < 10_000.0 - 801.0);
@@ -933,6 +937,11 @@ fn gap_through_the_stop_fills_from_liquidity_not_at_the_threshold() {
     assert_eq!(e.out.sl_fill_lots, 1_000);
     assert!((e.out.sl_fill_notional / 0.01 - 49_000.0).abs() < 1e-6);
     assert_eq!(e.acct.pos, 0);
+    // source split: the whole fee / turnover of this window come from the stop loss
+    assert!((e.out.turnover_tpsl - e.out.sl_fill_notional).abs() < 1e-9);
+    assert!((e.out.turnover_tpsl - e.out.turnover).abs() < 1e-9);
+    assert!((e.out.fees_tpsl - e.out.fees).abs() < 1e-12 && e.out.fees > 0.0);
+    assert_eq!(e.out.fees_liq, 0.0);
 }
 
 #[test]

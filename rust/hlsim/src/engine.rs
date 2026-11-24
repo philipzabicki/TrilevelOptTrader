@@ -617,6 +617,13 @@ pub struct StepOut {
     /// active triggers at the end of the step
     pub sl_active: bool,
     pub tp_active: bool,
+    /// fees and turnover (USD) by source: fills of SL / TP reduce-only IOCs and liquidations (the rest of
+    /// `fees` / `turnover` comes from the agent's order element); leverage of the account at the end of the step
+    pub fees_tpsl: f64,
+    pub turnover_tpsl: f64,
+    pub fees_liq: f64,
+    pub turnover_liq: f64,
+    pub lev_after: u32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -692,6 +699,8 @@ pub struct Episode {
     pub tp: Option<Trigger>,
     /// triggers fired since the last observation (SL, TP)
     pub fired_since_obs: [u32; 2],
+    /// a trigger's reduce-only IOC is being executed (fees / turnover attributed to SL / TP)
+    pub in_trigger: bool,
     pub mark: f64,
     pub oracle: f64,
     pub ctx_funding: f64,
@@ -747,6 +756,7 @@ impl Episode {
             sl: None,
             tp: None,
             fired_since_obs: [0, 0],
+            in_trigger: false,
             mark: 0.0,
             oracle: 0.0,
             ctx_funding: 0.0,
@@ -1289,6 +1299,10 @@ impl Episode {
         self.charge(fee);
         self.out.fees += fee;
         self.out.turnover += notional;
+        if self.in_trigger {
+            self.out.fees_tpsl += fee;
+            self.out.turnover_tpsl += notional;
+        }
         self.out.n_fills += 1;
         if taker {
             self.out.n_taker_fills += 1;
@@ -1388,6 +1402,8 @@ impl Episode {
         }
         self.out.fees += fee;
         self.out.turnover += notional;
+        self.out.fees_liq += fee;
+        self.out.turnover_liq += notional;
         self.out.n_fills += 1;
         self.out.n_taker_fills += 1;
         self.out.liquidated = true;
@@ -1458,7 +1474,9 @@ impl Episode {
         self.out.act_fill_lots = 0;
         self.out.act_fill_notional = 0.0;
         let lev = self.acct.lev;
+        self.in_trigger = true;
         self.submit(Op::Ioc, side, px, pos.abs(), lev, true);
+        self.in_trigger = false;
         let (fl, fnot, st) = (self.out.act_fill_lots, self.out.act_fill_notional, self.out.act_status);
         let o = &mut self.out;
         if kind == 0 {
@@ -2016,6 +2034,7 @@ impl Episode {
         o.snapshot_age_s = (t_next - self.last_snap_t) as f64 * 1e-9;
         o.sl_active = self.sl.is_some();
         o.tp_active = self.tp.is_some();
+        o.lev_after = self.acct.lev;
         o.terminated = o.equity_after < c.min_equity_terminate;
         o.truncated = !o.terminated && (t_next >= self.t_end || o.data_limited);
         if o.terminated || o.truncated {
