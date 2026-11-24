@@ -11,7 +11,7 @@
 param(
   [switch]$Build, [switch]$Download, [switch]$Fragment, [switch]$Validate, [switch]$RustTests, [switch]$PyTests,
   [switch]$Rollout, [switch]$Bench, [switch]$Train, [switch]$Replay, [switch]$All,
-  [switch]$Features, [switch]$Tardis, [switch]$CompareL2, [switch]$ExecModel, [switch]$ExecDownload, [switch]$Pilot,
+  [switch]$Features, [switch]$Tardis, [switch]$CompareL2, [switch]$ExecModel, [switch]$ExecDownload, [switch]$Pilot, [switch]$TakerTpsl,
   [string]$Start = "2026-07-01T00:00", [string]$End = "2026-07-02T00:00", [string]$Name = "btc_20260701",
   [string]$Config = "configs/rl_env_smoke_v1.json", [int]$Threads = 14, [int]$Batch = 1024, [int]$Seed = 37,
   [int]$Iterations = 20
@@ -97,6 +97,19 @@ if ($Pilot) {
     & $py -m trilevel_v1.rl.train --config $pc --fragment btc_20260602_21d --batch 1024 --threads 14 --seed 37 --horizon 60 --iterations 300 --hidden 128 --lr 0.0003 --epochs 4 --minibatch 4096 --out "$po/train" }
   Step "frozen policy, out-of-training evaluation" { & $py -m trilevel_v1.rl.pilot eval --config $pc --policy "$po/train/policy.pt" --out "$po/eval" }
   Step "pilot report tables" { & $py -m trilevel_v1.rl.pilot report --config $pc --out "$po/eval" }
+}
+if ($TakerTpsl) {
+  # RL variant market taker + Market SL / TP (configs/rl_env_taker_tpsl_v1.json, reports/rl_taker_tpsl_v1.md):
+  # weekly S3 fragments 2025-05-06..2026-08-01 (t221), Tardis taker-cost measurement, PPO on the training weeks
+  # (central calibration), frozen policy evaluated on periods A / B / C under central and adverse calibration
+  $tc = "configs/rl_env_taker_tpsl_v1.json"; $to = "$runs/taker_tpsl_v1"
+  Step "engine tests" { Push-Location rust\hlsim; cargo test --no-default-features --release; Pop-Location }
+  Step "python tests (taker SL/TP)" { & $py -m pytest -q tests/test_rl_taker_tpsl.py }
+  Step "weekly fragments + t221 features" { & $py -m trilevel_v1.rl.taker --config $tc fragments --workers 4 }
+  Step "taker cost on Tardis fastBook days" { & $py -m trilevel_v1.rl.taker --config $tc measure --out "$to/measure" }
+  Step "PPO training" { & $py -m trilevel_v1.rl.taker --config $tc train --out "$to/train" }
+  Step "frozen policy evaluation" { & $py -m trilevel_v1.rl.taker --config $tc eval --policy "$to/train/policy.pt" --out "$to/eval" }
+  Step "report" { & $py -m trilevel_v1.rl.taker --config $tc report --out "$to/eval" --measure "$to/measure" }
 }
 if ($Replay -or $All) {
   $out = "$runs/replay_trained_s$Seed"

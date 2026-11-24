@@ -167,6 +167,12 @@ fn round_px_against(raw: f64, side: i8) -> i64 {
     if side > 0 { (r + st - 1).div_euclid(st) * st } else { r.div_euclid(st) * st }
 }
 
+/// Round a limit price (ticks) to a valid price toward the mark: never more permissive than asked
+/// (buy: down, sell: up).
+fn round_px_toward(raw: f64, side: i8) -> i64 {
+    round_px_against(raw, -side)
+}
+
 impl ExecCal {
     pub fn n_age(&self) -> usize {
         self.age_edges_ns.len() + 1
@@ -228,8 +234,48 @@ pub mod data_limit {
     pub const NO_TRADE: i32 = 4;
 }
 
+/// Action set of the order element (`action_set`).
+///   * `Limit` (default): noop, cancel all, close, GTC / ALO / IOC x side x price step x size.
+///   * `TakerTpsl`: every trade is an aggressive IOC (taker): noop, close, buy / sell x size; the limit (price
+///     protection) is set by the execution layer at `ioc_protection` beyond the mark. Two more action elements set,
+///     change or cancel a position-bound Market stop loss and take profit (`sl_bps` / `tp_bps`: distance of the trigger
+///     from the mark at arrival). No GTC / ALO, no price-step choice.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ActionSet {
+    Limit,
+    TakerTpsl,
+}
+
+/// Option of a stop-loss / take-profit action element: 0 = keep, 1 = cancel, 2 + k = set at distance k.
+pub mod tpsl_opt {
+    pub const KEEP: usize = 0;
+    pub const CANCEL: usize = 1;
+    pub const SET0: usize = 2;
+}
+
+/// Extra fields of the `Account` observation in `TakerTpsl` (names in trilevel_v1.rl.env.OBS_NAMES_TPSL).
+pub const OBS_TPSL: usize = 6;
+
+/// Position-bound Market trigger (stop loss or take profit). `side` = sign of the position it was set for; the trigger
+/// fires on the mark price (long SL: mark <= px, long TP: mark >= px; short: reversed) and then sends a reduce-only
+/// IOC for the whole position at that moment.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Trigger {
+    pub px: i64,
+    pub side: i8,
+    pub set_t: i64,
+}
+
 #[derive(Clone, Debug)]
 pub struct Config {
+    pub action_set: ActionSet,
+    /// (TakerTpsl) price protection of ordinary aggressive IOCs and of the close action: limit = mark * (1 +/- x)
+    pub ioc_protection: f64,
+    /// (TakerTpsl) price protection of a triggered Market SL / TP (Hyperliquid docs: 10 % slippage tolerance)
+    pub tpsl_protection: f64,
+    /// (TakerTpsl) trigger distances from the mark at arrival, bps (stop loss: against the position, take profit: with it)
+    pub sl_bps: Vec<f64>,
+    pub tp_bps: Vec<f64>,
     pub decision_interval_ns: i64,
     pub obs_delay_ns: i64,
     pub action_latency_ns: i64,
@@ -283,6 +329,19 @@ impl Config {
                 return Err("exec_model simple: half_spread_bps and slip_bps must be >= 0".into());
             }
         }
+        if self.action_set == ActionSet::TakerTpsl {
+            if self.policy_input != PolicyInput::Account {
+                return Err("action_set taker_tpsl needs policy_input account".into());
+            }
+            if !(self.ioc_protection > 0.0 && self.ioc_protection < 1.0)
+                || !(self.tpsl_protection > 0.0 && self.tpsl_protection < 1.0) {
+                return Err("ioc_protection / tpsl_protection must be in (0, 1)".into());
+            }
+            if self.sl_bps.is_empty() || self.tp_bps.is_empty()
+                || self.sl_bps.iter().chain(self.tp_bps.iter()).any(|&d| !(d > 0.0 && d < 5000.0)) {
+                return Err("sl_bps / tp_bps: non-empty, each in (0, 5000)".into());
+            }
+        }
         let span = m.t_end() - m.t_start();
         if self.warmup_ns + self.episode_len_ns >= span {
             return Err("fragment shorter than warmup + episode".into());
@@ -292,7 +351,27 @@ impl Config {
 
     /// Order element of the action. The leverage element is separate: an index into `leverages` (target
     /// leverage, applied with Hyperliquid `updateLeverage` semantics before the order; see `update_leverage`).
+    /// Size of the stop-loss / take-profit action elements (0 when the action set has none).
+    pub fn n_sl(&self) -> usize {
+        if self.action_set == ActionSet::TakerTpsl { tpsl_opt::SET0 + self.sl_bps.len() } else { 0 }
+    }
+    pub fn n_tp(&self) -> usize {
+        if self.action_set == ActionSet::TakerTpsl { tpsl_opt::SET0 + self.tp_bps.len() } else { 0 }
+    }
+
     pub fn catalog(&self) -> Vec<ActionDef> {
+        if self.action_set == ActionSet::TakerTpsl {
+            let mut v = vec![
+                ActionDef { op: Op::Noop, side: 0, step: 0, size_frac: 0.0 },
+                ActionDef { op: Op::Close, side: 0, step: 0, size_frac: 0.0 },
+            ];
+            for side in [1i8, -1i8] {
+                for &size_frac in &self.size_fracs {
+                    v.push(ActionDef { op: Op::Ioc, side, step: 0, size_frac });
+                }
+            }
+            return v;
+        }
         let mut v = vec![
             ActionDef { op: Op::Noop, side: 0, step: 0, size_frac: 0.0 },
             ActionDef { op: Op::CancelAll, side: 0, step: 0, size_frac: 0.0 },
@@ -360,6 +439,23 @@ pub mod ev {
     pub const LIQUIDATION: i32 = 5;
     pub const IOC_EXPIRE: i32 = 6; // code = short_reason
     pub const LEVERAGE: i32 = 7; // sz = old leverage, code = new leverage
+    /// stop loss / take profit triggered: px = trigger price, sz = position lots, code = 0 SL / 1 TP,
+    /// fee field = mark at the trigger (USD)
+    pub const TRIGGER: i32 = 8;
+    /// SL / TP set or changed: px = trigger price, code = 0 SL / 1 TP
+    pub const TPSL_SET: i32 = 9;
+    /// SL / TP cancelled: code = 10 * (0 SL / 1 TP) + reason (tpsl_cancel)
+    pub const TPSL_CANCEL: i32 = 10;
+}
+
+/// Why a stop loss / take profit was removed without firing.
+pub mod tpsl_cancel {
+    /// agent cancel action
+    pub const AGENT: i32 = 1;
+    /// position closed (fully reduced) or reversed: position-bound triggers lapse (ASSUMED Hyperliquid behaviour)
+    pub const POSITION_GONE: i32 = 2;
+    /// liquidation
+    pub const LIQUIDATION: i32 = 3;
 }
 
 /// Why a book state was recorded in the trace.
@@ -490,6 +586,37 @@ pub struct StepOut {
     /// position larger than it (reversal; margin checked by the assumed rule: new side vs free before the close)
     pub act_req_notional: f64,
     pub act_reversal: bool,
+    /// (TakerTpsl) SL / TP action elements: set (or changed), cancelled, refused (reject code: NO_POSITION)
+    pub sl_set: bool,
+    pub sl_cancel: bool,
+    pub sl_reject: i32,
+    pub tp_set: bool,
+    pub tp_cancel: bool,
+    pub tp_reject: i32,
+    /// triggers fired in this step, trigger price (ticks), mark that crossed it (USD), position lots at the trigger,
+    /// filled lots and notional (USD) of the reduce-only IOC, outcome (act_status) of the last trigger of that kind
+    pub sl_n: i32,
+    pub sl_trig_px: i64,
+    pub sl_trig_mark: f64,
+    pub sl_req_lots: i64,
+    pub sl_fill_lots: i64,
+    pub sl_fill_notional: f64,
+    pub sl_status: i32,
+    pub tp_n: i32,
+    pub tp_trig_px: i64,
+    pub tp_trig_mark: f64,
+    pub tp_req_lots: i64,
+    pub tp_fill_lots: i64,
+    pub tp_fill_notional: f64,
+    pub tp_status: i32,
+    /// triggers removed because the position was closed / reversed / liquidated
+    pub tpsl_auto_cancel: i32,
+    /// sign of the position each fired trigger was protecting (last trigger of that kind in the step)
+    pub sl_pos_side: i32,
+    pub tp_pos_side: i32,
+    /// active triggers at the end of the step
+    pub sl_active: bool,
+    pub tp_active: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -560,6 +687,11 @@ pub struct Episode {
     pub orders: Vec<Order>,
     next_oid: u64,
     pub acct: Account,
+    /// (TakerTpsl) active position-bound triggers
+    pub sl: Option<Trigger>,
+    pub tp: Option<Trigger>,
+    /// triggers fired since the last observation (SL, TP)
+    pub fired_since_obs: [u32; 2],
     pub mark: f64,
     pub oracle: f64,
     pub ctx_funding: f64,
@@ -612,6 +744,9 @@ impl Episode {
             orders: Vec::new(),
             next_oid: 1,
             acct: Account::default(),
+            sl: None,
+            tp: None,
+            fired_since_obs: [0, 0],
             mark: 0.0,
             oracle: 0.0,
             ctx_funding: 0.0,
@@ -637,11 +772,14 @@ impl Episode {
     fn config(&self) -> &'static Config {
         unsafe { &*Arc::as_ptr(&self.cfg) }
     }
-    pub fn obs_dim(cfg: &Config) -> usize {
+    fn obs_dim_base(cfg: &Config) -> usize {
         if cfg.policy_input == PolicyInput::Account {
             return OBS_ACCOUNT;
         }
         OBS_FIXED + 4 * cfg.obs_levels + if cfg.exec.estimated() { OBS_EXEC } else { 0 }
+    }
+    pub fn obs_dim(cfg: &Config) -> usize {
+        Self::obs_dim_base(cfg) + if cfg.action_set == ActionSet::TakerTpsl { OBS_TPSL } else { 0 }
     }
 
     /// Deterministic start from the seed: decision grid aligned to the decision interval.
@@ -673,6 +811,9 @@ impl Episode {
         self.dep_ask.clear();
         self.next_oid = 1;
         self.acct = Account { balance: c.equity0, lev: c.leverages[0], ..Default::default() };
+        self.sl = None;
+        self.tp = None;
+        self.fired_since_obs = [0, 0];
         self.done = false;
         self.out = StepOut::default();
         if let Some(tr) = self.trace.as_mut() {
@@ -856,6 +997,10 @@ impl Episode {
             if tm == next {
                 self.apply_ctx(self.i_mk);
                 self.i_mk += 1;
+                // position-bound triggers on the new mark first, then the liquidation check (ASSUMED order)
+                if self.sl.is_some() || self.tp.is_some() {
+                    self.check_triggers();
+                }
                 self.check_liquidation();
             } else if tf == next {
                 self.settle_funding(self.i_fund);
@@ -1140,6 +1285,7 @@ impl Episode {
             self.out.fees_maker += fee;
         }
         self.book_position(side as i64 * q, p, lev);
+        self.tpsl_sync(tpsl_cancel::POSITION_GONE);
         self.charge(fee);
         self.out.fees += fee;
         self.out.turnover += notional;
@@ -1234,6 +1380,7 @@ impl Episode {
         let notional = btc(q.abs()) * p;
         let fee = notional * self.m.taker_rate;
         self.book_position(-q, p, lev);
+        self.tpsl_sync(tpsl_cancel::LIQUIDATION);
         self.charge(fee);
         if self.acct.balance < 0.0 {
             self.out.bad_debt += -self.acct.balance;
@@ -1245,6 +1392,137 @@ impl Episode {
         self.out.n_taker_fills += 1;
         self.out.liquidated = true;
         self.trace_event(ev::LIQUIDATION, -1, (-q.signum()) as i8, px_ticks, q.abs(), 0, fee, fill_kind::LIQUIDATION, 0, -1);
+    }
+
+    // ------------------------------------------------------------------------------------- stop loss / take profit
+    /// Position-bound triggers lapse when the position is fully reduced or reversed (sign differs from the one they
+    /// were set for). ASSUMED Hyperliquid behaviour for position TP/SL (not stated in the docs; testnet check open).
+    fn tpsl_sync(&mut self, reason: i32) {
+        let pos = self.acct.pos.signum() as i8;
+        for kind in 0..2 {
+            let leg = if kind == 0 { self.sl } else { self.tp };
+            if let Some(g) = leg {
+                if pos == 0 || pos != g.side {
+                    self.drop_trigger(kind, reason);
+                }
+            }
+        }
+    }
+
+    fn drop_trigger(&mut self, kind: usize, reason: i32) {
+        let g = if kind == 0 { self.sl.take() } else { self.tp.take() };
+        if let Some(g) = g {
+            if reason != tpsl_cancel::AGENT {
+                self.out.tpsl_auto_cancel += 1;
+            }
+            self.trace_event(ev::TPSL_CANCEL, -1, g.side, g.px, 0, 0, 0.0, 0, 10 * kind as i32 + reason, -1);
+        }
+    }
+
+    /// Does the current mark cross the trigger (long SL: mark <= px, long TP: mark >= px; short reversed)?
+    fn crossed(&self, kind: usize, g: &Trigger) -> bool {
+        let px = usd(g.px);
+        let down = (kind == 0) == (g.side > 0); // long SL / short TP fire on a move down
+        if down { self.mark <= px } else { self.mark >= px }
+    }
+
+    /// Called on every mark update (the historical mark snapshots, in time order): stop loss first, then take profit.
+    fn check_triggers(&mut self) {
+        for kind in 0..2 {
+            let leg = if kind == 0 { self.sl } else { self.tp };
+            if let Some(g) = leg {
+                if self.acct.pos != 0 && self.crossed(kind, &g) {
+                    self.fire(kind, g);
+                }
+            }
+        }
+    }
+
+    /// A triggered Market SL / TP: removed, then a reduce-only IOC for the whole position at this moment, limit
+    /// `tpsl_protection` beyond the mark (Hyperliquid: market TP/SL slippage tolerance 10 %), executed by the execution
+    /// model like any taker order. A part not filled expires (the trigger is consumed); the other trigger stays while
+    /// the position keeps its sign (ASSUMED). The order element's own outcome fields are kept apart.
+    fn fire(&mut self, kind: usize, g: Trigger) {
+        if kind == 0 { self.sl = None } else { self.tp = None }
+        self.fired_since_obs[kind] += 1;
+        let pos = self.acct.pos;
+        let side: i8 = if pos > 0 { -1 } else { 1 };
+        let prot = self.cfg.tpsl_protection;
+        let raw = self.mark * (1.0 + side as f64 * prot) * PX_SCALE;
+        let px = round_px_toward(raw, side);
+        self.trace_event(ev::TRIGGER, -1, side, g.px, pos.abs(), 0, self.mark, 0, kind as i32, -1);
+        let o = &self.out;
+        let saved = (o.act_req_lots, o.act_fill_lots, o.act_fill_notional, o.act_status, o.act_reason,
+                     o.act_req_notional, o.act_reversal, o.est_px, o.est_sz, o.est_wide, o.est_source,
+                     o.arrival_snapshot_age_s, o.last_reject, o.n_rejects);
+        self.out.act_fill_lots = 0;
+        self.out.act_fill_notional = 0.0;
+        let lev = self.acct.lev;
+        self.submit(Op::Ioc, side, px, pos.abs(), lev, true);
+        let (fl, fnot, st) = (self.out.act_fill_lots, self.out.act_fill_notional, self.out.act_status);
+        let o = &mut self.out;
+        if kind == 0 {
+            o.sl_n += 1;
+            o.sl_trig_px = g.px;
+            o.sl_trig_mark = self.mark;
+            o.sl_req_lots += pos.abs();
+            o.sl_fill_lots += fl;
+            o.sl_fill_notional += fnot;
+            o.sl_status = st;
+            o.sl_pos_side = pos.signum() as i32;
+        } else {
+            o.tp_n += 1;
+            o.tp_trig_px = g.px;
+            o.tp_trig_mark = self.mark;
+            o.tp_req_lots += pos.abs();
+            o.tp_fill_lots += fl;
+            o.tp_fill_notional += fnot;
+            o.tp_status = st;
+            o.tp_pos_side = pos.signum() as i32;
+        }
+        (o.act_req_lots, o.act_fill_lots, o.act_fill_notional, o.act_status, o.act_reason, o.act_req_notional,
+         o.act_reversal, o.est_px, o.est_sz, o.est_wide, o.est_source, o.arrival_snapshot_age_s, o.last_reject,
+         o.n_rejects) = saved;
+    }
+
+    /// SL / TP action element at arrival, after the order element: keep, cancel, or set / replace the trigger at
+    /// `bps` from the current mark for the position held now (SL against it, TP with it). Without a position the set
+    /// is refused (NO_POSITION); cancel without a trigger does nothing.
+    fn apply_tpsl(&mut self, kind: usize, opt: usize) {
+        let c = self.config();
+        match opt {
+            tpsl_opt::KEEP => {}
+            tpsl_opt::CANCEL => {
+                let had = if kind == 0 { self.sl.is_some() } else { self.tp.is_some() };
+                if had {
+                    self.drop_trigger(kind, tpsl_cancel::AGENT);
+                    if kind == 0 { self.out.sl_cancel = true } else { self.out.tp_cancel = true }
+                }
+            }
+            _ => {
+                let d = if kind == 0 { c.sl_bps[opt - tpsl_opt::SET0] } else { c.tp_bps[opt - tpsl_opt::SET0] };
+                let pos = self.acct.pos;
+                if pos == 0 {
+                    if kind == 0 { self.out.sl_reject = reject::NO_POSITION } else { self.out.tp_reject = reject::NO_POSITION }
+                    self.trace_event(ev::REJECT, -1, 0, 0, 0, 0, 0.0, 0, reject::NO_POSITION, -1);
+                    return;
+                }
+                let s = pos.signum() as i8;
+                // direction of the trigger from the mark: long SL / short TP below, long TP / short SL above
+                let dir: i8 = if (kind == 0) == (s > 0) { -1 } else { 1 };
+                let raw = self.mark * (1.0 + dir as f64 * d * 1e-4) * PX_SCALE;
+                let px = round_px_against(raw, dir); // away from the mark: never closer than asked
+                let g = Trigger { px, side: s, set_t: self.t };
+                if kind == 0 {
+                    self.sl = Some(g);
+                    self.out.sl_set = true;
+                } else {
+                    self.tp = Some(g);
+                    self.out.tp_set = true;
+                }
+                self.trace_event(ev::TPSL_SET, -1, s, px, pos.abs(), 0, 0.0, 0, kind as i32, -1);
+            }
+        }
     }
 
     pub fn cancel_all(&mut self) {
@@ -1600,13 +1878,32 @@ impl Episode {
 
     /// Test helper: execute an (order, leverage) action at the current exchange time.
     pub fn execute_action_for_test(&mut self, idx: usize, lev_idx: usize) {
-        self.execute_action(idx, lev_idx);
+        self.execute_action(idx, lev_idx, tpsl_opt::KEEP, tpsl_opt::KEEP);
+    }
+    pub fn execute_full_action_for_test(&mut self, idx: usize, lev_idx: usize, sl: usize, tp: usize) {
+        self.execute_action(idx, lev_idx, sl, tp);
     }
 
-    fn execute_action(&mut self, idx: usize, lev_idx: usize) {
+    /// Limit of an aggressive IOC in `TakerTpsl`: `ioc_protection` beyond the mark (buy above, sell below), rounded
+    /// toward the mark; depends only on the exchange mark, not on the execution variant.
+    fn taker_limit(&self, side: i8) -> i64 {
+        let raw = self.mark * (1.0 + side as f64 * self.cfg.ioc_protection) * PX_SCALE;
+        round_px_toward(raw, side)
+    }
+
+    fn execute_action(&mut self, idx: usize, lev_idx: usize, sl: usize, tp: usize) {
+        self.execute_order(idx, lev_idx);
+        if self.cfg.action_set == ActionSet::TakerTpsl {
+            self.apply_tpsl(0, sl);
+            self.apply_tpsl(1, tp);
+        }
+    }
+
+    fn execute_order(&mut self, idx: usize, lev_idx: usize) {
         let target = self.cfg.leverages[lev_idx];
         self.update_leverage(target);
         let a = self.catalog[idx];
+        let taker = self.cfg.action_set == ActionSet::TakerTpsl;
         match a.op {
             Op::Noop => {}
             Op::CancelAll => self.cancel_all(),
@@ -1617,12 +1914,23 @@ impl Episode {
                     return;
                 }
                 let side: i8 = if pos > 0 { -1 } else { 1 };
+                let lev = self.acct.lev;
+                if taker {
+                    let px = self.taker_limit(side);
+                    self.submit(Op::Ioc, side, px, pos.abs(), lev, true);
+                    return;
+                }
                 // reduce-only IOC with a limit `close_slippage` beyond the mark (buy above, sell below)
                 let raw = (self.mark * (1.0 + side as f64 * self.cfg.close_slippage) * PX_SCALE).round() as i64;
                 let st = price_step(raw);
                 let px = if side > 0 { (raw + st - 1).div_euclid(st) * st } else { raw.div_euclid(st) * st };
-                let lev = self.acct.lev;
                 self.submit(Op::Ioc, side, px, pos.abs(), lev, true);
+            }
+            Op::Ioc if taker => {
+                let lev = self.acct.lev;
+                let px = self.taker_limit(a.side);
+                let lots = self.order_lots(a.side, px, a.size_frac, lev);
+                self.submit(Op::Ioc, a.side, px, lots, lev, false);
             }
             Op::Gtc | Op::Alo | Op::Ioc => {
                 let lev = self.acct.lev;
@@ -1661,7 +1969,7 @@ impl Episode {
 
     /// One decision: action arrives at t_d + latency, observation for the next decision is taken at
     /// t_next - obs_delay, accounting state at t_next.
-    pub fn step(&mut self, action: usize, lev_idx: usize, obs: &mut [f32], mask: &mut [bool]) {
+    pub fn step(&mut self, action: usize, lev_idx: usize, sl: usize, tp: usize, obs: &mut [f32], mask: &mut [bool]) {
         let c = self.config();
         if self.done {
             self.out = StepOut { t_before: self.t_decision, t_after: self.t_decision, terminated: self.out.terminated,
@@ -1685,7 +1993,7 @@ impl Episode {
         self.record_book(frame::DECISION);
         let t_arrive = self.t_decision + c.action_latency_ns;
         self.process_until(t_arrive);
-        self.execute_action(action, lev_idx);
+        self.execute_action(action, lev_idx, sl, tp);
         self.record_book(frame::ACTION);
         let t_next = self.t_decision + c.decision_interval_ns;
         let t_obs = t_next - c.obs_delay_ns;
@@ -1693,6 +2001,7 @@ impl Episode {
         self.fill_obs(obs);
         self.fill_mask(mask);
         self.reset_flow();
+        self.fired_since_obs = [0, 0];
         self.process_until(t_next);
         self.t_decision = t_next;
         self.step_idx += 1;
@@ -1705,6 +2014,8 @@ impl Episode {
         o.mark_after = self.mark;
         o.pos_after = self.acct.pos;
         o.snapshot_age_s = (t_next - self.last_snap_t) as f64 * 1e-9;
+        o.sl_active = self.sl.is_some();
+        o.tp_active = self.tp.is_some();
         o.terminated = o.equity_after < c.min_equity_terminate;
         o.truncated = !o.terminated && (t_next >= self.t_end || o.data_limited);
         if o.terminated || o.truncated {
@@ -1715,6 +2026,8 @@ impl Episode {
                 self.acct.reserved -= od.reserved;
             }
             self.acct.reserved = 0.0;
+            self.sl = None;
+            self.tp = None;
         }
     }
 
@@ -1723,6 +2036,7 @@ impl Episode {
         self.fill_obs(obs);
         self.fill_mask(mask);
         self.reset_flow();
+        self.fired_since_obs = [0, 0];
     }
 
     /// mask[..A] = order element at the current leverage, mask[A..A + n_lev] = leverage element.
@@ -1772,6 +2086,7 @@ impl Episode {
             mask[cat.len() + j] = l == lev || self.leverage_need(l) <= free + 1e-9;
         }
         let pm = (self.mark * PX_SCALE).round() as i64;
+        let taker = self.cfg.action_set == ActionSet::TakerTpsl;
         for (i, a) in cat.iter().enumerate() {
             mask[i] = match a.op {
                 Op::Noop => true,
@@ -1781,13 +2096,27 @@ impl Episode {
                     if a.op != Op::Ioc && self.orders.len() >= self.cfg.max_open_orders {
                         false
                     } else if pm > 0 {
-                        let lots = self.order_lots(a.side, pm, a.size_frac, lev);
+                        // taker: sized at the protected limit exactly as at execution (mark-based)
+                        let px = if taker { self.taker_limit(a.side) } else { pm };
+                        let lots = self.order_lots(a.side, px, a.size_frac, lev);
                         lots > 0 && btc(lots) * self.mark >= self.m.min_notional
                     } else {
                         false
                     }
                 }
             };
+        }
+        if taker {
+            // SL / TP elements: keep always; cancel only with an active trigger; set always offered (refused at
+            // arrival without a position: the order element of the same action may open one)
+            let base = cat.len() + self.cfg.leverages.len();
+            let (ns, nt) = (self.cfg.n_sl(), self.cfg.n_tp());
+            for j in 0..ns {
+                mask[base + j] = j != tpsl_opt::CANCEL || self.sl.is_some();
+            }
+            for j in 0..nt {
+                mask[base + ns + j] = j != tpsl_opt::CANCEL || self.tp.is_some();
+            }
         }
     }
 
@@ -1840,6 +2169,24 @@ impl Episode {
         put(self.out.last_reject as f32, &mut k);
         put(self.out.n_fills as f32, &mut k);
         assert_eq!(k, OBS_ACCOUNT);
+        if c.action_set == ActionSet::TakerTpsl {
+            // own active triggers (bps vs the mark) and whether one fired in the last step
+            for g in [self.sl, self.tp] {
+                match g {
+                    Some(g) => {
+                        put(1.0, &mut k);
+                        put(bps(usd(g.px)), &mut k);
+                    }
+                    None => {
+                        put(0.0, &mut k);
+                        put(0.0, &mut k);
+                    }
+                }
+            }
+            put(self.fired_since_obs[0] as f32, &mut k);
+            put(self.fired_since_obs[1] as f32, &mut k);
+            assert_eq!(k, OBS_ACCOUNT + OBS_TPSL);
+        }
     }
 
     pub fn fill_obs(&self, o: &mut [f32]) {

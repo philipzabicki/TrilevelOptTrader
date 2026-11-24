@@ -100,7 +100,21 @@ mod py {
             "back" => CancelModel::Back,
             _ => return Err(PyValueError::new_err("cancel_model must be front|proportional|back")),
         };
+        let action_set = match d.get_item("action_set")? {
+            Some(v) if !v.is_none() => match v.extract::<String>()?.as_str() {
+                "limit" => ActionSet::Limit,
+                "taker_tpsl" => ActionSet::TakerTpsl,
+                _ => return Err(PyValueError::new_err("action_set must be limit|taker_tpsl")),
+            },
+            _ => ActionSet::Limit,
+        };
+        let taker = action_set == ActionSet::TakerTpsl;
         Ok(Config {
+            action_set,
+            ioc_protection: if taker { req(d, "ioc_protection")? } else { 0.0 },
+            tpsl_protection: if taker { req(d, "tpsl_protection")? } else { 0.0 },
+            sl_bps: if taker { req(d, "sl_bps")? } else { vec![] },
+            tp_bps: if taker { req(d, "tp_bps")? } else { vec![] },
             decision_interval_ns: ms("decision_interval_ms")?,
             obs_delay_ns: ms("obs_delay_ms")?,
             action_latency_ns: ms("action_latency_ms")?,
@@ -195,6 +209,8 @@ mod py {
         cfg: Arc<Config>,
         cat: Arc<Vec<ActionDef>>,
         n_lev: usize,
+        n_sl: usize,
+        n_tp: usize,
         obs_dim: usize,
         obs: Vec<f32>,
         mask: Vec<bool>,
@@ -228,8 +244,9 @@ mod py {
                 .map_err(|e| PyValueError::new_err(e.to_string()))?;
             let obs_dim = Episode::obs_dim(&cfg);
             let n_lev = cfg.leverages.len();
+            let (n_sl, n_tp) = (cfg.n_sl(), cfg.n_tp());
             Ok(HlEnv { eps, pool, obs_dim, obs: vec![0.0; batch * obs_dim],
-                       mask: vec![false; batch * (cat.len() + n_lev)], cfg, cat, n_lev })
+                       mask: vec![false; batch * (cat.len() + n_lev + n_sl + n_tp)], cfg, cat, n_lev, n_sl, n_tp })
         }
 
         #[getter]
@@ -250,6 +267,23 @@ mod py {
         fn n_leverages(&self) -> usize {
             self.n_lev
         }
+        /// size of the stop-loss / take-profit action elements (0 = not part of the action)
+        #[getter]
+        fn n_sl(&self) -> usize {
+            self.n_sl
+        }
+        #[getter]
+        fn n_tp(&self) -> usize {
+            self.n_tp
+        }
+        #[getter]
+        fn sl_bps(&self) -> Vec<f64> {
+            self.cfg.sl_bps.clone()
+        }
+        #[getter]
+        fn tp_bps(&self) -> Vec<f64> {
+            self.cfg.tp_bps.clone()
+        }
         #[getter]
         fn leverages(&self) -> Vec<u32> {
             self.cfg.leverages.clone()
@@ -268,7 +302,7 @@ mod py {
             if seeds.len() != self.eps.len() {
                 return Err(PyValueError::new_err("one seed per episode"));
             }
-            let (d, a) = (self.obs_dim, self.cat.len() + self.n_lev);
+            let (d, a) = (self.obs_dim, self.mask_w());
             let (eps, obs, mask, pool) = (&mut self.eps, &mut self.obs, &mut self.mask, &self.pool);
             py.detach(|| {
                 pool.install(|| {
@@ -297,7 +331,7 @@ mod py {
                     return Err(PyValueError::new_err("start time outside the fragment (needs obs delay before, episode after)"));
                 }
             }
-            let (d, a) = (self.obs_dim, self.cat.len() + self.n_lev);
+            let (d, a) = (self.obs_dim, self.mask_w());
             let (eps, obs, mask, pool) = (&mut self.eps, &mut self.obs, &mut self.mask, &self.pool);
             py.detach(|| {
                 pool.install(|| {
@@ -320,7 +354,7 @@ mod py {
             if seeds.len() != self.eps.len() || which.len() != self.eps.len() {
                 return Err(PyValueError::new_err("one seed and one flag per episode"));
             }
-            let (d, a) = (self.obs_dim, self.cat.len() + self.n_lev);
+            let (d, a) = (self.obs_dim, self.mask_w());
             let (eps, obs, mask, pool) = (&mut self.eps, &mut self.obs, &mut self.mask, &self.pool);
             py.detach(|| {
                 pool.install(|| {
@@ -338,18 +372,22 @@ mod py {
             });
             self.pack(py, false)
         }
-        /// actions: int64 [B, 2] = (order element index, leverage element index)
+        /// actions: int64 [B, 2] = (order element index, leverage element index), or [B, 4] with the stop-loss and
+        /// take-profit elements (action_set taker_tpsl)
         fn step<'py>(&mut self, py: Python<'py>, actions: PyReadonlyArray2<'py, i64>) -> PyResult<Bound<'py, PyDict>> {
-            if actions.shape() != [self.eps.len(), 2] {
-                return Err(PyValueError::new_err("actions must be int64 [batch, 2] (order, leverage)"));
+            let k = if self.n_sl > 0 { 4 } else { 2 };
+            if actions.shape() != [self.eps.len(), k] {
+                return Err(PyValueError::new_err(format!("actions must be int64 [batch, {k}]")));
             }
             let flat = actions.as_slice()?.to_vec();
-            let acts: Vec<(i64, i64)> = flat.chunks(2).map(|c| (c[0], c[1])).collect();
+            let acts: Vec<(i64, i64, i64, i64)> = flat.chunks(k)
+                .map(|c| (c[0], c[1], if k == 4 { c[2] } else { 0 }, if k == 4 { c[3] } else { 0 })).collect();
             let (n, nl) = (self.cat.len() as i64, self.n_lev as i64);
-            if acts.iter().any(|&(x, l)| x < 0 || x >= n || l < 0 || l >= nl) {
+            let (ns, nt) = ((self.n_sl as i64).max(1), (self.n_tp as i64).max(1));
+            if acts.iter().any(|&(x, l, s, t)| x < 0 || x >= n || l < 0 || l >= nl || s < 0 || s >= ns || t < 0 || t >= nt) {
                 return Err(PyValueError::new_err("action index out of range"));
             }
-            let (d, a) = (self.obs_dim, self.cat.len() + self.n_lev);
+            let (d, a) = (self.obs_dim, self.mask_w());
             let (eps, obs, mask, pool) = (&mut self.eps, &mut self.obs, &mut self.mask, &self.pool);
             py.detach(|| {
                 pool.install(|| {
@@ -357,7 +395,7 @@ mod py {
                         .zip(obs.par_chunks_mut(d))
                         .zip(mask.par_chunks_mut(a))
                         .zip(acts.par_iter())
-                        .for_each(|(((e, o), m), &(act, lev))| e.step(act as usize, lev as usize, o, m))
+                        .for_each(|(((e, o), m), &(act, lev, sl, tp))| e.step(act as usize, lev as usize, sl as usize, tp as usize, o, m))
                 })
             });
             self.pack(py, true)
@@ -419,16 +457,30 @@ mod py {
     }
 
     impl HlEnv {
+        fn mask_w(&self) -> usize {
+            self.cat.len() + self.n_lev + self.n_sl + self.n_tp
+        }
         fn pack<'py>(&self, py: Python<'py>, with_step: bool) -> PyResult<Bound<'py, PyDict>> {
             let b = self.eps.len();
             let d = PyDict::new(py);
             d.set_item("obs", PyArray1::from_vec(py, self.obs.clone()).reshape([b, self.obs_dim])?)?;
-            let (na, w) = (self.cat.len(), self.cat.len() + self.n_lev);
+            let (na, nl, ns, nt) = (self.cat.len(), self.n_lev, self.n_sl, self.n_tp);
+            let w = self.mask_w();
             let mut mo = Vec::with_capacity(b * na);
-            let mut ml = Vec::with_capacity(b * self.n_lev);
+            let mut ml = Vec::with_capacity(b * nl);
+            let mut ms = Vec::with_capacity(b * ns);
+            let mut mt = Vec::with_capacity(b * nt);
             for r in self.mask.chunks(w) {
                 mo.extend_from_slice(&r[..na]);
-                ml.extend_from_slice(&r[na..]);
+                ml.extend_from_slice(&r[na..na + nl]);
+                ms.extend_from_slice(&r[na + nl..na + nl + ns]);
+                mt.extend_from_slice(&r[na + nl + ns..]);
+            }
+            if ns > 0 {
+                let a: Bound<'py, PyArray2<bool>> = PyArray1::from_vec(py, ms).reshape([b, ns])?;
+                d.set_item("sl_mask", a)?;
+                let a: Bound<'py, PyArray2<bool>> = PyArray1::from_vec(py, mt).reshape([b, nt])?;
+                d.set_item("tp_mask", a)?;
             }
             let ma: Bound<'py, PyArray2<bool>> = PyArray1::from_vec(py, mo).reshape([b, na])?;
             d.set_item("mask", ma)?;
@@ -497,6 +549,31 @@ mod py {
             put!(pnl_move);
             put!(act_req_notional);
             put!(act_reversal);
+            put!(sl_set);
+            put!(sl_cancel);
+            put!(sl_reject);
+            put!(tp_set);
+            put!(tp_cancel);
+            put!(tp_reject);
+            put!(sl_n);
+            put!(sl_trig_px);
+            put!(sl_trig_mark);
+            put!(sl_req_lots);
+            put!(sl_fill_lots);
+            put!(sl_fill_notional);
+            put!(sl_status);
+            put!(tp_n);
+            put!(tp_trig_px);
+            put!(tp_trig_mark);
+            put!(tp_req_lots);
+            put!(tp_fill_lots);
+            put!(tp_fill_notional);
+            put!(tp_status);
+            put!(tpsl_auto_cancel);
+            put!(sl_pos_side);
+            put!(tp_pos_side);
+            put!(sl_active);
+            put!(tp_active);
             Ok(d)
         }
     }
@@ -530,6 +607,7 @@ mod py {
         m.add("OBS_FIXED", OBS_FIXED)?;
         m.add("OBS_EXEC", OBS_EXEC)?;
         m.add("OBS_ACCOUNT", OBS_ACCOUNT)?;
+        m.add("OBS_TPSL", OBS_TPSL)?;
         Ok(())
     }
 }

@@ -11,7 +11,8 @@ Specs
   lev_mask      bool    [B, L]  leverage element (L = len(config leverages); false = change would be refused)
   action        int64   [B, 2]  (order catalogue index, leverage index): leverage and order size are separate
                                 elements; the leverage element is the target leverage (updateLeverage) applied
-                                before the order
+                                before the order. action_set "taker_tpsl": [B, 4] with the stop-loss and
+                                take-profit elements (keep / cancel / set at a distance), masks sl_mask / tp_mask
   reward        float32 [B, 1]  from the configured Python reward function
   terminated    economic end (equity below ``min_equity_terminate_usd``)
   truncated     end of the episode window (episode_len) - data truncation, not an economic event
@@ -45,6 +46,11 @@ STEP_FIELDS = ("t_before", "t_after", "equity_before", "equity_after", "balance_
                "data_limit_lots", "est_px", "est_sz", "est_wide", "unverified_lots", "depth_missing_lots", "est_source",
                "arrival_snapshot_age_s", "depth_stale", "exec_vs_mark", "exec_vs_mark_maker", "fees_maker",
                "pnl_move", "act_req_notional", "act_reversal")
+# action_set "taker_tpsl": stop-loss / take-profit elements and triggers (prices in engine ticks, money USD)
+STEP_FIELDS_TPSL = ("sl_set", "sl_cancel", "sl_reject", "tp_set", "tp_cancel", "tp_reject", "sl_n", "sl_trig_px",
+                    "sl_trig_mark", "sl_req_lots", "sl_fill_lots", "sl_fill_notional", "sl_status", "tp_n",
+                    "tp_trig_px", "tp_trig_mark", "tp_req_lots", "tp_fill_lots", "tp_fill_notional", "tp_status",
+                    "tpsl_auto_cancel", "sl_active", "tp_active", "sl_pos_side", "tp_pos_side")
 
 OBS_NAMES_FIXED = ["log_mid_rel_pct", "spread_bps", "flow_buy_log1p_btc", "flow_sell_log1p_btc",
                    "flow_n_log1p", "flow_vwap_bps", "mark_bps", "oracle_bps", "ctx_funding_bp",
@@ -67,12 +73,19 @@ OBS_NAMES_ACCOUNT = ["pos_notional_rel", "entry_bps_vs_mark", "margin_rel", "upn
                      "episode_progress", "liquidated_this_step", "last_reject_code", "n_fills_this_step"]
 
 
-def obs_names(obs_levels: int, features=None, exec_obs: bool = False, policy_input: str = "engine_obs") -> list[str]:
+# action_set "taker_tpsl": own active stop loss / take profit (bps vs the mark) and triggers fired since the last
+# observation (all observable on the exchange)
+OBS_NAMES_TPSL = ["sl_on", "sl_bps_vs_mark", "tp_on", "tp_bps_vs_mark", "sl_fired_since_obs", "tp_fired_since_obs"]
+
+
+def obs_names(obs_levels: int, features=None, exec_obs: bool = False, policy_input: str = "engine_obs",
+              action_set: str = "limit") -> list[str]:
     """exec_obs: the engine's calibrated-execution block (exec_model "cal"), estimated at the observation time; the
     snapshot age is the fixed field `snapshot_age_s`. policy_input "account": only the account block (then
-    obs_levels / exec_obs do not apply)."""
+    obs_levels / exec_obs do not apply); action_set "taker_tpsl" adds the stop-loss / take-profit block."""
     if policy_input == "account":
-        return list(OBS_NAMES_ACCOUNT) + (list(features.names) if features is not None else [])
+        tp = list(OBS_NAMES_TPSL) if action_set == "taker_tpsl" else []
+        return list(OBS_NAMES_ACCOUNT) + tp + (list(features.names) if features is not None else [])
     names = list(OBS_NAMES_FIXED)
     for side in ("bid", "ask"):
         for j in range(obs_levels):
@@ -169,6 +182,9 @@ class HlEnvTorch(EnvBase):
         self.features = features
         self.obs_delay_ns = int(round(cfg["env"]["obs_delay_ms"] * 1e6))
         self.B, self.A, self.L = batch, self.core.n_actions, self.core.n_leverages
+        self.S, self.T = self.core.n_sl, self.core.n_tp
+        self.K = 4 if self.S else 2           # action elements: order, leverage [, stop loss, take profit]
+        self.step_fields = STEP_FIELDS + (STEP_FIELDS_TPSL if self.S else ())
         self.D = self.core.obs_dim + (features.dim if features is not None else 0)
         self.base_seed = int(base_seed)
         self.episode_no = np.zeros(batch, np.int64)
@@ -178,12 +194,15 @@ class HlEnvTorch(EnvBase):
         self.acc = {"equity_delta_usd": 0.0, "fees_usd": 0.0, "funding_usd": 0.0, "fills": 0, "liquidations": 0,
                     "rejects": 0, "steps": 0}
         B, D, A, L = self.B, self.D, self.A, self.L
-        self.observation_spec = Composite(
-            observation=Unbounded(shape=(B, D), dtype=torch.float32, device=self.device),
-            action_mask=Binary(n=A, shape=(B, A), dtype=torch.bool, device=self.device),
-            lev_mask=Binary(n=L, shape=(B, L), dtype=torch.bool, device=self.device),
-            shape=(B,), device=self.device)
-        self.action_spec = MultiCategorical(nvec=[A, L], shape=(B, 2), dtype=torch.int64, device=self.device)
+        specs = dict(observation=Unbounded(shape=(B, D), dtype=torch.float32, device=self.device),
+                     action_mask=Binary(n=A, shape=(B, A), dtype=torch.bool, device=self.device),
+                     lev_mask=Binary(n=L, shape=(B, L), dtype=torch.bool, device=self.device))
+        if self.S:
+            specs["sl_mask"] = Binary(n=self.S, shape=(B, self.S), dtype=torch.bool, device=self.device)
+            specs["tp_mask"] = Binary(n=self.T, shape=(B, self.T), dtype=torch.bool, device=self.device)
+        self.observation_spec = Composite(**specs, shape=(B,), device=self.device)
+        nvec = [A, L] + ([self.S, self.T] if self.S else [])
+        self.action_spec = MultiCategorical(nvec=nvec, shape=(B, self.K), dtype=torch.int64, device=self.device)
         self.reward_spec = Unbounded(shape=(B, 1), dtype=torch.float32, device=self.device)
         self.done_spec = Composite(
             done=Binary(n=1, shape=(B, 1), dtype=torch.bool, device=self.device),
@@ -204,11 +223,13 @@ class HlEnvTorch(EnvBase):
 
     def _obs_td(self, out: dict) -> TensorDict:
         self.cur_lev = np.asarray(out["lev"])
-        return TensorDict({
-            "observation": torch.from_numpy(self.observation(out)).to(self.device),
-            "action_mask": torch.from_numpy(out["mask"]).to(self.device),
-            "lev_mask": torch.from_numpy(out["lev_mask"]).to(self.device),
-        }, batch_size=self.batch_size, device=self.device)
+        d = {"observation": torch.from_numpy(self.observation(out)).to(self.device),
+             "action_mask": torch.from_numpy(out["mask"]).to(self.device),
+             "lev_mask": torch.from_numpy(out["lev_mask"]).to(self.device)}
+        if self.S:
+            d["sl_mask"] = torch.from_numpy(out["sl_mask"]).to(self.device)
+            d["tp_mask"] = torch.from_numpy(out["tp_mask"]).to(self.device)
+        return TensorDict(d, batch_size=self.batch_size, device=self.device)
 
     def _reset(self, tensordict: TensorDict | None = None, **kw) -> TensorDict:
         if tensordict is not None and "_reset" in tensordict.keys():
@@ -227,9 +248,9 @@ class HlEnvTorch(EnvBase):
         return td
 
     def _step(self, tensordict: TensorDict) -> TensorDict:
-        act = np.ascontiguousarray(tensordict["action"].reshape(self.B, 2).to(torch.int64).cpu().numpy())
+        act = np.ascontiguousarray(tensordict["action"].reshape(self.B, self.K).to(torch.int64).cpu().numpy())
         out = self.core.step(act)
-        self.last = {k: out[k] for k in STEP_FIELDS}
+        self.last = {k: out[k] for k in self.step_fields}
         self.acc["equity_delta_usd"] += float((out["equity_after"] - out["equity_before"]).sum())
         self.acc["fees_usd"] += float(out["fees"].sum())
         self.acc["funding_usd"] += float(out["funding"].sum())
@@ -237,9 +258,12 @@ class HlEnvTorch(EnvBase):
         self.acc["liquidations"] += int(out["liquidated"].sum())
         self.acc["rejects"] += int(out["n_rejects"].sum())
         self.acc["steps"] += self.B
-        tr = {k: torch.from_numpy(np.asarray(out[k])) for k in STEP_FIELDS}
+        tr = {k: torch.from_numpy(np.asarray(out[k])) for k in self.step_fields}
         tr["action"] = torch.from_numpy(act[:, 0].copy())
         tr["lev_action"] = torch.from_numpy(act[:, 1].copy())
+        if self.S:
+            tr["sl_action"] = torch.from_numpy(act[:, 2].copy())
+            tr["tp_action"] = torch.from_numpy(act[:, 3].copy())
         tr["reward_state"] = self.reward_state
         ro = self.reward_fn(tr, self.cfg["reward"])
         self.reward_state = ro.state
@@ -265,6 +289,7 @@ class HlEnvTorch(EnvBase):
         return {"config": self.cfg, "reward_source_sha256": self.reward_hash, "base_seed": self.base_seed,
                 "batch": self.B, "obs_dim": self.D, "n_actions": self.A, "n_leverages": self.L,
                 "policy_input": self.cfg["env"].get("policy_input", "engine_obs"),
+                "action_set": self.cfg["env"].get("action_set", "limit"), "n_sl": self.S, "n_tp": self.T,
                 "features": None if self.features is None else {k: self.features.meta[k] for k in
                                                                 ("variant", "trial", "n_columns", "sha256")},
                 "config_sha256": hashlib.sha256(json.dumps(self.cfg, sort_keys=True).encode()).hexdigest(),

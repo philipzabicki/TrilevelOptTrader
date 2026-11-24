@@ -437,9 +437,10 @@ def round_limit(px_ticks: np.ndarray, sign: np.ndarray) -> np.ndarray:
     return np.where(sign > 0, np.floor(px_ticks / STEP), np.ceil(px_ticks / STEP)).astype(np.int64) * STEP
 
 
-def tardis_depth(day: dt.date) -> dict:
+def tardis_depth(day: dt.date, levels: int = 5) -> dict:
     from . import tardis
-    book, _ = tardis.load_book(day, levels=5)
+    book, stats = tardis.load_book(day, levels=levels)
+    book["stats"] = stats
     return book
 
 
@@ -495,7 +496,9 @@ def model_books(inp: dict, bbo: dict, q: np.ndarray, fits: dict, min_age_ns: int
     return out
 
 
-def probe_day(day: dt.date, fits: dict, cfg: dict, depth: bool = False, min_age_ns: int = 0) -> pl.DataFrame:
+def probe_day(day: dt.date, fits: dict, cfg: dict, depth: bool = False, min_age_ns: int = 0,
+              depth_levels: int = 5) -> pl.DataFrame:
+    """depth_levels: Tardis fastBook levels used as the depth reference (5 on 2026-07-01; the 2025 days carry 20)."""
     inp = day_inputs(day)
     bbo = load_bbo(day)
     pc, tc = cfg["probes"], cfg["timing"]
@@ -504,7 +507,7 @@ def probe_day(day: dt.date, fits: dict, cfg: dict, depth: bool = False, min_age_
     anchor_t = minutes - tc["reference"]["obs_delay_ms"] * 1_000_000
     ia = np.searchsorted(inp["tr_t"], anchor_t, side="right") - 1
     anchor = np.where(ia >= 0, inp["tr_px"][np.maximum(ia, 0)], 0)
-    dep = tardis_depth(day) if depth else None
+    dep = tardis_depth(day, depth_levels) if depth else None
     rows = []
     grid = [(s, o, n) for s in (1, -1) for o in pc["limit_offsets_bp"] for n in pc["notional_usd"]]
     G = len(grid)
@@ -536,8 +539,8 @@ def probe_day(day: dt.date, fits: dict, cfg: dict, depth: bool = False, min_age_
             # depth reference: BBO top + Tardis fastBook levels strictly beyond it (last fastBook <= q)
             kd = np.searchsorted(dep["snap_t"], q, side="right") - 1
             kd = np.maximum(kd, 0)
-            dpx = np.where((sign > 0)[:, None], dep["ask_px"][kd[mi], :5], dep["bid_px"][kd[mi], :5])
-            dsz = np.where((sign > 0)[:, None], dep["ask_sz"][kd[mi], :5], dep["bid_sz"][kd[mi], :5])
+            dpx = np.where((sign > 0)[:, None], dep["ask_px"][kd[mi], :depth_levels], dep["bid_px"][kd[mi], :depth_levels])
+            dsz = np.where((sign > 0)[:, None], dep["ask_sz"][kd[mi], :depth_levels], dep["bid_sz"][kd[mi], :depth_levels])
             beyond = (sign[:, None] * (dpx - rpx) > 0) & (dpx > 0)
             # keep beyond-levels in order, compacted after the BBO level
             order = np.argsort(~beyond, axis=1, kind="stable")
@@ -546,6 +549,7 @@ def probe_day(day: dt.date, fits: dict, cfg: dict, depth: bool = False, min_age_
             rpx = np.concatenate([rpx, dpx], 1)
             rsz = np.concatenate([rsz, dsz], 1)
             rec["fastbook_age_s"] = (q[mi] - dep["snap_t"][kd[mi]]) / NS
+            rec["fastbook_levels"] = np.full(len(mi), dep["stats"]["levels_present_max"], np.int64)
         zero = np.zeros(len(mi), np.int64)
         rf, rcost, rst, _ = walk_ioc(sign.astype(np.int64), lim, lots, rpx, rsz, zero)
         rec.update({"ref_fill": rf, "ref_cost": rcost, "ref_status": rst,

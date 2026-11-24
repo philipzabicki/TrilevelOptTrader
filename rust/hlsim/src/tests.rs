@@ -79,6 +79,9 @@ impl MB {
         self.m.fund_ref_px.push(ref_px);
         self
     }
+    fn deep_snap(self, t: i64) -> Self {
+        self.snap(t, [(49_999, 5_000), (49_998, 5_000), (49_997, 5_000)], [(50_001, 5_000), (50_002, 5_000), (50_003, 5_000)])
+    }
     fn end(self, t: i64) -> Self {
         self.std_snap(t)
     }
@@ -86,6 +89,7 @@ impl MB {
 
 fn cfg(cm: CancelModel) -> Config {
     Config {
+        action_set: ActionSet::Limit, ioc_protection: 0.0, tpsl_protection: 0.0, sl_bps: vec![], tp_bps: vec![],
         decision_interval_ns: 60 * S,
         obs_delay_ns: 0,
         action_latency_ns: 0,
@@ -531,7 +535,7 @@ fn cal_long_snapshot_gap_is_a_data_limit_not_a_reject_and_truncates() {
     let buy = cat.iter().position(|a| a.op == Op::Ioc && a.side > 0 && a.step == 0 && a.size_frac == 0.5).unwrap();
     let mut obs = vec![0f32; Episode::obs_dim(&e.cfg)];
     let mut mask = vec![false; cat.len() + e.cfg.leverages.len()];
-    e.step(buy, 0, &mut obs, &mut mask);
+    e.step(buy, 0, 0, 0, &mut obs, &mut mask);
     assert!(e.out.data_limited && e.out.truncated && !e.out.terminated);
     assert_eq!(e.out.data_limit_reason, data_limit::S3_GAP);
     assert_eq!(e.out.n_rejects, 0);
@@ -760,6 +764,303 @@ fn account_policy_input_is_identical_across_execution_variants() {
         let mut m = vec![false; e.catalog.len() + e.cfg.leverages.len()];
         e.fill_obs(&mut o);
         e.fill_mask(&mut m);
+        seen.push((o, m));
+    }
+    for v in &seen[1..] {
+        assert_eq!(v.0, seen[0].0, "policy observation differs between execution variants");
+        assert_eq!(v.1, seen[0].1, "action mask differs between execution variants");
+    }
+}
+
+// ------------------------------------------------------------------------------------- taker + Market SL / TP
+/// Taker-only action set: order element 0 noop, 1 close, 2/3 buy 0.5 / 1.0, 4/5 sell 0.5 / 1.0; SL / TP elements
+/// 0 keep, 1 cancel, 2 set 10 bp, 3 set 50 bp; leverage index 1 = 5x.
+fn taker_cfg() -> Config {
+    let mut c = cfg(CancelModel::Back);
+    c.action_set = ActionSet::TakerTpsl;
+    c.policy_input = PolicyInput::Account;
+    c.ioc_protection = 0.01;
+    c.tpsl_protection = 0.10;
+    c.sl_bps = vec![10.0, 50.0];
+    c.tp_bps = vec![10.0, 50.0];
+    c.equity0 = 1_000.0;
+    c
+}
+const SET10: usize = tpsl_opt::SET0;
+const SET50: usize = tpsl_opt::SET0 + 1;
+const KEEP: usize = tpsl_opt::KEEP;
+
+/// Long of `lots` opened by an IOC at 5x at t = 1 s (mark 50 000).
+fn taker_long(mb: MB, lots: i64) -> Episode {
+    let mut e = ep_cfg(mb, taker_cfg(), 1 * S);
+    e.process_until(1 * S);
+    e.update_leverage(5);
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, 1, px(50_500), lots, 5, false);
+    assert_eq!(e.acct.pos, lots);
+    e
+}
+
+fn events(e: &Episode, kind: i32) -> Vec<(i64, i64, i64, i32)> {
+    let tr = e.trace.as_ref().unwrap();
+    (0..tr.e_t.len()).filter(|&i| tr.e_kind[i] == kind).map(|i| (tr.e_t[i], tr.e_px[i], tr.e_sz[i], tr.e_code[i])).collect()
+}
+
+const LO_B: [(i64, i64); L] = [(49_700, 5_000), (49_699, 5_000), (49_698, 5_000)];
+const LO_A: [(i64, i64); L] = [(49_702, 5_000), (49_703, 5_000), (49_704, 5_000)];
+
+#[test]
+fn taker_catalog_has_no_resting_order_types_and_every_fill_is_taker() {
+    let c = taker_cfg();
+    let cat = c.catalog();
+    assert_eq!(cat.len(), 2 + 2 * c.size_fracs.len());
+    assert!(cat.iter().all(|a| matches!(a.op, Op::Noop | Op::Close | Op::Ioc) && a.step == 0));
+    assert_eq!((c.n_sl(), c.n_tp()), (4, 4));
+    // historical aggressors on both sides all the time: a resting order would fill as maker, an IOC never rests
+    let mut mb = MB::new().deep_snap(0);
+    for k in 1..700 {
+        if k % 60 == 30 {
+            mb = mb.deep_snap(k * S);
+        }
+        mb = mb.trade(k * S, if k % 2 == 0 { 50_001 } else { 49_999 }, 300, if k % 2 == 0 { 1 } else { -1 });
+    }
+    let mb = mb.end(1000 * S);
+    let mut e = ep_cfg(mb, taker_cfg(), 60 * S);
+    let mut obs = vec![0f32; Episode::obs_dim(&e.cfg)];
+    assert_eq!(obs.len(), OBS_ACCOUNT + OBS_TPSL);
+    let mut mask = vec![false; cat.len() + 2 + 4 + 4];
+    let mut fills = 0;
+    for (k, &a) in [2usize, 0, 4, 5, 3, 1, 3, 0, 1].iter().enumerate() {
+        e.step(a, 1, if k % 2 == 0 { SET10 } else { KEEP }, SET50, &mut obs, &mut mask);
+        assert_eq!(e.out.n_maker_fills, 0);
+        assert!(e.orders.is_empty());
+        fills += e.out.n_taker_fills;
+    }
+    assert!(fills >= 5, "{fills}");
+}
+
+#[test]
+fn sl_tp_set_change_cancel_and_refusal_without_position() {
+    let mb = MB::new().deep_snap(0).end(1000 * S);
+    let mut e = ep_cfg(mb, taker_cfg(), 1 * S);
+    e.process_until(1 * S);
+    // no position: set refused, nothing stored
+    e.out = StepOut::default();
+    e.execute_full_action_for_test(0, 1, SET10, SET50);
+    assert_eq!((e.out.sl_reject, e.out.tp_reject), (reject::NO_POSITION, reject::NO_POSITION));
+    assert!(e.sl.is_none() && e.tp.is_none());
+    let mut mask = vec![false; e.catalog.len() + 2 + 4 + 4];
+    e.fill_mask(&mut mask);
+    let base = e.catalog.len() + 2;
+    assert!(!mask[base + tpsl_opt::CANCEL] && !mask[base + 4 + tpsl_opt::CANCEL]);
+    // buy and set both triggers in the same action: the order element first, then SL / TP on the new position
+    e.out = StepOut::default();
+    e.execute_full_action_for_test(2, 1, SET10, SET50);
+    assert!(e.acct.pos > 0 && e.out.sl_set && e.out.tp_set);
+    // long: SL 10 bp below the mark 50 000 -> 49 950, TP 50 bp above -> 50 250
+    assert_eq!(e.sl.unwrap().px, px(49_950));
+    assert_eq!(e.tp.unwrap().px, px(50_250));
+    e.fill_mask(&mut mask);
+    assert!(mask[base + tpsl_opt::CANCEL] && mask[base + 4 + tpsl_opt::CANCEL]);
+    // the observation carries the active thresholds (bps vs the mark)
+    let mut o = vec![0f32; Episode::obs_dim(&e.cfg)];
+    e.fill_obs(&mut o);
+    assert_eq!(o[OBS_ACCOUNT], 1.0);
+    assert!((o[OBS_ACCOUNT + 1] + 10.0).abs() < 1e-3);
+    assert!((o[OBS_ACCOUNT + 3] - 50.0).abs() < 1e-3);
+    // change the SL to 50 bp, keep the TP, then cancel the TP
+    e.out = StepOut::default();
+    e.execute_full_action_for_test(0, 1, SET50, KEEP);
+    assert_eq!(e.sl.unwrap().px, px(49_750));
+    assert_eq!(e.tp.unwrap().px, px(50_250));
+    e.out = StepOut::default();
+    e.execute_full_action_for_test(0, 1, KEEP, tpsl_opt::CANCEL);
+    assert!(e.tp.is_none() && e.out.tp_cancel && e.sl.is_some());
+    // short: SL above, TP below
+    e.execute_full_action_for_test(1, 1, KEEP, KEEP);
+    assert_eq!(e.acct.pos, 0);
+    e.execute_full_action_for_test(4, 1, SET50, SET10);
+    assert!(e.acct.pos < 0);
+    assert_eq!(e.sl.unwrap().px, px(50_250));
+    assert_eq!(e.tp.unwrap().px, px(49_950));
+}
+
+#[test]
+fn trigger_directions_long_and_short_on_mark_between_decisions() {
+    // (position side, mark at 45 s, SL fires?): long SL down, long TP up, short SL up, short TP down
+    let hi_b = [(50_299, 5_000), (50_298, 5_000), (50_297, 5_000)];
+    let hi_a = [(50_301, 5_000), (50_302, 5_000), (50_303, 5_000)];
+    for (side, mark2, fires_sl) in [(1i8, 49_700.0, true), (1, 50_300.0, false), (-1, 50_300.0, true), (-1, 49_700.0, false)] {
+        let (b, a) = if mark2 < 50_000.0 { (LO_B, LO_A) } else { (hi_b, hi_a) };
+        // the first mark move (30 s) stays inside both thresholds; the second (45 s) crosses one
+        let inside = if mark2 < 50_000.0 { 49_900.0 } else { 50_100.0 };
+        let mb = MB::new().deep_snap(0).mark(30 * S, inside).snap(40 * S, b, a).mark(45 * S, mark2).end(1000 * S);
+        let mut e = ep_cfg(mb, taker_cfg(), 1 * S);
+        e.process_until(1 * S);
+        e.update_leverage(5);
+        e.submit(Op::Ioc, side, if side > 0 { px(50_500) } else { px(49_500) }, 1_000, 5, false);
+        e.execute_full_action_for_test(0, 1, SET50, SET50); // SL / TP 50 bp: 49 750 / 50 250
+        e.out = StepOut::default();
+        e.process_until(44 * S);
+        assert_eq!((e.out.sl_n, e.out.tp_n), (0, 0), "no trigger inside the thresholds");
+        e.process_until(60 * S);
+        assert_eq!((e.out.sl_n, e.out.tp_n), if fires_sl { (1, 0) } else { (0, 1) });
+        assert_eq!(e.acct.pos, 0, "whole position closed");
+        assert!(e.sl.is_none() && e.tp.is_none(), "the other trigger lapses with the position");
+        assert_eq!(e.out.tpsl_auto_cancel, 1);
+        let (trig_t, _, _, code) = events(&e, ev::TRIGGER)[0];
+        assert_eq!((trig_t, code), (45 * S, if fires_sl { 0 } else { 1 }));
+        // executed as a taker IOC against the book at the trigger moment
+        assert_eq!((e.out.n_taker_fills, e.out.n_maker_fills), (1, 0));
+    }
+}
+
+#[test]
+fn gap_through_the_stop_fills_from_liquidity_not_at_the_threshold() {
+    // mark jumps from 50 000 to 49 000 in one update: SL 49 750 fires at the observed mark 49 000 (no
+    // interpolation); the fill price comes from the book at that moment (49 000 bid), not from the threshold
+    let mb = MB::new().deep_snap(0)
+        .snap(50 * S, [(49_000, 5_000), (48_999, 5_000), (48_998, 5_000)], [(49_002, 5_000), (49_003, 5_000), (49_004, 5_000)])
+        .mark(60 * S, 49_000.0).end(1000 * S);
+    let mut e = taker_long(mb, 1_000);
+    e.execute_full_action_for_test(0, 1, SET50, KEEP);
+    assert_eq!(e.sl.unwrap().px, px(49_750));
+    e.out = StepOut::default();
+    e.process_until(70 * S);
+    assert_eq!(e.out.sl_n, 1);
+    assert_eq!(e.out.sl_trig_px, px(49_750));
+    assert!((e.out.sl_trig_mark - 49_000.0).abs() < 1e-9);
+    assert_eq!(e.out.sl_fill_lots, 1_000);
+    assert!((e.out.sl_fill_notional / 0.01 - 49_000.0).abs() < 1e-6);
+    assert_eq!(e.acct.pos, 0);
+}
+
+#[test]
+fn partial_trigger_fill_keeps_the_other_trigger_which_closes_the_small_rest_and_never_opens() {
+    // SL fires with only 1 500 lots visible within the 10 % limit for a 1 510-lot long: 1 500 filled, the rest
+    // expires (no visible liquidity: replay NO_DATA); the TP stays and later closes the remaining 10 lots (5 USD,
+    // below the 10 USD minimum: reduce-only is exempt); nothing ever goes short
+    let mb = MB::new().deep_snap(0)
+        .snap(40 * S, [(49_700, 500), (49_699, 500), (49_698, 500)], [(49_702, 500), (49_703, 500), (49_704, 500)])
+        .mark(45 * S, 49_700.0)
+        .snap(100 * S, [(50_299, 500), (50_298, 500), (50_297, 500)], [(50_301, 500), (50_302, 500), (50_303, 500)])
+        .mark(105 * S, 50_300.0).mark(110 * S, 49_000.0).end(1000 * S);
+    let mut e = taker_long(mb, 1_510);
+    e.execute_full_action_for_test(0, 1, SET50, SET50);
+    e.out = StepOut::default();
+    e.process_until(60 * S);
+    assert_eq!((e.out.sl_n, e.out.sl_req_lots, e.out.sl_fill_lots), (1, 1_510, 1_500));
+    assert_eq!(e.out.sl_status, act_status::PARTIAL);
+    assert_eq!(e.acct.pos, 10);
+    assert!(e.sl.is_none(), "a fired trigger is consumed");
+    assert!(e.tp.is_some(), "the other trigger stays while the position keeps its sign");
+    e.out = StepOut::default();
+    e.process_until(120 * S);
+    assert_eq!((e.out.tp_n, e.out.tp_req_lots, e.out.tp_fill_lots), (1, 10, 10));
+    assert_eq!(e.acct.pos, 0);
+    assert!(e.sl.is_none() && e.tp.is_none());
+    // the 110 s mark crash finds no trigger and no position
+    assert_eq!(e.out.sl_n, 0);
+}
+
+#[test]
+fn trigger_size_follows_the_position_changed_before_it() {
+    let mb = MB::new().deep_snap(0).snap(40 * S, LO_B, LO_A).mark(45 * S, 49_700.0).end(1000 * S);
+    let mut e = taker_long(mb, 1_000);
+    e.execute_full_action_for_test(0, 1, SET50, KEEP);
+    // add 500 lots, then reduce 300 lots (reduce-only), both before the trigger
+    e.submit(Op::Ioc, 1, px(50_500), 500, 5, false);
+    e.submit(Op::Ioc, -1, px(49_500), 300, 5, true);
+    assert_eq!(e.acct.pos, 1_200);
+    assert!(e.sl.is_some(), "same sign: the trigger stays");
+    e.out = StepOut::default();
+    e.process_until(60 * S);
+    assert_eq!((e.out.sl_req_lots, e.out.sl_fill_lots), (1_200, 1_200));
+    assert_eq!(e.acct.pos, 0);
+}
+
+#[test]
+fn manual_close_or_reversal_removes_the_triggers_so_they_cannot_open_a_position() {
+    // manual close
+    let mb = MB::new().deep_snap(0).snap(40 * S, LO_B, LO_A).mark(45 * S, 49_700.0).end(1000 * S);
+    let mut e = taker_long(mb, 1_000);
+    e.execute_full_action_for_test(0, 1, SET50, SET50);
+    e.out = StepOut::default();
+    e.execute_full_action_for_test(1, 1, KEEP, KEEP);
+    assert_eq!(e.acct.pos, 0);
+    assert!(e.sl.is_none() && e.tp.is_none());
+    assert_eq!(e.out.tpsl_auto_cancel, 2);
+    e.process_until(60 * S);
+    assert_eq!((e.out.sl_n, e.acct.pos), (0, 0));
+    // reversal by a sell larger than the long: the long's triggers lapse; the short has none until set
+    let mb = MB::new().deep_snap(0).snap(40 * S, LO_B, LO_A).mark(45 * S, 49_700.0).end(1000 * S);
+    let mut e = taker_long(mb, 1_000);
+    e.execute_full_action_for_test(0, 1, SET50, SET50);
+    e.out = StepOut::default();
+    e.submit(Op::Ioc, -1, px(49_500), 2_000, 5, false);
+    assert_eq!(e.acct.pos, -1_000);
+    assert!(e.sl.is_none() && e.tp.is_none());
+    // the mark crash would have fired the long SL; for the short nothing fires and nothing trades
+    e.process_until(60 * S);
+    assert_eq!((e.out.sl_n, e.out.tp_n, e.acct.pos), (0, 0, -1_000));
+}
+
+#[test]
+fn trigger_runs_through_the_calibrated_execution_model() {
+    // table: best = replay best + 1 step with size 300; the 1 000-lot stop fills 300 at the estimate and the rest
+    // from the replay levels beyond it (replay_depth, unverified), all taker
+    let mb = MB::new().deep_snap(0).trade(S / 2, 50_000, 10, -1).snap(40 * S, LO_B, LO_A).trade(44 * S, 49_700, 10, -1)
+        .mark(45 * S, 49_700.0).end(1000 * S);
+    let mut c = cal_cfg(1, 300, 120);
+    if let ExecModel::Cal(x) = &mut c.exec {
+        x.beyond_replay_depth = true;
+    }
+    let t = taker_cfg();
+    c.action_set = t.action_set;
+    c.policy_input = t.policy_input;
+    c.ioc_protection = t.ioc_protection;
+    c.tpsl_protection = t.tpsl_protection;
+    c.sl_bps = t.sl_bps.clone();
+    c.tp_bps = t.tp_bps.clone();
+    let mut e = ep_cfg(mb, c, 1 * S);
+    e.process_until(1 * S);
+    e.update_leverage(5);
+    e.submit(Op::Ioc, 1, px(50_500), 1_000, 5, false);
+    assert_eq!(e.acct.pos, 1_000);
+    e.execute_full_action_for_test(0, 1, SET50, KEEP);
+    e.out = StepOut::default();
+    e.process_until(60 * S);
+    assert_eq!((e.out.sl_n, e.out.sl_fill_lots), (1, 1_000));
+    assert!(e.out.unverified_lots > 0);
+    assert_eq!(e.out.n_maker_fills, 0);
+    // the order element's own outcome fields are untouched by the trigger
+    assert_eq!(e.out.act_fill_lots, 0);
+    assert_eq!(e.acct.pos, 0);
+}
+
+#[test]
+fn taker_policy_input_and_masks_with_triggers_are_identical_across_execution_variants() {
+    let mk = || MB::new().deep_snap(0).trade(S / 2, 50_000, 10, -1).trade(20 * S, 50_003, 10, 1).mark(30 * S, 50_004.0)
+        .snap(25 * S, [(50_000, 50), (49_999, 70), (49_990, 90)], [(50_006, 40), (50_007, 60), (50_009, 80)])
+        .end(1000 * S);
+    let mut seen: Vec<(Vec<f32>, Vec<bool>)> = vec![];
+    for exec in [ExecModel::S3, cal_cfg(1, 300, 120).exec, simple_cfg(0.2, 2.0).exec] {
+        let mut c = taker_cfg();
+        c.exec = exec;
+        let mut e = ep_cfg(mk(), c, 40 * S);
+        e.process_until(40 * S);
+        e.update_leverage(5);
+        // identical own state set directly (fills differ between variants)
+        e.acct.pos = 3_000;
+        e.acct.entry = 49_990.0;
+        e.acct.margin = 0.03 * 49_990.0 / 5.0;
+        e.acct.balance = 10_000.0 - e.acct.margin;
+        e.execute_full_action_for_test(0, 1, SET10, SET50);
+        let mut o = vec![0f32; Episode::obs_dim(&e.cfg)];
+        let mut m = vec![false; e.catalog.len() + 2 + 4 + 4];
+        e.fill_obs(&mut o);
+        e.fill_mask(&mut m);
+        assert_eq!(o[OBS_ACCOUNT], 1.0);
         seen.push((o, m));
     }
     for v in &seen[1..] {

@@ -149,6 +149,11 @@ def load_trades(start: dt.datetime, end: dt.datetime, coin: str = "BTC") -> dict
           .unique(subset=["tid"], keep="first", maintain_order=True)
           .sort(["block_number", "seq", "tid"])
           .collect())
+    # node_fills / node_trades (before 2025-07-27): block order is not time order; then a stable time sort keeps the
+    # block / seq order inside each timestamp (same rule as execmodel.load_trades_any). No-op where already sorted.
+    t = df["time_ns"].to_numpy()
+    if len(t) and (np.diff(t) < 0).any():
+        df = df[np.argsort(t, kind="stable")]
     # px_e8 / 1e7 = ticks of 0.1 USD; sz_e8 / 1e3 = lots of 1e-5 BTC. Both must be exact.
     if (df["px_e8"] % 10_000_000 != 0).any() or (df["sz_e8"] % 1_000 != 0).any():
         raise ValueError("trade price/size not representable on the BTC-PERP tick/lot grid")

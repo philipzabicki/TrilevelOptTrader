@@ -243,6 +243,57 @@ Raport: [rl_exec_model_btc_perp](../reports/rl_exec_model_btc_perp.md).
 - **Odwrócenia:** `act_reversal` oznacza zlecenie bez reduce-only przeciwne pozycji i większe od niej (reguła
   marginu przyjęta jako założenie); `act_req_notional` to żądany nominał po limicie (raport zleceń > 4 000 USD).
 
+## 6d. Wariant „market taker + Market SL / TP” (`action_set: "taker_tpsl"`, 2026-11-24)
+
+Config `configs/rl_env_taker_tpsl_v1.json`, kod `trilevel_v1.rl.taker`, raport
+[rl_taker_tpsl_v1](../reports/rl_taker_tpsl_v1.md).
+
+- **Akcja = 4 niezależne elementy:**
+  - zlecenie: nic, zamknięcie, kup / sprzedaj × ułamek rozmiaru;
+  - dźwignia: docelowa wartość `updateLeverage`; sama zmiana nie składa zlecenia;
+  - stop loss oraz take profit: zostaw, anuluj albo ustaw / zmień próg w odległości z siatki `sl_bps` / `tp_bps`
+    od mark w chwili dotarcia.
+- **Każda transakcja jest taker:** zwykłe zlecenie to IOC z limitem `ioc_protection` poza mark, ustalanym przez
+  warstwę wykonania. Bez GTC i ALO, bez wyboru kroku ceny.
+- **SL / TP powiązane z pozycją:**
+  - zapamiętany jest próg i znak pozycji;
+  - wyzwolenie według mark przy każdej aktualizacji z archiwum (co minutę, hh:mm:00), przed sprawdzeniem
+    likwidacji;
+  - long: SL przy mark ≤ próg, TP przy mark ≥ próg; short odwrotnie;
+  - po wyzwoleniu reduce-only IOC na całą bieżącą pozycję, limit 10% poza mark, przez ten sam model wykonania
+    co każde zlecenie taker (głębokość, luki, częściowe wykonanie);
+  - wyzwolony próg znika. Drugi zostaje, dopóki pozycja ma ten sam znak; znika przy zamknięciu, odwróceniu
+    i likwidacji (założenie);
+  - ustawienie bez pozycji jest odrzucane (`NO_POSITION`).
+- **Obserwacja:** pola konta (19) + 6 pól SL / TP: aktywność i próg w bp od mark, wyzwolenia od poprzedniej
+  obserwacji, + t221.
+- **Maska:** zależy tylko od konta i mark. Rozmiar liczony po limicie ochronnym. „Anuluj” tylko przy aktywnym
+  progu.
+- **Wyjścia kroku:** `sl_* / tp_*` (wyzwolenia, próg, mark, żądane / wykonane loty i nominał, status, znak
+  chronionej pozycji), `tpsl_auto_cancel`, `sl_active / tp_active`.
+- **Testy Rust:**
+  - katalog bez zleceń oczekujących, same fille taker;
+  - ustawienie, zmiana i anulowanie progów oraz odmowa bez pozycji;
+  - kierunki wyzwolenia long / short między decyzjami;
+  - luka przez stop;
+  - częściowe wykonanie, po którym drugi próg zamyka małą resztę (poniżej min. nominału) i nic nie otwiera;
+  - rozmiar według pozycji zmienionej przed wyzwoleniem;
+  - ręczne zamknięcie i odwrócenie usuwają progi;
+  - wyzwolenie przez model `cal` z `replay_depth`;
+  - identyczna obserwacja i maska przy aktywnych progach w wariantach S3 / cal / simple.
+- **Testy Python** (`tests/test_rl_taker_tpsl.py`):
+  - config, nazwy obserwacji;
+  - tensor i 4 maski niezależne od wariantu;
+  - rollout losowy: same fille taker, tożsamość księgowa w każdym kroku, spójność wyzwoleń;
+  - polityka z 4 głowicami: zapis i odczyt;
+  - plan podziału.
+- **Dane:**
+  - tygodniowe fragmenty S3 od 2025-05-06 (po jedynej zmianie taryfy opłat 2025-05-05) do 2026-08-01;
+  - pominięte dni bez mark / oracle przez ponad godzinę: 2026-05-30 i 2026-07-08;
+  - pominięty tydzień 2025-11-18, w którym nie ma żadnej migawki S3;
+  - transakcje sprzed 2025-07-27 (`node_fills` / `node_trades`) układane stabilnie po czasie, tak jak
+    w `execmodel.load_trades_any`.
+
 ## 7. Wydajność (kod commitu `dbf4a86`, i7-13650HX 14C/20T, 64 GB, RTX 4060 Laptop 8 GB, Windows 11, Rust 1.100 GNU, Python 3.14.5, torch 2.14.1+cu130, torchrl 0.15.0)
 
 Samo środowisko (`bench.py`, 60 decyzji, 3 powtórzenia, mediana; RSS 0,72 GB):
@@ -309,6 +360,9 @@ Cechy, Tardis i porównanie źródeł:
 ```
 
 albo `scripts\run_rl_env.ps1 -Features -Tardis -CompareL2`. Trening z cechami: `train.py --features t221`.
+
+Wariant taker + SL / TP (fragmenty tygodniowe, pomiar na Tardis, trening, ocena, raport):
+`scripts\run_rl_env.ps1 -Build -TakerTpsl` (komendy w [rl_taker_tpsl_v1](../reports/rl_taker_tpsl_v1.md)).
 
 Model wykonania (pobranie S3 dev i Tardis BBO, kalibracja, kontrola, długie replaye, benchmark, rollout, render):
 `scripts\run_rl_env.ps1 -ExecModel [-ExecDownload]`. Pojedyncze komendy w

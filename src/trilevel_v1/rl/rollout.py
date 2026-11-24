@@ -32,8 +32,9 @@ def masked_random(mask: np.ndarray, rng: np.random.Generator) -> np.ndarray:
 
 
 def random_action(td, rng: np.random.Generator) -> np.ndarray:
-    """Uniform over the valid order elements and, independently, over the valid leverage elements."""
-    return np.stack([masked_random(td["action_mask"].numpy(), rng), masked_random(td["lev_mask"].numpy(), rng)], 1)
+    """Uniform over the valid choices of every action element independently (order, leverage [, SL, TP])."""
+    keys = ["action_mask", "lev_mask"] + (["sl_mask", "tp_mask"] if "sl_mask" in td.keys() else [])
+    return np.stack([masked_random(td[k].numpy(), rng) for k in keys], 1)
 
 
 def trace_frames(tr: dict) -> dict[str, pl.DataFrame]:
@@ -67,6 +68,8 @@ def run(cfg_path: str, fragment: str, batch: int, threads: int, seed: int, episo
         raise ValueError(f"policy expects {pm['obs_dim']} inputs, environment gives {env.D}")
     if pm.get("policy_input") is not None and pm["policy_input"] != cfg["env"].get("policy_input", "engine_obs"):
         raise ValueError("policy was trained with a different policy_input")
+    if pm and (pm.get("action_set") or "limit") != cfg["env"].get("action_set", "limit"):
+        raise ValueError("policy was trained with a different action_set")
     tr_on = np.zeros(batch, bool)
     tr_on[trace] = True
     levs = list(env.core.leverages)
@@ -83,7 +86,8 @@ def run(cfg_path: str, fragment: str, batch: int, threads: int, seed: int, episo
         if policy == "random":
             act = random_action(td, rng)
         elif policy == "noop":
-            act = np.stack([np.zeros(batch, np.int64), E.keep_leverage({"lev": env.cur_lev}, levs)], 1)
+            act = np.stack([np.zeros(batch, np.int64), E.keep_leverage({"lev": env.cur_lev}, levs)]
+                           + [np.zeros(batch, np.int64)] * (env.K - 2), 1)
         else:
             act = policy(td)
         td.set("action", torch.from_numpy(np.asarray(act, np.int64)))

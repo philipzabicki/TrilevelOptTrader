@@ -1,0 +1,785 @@
+{
+ "blocks": [
+  {
+   "pass": 0,
+   "fragment": "btc_20250513_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20260324_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250902_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20260210_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250722_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250805_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250617_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20251230_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20260224_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20260331_1d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250819_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250701_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250923_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250624_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250930_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250916_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250826_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250506_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250527_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20260217_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20251028_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250610_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20260203_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20260310_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20251202_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20251104_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20251223_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20260317_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20251014_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20260106_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20260113_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20260120_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250715_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250909_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250812_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20260303_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20251111_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20251209_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20251007_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20251021_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20260127_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20251125_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250708_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20251216_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250729_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250603_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 0,
+   "fragment": "btc_20250520_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250701_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20260217_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250506_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250923_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20260317_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250819_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20260203_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20260113_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250617_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250805_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20251209_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250812_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250916_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250826_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20260324_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250909_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250708_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250513_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250930_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250729_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250610_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250722_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20251021_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20260106_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20251007_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20251028_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20260210_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250624_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250715_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20251216_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20251125_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20260127_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250603_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20260303_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20260331_1d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20251014_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20260310_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250902_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20251202_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20251230_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20260224_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20251223_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20251111_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250520_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20250527_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20260120_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 1,
+   "fragment": "btc_20251104_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20251028_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20260127_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250527_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20260224_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20251230_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20251202_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250506_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20260310_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20251014_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20260120_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250930_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250729_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250819_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20251223_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250624_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250610_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250603_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250826_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250520_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250722_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250916_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20260324_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20260113_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20251209_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20260331_1d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250923_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20251125_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20260203_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250812_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250715_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250701_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250805_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20260317_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250513_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20260106_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250617_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20251216_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250708_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20251104_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20260210_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250902_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20250909_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20251111_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20260217_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20251021_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20260303_7d",
+   "iterations": 8
+  },
+  {
+   "pass": 2,
+   "fragment": "btc_20251007_7d",
+   "iterations": 8
+  }
+ ],
+ "hyperparameters": {
+  "fragment": null,
+  "fragments": "@data\\rl\\runs\\taker_tpsl_v1\\train\\train_fragments.txt",
+  "passes": 3,
+  "iters_per_fragment": 8,
+  "batch": 1024,
+  "threads": 14,
+  "seed": 37,
+  "horizon": 60,
+  "iterations": null,
+  "hidden": 128,
+  "lr": 0.0003,
+  "epochs": 4,
+  "minibatch": 4096,
+  "features": null
+ },
+ "total_s": 1357.4110078999656,
+ "iterations": 1128,
+ "obs_dim": 188,
+ "n_actions": 10,
+ "n_leverages": 7,
+ "n_sl": 7,
+ "n_tp": 7,
+ "config_sha256": "6dee99ae422be400ebe5153b01d0df408fce0543899bfa974dada34a3df84e7c",
+ "reward_source_sha256": "31c683191b002e43d509f891bda19570c6fc80d49d6fb773bd2e93784b09950e",
+ "fragment_meta_sha256": {
+  "btc_20250513_7d": "2775da95ea47e6ebec05ab1802d0292143d106cbd1e4a82c096e1690fd0d18ca",
+  "btc_20260324_7d": "094bc626a1dbe890cee7f2987e68b69eab7c72fd7e7cf48dbfcefeef7ec7bce0",
+  "btc_20250902_7d": "2651f5ab4b5445bec359b50592aff52aca1e4c168268e749d3df60a0177bc9d8",
+  "btc_20260210_7d": "930f7ea7f1f31323756e0ecd5fb521772a4d1588ba60a2e4156e391f8cd0d459",
+  "btc_20250722_7d": "2f098544d74b0f1b60ac45897f9db4250ea80ccd7157ed89002a4873d105505e",
+  "btc_20250805_7d": "6910385f01795be53af0e1c811a3ab9ad1baf9573c9b5455680e0177f595f007",
+  "btc_20250617_7d": "64677f14bdec81b22b5f30ef17151e81dc4fc979c1680393601a0913cc344940",
+  "btc_20251230_7d": "37a9418605fd0633d6da8690df77a8dd732375712261715d0a9035806d19acc1",
+  "btc_20260224_7d": "aa233f5ae155ad2c83c468c83decbceb3de730b500e7747b7b4e32e63c161954",
+  "btc_20260331_1d": "6e88104bb9f50d8c9cf50e2d3288b3814c83283f870b12f5f2ec38c4fc2d3cb8",
+  "btc_20250819_7d": "7b8506f23bc51064193b81260be678be8414a16a38b58b45afcee3a28e8ce8cc",
+  "btc_20250701_7d": "efe21f71cdf19212cf2c449cadc6fef4c7b1af055673b845dfe61f8094b03bc4",
+  "btc_20250923_7d": "694d812903713b27e88f019e7c24687b6fdfe18b0c4be1b93bb6df5d7aed24f9",
+  "btc_20250624_7d": "fe1d277c7e77fce71a05abf246ed090ccd80e9ab60424a4eec5d9000fb283226",
+  "btc_20250930_7d": "5f812740204a0c2138a298e9a05a476c20295818f92f5156d8e72ccb9103baed",
+  "btc_20250916_7d": "fa81c44461dbace4f807d601ae51b3efb21a7e1cf403d8e20579c45d00656dc9",
+  "btc_20250826_7d": "e64ec3977ca172efe9ff360ef4d7421f253dfdbb1765993705b3c3f5f5249de1",
+  "btc_20250506_7d": "856090f52b7cd1c31c388c1808893d8bf8b70dd080d1e666c82ed6f1c0e0784c",
+  "btc_20250527_7d": "5e60b1e78cce19c8046de6f11a16858662712a5e8c3ce59ae25fb4d5de51a31b",
+  "btc_20260217_7d": "995ce86a31df4f4c377c2837fc35c54257e503ada7aab0df408c00189c1aff8d",
+  "btc_20251028_7d": "0925d089661807765b4dc065e0c2a9799b4636a8e73cc1eb66a63c6ff6a4d707",
+  "btc_20250610_7d": "df3aab24f2cc816661c1dd3051f725e79dd754e35ee76a4f399b331b20b26e5b",
+  "btc_20260203_7d": "db7c1b94f88658c71b2e2a2090596a3b400567b7d1ca92bf433b3c68f1640c5c",
+  "btc_20260310_7d": "6256d3d19480fa4b02b1bad7e3b5f935c47a56929559c176a354838f6027bf5a",
+  "btc_20251202_7d": "5e980c5bb08eaae232a6372ae5ed840364b45359aa27b159cc40a6bc5a054a63",
+  "btc_20251104_7d": "c425c709a360091e5f5dcb57bbac2d0413bd2f29a3ca29f3636cae0fa8c00d30",
+  "btc_20251223_7d": "98d0a1e03b1c1ebe903922b4f8f003194646f02b14584d0b06f4ae0073831fca",
+  "btc_20260317_7d": "db28d58540959ae872d50fdad02aeee37ccc4d0bc3f3883bb83c52beadcbb814",
+  "btc_20251014_7d": "5f79fec8ab9fb6519f64a60fadfca68afa86a573ef3c822dce2ccc4637a9ee39",
+  "btc_20260106_7d": "08cf04d02de97545ae99a54cc949974d6f0b3d310d771623fb0b9b6f3577e29a",
+  "btc_20260113_7d": "cea7d4caf78ef1b29f80b1ebea3d52c85968c7a2fc64818f7921c00e33640221",
+  "btc_20260120_7d": "2b9a07192434a56c43290fd95bb543d772c708b623515b487b534b496b898fc1",
+  "btc_20250715_7d": "e06e8fe769f72363323e896bfbc761f880120c9a6de572030c32c3ba24e63614",
+  "btc_20250909_7d": "a10a995f6ddb91b52d357bde82b3f6437ad41f94bc53d91546158a691738dce1",
+  "btc_20250812_7d": "8dd44ffcdaa99261773cca9309f4cdc5a2ea34bd76996e78c45a28a7c2ef8621",
+  "btc_20260303_7d": "641ae764553d2f3bbc2b7cf734396d7ee923786951458a36362aa50eb2166c2f",
+  "btc_20251111_7d": "d02c53aba142ab19bc87d7b928c0e786b1d2f87d5cce21e6266724fe3fa38a00",
+  "btc_20251209_7d": "d27c22bb7b516ae90efeca8b656e76a412588e5d3fac429c5aa3b21b568b4755",
+  "btc_20251007_7d": "d9a26a553f97735505e77b82b203f9d463a93b267514af42bbdf65bd4890d873",
+  "btc_20251021_7d": "f50ae236976c0bd83070ec059db38433cb1b8df518e5129ef72324b2c50ea7f5",
+  "btc_20260127_7d": "e044901d9f488af5a39cb39074608a30b40b0e91c4b1cefd0be8e1633c68ba03",
+  "btc_20251125_7d": "c28416b80c5ad08c7a19707f91c01c85afb90975cf059d9650cf84e47ef2010a",
+  "btc_20250708_7d": "f43e5a47dc580810321c0e9166bdaf2b0c34e6950286e077b231aa6356eca140",
+  "btc_20251216_7d": "35bbdb96e5ad429787cd1c5a2542d20d6d34a6048fdbee42c88885f9b5e9bd4a",
+  "btc_20250729_7d": "f66bc84c8074bb7f10a8569bf990305c2e191ed109c1d356ac5ff28c227ae560",
+  "btc_20250603_7d": "b0453966a2ab704e71be2f6cc0cccc783e3f8f9d0368db9231d877445dae47cd",
+  "btc_20250520_7d": "2ef123933a329d350ddaabaa518be3cedf378031493583d7db0dbb6719d9bc10"
+ },
+ "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+ "torch": "2.14.1+cu130"
+}

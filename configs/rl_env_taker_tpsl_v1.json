@@ -1,0 +1,83 @@
+{
+  "schema": "rl_env_v1",
+  "status": "study_runnable",
+  "_comment": "RL variant 'market taker + Market SL / TP' for Hyperliquid BTC-PERP (user instruction 2026-11-24). Starts from the pilot (9902c7c: 100 USDC, t221, one decision per minute, policy input = t221 + observable own account / position / triggers, policy_input account) and the execution model of 532bfdd (hyb, central calibration, replay_depth). Every trade is an aggressive IOC (taker); GTC / ALO and the price-step choice are removed. Values marked research_parameters are technical choices of this study made before training, NOT user decisions; keys the target config configs/rl_env_v1.json leaves null are filled here explicitly and do not change it.",
+  "base_config": "configs/rl_env_v1.json",
+  "research_parameters": {
+    "_comment": "technical settings of this study (not agreed, not tuned): latencies = reference of the earlier S3/Tardis comparison (not live measurements); episode 1 h; size / leverage / SL / TP grids; price protection of ordinary taker IOCs 1 % beyond the mark (the measured cost of every tested size is far below it: reports/rl_taker_tpsl_v1.md); SL/TP protection 10 % = Hyperliquid docs (market TP/SL slippage tolerance)",
+    "keys": ["obs_delay_ms", "action_latency_ms", "episode_len_ms", "warmup_ms", "min_equity_terminate_usd",
+             "size_fracs", "leverages", "ioc_protection", "sl_bps", "tp_bps", "reward", "study"]
+  },
+  "assumptions": {
+    "reversal_margin": "ASSUMED until confirmed on the testnet (scripts: trilevel_v1.rl.testnet_reversal, not run, no key): one non-reduce-only IOC that reverses a position needs the margin of the new side from the free balance before the close; the margin released by the close does not count",
+    "leverage_decrease": "ASSUMED: a decrease with an open position tops the isolated margin up to |q| * mark / new or is refused (LEVERAGE_MARGIN)",
+    "tpsl_position_bound": "Hyperliquid docs: a position TP/SL has the size of the whole position at the trigger. ASSUMED (not in the docs): it lapses when the position is fully reduced or reversed; the other leg stays after a partial or full fill of the first while the position keeps its sign; a fired leg is consumed even if its IOC fills only partly; triggers are checked before the liquidation check at the same mark",
+    "tpsl_trigger_price": "Hyperliquid docs: the mark price triggers TP/SL. The archive has the mark once per minute (asset_ctxs at hh:mm:00): triggers are checked only at these updates; no interpolation, no trade OHLC as mark",
+    "tpsl_limit": "Hyperliquid docs: market TP/SL slippage tolerance 10 %; here the limit is 10 % beyond the mark at the trigger (reference price of the tolerance not documented: ASSUMED mark)",
+    "protection_reference": "ordinary taker IOC and close: limit = mark * (1 +/- ioc_protection), rounded toward the mark; ASSUMED reference = mark (the SDK uses the mid)"
+  },
+  "env": {
+    "decision_interval_ms": 60000,
+    "equity0_usd": 100.0,
+    "obs_delay_ms": 200,
+    "action_latency_ms": 300,
+    "episode_len_ms": 3600000,
+    "warmup_ms": 300000,
+    "cancel_model": "proportional",
+    "max_open_orders": 4,
+    "min_equity_terminate_usd": 1.0,
+    "close_slippage": 0.01,
+    "obs_levels": 10,
+    "price_steps": [0],
+    "size_fracs": [0.1, 0.25, 0.5, 1.0],
+    "leverages": [1, 2, 3, 5, 10, 20, 40],
+    "policy_input": "account",
+    "action_set": "taker_tpsl",
+    "ioc_protection": 0.01,
+    "tpsl_protection": 0.10,
+    "sl_bps": [15, 30, 60, 120, 250],
+    "tp_bps": [15, 30, 60, 120, 250],
+    "exec_model": "cal",
+    "exec_cal": "configs/rl_exec_table_hyb_v1.json",
+    "exec_variant": "central",
+    "exec_beyond_best": "replay_depth",
+    "exec_simple": {
+      "_comment": "not used in this study (spread + slippage baseline of the pilot)",
+      "half_spread_bps": 0.0467,
+      "slip_bps": 1.0
+    }
+  },
+  "reward": {"module": "trilevel_v1.rl.reward", "name": "equity_delta_v1", "scale": 0.0001},
+  "features": {"variant": "t221", "reference": "base25"},
+  "episode_rules": {
+    "_comment": "documentation of the engine rules used (not parameters)",
+    "start": "seeded uniform decision minute in [fragment start + warmup, fragment end - episode length]; episode e of env slot i uses splitmix(base_seed, i, e)",
+    "reset": "100 USDC, flat, leverage = leverages[0] (1x), no orders, no triggers",
+    "end": "after episode_len (truncated) or when equity < min_equity_terminate_usd (terminated) or on a data limit of the execution model (truncated); mtm_v2: an open position is valued at the mark, never force-closed; triggers lapse",
+    "decision": "at hh:mm:00, observation taken 200 ms earlier (t221 row of the last closed minute + own account / triggers), action arrives 300 ms after the decision: leverage element, then order element, then SL, then TP"
+  },
+  "study": {
+    "_comment": "chronological split and training budget fixed before training (research parameters). Development ends 2026-08-01 (holdout never read). t221 history: its feature generators were fitted / selected on data before 2026-06-02 (which includes the whole training range and evaluation period A), 2026-06-02..07-02 was the Student's epoch-selection window (B) and 2026-07-02..08-01 the July replay that ranked the trials (C, t221 won there). No evaluation period is independent of the choice of t221.",
+    "block_days": 7,
+    "train": {"start": "2025-05-06T00:00", "end": "2026-04-01T00:00",
+              "start_rule": "first whole day after the only fee-schedule change in dev (v2 -> v3 on 2025-05-05 02:00-06:00 UTC, uncertain window in hlhist.fees): one fee schedule for the whole study"},
+    "eval_periods": [
+      {"name": "A", "start": "2026-04-01T00:00", "end": "2026-06-02T00:00",
+       "used_before": "inside the t221 feature-fit / generator-selection range (before 2026-06-02)"},
+      {"name": "B", "start": "2026-06-02T00:00", "end": "2026-07-02T00:00",
+       "used_before": "Student epoch-selection window of the trilevel study (t221 chosen with it)"},
+      {"name": "C", "start": "2026-07-02T00:00", "end": "2026-08-01T00:00",
+       "used_before": "July replay that ranked the trials; t221 won on it"}
+    ],
+    "train_hyper": {"batch": 1024, "threads": 14, "seed": 37, "horizon": 60, "passes": 3, "iters_per_fragment": 8,
+                    "hidden": 128, "lr": 0.0003, "epochs": 4, "minibatch": 4096},
+    "eval": {"batch": 256, "threads": 14, "seed": 4037, "episodes_per_env": 2, "deterministic": true,
+             "variants": ["central", "adverse"]},
+    "measure": {
+      "_comment": "execution measurement on Tardis free days (incremental_book_L2 = fastBook, 5 levels, ~0.54 s; book_ticker BBO). Day split of configs/rl_exec_model_v1.json (8 calibration / 5 control). Decision at hh:mm:00, arrival + 300 ms; anchor = last trade before decision - 200 ms (as in the calibration probes); limit = anchor +/- 1 % (ioc_protection).",
+      "notional_usd": [10, 100, 500, 1000, 2000, 4000, 8000],
+      "limit_offsets_bp": [100],
+      "arrival_after_minute_ms": [300]
+    }
+  }
+}
