@@ -10,7 +10,7 @@ Instrukcja użytkownika: `instrukcja-rl-hyperliquid.md`. Gałąź `rl/hyperliqui
 
 | Element | Stan |
 | --- | --- |
-| Konto | **isolated**, 10 000 USDC; dźwignia jest częścią przestrzeni akcji (2026-11-23) |
+| Konto | **isolated**, start **100 USDC** (2026-11-24; wcześniej 10 000 USDC z 2026-11-23); dźwignia jest osobnym elementem akcji |
 | Opóźnienia | parametry bez wartości domyślnej; docelowo VPS blisko Hyperliquid lub własny węzeł (Chainstack) |
 | Źródło arkusza | **L2 `l2Book` + fills**, walidacja kolejki L4 = **BRAK** (2026-11-23, po przeszukaniu dysków i S3) |
 | Interwał decyzji | 1 min (instrukcja), konfigurowalny niezależnie od rozdzielczości symulacji |
@@ -19,11 +19,11 @@ Instrukcja użytkownika: `instrukcja-rl-hyperliquid.md`. Gałąź `rl/hyperliqui
 | Akcja | dźwignia i wielkość zlecenia to osobne elementy akcji (2026-11-24) |
 | Cechy obserwacji | minutowe cechy zwycięskiego trialu `t221` study v4; BASE25 zostaje jako punkt odniesienia do późniejszego porównania (2026-11-24) |
 | Porównanie źródeł arkusza | S3 `l2Book` vs Tardis L2 na 2026-07-01, start 100 USDC, te same akcje i czasy (2026-11-24); raport [rl_l2_vs_tardis_20260701](../reports/rl_l2_vs_tardis_20260701.md) |
-| Model wykonania | skalibrowana najlepsza oferta `hyb` z polecenia 2026-11-24 (kalibracja na Tardis BBO, wybór na dniach kontrolnych); raport [rl_exec_model_btc_perp](../reports/rl_exec_model_btc_perp.md). Otwarte: `exec_variant` (central / adverse) i `exec_beyond_best` (truncate / replay_depth) |
+| Model wykonania | skalibrowana najlepsza oferta `hyb` z polecenia 2026-11-24 (kalibracja na Tardis BBO, wybór na dniach kontrolnych); raport [rl_exec_model_btc_perp](../reports/rl_exec_model_btc_perp.md). Decyzje użytkownika 2026-11-24: trening na kalibracji **centralnej**, reszta poza najlepszym poziomem **`replay_depth`**, ta sama wytrenowana polityka oceniana później na kalibracji **niekorzystnej** (`evaluation.exec_variant`, `rollout --exec-variant adverse`); obserwacja zawiera oszacowany bid / ask |
 
 `configs/rl_env_v1.json` ma `null` dla wartości nieustalonych: `obs_delay_ms`, `action_latency_ms`,
 `episode_len_ms`, `warmup_ms`, `cancel_model`, `max_open_orders`, `min_equity_terminate_usd`, `close_slippage`,
-`price_steps`, `size_fracs`, `leverages`, `exec_variant`, `exec_beyond_best`. Loader i silnik odmawiają `null`. Wszystkie przebiegi poniżej używają
+`price_steps`, `size_fracs`, `leverages`. Loader i silnik odmawiają `null`. Wszystkie przebiegi poniżej używają
 `configs/rl_env_smoke_v1.json` (`status: test_only_not_agreed`). Są to wartości techniczne, nie wyniki
 eksperymentu. Wartość kary w `configs/rl_reward_drawdown_penalty_demo.json` służy tylko do pokazu porównania.
 
@@ -205,12 +205,19 @@ Raport: [rl_exec_model_btc_perp](../reports/rl_exec_model_btc_perp.md).
   - Zlecenia oczekujące zachowują model kolejki replayu, **bez walidacji** (brak L4).
 - **Reszta poza najlepszym poziomem** (`exec_beyond_best`):
   - **`truncate`:** ograniczenie danych kończy epizod (`data_limited`, `truncated`), bez odrzucenia giełdy;
-  - **`replay_depth`:** dalsze poziomy replayu, liczone w `unverified_lots`. Głębokość sprawdzona tylko na
-    2026-07-01.
-- **Wyjścia kroku:** `est_px`, `est_sz`, `est_wide` (szersza grupa kalibracji), `unverified_lots`, `data_limited`,
+  - **`replay_depth`** (wybrane 2026-11-24): dalsze poziomy replayu, liczone w `unverified_lots`. Głębokość
+    sprawdzona tylko na 2026-07-01. Gdy w granicy limitu nie ma znanego dalszego poziomu (np. w luce archiwum),
+    wykonuje się część pokryta najlepszą ofertą, a reszta jest anulowana jako brak danych o głębokości
+    (`act_reason` DEPTH_NO_DATA = 4, `depth_missing_lots`). Epizod trwa dalej.
+- **Wyjścia kroku:** `est_px`, `est_sz`, `est_wide` (szersza grupa kalibracji), `est_source` (1 tabela migawki,
+  2 tabela transakcji), `arrival_snapshot_age_s`, `unverified_lots`, `depth_missing_lots`, `data_limited`,
   `data_limit_reason` (1 luka S3, 2 brak kalibracji, 3 poza najlepszym poziomem, 4 brak transakcji),
   `data_limit_lots`.
-- **Ograniczenie:** obserwacja agenta nadal pokazuje poziomy replayu S3, przy długiej luce nieaktualne.
+- **Obserwacja** (`exec_model: "cal"`, 12 pól po poziomach arkusza, nazwy `env.OBS_NAMES_EXEC`): dla bid i ask
+  oszacowana cena w bp względem ostatniej transakcji, log1p ilości w BTC, dostępność, źródło (one-hot: migawka /
+  transakcje) i szersza grupa kalibracji. Liczone w chwili obserwacji (decyzja − 200 ms), wykonanie w chwili
+  dotarcia zlecenia. Wiek migawki to pole `snapshot_age_s`. Poziomy arkusza replayu S3 zostają w obserwacji, przy
+  długiej luce są nieaktualne.
 
 ## 7. Wydajność (kod commitu `dbf4a86`, i7-13650HX 14C/20T, 64 GB, RTX 4060 Laptop 8 GB, Windows 11, Rust 1.100 GNU, Python 3.14.5, torch 2.14.1+cu130, torchrl 0.15.0)
 

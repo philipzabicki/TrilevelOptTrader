@@ -470,6 +470,9 @@ mod py {
             put!(est_sz);
             put!(est_wide);
             put!(unverified_lots);
+            put!(depth_missing_lots);
+            put!(est_source);
+            put!(arrival_snapshot_age_s);
             Ok(d)
         }
     }
@@ -501,6 +504,7 @@ mod py {
         m.add_class::<HlEnv>()?;
         m.add_function(wrap_pyfunction!(validate_l2, m)?)?;
         m.add("OBS_FIXED", OBS_FIXED)?;
+        m.add("OBS_EXEC", OBS_EXEC)?;
         Ok(())
     }
 }

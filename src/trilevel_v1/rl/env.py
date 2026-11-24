@@ -42,7 +42,8 @@ STEP_FIELDS = ("t_before", "t_after", "equity_before", "equity_after", "balance_
                "n_taker_fills", "n_rejects", "last_reject", "liquidated", "bad_debt", "terminated", "truncated",
                "snapshot_age_s", "lev_changed", "lev_reject", "act_req_lots", "act_fill_lots",
                "act_fill_notional", "act_status", "act_reason", "data_limited", "data_limit_reason",
-               "data_limit_lots", "est_px", "est_sz", "est_wide", "unverified_lots")
+               "data_limit_lots", "est_px", "est_sz", "est_wide", "unverified_lots", "depth_missing_lots", "est_source",
+               "arrival_snapshot_age_s")
 
 OBS_NAMES_FIXED = ["log_mid_rel_pct", "spread_bps", "flow_buy_log1p_btc", "flow_sell_log1p_btc",
                    "flow_n_log1p", "flow_vwap_bps", "mark_bps", "oracle_bps", "ctx_funding_bp",
@@ -53,11 +54,19 @@ OBS_NAMES_FIXED = ["log_mid_rel_pct", "spread_bps", "flow_buy_log1p_btc", "flow_
                    "episode_progress", "liquidated_this_step", "last_reject_code", "n_fills_this_step"]
 
 
-def obs_names(obs_levels: int, features=None) -> list[str]:
+OBS_NAMES_EXEC = [f"est_{side}_{k}" for side in ("bid", "ask")
+                  for k in ("bps_vs_last_trade", "log1p_btc", "available", "src_snapshot", "src_trade", "wide_group")]
+
+
+def obs_names(obs_levels: int, features=None, exec_obs: bool = False) -> list[str]:
+    """exec_obs: the engine's calibrated-execution block (exec_model "cal"), estimated at the observation time; the
+    snapshot age is the fixed field `snapshot_age_s`."""
     names = list(OBS_NAMES_FIXED)
     for side in ("bid", "ask"):
         for j in range(obs_levels):
             names += [f"{side}{j}_bps", f"{side}{j}_log1p_btc"]
+    if exec_obs:
+        names += OBS_NAMES_EXEC
     return names + (list(features.names) if features is not None else [])
 
 
@@ -67,8 +76,11 @@ def feature_variant(cfg: dict) -> str | None:
     return f.get("variant") if isinstance(f, dict) else f
 
 
-def load_config(path: str | Path) -> dict:
+def load_config(path: str | Path, exec_variant: str | None = None) -> dict:
+    """exec_variant overrides the config's calibration (e.g. "adverse" to evaluate a policy trained on "central")."""
     cfg = json.loads(Path(path).read_text(encoding="utf-8"))
+    if exec_variant is not None:
+        cfg["env"]["exec_variant"] = exec_variant
     missing = [k for k, v in cfg["env"].items() if v is None]
     if missing:
         raise ValueError(f"config {path}: undecided keys (null): {missing}. These need a user decision.")
@@ -234,4 +246,5 @@ class HlEnvTorch(EnvBase):
                 "batch": self.B, "obs_dim": self.D, "n_actions": self.A, "n_leverages": self.L,
                 "features": None if self.features is None else {k: self.features.meta[k] for k in
                                                                 ("variant", "trial", "n_columns", "sha256")},
-                "config_sha256": hashlib.sha256(json.dumps(self.cfg, sort_keys=True).encode()).hexdigest()}
+                "config_sha256": hashlib.sha256(json.dumps(self.cfg, sort_keys=True).encode()).hexdigest(),
+                "totals": dict(self.acc)}

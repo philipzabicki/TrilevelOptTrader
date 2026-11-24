@@ -75,6 +75,14 @@ if ($ExecModel) {
   Step "technical rollout (hyb, t221)" {
     & $py -m trilevel_v1.rl.rollout --config configs/rl_env_exec_hyb_smoke_v1.json --fragment btc_20260701 --batch 64 --threads 8 --seed 37 --episodes-per-env 2 --record 0,5 --policy random --out "$runs/rollout_exec_hyb_s37" }
   Step "render" { & $py -m trilevel_v1.rl.render --run "$runs/rollout_exec_hyb_s37" --trace trace_0_1 --out "$runs/rollout_exec_hyb_s37/render_trace_0_1.html" }
+  # the same trained policy under central (training) and adverse (evaluation) calibration
+  $pt = "$runs/train_exec_hyb_t$Threads"
+  Step "PPO training, central calibration (technical)" {
+    & $py -m trilevel_v1.rl.train --config configs/rl_env_exec_hyb_smoke_v1.json --fragment btc_20260701 --batch $Batch --threads $Threads --seed $Seed --horizon 60 --iterations $Iterations --out $pt }
+  $rec = (0..63) -join ","
+  foreach ($v in "central", "adverse") { Step "policy rollout, $v calibration" {
+    & $py -m trilevel_v1.rl.rollout --config configs/rl_env_exec_hyb_smoke_v1.json --fragment btc_20260701 --batch 64 --threads 8 --seed ($Seed + 2000) --episodes-per-env 1 --record $rec --policy "ckpt:$pt/policy.pt" --exec-variant $v --out "$runs/policy_exec_$v" } }
+  Step "same policy, central vs adverse" { & $py -m trilevel_v1.rl.execeval --runs "$runs/policy_exec_central" "$runs/policy_exec_adverse" --out "$runs/policy_exec_eval.json" }
 }
 if ($Replay -or $All) {
   $out = "$runs/replay_trained_s$Seed"

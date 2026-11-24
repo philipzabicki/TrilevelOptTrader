@@ -34,12 +34,12 @@
  "maker_fills": "NOT validated (no L4 / queue data): resting-order fills keep the replay queue model and stay flagged",
  "fits_sha256": {
   "cal_by_dp.parquet": "2da5a8b1d7c14d0cd26a0b11c181ad53526af48d81fdd6e23711c94aa5f92f68",
-  "cal_level0.parquet": "e2c332319f3141324503c6375568453bda5aa6e88e99dadb679b7ef5eb67077c",
-  "cal_level1.parquet": "8c7cd1acaf0963ad56b60ae0f7f5ef9c4c870ce45b8c8766ae3c1414e50fc592",
-  "cal_level2.parquet": "7b11b42020a635199f468c4e1d9fd5540ec57327bd122432e1232b10e7e2bbfb",
+  "cal_level0.parquet": "e2a01581eb508ff3359783383e8f7e6f4fb3416019d0c5e479de531e96628f29",
+  "cal_level1.parquet": "b3024d0484b85a2d03de2cb8a5345f5aa593178e47faa3547a8fe480f8e8e7b6",
+  "cal_level2.parquet": "447cf2ebdcf486098573dd65904484ea0c472874614a96e646a42ff65b83767b",
   "fits.json": "d735f82081857c1e6c091013438236a621794b66617702325308ef7b299e75bc",
   "trade_by_dp.parquet": "c5ab1a252dcee6d17082ea09d86812b634a29149fc8fbacaff3256c66bf85187",
-  "trade_level0.parquet": "40a53b36076ec0bda9cce99262b466b17de5cf4f25a6dcaccec0fd96c6c3b907",
+  "trade_level0.parquet": "abecb49cacd1eb0568134990a46a6786a2ff42c80b198a40c66532a7446ecbb2",
   "trade_level1.parquet": "6e428bc9ddd570c229d9f24a76f8f3d86a167cb1faa9c1b8f6e9bb44eae41f57"
  },
  "sha256_of_variants": "a0d05a60757603d1ace5b3e150df05a665abe5d11ebe6e44548ff51e3ed643d5",

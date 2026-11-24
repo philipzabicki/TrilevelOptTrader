@@ -588,9 +588,29 @@ fn cal_beyond_best_can_walk_replay_depth_flagged_as_unverified() {
     assert_eq!(e.out.unverified_lots, 500);
     assert!(!e.out.data_limited);
     assert_eq!(e.out.act_reason, short_reason::BOOK_LIMIT);
-    // beyond every replay level with room left: data limit for the rest
+    // beyond every replay level with room left: the covered part fills, the rest is cancelled as missing depth
+    // data, without a data limit (the episode continues)
     e.out = StepOut::default();
     e.submit(Op::Ioc, 1, px(50_010), 2_000, 5, false);
-    assert!(e.out.data_limited);
-    assert_eq!(e.out.data_limit_reason, data_limit::BEYOND_BEST);
+    assert!(!e.out.data_limited);
+    assert_eq!(e.out.act_status, act_status::PARTIAL);
+    assert_eq!(e.out.act_reason, short_reason::DEPTH_NO_DATA);
+    assert_eq!(e.out.act_fill_lots + e.out.depth_missing_lots, 2_000);
+    assert!(e.out.act_fill_lots > 0);
+}
+
+#[test]
+fn cal_observation_has_estimate_block() {
+    let mb = MB::new().std_snap(0).trade(S / 2, 50_000, 10, -1).end(1000 * S);
+    let c = cal_cfg(1, 300, 120);
+    let mut e = ep_cfg(mb, c, 1 * S);
+    e.process_until(1 * S);
+    let n = Episode::obs_dim(&e.cfg);
+    assert_eq!(n, OBS_FIXED + 4 * L + OBS_EXEC);
+    let mut o = vec![0f32; n];
+    e.fill_obs(&mut o);
+    let b = &o[OBS_FIXED + 4 * L..];
+    // bid: replay best 49 999 - 1 step = 49 998 vs last trade 50 000 -> -0.4 bps; ask 50 002 -> +0.4 bps
+    assert!((b[0] + 0.4).abs() < 1e-3 && (b[6] - 0.4).abs() < 1e-3, "{b:?}");
+    assert_eq!((b[2], b[3], b[4]), (1.0, 1.0, 0.0));
 }

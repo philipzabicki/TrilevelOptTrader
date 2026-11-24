@@ -77,7 +77,9 @@ def probe_long(p: pl.DataFrame) -> pl.DataFrame:
         pl.when(pl.col("common") > 0).then(pl.col("err_ticks_lots") / pl.col("ref_ccost") * 1e4).alias("err_bp"),
         (pl.col("err_ticks_lots") / X.STEP / 10 * 1e-5 * X.STEP).alias("err_usdc"),   # ticks*lots -> USD
         (pl.col("fill") - pl.col("ref_fill")).alias("pos_diff"),
-        pl.col("age_s").cut(list(X.AGE_EDGES_S), labels=AGE_LABELS, left_closed=True).alias("age_bin"))
+        pl.col("age_s").map_batches(
+            lambda a: pl.Series(np.asarray(AGE_LABELS)[np.searchsorted(X.AGE_EDGES_S, a.to_numpy(), side="right")]),
+            return_dtype=pl.Utf8).cast(pl.Enum(AGE_LABELS)).alias("age_bin"))
     return d
 
 
@@ -171,6 +173,7 @@ def main(argv=None) -> int:
             "probe_fits_best": probe_table(p300.filter(pl.col("fits_best")), []),
             "probe_100usdc_range": probe_table(p300.filter(pl.col("notional") <= 4000), []),
             "probe_july1_depth": probe_table(p300.filter(pl.col("day") == "2026-07-01"), ["notional"])}
+    tabs["probe_depth_by_size_age"] = depth_probe_table(run)
     for g in ("gap30", "gap300"):
         tabs[f"probe_{g}"] = probe_table(probe_long(load_probes(run, g)), [])
     for n, t in tabs.items():
@@ -191,6 +194,30 @@ def main(argv=None) -> int:
         f.write("## cluster bootstrap\n\n```\n" + json.dumps(res, indent=1) + "\n```\n")
     print(md(tabs["probe_overall"]))
     return 0
+
+
+def depth_probe_table(run: Path) -> pl.DataFrame:
+    """hyb deep variants (replay_depth): IOC fills on levels beyond the calibrated best and IOC with the rest
+    cancelled for missing depth data, by size class (<= / > 4 000 USD) and snapshot age at arrival; natural and
+    synthetic-gap probes of the control days, arrival 300 ms."""
+    parts = []
+    for kind in ("natural", "gap30", "gap300"):
+        p = load_probes(run, kind).filter(pl.col("arrival_ms") == 300)
+        for m in ("hyb_c_deep", "hyb_a_deep"):
+            parts.append(p.select(
+                pl.lit(kind).alias("probes"), pl.lit(m).alias("model"), "notional", "age_s", "ref_fill", "ref_status",
+                pl.col(f"{m}_fill").alias("fill"), pl.col(f"{m}_status").alias("status"),
+                pl.col(f"{m}_best_sz").alias("best_sz")))
+    d = pl.concat(parts).with_columns(
+        pl.when(pl.col("notional") > 4000).then(pl.lit("> 4000 USD")).otherwise(pl.lit("<= 4000 USD")).alias("size"),
+        pl.when(pl.col("age_s") < 1).then(pl.lit("<1s")).when(pl.col("age_s") < 30).then(pl.lit("1-30s"))
+        .otherwise(pl.lit(">=30s")).alias("snapshot_age"))
+    known = ~pl.col("ref_status").is_in([X.PART_UNKNOWN, X.UNKNOWN])
+    return (d.group_by("probes", "model", "size", "snapshot_age").agg(
+        pl.len().alias("n"), (pl.col("fill") > pl.col("best_sz")).mean().alias("deeper_level_fill_share"),
+        (pl.col("status") == X.PART_UNKNOWN).mean().alias("depth_missing_share"),
+        (pl.col("fill") == pl.col("ref_fill")).filter(known).mean().alias("same_position_known"))
+        .sort("probes", "model", "size", "snapshot_age"))
 
 
 if __name__ == "__main__":

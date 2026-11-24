@@ -169,6 +169,17 @@ pub enum ExecModel {
     Cal(ExecCal),
 }
 
+/// Source of the calibrated best-level estimate (observation one-hot, StepOut::est_source).
+pub mod est_source {
+    pub const NONE: u8 = 0;
+    pub const SNAPSHOT: u8 = 1;
+    pub const TRADE: u8 = 2;
+}
+
+/// Extra observation block when `exec_model = "cal"`: estimated bid / ask (bps vs the last trade, log1p BTC size),
+/// estimate available, source one-hot (snapshot table / trade table), wider calibration group, per side.
+pub const OBS_EXEC: usize = 2 * 6;
+
 /// Why an order could not be executed reliably from the data (StepOut::data_limit_reason).
 pub mod data_limit {
     pub const NONE: i32 = 0;
@@ -290,6 +301,8 @@ pub mod short_reason {
     pub const NONE: i32 = 0;
     /// (cal) the rest could not be executed reliably from the data: see StepOut::data_limit_reason
     pub const DATA_LIMIT: i32 = 3;
+    /// (cal, replay_depth) the rest beyond the best level was cancelled: no depth data within the limit
+    pub const DEPTH_NO_DATA: i32 = 4;
     /// A visible level beyond the limit price exists: the book genuinely does not allow more at this limit.
     pub const BOOK_LIMIT: i32 = 1;
     /// The visible levels ran out before the limit price (or the side was empty): liquidity there is unknown
@@ -416,6 +429,13 @@ pub struct StepOut {
     pub est_wide: bool,
     /// (cal, beyond_replay_depth) lots filled from replay levels beyond the calibrated best (unverified depth)
     pub unverified_lots: i64,
+    /// (cal, beyond_replay_depth) IOC part cancelled because no deeper level was known within the limit
+    /// (no depth data): not executed, the episode continues
+    pub depth_missing_lots: i64,
+    /// (cal) source of the estimate used by the taker part (est_source)
+    pub est_source: i32,
+    /// (cal) age of the last S3 snapshot when the order arrived
+    pub arrival_snapshot_age_s: f64,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -564,7 +584,7 @@ impl Episode {
         unsafe { &*Arc::as_ptr(&self.cfg) }
     }
     pub fn obs_dim(cfg: &Config) -> usize {
-        OBS_FIXED + 4 * cfg.obs_levels
+        OBS_FIXED + 4 * cfg.obs_levels + if matches!(cfg.exec, ExecModel::Cal(_)) { OBS_EXEC } else { 0 }
     }
 
     /// Deterministic start from the seed: decision grid aligned to the decision interval.
@@ -662,11 +682,12 @@ impl Episode {
         self.est_top_ext(side).map(|x| (x.0, x.1))
     }
 
-    /// As `est_top`, plus whether the estimate comes from a wider calibration group (few observations).
-    pub fn est_top_ext(&self, side: i8) -> Result<(i64, i64, bool), i32> {
+    /// As `est_top`, plus whether the estimate comes from a wider calibration group (few observations) and its
+    /// source (est_source::SNAPSHOT: calibrated replay best; est_source::TRADE: last-trade table).
+    pub fn est_top_ext(&self, side: i8) -> Result<(i64, i64, bool, u8), i32> {
         let ExecModel::Cal(c) = &self.config().exec else {
             let b = if side > 0 { self.asks.first() } else { self.bids.first() };
-            return b.map(|x| (x.0, x.1, false)).ok_or(data_limit::UNCALIBRATED);
+            return b.map(|x| (x.0, x.1, false, est_source::SNAPSHOT)).ok_or(data_limit::UNCALIBRATED);
         };
         let m = self.market();
         let age = self.t - self.last_snap_t;
@@ -691,7 +712,7 @@ impl Episode {
                 return Err(data_limit::UNCALIBRATED);
             }
             let wide = c.tr_level.get(idx).map(|&l| l > 0).unwrap_or(false);
-            return Ok((px, c.tr_size[idx], wide));
+            return Ok((px, c.tr_size[idx], wide, est_source::TRADE));
         }
         let lvl = if side > 0 { self.asks.first() } else { self.bids.first() };
         let (p0, s0, d_b) = match lvl {
@@ -722,7 +743,7 @@ impl Episode {
             return Err(data_limit::UNCALIBRATED);
         }
         let wide = c.level.get(idx).map(|&l| l > 0).unwrap_or(false);
-        Ok((px, sz.max(0), wide))
+        Ok((px, sz.max(0), wide, est_source::SNAPSHOT))
     }
 
     /// Best opposite price an order of `side` would meet (replay best, or the calibrated estimate).
@@ -1210,6 +1231,8 @@ impl Episode {
                 Ok(x) => {
                     est = (x.0, x.1);
                     self.out.est_wide = x.2;
+                    self.out.est_source = x.3 as i32;
+                    self.out.arrival_snapshot_age_s = (self.t - self.last_snap_t) as f64 * 1e-9;
                 }
                 Err(r) => {
                     self.out.act_status = act_status::NO_FILL;
@@ -1243,6 +1266,7 @@ impl Episode {
         let mut walked = Vec::new();
         // (cal) the rest beyond the calibrated best level, when the limit leaves room for an unseen price
         let mut beyond_best = 0i64;
+        let mut depth_missing = 0i64;
         if crosses && cal {
             let take = rem.min(est.1);
             if take > 0 {
@@ -1283,7 +1307,7 @@ impl Episode {
                     if rem > 0 && !last_known_beyond_limit {
                         let last = walked.last().map(|x| x.0).unwrap_or(est.0);
                         if (side as i64) * (px - last) >= step {
-                            beyond_best = rem;
+                            depth_missing = rem;
                         }
                     }
                 } else {
@@ -1345,6 +1369,14 @@ impl Episode {
         if beyond_best > 0 {
             self.out.act_status = if walked.is_empty() { act_status::NO_FILL } else { act_status::PARTIAL };
             self.data_limit(data_limit::BEYOND_BEST, side, px, beyond_best);
+            return reject::NONE;
+        }
+        if depth_missing > 0 {
+            // the covered part is executed above; the rest is cancelled (no depth data), whatever the order type
+            self.out.act_status = if walked.is_empty() { act_status::NO_FILL } else { act_status::PARTIAL };
+            self.out.act_reason = short_reason::DEPTH_NO_DATA;
+            self.out.depth_missing_lots += depth_missing;
+            self.trace_event(ev::IOC_EXPIRE, oid as i64, side, px, depth_missing, 0, 0.0, 0, short_reason::DEPTH_NO_DATA, -1);
             return reject::NONE;
         }
         let beyond_limit_visible = beyond_limit_visible || cal;
@@ -1713,6 +1745,27 @@ impl Episode {
             let (p, s) = self.asks.get(j).copied().map(|x| (bps(usd(x.0)), btc(x.1).ln_1p() as f32)).unwrap_or((0.0, 0.0));
             put(p, &mut k);
             put(s, &mut k);
+        }
+        if matches!(c.exec, ExecModel::Cal(_)) {
+            // estimate at the observation time; prices in bps vs the last trade (robust in archive gaps)
+            let lt = if self.i_tr > 0 { usd(self.m.tr_px[self.i_tr - 1]) } else { mid };
+            for side in [-1i8, 1i8] {
+                match self.est_top_ext(side) {
+                    Ok((p, sz, wide, src)) => {
+                        put(((usd(p) / lt - 1.0) * 1e4) as f32, &mut k);
+                        put(btc(sz).ln_1p() as f32, &mut k);
+                        put(1.0, &mut k);
+                        put(if src == est_source::SNAPSHOT { 1.0 } else { 0.0 }, &mut k);
+                        put(if src == est_source::TRADE { 1.0 } else { 0.0 }, &mut k);
+                        put(if wide { 1.0 } else { 0.0 }, &mut k);
+                    }
+                    Err(_) => {
+                        for _ in 0..6 {
+                            put(0.0, &mut k);
+                        }
+                    }
+                }
+            }
         }
     }
 

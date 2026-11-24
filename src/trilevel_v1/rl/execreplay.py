@@ -57,7 +57,19 @@ def random_stream(cat: dict, n_lev: int, n: int, seed: int) -> np.ndarray:
     return np.stack([a, np.where(keep, -1, lev)], 1).astype(np.int64)
 
 
-def run(market, env: dict, t0: int, n: int, actions=None) -> pl.DataFrame:
+# reversals at 40x from 100 USDC: each reversal IOC is ~2x the 4 000 USD position (user 2026-11-24: report IOC above
+# 4 000 USD separately, a reversal can reach that size)
+CYCLE_REV40 = [
+    ("open long 40x, full size", "IOC", 1, 1, 1.0, 40),
+    ("reverse to short, full size", "IOC", -1, 1, 1.0, None),
+    ("reverse to long, full size", "IOC", 1, 1, 1.0, None),
+    ("close", "CLOSE", 0, 0, 0.0, None),
+    ("wait", "NOOP", 0, 0, 0.0, None),
+]
+KINDS = {"cycle": CYCLE, "rev40": CYCLE_REV40}
+
+
+def run(market, env: dict, t0: int, n: int, actions=None, cycle=CYCLE) -> pl.DataFrame:
     cfg = dict(env, episode_len_ms=n * env["decision_interval_ms"])
     core = hlsim.HlEnv(market, cfg, 1, 1, [])
     cat = core.catalog()
@@ -67,7 +79,7 @@ def run(market, env: dict, t0: int, n: int, actions=None) -> pl.DataFrame:
     for i in range(n):
         lev_before = int(o["lev"][0])
         if actions is None:
-            label, op, side, step, frac, lev = CYCLE[i % len(CYCLE)]
+            label, op, side, step, frac, lev = cycle[i % len(cycle)]
             a = action_index(cat, op, side, step, frac)
             li = levs.index(lev) if lev is not None else levs.index(lev_before)
         else:
@@ -90,6 +102,8 @@ def run(market, env: dict, t0: int, n: int, actions=None) -> pl.DataFrame:
                      "fill_notional": float(g["act_fill_notional"]), "mark_before": float(g["mark_before"]),
                      "est_px": int(g["est_px"]), "est_wide": bool(g["est_wide"]),
                      "unverified_lots": int(g["unverified_lots"]),
+                     "depth_missing_lots": int(g["depth_missing_lots"]), "est_source": int(g["est_source"]),
+                     "arrival_snapshot_age_s": float(g["arrival_snapshot_age_s"]),
                      "equity_before": float(g["equity_before"]), "equity_after": float(g["equity_after"]),
                      "fees": float(g["fees"]), "funding": float(g["funding"]), "realized": float(g["realized"]),
                      "upnl_before": float(g["upnl_before"]), "upnl_after": float(g["upnl_after"]),
@@ -108,7 +122,9 @@ def run(market, env: dict, t0: int, n: int, actions=None) -> pl.DataFrame:
         .when(pl.col("reject") != "").then(pl.lit("other:") + pl.col("reject"))
         .when(pl.col("data_limit") != "").then(pl.lit("data_limit:") + pl.col("data_limit"))
         .when(pl.col("reason") != "").then(pl.lit("market:") + pl.col("status") + "/" + pl.col("reason"))
-        .otherwise(pl.col("status")).alias("outcome"))
+        .otherwise(pl.col("status")).alias("outcome"),
+        (pl.col("req_lots") / 1e5 * pl.col("mark_before")).alias("req_notional_usd"),
+        pl.col("op").is_in([OP["IOC"], OP["CLOSE"]]).alias("is_ioc"))
 
 
 def summary(runs: dict[str, pl.DataFrame]) -> dict:
@@ -130,9 +146,41 @@ def summary(runs: dict[str, pl.DataFrame]) -> dict:
                   "est_wide_steps": int(df["est_wide"].sum()),
                   "unverified_lots": int(df["unverified_lots"].sum()),
                   "unverified_fill_share": float(df["unverified_lots"].sum() / max(int(df["fill_lots"].sum()), 1)),
+                  "depth": depth_report(df),
                   "same_effect_as_s3": float((a["effect"] == b["effect"]).mean()),
                   "same_position_path_as_s3": float((a["pos_after"] == b["pos_after"]).mean()),
                   "max_abs_pos_diff_lots_vs_s3": int((a["pos_after"] - b["pos_after"]).abs().max())}
+    return out
+
+
+AGE_BUCKETS = [(0.0, 1.0, "<1s"), (1.0, 30.0, "1-30s"), (30.0, float("inf"), ">=30s (archive gap)")]
+
+
+def depth_report(df: pl.DataFrame) -> dict:
+    """Fills on levels beyond the calibrated best (unverified depth), IOC parts cancelled for missing depth data, and
+    IOC (incl. CLOSE) above 4 000 USD, which a reversal at high leverage can reach from 100 USDC."""
+    if "unverified_lots" not in df.columns:
+        return {}
+    age = pl.col("arrival_snapshot_age_s")
+    out = {"fill_lots_total": int(df["fill_lots"].sum())}
+    for name, col in (("deeper_level_fills", "unverified_lots"), ("depth_missing_cancels", "depth_missing_lots")):
+        sub = df.filter(pl.col(col) > 0)
+        out[name] = {"steps": sub.height, "lots": int(sub[col].sum()),
+                     "by_arrival_snapshot_age": {lab: {"steps": int(sub.filter((age >= lo) & (age < hi)).height),
+                                                       "lots": int(sub.filter((age >= lo) & (age < hi))[col].sum())}
+                                                 for lo, hi, lab in AGE_BUCKETS},
+                     "by_label": dict(zip(*[x.to_list() for x in sub.group_by("label").len().sort("label")
+                                            .get_columns()]))}
+    big = df.filter(pl.col("is_ioc") & (pl.col("req_notional_usd") > 4000))
+    out["ioc_above_4000_usd"] = {
+        "orders": big.height, "req_notional_usd_max": float(big["req_notional_usd"].max()) if big.height else None,
+        "effects": dict(zip(*[x.to_list() for x in big.group_by("effect").len().sort("effect").get_columns()])),
+        "outcomes": dict(zip(*[x.to_list() for x in big.group_by("outcome").len().sort("outcome").get_columns()])),
+        "filled_share_of_requested": float(big["fill_lots"].sum() / max(int(big["req_lots"].sum()), 1)),
+        "with_deeper_level_fills": int((big["unverified_lots"] > 0).sum()),
+        "deeper_level_lots": int(big["unverified_lots"].sum()),
+        "with_depth_missing": int((big["depth_missing_lots"] > 0).sum()),
+        "depth_missing_lots": int(big["depth_missing_lots"].sum())}
     return out
 
 
@@ -165,7 +213,7 @@ def main(argv=None) -> int:
         t0 = (int(rldata._utc(meta["start"]).timestamp() * 1e9) + int(cfg["env"]["warmup_ms"] * 1e6) + iv - 1) // iv * iv
         n = int((int(rldata._utc(meta["end"]).timestamp() * 1e9) - t0) // iv) - 2
         fr = {"meta": {k: meta[k] for k in ("start", "end", "counts", "snapshot_gap_s", "sha256")}, "decisions": n}
-        for kind in ("cycle", "random"):
+        for kind in ("cycle", "rev40", "random"):
             runs = {}
             acts = None
             for v in VARIANTS:
@@ -173,7 +221,7 @@ def main(argv=None) -> int:
                 if kind == "random" and acts is None:
                     probe = hlsim.HlEnv(market, dict(env, episode_len_ms=n * cfg["env"]["decision_interval_ms"]), 1, 1, [])
                     acts = random_stream(probe.catalog(), len(probe.leverages), n, cfg["seed"])
-                runs[v] = run(market, env, t0, n, acts if kind == "random" else None)
+                runs[v] = run(market, env, t0, n, acts if kind == "random" else None, KINDS.get(kind, CYCLE))
                 atomic_write_parquet(runs[v], out / f"{frag}_{kind}_{v}.parquet")
             fr[kind] = summary(runs)
             bl = by_label(runs)

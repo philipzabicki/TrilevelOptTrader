@@ -1,0 +1,61 @@
+{
+ "runs": [
+  "data\\rl\\runs\\policy_exec_central",
+  "data\\rl\\runs\\policy_exec_adverse"
+ ],
+ "variants": [
+  "central",
+  "adverse"
+ ],
+ "episodes": 64,
+ "mean_equity_end": {
+  "central": 100.93572917452907,
+  "adverse": 100.7624921151242
+ },
+ "mean_diff_adverse_minus_central": -0.17323705940488932,
+ "diff_ci95_bootstrap_episodes": [
+  -0.6754406141016044,
+  0.10294736850687672
+ ],
+ "share_episodes_adverse_lower": 0.078125,
+ "fees": {
+  "central": 67.41110391149999,
+  "adverse": 65.51896041899998
+ },
+ "fill_steps": {
+  "central": 245,
+  "adverse": 229
+ },
+ "unverified_lots": {
+  "central": 0,
+  "adverse": 0
+ },
+ "depth_missing_lots": {
+  "central": 0,
+  "adverse": 0
+ },
+ "data_limits": {
+  "central": 0,
+  "adverse": 0
+ },
+ "totals": {
+  "central": {
+   "equity_delta_usd": 59.886667169863244,
+   "fees_usd": 67.41110391150002,
+   "funding_usd": -1.2167389186459356,
+   "fills": 2995,
+   "liquidations": 0,
+   "rejects": 1359,
+   "steps": 3840
+  },
+  "adverse": {
+   "equity_delta_usd": 48.7994953679503,
+   "fees_usd": 65.51896041899997,
+   "funding_usd": -1.2186042130540196,
+   "fills": 3045,
+   "liquidations": 0,
+   "rejects": 1383,
+   "steps": 3840
+  }
+ }
+}

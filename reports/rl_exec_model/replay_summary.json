@@ -47,6 +47,58 @@
      "est_wide_steps": 0,
      "unverified_lots": 0,
      "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 302756,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 1.0,
      "same_position_path_as_s3": 1.0,
      "max_abs_pos_diff_lots_vs_s3": 0
@@ -68,6 +120,58 @@
      "est_wide_steps": 0,
      "unverified_lots": 0,
      "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 17,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 1.0,
      "same_position_path_as_s3": 0.0,
      "max_abs_pos_diff_lots_vs_s3": 203
@@ -89,6 +193,58 @@
      "est_wide_steps": 0,
      "unverified_lots": 0,
      "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 17,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 1.0,
      "same_position_path_as_s3": 0.0,
      "max_abs_pos_diff_lots_vs_s3": 203
@@ -116,6 +272,64 @@
      "est_wide_steps": 8,
      "unverified_lots": 5930,
      "unverified_fill_share": 0.01937009622985412,
+     "depth": {
+      "fill_lots_total": 306142,
+      "deeper_level_fills": {
+       "steps": 64,
+       "lots": 5930,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 64,
+         "lots": 5930
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {
+        "close": 16,
+        "increase long": 1,
+        "open long": 12,
+        "open short": 17,
+        "reverse to long": 18
+       }
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 0.9928521790926238,
      "same_position_path_as_s3": 0.7058473146033952,
      "max_abs_pos_diff_lots_vs_s3": 522
@@ -143,310 +357,821 @@
      "est_wide_steps": 8,
      "unverified_lots": 6116,
      "unverified_fill_share": 0.02005587837926466,
+     "depth": {
+      "fill_lots_total": 304948,
+      "deeper_level_fills": {
+       "steps": 66,
+       "lots": 6116,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 66,
+         "lots": 6116
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {
+        "close": 18,
+        "increase long": 1,
+        "open long": 12,
+        "open short": 17,
+        "reverse to long": 18
+       }
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 0.9919587014792018,
      "same_position_path_as_s3": 0.6498560508289487,
      "max_abs_pos_diff_lots_vs_s3": 522
     }
    },
-   "cycle_by_label": [
-    {
-     "label": "IOC sell above the bid (cannot cross)",
-     "n": 839,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -0.1923600000000154,
-     "variant": "hyb_a_deep"
+   "cycle_by_label": {
+    "label": [
+     "IOC sell above the bid (cannot cross)",
+     "IOC sell above the bid (cannot cross)",
+     "IOC sell above the bid (cannot cross)",
+     "close",
+     "close",
+     "close",
+     "increase long",
+     "increase long",
+     "increase long",
+     "leverage change while flat",
+     "leverage change while flat",
+     "leverage change while flat",
+     "leverage down to 1x, short open",
+     "leverage down to 1x, short open",
+     "leverage down to 1x, short open",
+     "leverage down, position open",
+     "leverage down, position open",
+     "leverage down, position open",
+     "leverage up, position open",
+     "leverage up, position open",
+     "leverage up, position open",
+     "open long",
+     "open long",
+     "open long",
+     "open short",
+     "open short",
+     "open short",
+     "reduce long",
+     "reduce long",
+     "reduce long",
+     "reverse to long",
+     "reverse to long",
+     "reverse to long"
+    ],
+    "n": [
+     839,
+     839,
+     839,
+     1678,
+     1678,
+     1678,
+     840,
+     840,
+     840,
+     839,
+     839,
+     839,
+     839,
+     839,
+     839,
+     840,
+     840,
+     840,
+     840,
+     840,
+     840,
+     840,
+     840,
+     840,
+     839,
+     839,
+     839,
+     840,
+     840,
+     840,
+     839,
+     839,
+     839
+    ],
+    "fills": [
+     0,
+     0,
+     0,
+     1035,
+     1038,
+     1030,
+     41,
+     41,
+     41,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     460,
+     461,
+     462,
+     575,
+     577,
+     569,
+     113,
+     114,
+     114,
+     575,
+     577,
+     572
+    ],
+    "exec_vs_mark_usd": [
+     0.0,
+     0.0,
+     0.0,
+     1.5644400000044931,
+     1.4481500000045031,
+     1.791720000004605,
+     0.013779999999972148,
+     0.01243999999996781,
+     0.01307999999997378,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.08265999999807683,
+     0.03751999999803779,
+     0.09137999999808244,
+     0.9384800000027944,
+     0.8819600000027279,
+     1.5792800000030294,
+     0.014470000000100569,
+     0.00971000000010136,
+     0.03508000000010547,
+     -0.2111700000062875,
+     -0.35222000000633713,
+     -0.0604300000060185
+    ],
+    "fees": [
+     0.0,
+     0.0,
+     0.0,
+     28.0193643855,
+     28.121654866500002,
+     27.995720283000004,
+     0.2195545275,
+     0.21924530100000003,
+     0.221812218,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     10.52960706,
+     10.5706510065,
+     10.599680038500003,
+     17.854391614500003,
+     17.927801545500007,
+     17.657762958000003,
+     0.7372172745,
+     0.7427504789999999,
+     0.7403991164999999,
+     35.4230321805,
+     35.5615664625,
+     34.88382552150001
+    ],
+    "equity_delta": [
+     -0.1923600000000154,
+     -0.1967800000000932,
+     -0.21856999999998905,
+     -29.58380438549983,
+     -29.569804866499886,
+     -29.61654028299979,
+     0.6383054724999644,
+     0.6394746990000231,
+     0.5671777819998951,
+     0.0,
+     0.0,
+     -0.07251000000000829,
+     -1.2570474958535804,
+     -1.2599670973969728,
+     -1.2213473676747082,
+     -1.142990000000002,
+     -1.1459700000000375,
+     -1.1634699999999878,
+     -0.40462999999993166,
+     -0.40052999999992167,
+     -0.3767299999999745,
+     -9.644767059999982,
+     -9.638911006500015,
+     -9.690800038499946,
+     -18.51566161449994,
+     -18.538301545499905,
+     -18.706962958000016,
+     -0.8393572745000553,
+     -0.8375604790000475,
+     -0.8182291164999604,
+     -35.051552180500025,
+     -35.04970646249996,
+     -34.66796552150009
+    ],
+    "variant": [
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3"
+    ]
+   },
+   "rev40": {
+    "s3": {
+     "decisions": 341,
+     "truncated_at": null,
+     "final_equity": 0.988619719999988,
+     "min_equity": 0.988619719999988,
+     "fees": 93.08726027999998,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 0.36991999999975533,
+     "fills": 269,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 262,
+      "NONE": 69,
+      "market:PARTIAL/BOOK_LIMIT": 7,
+      "other:NO_BOOK": 3
+     },
+     "lev_rejects": {},
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 304205,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 1.0,
+     "max_abs_pos_diff_lots_vs_s3": 0
     },
-    {
-     "label": "IOC sell above the bid (cannot cross)",
-     "n": 839,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -0.1967800000000932,
-     "variant": "hyb_c_deep"
+    "hyb_c": {
+     "decisions": 1,
+     "truncated_at": 0,
+     "final_equity": 99.98815576,
+     "min_equity": 99.98815576,
+     "fees": 0.00521424,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 0.001020000000000465,
+     "fills": 1,
+     "liquidations": 0,
+     "outcomes": {
+      "data_limit:BEYOND_BEST": 1
+     },
+     "lev_rejects": {},
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 17,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 0.0,
+     "max_abs_pos_diff_lots_vs_s3": 334
     },
-    {
-     "label": "IOC sell above the bid (cannot cross)",
-     "n": 839,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -0.21856999999998905,
-     "variant": "s3"
+    "hyb_a": {
+     "decisions": 1,
+     "truncated_at": 0,
+     "final_equity": 99.98815576,
+     "min_equity": 99.98815576,
+     "fees": 0.00521424,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 0.001020000000000465,
+     "fills": 1,
+     "liquidations": 0,
+     "outcomes": {
+      "data_limit:BEYOND_BEST": 1
+     },
+     "lev_rejects": {},
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 17,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 0.0,
+     "max_abs_pos_diff_lots_vs_s3": 334
     },
-    {
-     "label": "close",
-     "n": 1678,
-     "fills": 1035,
-     "exec_vs_mark_usd": 1.5644400000044931,
-     "fees": 28.019364385499994,
-     "equity_delta": -29.583804385499825,
-     "variant": "hyb_a_deep"
+    "hyb_c_deep": {
+     "decisions": 338,
+     "truncated_at": null,
+     "final_equity": 0.9842351845000501,
+     "min_equity": 0.9842351845000501,
+     "fees": 93.4014148155,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 0.03947999999929053,
+     "fills": 271,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 264,
+      "NONE": 67,
+      "market:PARTIAL/BOOK_LIMIT": 7
+     },
+     "lev_rejects": {},
+     "est_wide_steps": 0,
+     "unverified_lots": 2972,
+     "unverified_fill_share": 0.00973682400002621,
+     "depth": {
+      "fill_lots_total": 305233,
+      "deeper_level_fills": {
+       "steps": 10,
+       "lots": 2972,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 10,
+         "lots": 2972
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {
+        "close": 2,
+        "open long 40x, full size": 4,
+        "reverse to long, full size": 3,
+        "reverse to short, full size": 1
+       }
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
+     "same_effect_as_s3": 0.9881656804733728,
+     "same_position_path_as_s3": 0.6597633136094675,
+     "max_abs_pos_diff_lots_vs_s3": 159
     },
-    {
-     "label": "close",
-     "n": 1678,
-     "fills": 1038,
-     "exec_vs_mark_usd": 1.4481500000045031,
-     "fees": 28.1216548665,
-     "equity_delta": -29.56980486649988,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "close",
-     "n": 1678,
-     "fills": 1030,
-     "exec_vs_mark_usd": 1.791720000004605,
-     "fees": 27.995720283000008,
-     "equity_delta": -29.616540282999786,
-     "variant": "s3"
-    },
-    {
-     "label": "increase long",
-     "n": 840,
-     "fills": 41,
-     "exec_vs_mark_usd": 0.013779999999972148,
-     "fees": 0.2195545275,
-     "equity_delta": 0.6383054724999644,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "increase long",
-     "n": 840,
-     "fills": 41,
-     "exec_vs_mark_usd": 0.01243999999996781,
-     "fees": 0.21924530100000003,
-     "equity_delta": 0.6394746990000231,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "increase long",
-     "n": 840,
-     "fills": 41,
-     "exec_vs_mark_usd": 0.01307999999997378,
-     "fees": 0.221812218,
-     "equity_delta": 0.5671777819998951,
-     "variant": "s3"
-    },
-    {
-     "label": "leverage change while flat",
-     "n": 839,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": 0.0,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "leverage change while flat",
-     "n": 839,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": 0.0,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "leverage change while flat",
-     "n": 839,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -0.07251000000000829,
-     "variant": "s3"
-    },
-    {
-     "label": "leverage down to 1x, short open",
-     "n": 839,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -1.2570474958535804,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "leverage down to 1x, short open",
-     "n": 839,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -1.2599670973969728,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "leverage down to 1x, short open",
-     "n": 839,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -1.2213473676747082,
-     "variant": "s3"
-    },
-    {
-     "label": "leverage down, position open",
-     "n": 840,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -1.142990000000002,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "leverage down, position open",
-     "n": 840,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -1.1459700000000375,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "leverage down, position open",
-     "n": 840,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -1.1634699999999878,
-     "variant": "s3"
-    },
-    {
-     "label": "leverage up, position open",
-     "n": 840,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -0.40462999999993166,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "leverage up, position open",
-     "n": 840,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -0.40052999999992167,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "leverage up, position open",
-     "n": 840,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -0.3767299999999745,
-     "variant": "s3"
-    },
-    {
-     "label": "open long",
-     "n": 840,
-     "fills": 460,
-     "exec_vs_mark_usd": 0.08265999999807683,
-     "fees": 10.529607059999998,
-     "equity_delta": -9.644767059999982,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "open long",
-     "n": 840,
-     "fills": 461,
-     "exec_vs_mark_usd": 0.03751999999803779,
-     "fees": 10.570651006500002,
-     "equity_delta": -9.638911006500015,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "open long",
-     "n": 840,
-     "fills": 462,
-     "exec_vs_mark_usd": 0.09137999999808244,
-     "fees": 10.599680038500003,
-     "equity_delta": -9.690800038499946,
-     "variant": "s3"
-    },
-    {
-     "label": "open short",
-     "n": 839,
-     "fills": 575,
-     "exec_vs_mark_usd": 0.9384800000027944,
-     "fees": 17.854391614499995,
-     "equity_delta": -18.515661614499948,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "open short",
-     "n": 839,
-     "fills": 577,
-     "exec_vs_mark_usd": 0.8819600000027279,
-     "fees": 17.927801545499996,
-     "equity_delta": -18.53830154549991,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "open short",
-     "n": 839,
-     "fills": 569,
-     "exec_vs_mark_usd": 1.5792800000030294,
-     "fees": 17.657762958,
-     "equity_delta": -18.706962958000016,
-     "variant": "s3"
-    },
-    {
-     "label": "reduce long",
-     "n": 840,
-     "fills": 113,
-     "exec_vs_mark_usd": 0.014470000000100569,
-     "fees": 0.7372172745,
-     "equity_delta": -0.8393572745000553,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "reduce long",
-     "n": 840,
-     "fills": 114,
-     "exec_vs_mark_usd": 0.00971000000010136,
-     "fees": 0.7427504789999999,
-     "equity_delta": -0.8375604790000475,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "reduce long",
-     "n": 840,
-     "fills": 114,
-     "exec_vs_mark_usd": 0.03508000000010547,
-     "fees": 0.7403991165,
-     "equity_delta": -0.8182291164999604,
-     "variant": "s3"
-    },
-    {
-     "label": "reverse to long",
-     "n": 839,
-     "fills": 575,
-     "exec_vs_mark_usd": -0.2111700000062875,
-     "fees": 35.4230321805,
-     "equity_delta": -35.05155218050003,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "reverse to long",
-     "n": 839,
-     "fills": 577,
-     "exec_vs_mark_usd": -0.35222000000633713,
-     "fees": 35.5615664625,
-     "equity_delta": -35.04970646249997,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "reverse to long",
-     "n": 839,
-     "fills": 572,
-     "exec_vs_mark_usd": -0.0604300000060185,
-     "fees": 34.88382552150001,
-     "equity_delta": -34.66796552150009,
-     "variant": "s3"
+    "hyb_a_deep": {
+     "decisions": 337,
+     "truncated_at": null,
+     "final_equity": 0.9946047869999626,
+     "min_equity": 0.9946047869999626,
+     "fees": 93.13837521300002,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 0.2977899999984679,
+     "fills": 270,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 263,
+      "NONE": 67,
+      "market:PARTIAL/BOOK_LIMIT": 7
+     },
+     "lev_rejects": {},
+     "est_wide_steps": 0,
+     "unverified_lots": 2954,
+     "unverified_fill_share": 0.009705165355779402,
+     "depth": {
+      "fill_lots_total": 304374,
+      "deeper_level_fills": {
+       "steps": 9,
+       "lots": 2954,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 9,
+         "lots": 2954
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {
+        "close": 2,
+        "open long 40x, full size": 4,
+        "reverse to long, full size": 2,
+        "reverse to short, full size": 1
+       }
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
+     "same_effect_as_s3": 0.9881305637982196,
+     "same_position_path_as_s3": 0.7507418397626113,
+     "max_abs_pos_diff_lots_vs_s3": 158
     }
-   ],
+   },
+   "rev40_by_label": {
+    "label": [
+     "close",
+     "close",
+     "close",
+     "open long 40x, full size",
+     "open long 40x, full size",
+     "open long 40x, full size",
+     "reverse to long, full size",
+     "reverse to long, full size",
+     "reverse to long, full size",
+     "reverse to short, full size",
+     "reverse to short, full size",
+     "reverse to short, full size",
+     "wait",
+     "wait",
+     "wait"
+    ],
+    "n": [
+     67,
+     67,
+     68,
+     68,
+     68,
+     69,
+     67,
+     68,
+     68,
+     68,
+     68,
+     68,
+     67,
+     67,
+     68
+    ],
+    "fills": [
+     67,
+     67,
+     67,
+     68,
+     68,
+     68,
+     67,
+     68,
+     67,
+     68,
+     68,
+     67,
+     0,
+     0,
+     0
+    ],
+    "exec_vs_mark_usd": [
+     1.0905700000032965,
+     1.0918700000044979,
+     1.0902300000027125,
+     -0.3656400000048663,
+     -0.4353100000048471,
+     -0.3537000000052615,
+     0.08360999999573338,
+     0.07287999999497075,
+     0.08041999999600691,
+     -0.5107499999956957,
+     -0.689959999995331,
+     -0.44702999999370263,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "fees": [
+     21.017694442499998,
+     21.077665303499998,
+     21.0099367665,
+     22.013622504,
+     22.072650516,
+     22.005535382999998,
+     24.556885182,
+     24.638414822999998,
+     24.548514687,
+     25.5501730845,
+     25.612684172999998,
+     25.5232734435,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "equity_delta": [
+     -22.10826444250002,
+     -22.169535303500005,
+     -22.100166766500013,
+     -22.91640250399997,
+     -22.921030515999956,
+     -22.901895382999967,
+     -26.565115182000046,
+     -26.626894822999983,
+     -26.55695468700004,
+     -27.415613084500006,
+     -27.29830417300001,
+     -27.452363443499994,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "variant": [
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3"
+    ]
+   },
    "random": {
     "s3": {
      "decisions": 6198,
@@ -473,6 +1198,65 @@
      "est_wide_steps": 0,
      "unverified_lots": 0,
      "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 372245,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 4,
+       "req_notional_usd_max": 4188.849700000001,
+       "effects": {
+        "close": 2,
+        "reverse": 1,
+        "unchanged": 1
+       },
+       "outcomes": {
+        "FULL": 3,
+        "market:NO_FILL/BOOK_LIMIT": 1
+       },
+       "filled_share_of_requested": 0.7538973624336395,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 1.0,
      "same_position_path_as_s3": 1.0,
      "max_abs_pos_diff_lots_vs_s3": 0
@@ -497,6 +1281,58 @@
      "est_wide_steps": 0,
      "unverified_lots": 0,
      "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 804,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 1.0,
      "same_position_path_as_s3": 0.9090909090909091,
      "max_abs_pos_diff_lots_vs_s3": 1245
@@ -521,6 +1357,58 @@
      "est_wide_steps": 0,
      "unverified_lots": 0,
      "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 804,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 1.0,
      "same_position_path_as_s3": 0.9090909090909091,
      "max_abs_pos_diff_lots_vs_s3": 1245
@@ -549,6 +1437,67 @@
      "est_wide_steps": 3,
      "unverified_lots": 7742,
      "unverified_fill_share": 0.01903427250823622,
+     "depth": {
+      "fill_lots_total": 406740,
+      "deeper_level_fills": {
+       "steps": 30,
+       "lots": 7742,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 30,
+         "lots": 7742
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {
+        "random": 30
+       }
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 4,
+       "req_notional_usd_max": 4203.282160000001,
+       "effects": {
+        "close": 2,
+        "reverse": 1,
+        "unchanged": 1
+       },
+       "outcomes": {
+        "FULL": 3,
+        "market:NO_FILL/BOOK_LIMIT": 1
+       },
+       "filled_share_of_requested": 0.753447695930037,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 0.9912875121006777,
      "same_position_path_as_s3": 0.537270087124879,
      "max_abs_pos_diff_lots_vs_s3": 1307
@@ -577,40 +1526,109 @@
      "est_wide_steps": 3,
      "unverified_lots": 9992,
      "unverified_fill_share": 0.024562619685002594,
+     "depth": {
+      "fill_lots_total": 406797,
+      "deeper_level_fills": {
+       "steps": 31,
+       "lots": 9992,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 31,
+         "lots": 9992
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {
+        "random": 31
+       }
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 4,
+       "req_notional_usd_max": 4199.84586,
+       "effects": {
+        "close": 2,
+        "reverse": 1,
+        "unchanged": 1
+       },
+       "outcomes": {
+        "FULL": 3,
+        "market:NO_FILL/BOOK_LIMIT": 1
+       },
+       "filled_share_of_requested": 0.7535658686413935,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 0.9883833494675702,
      "same_position_path_as_s3": 0.5525976121329461,
      "max_abs_pos_diff_lots_vs_s3": 1287
     }
    },
-   "random_by_label": [
-    {
-     "label": "random",
-     "n": 6541,
-     "fills": 934,
-     "exec_vs_mark_usd": 6.252850000000648,
-     "fees": 124.19194368149999,
-     "equity_delta": -99.00231542373011,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "random",
-     "n": 6327,
-     "fills": 919,
-     "exec_vs_mark_usd": 5.7017699999983025,
-     "fees": 124.17792174450003,
-     "equity_delta": -99.0065443822857,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "random",
-     "n": 6198,
-     "fills": 879,
-     "exec_vs_mark_usd": 16.41054000000032,
-     "fees": 113.73012434250003,
-     "equity_delta": -99.00024534673844,
-     "variant": "s3"
-    }
-   ]
+   "random_by_label": {
+    "label": [
+     "random",
+     "random",
+     "random"
+    ],
+    "n": [
+     6541,
+     6327,
+     6198
+    ],
+    "fills": [
+     934,
+     919,
+     879
+    ],
+    "exec_vs_mark_usd": [
+     6.252850000000648,
+     5.7017699999983025,
+     16.41054000000032
+    ],
+    "fees": [
+     124.19194368149999,
+     124.17792174450001,
+     113.73012434250003
+    ],
+    "equity_delta": [
+     -99.00231542373008,
+     -99.0065443822858,
+     -99.00024534673845
+    ],
+    "variant": [
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3"
+    ]
+   }
   },
   "btc_20260709_14d": {
    "meta": {
@@ -657,6 +1675,58 @@
      "est_wide_steps": 0,
      "unverified_lots": 0,
      "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 319178,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 1.0,
      "same_position_path_as_s3": 1.0,
      "max_abs_pos_diff_lots_vs_s3": 0
@@ -683,6 +1753,58 @@
      "est_wide_steps": 0,
      "unverified_lots": 0,
      "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 6847,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 1.0,
      "same_position_path_as_s3": 0.9767441860465116,
      "max_abs_pos_diff_lots_vs_s3": 34
@@ -709,6 +1831,58 @@
      "est_wide_steps": 0,
      "unverified_lots": 0,
      "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 6847,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 1.0,
      "same_position_path_as_s3": 0.9767441860465116,
      "max_abs_pos_diff_lots_vs_s3": 34
@@ -736,6 +1910,61 @@
      "est_wide_steps": 3,
      "unverified_lots": 254,
      "unverified_fill_share": 0.0007722477273418261,
+     "depth": {
+      "fill_lots_total": 328910,
+      "deeper_level_fills": {
+       "steps": 7,
+       "lots": 254,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 7,
+         "lots": 254
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {
+        "close": 4,
+        "open short": 3
+       }
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 0.8891480176648638,
      "same_position_path_as_s3": 0.3196546419887858,
      "max_abs_pos_diff_lots_vs_s3": 717
@@ -763,310 +1992,824 @@
      "est_wide_steps": 3,
      "unverified_lots": 253,
      "unverified_fill_share": 0.0007699705402575901,
+     "depth": {
+      "fill_lots_total": 328584,
+      "deeper_level_fills": {
+       "steps": 7,
+       "lots": 253,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 7,
+         "lots": 253
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {
+        "close": 4,
+        "open short": 3
+       }
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 0.8894457400883243,
      "same_position_path_as_s3": 0.3191584379496849,
      "max_abs_pos_diff_lots_vs_s3": 717
     }
    },
-   "cycle_by_label": [
-    {
-     "label": "IOC sell above the bid (cannot cross)",
-     "n": 1679,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -1.323609999999932,
-     "variant": "hyb_a_deep"
+   "cycle_by_label": {
+    "label": [
+     "IOC sell above the bid (cannot cross)",
+     "IOC sell above the bid (cannot cross)",
+     "IOC sell above the bid (cannot cross)",
+     "close",
+     "close",
+     "close",
+     "increase long",
+     "increase long",
+     "increase long",
+     "leverage change while flat",
+     "leverage change while flat",
+     "leverage change while flat",
+     "leverage down to 1x, short open",
+     "leverage down to 1x, short open",
+     "leverage down to 1x, short open",
+     "leverage down, position open",
+     "leverage down, position open",
+     "leverage down, position open",
+     "leverage up, position open",
+     "leverage up, position open",
+     "leverage up, position open",
+     "open long",
+     "open long",
+     "open long",
+     "open short",
+     "open short",
+     "open short",
+     "reduce long",
+     "reduce long",
+     "reduce long",
+     "reverse to long",
+     "reverse to long",
+     "reverse to long"
+    ],
+    "n": [
+     1679,
+     1679,
+     1679,
+     3358,
+     3358,
+     3358,
+     1680,
+     1680,
+     1680,
+     1679,
+     1679,
+     1679,
+     1679,
+     1679,
+     1679,
+     1680,
+     1680,
+     1680,
+     1680,
+     1680,
+     1680,
+     1680,
+     1680,
+     1680,
+     1679,
+     1679,
+     1679,
+     1680,
+     1680,
+     1680,
+     1679,
+     1679,
+     1679
+    ],
+    "fills": [
+     0,
+     0,
+     0,
+     1018,
+     1020,
+     991,
+     40,
+     40,
+     50,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     444,
+     444,
+     441,
+     574,
+     576,
+     556,
+     118,
+     118,
+     119,
+     574,
+     576,
+     557
+    ],
+    "exec_vs_mark_usd": [
+     0.0,
+     0.0,
+     0.0,
+     -1.3166199999949377,
+     -1.321299999994828,
+     0.08725900000465181,
+     0.017930000000001556,
+     0.016370000000001994,
+     0.03483999999998666,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.7290399999983546,
+     0.7066299999983219,
+     1.2148469999983362,
+     -0.3600799999970761,
+     -0.37580999999715203,
+     0.3003420000031891,
+     -0.034219999999955064,
+     -0.034219999999955064,
+     0.007940000000063563,
+     2.0429099999933484,
+     2.03048999999314,
+     3.397801999993625
+    ],
+    "fees": [
+     0.0,
+     0.0,
+     0.0,
+     27.9857616255,
+     28.013809027499995,
+     27.21982117050001,
+     0.19761598350000004,
+     0.1978948935,
+     0.30338502300000003,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     10.4209606665,
+     10.426952776499999,
+     10.135865555999999,
+     18.0395351775,
+     18.057632476499993,
+     17.703365062499998,
+     0.7600028400000001,
+     0.7600028400000001,
+     0.7937136585,
+     36.167864265,
+     36.207696478500004,
+     34.830704268
+    ],
+    "equity_delta": [
+     -1.323609999999932,
+     -1.3265299999999636,
+     -1.5392359999999883,
+     -26.66914162550001,
+     -26.692509027500027,
+     -27.338282170500236,
+     -0.04029598350014574,
+     -0.04005489350017122,
+     -0.17686902299999518,
+     0.0,
+     0.0,
+     0.11160399999998649,
+     -0.9904637526250157,
+     -0.9718141452499767,
+     -0.24381576388821724,
+     0.8810800000000034,
+     0.8840700000000075,
+     0.793135999999973,
+     -0.04481999999993658,
+     -0.044789999999912844,
+     -0.032943000000007494,
+     -10.473100666500116,
+     -10.457432776500031,
+     -10.306957556000157,
+     -19.73915204524996,
+     -19.726301325124936,
+     -20.170951291999934,
+     -0.7806228400000004,
+     -0.7825028400000305,
+     -0.8016246584998474,
+     -36.82799426499983,
+     -36.850166478499865,
+     -36.298851267999964
+    ],
+    "variant": [
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3"
+    ]
+   },
+   "rev40": {
+    "s3": {
+     "decisions": 287,
+     "truncated_at": null,
+     "final_equity": 0.9982685765009593,
+     "min_equity": 0.9982685765009593,
+     "fees": 81.6643214235,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 9.079829999998601,
+     "fills": 222,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 218,
+      "NONE": 58,
+      "market:NO_FILL/NO_DATA": 2,
+      "market:PARTIAL/BOOK_LIMIT": 4,
+      "other:NO_BOOK": 2,
+      "rule:SIZE_ZERO": 3
+     },
+     "lev_rejects": {},
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 291906,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 1.0,
+     "max_abs_pos_diff_lots_vs_s3": 0
     },
-    {
-     "label": "IOC sell above the bid (cannot cross)",
-     "n": 1679,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -1.3265299999999636,
-     "variant": "hyb_c_deep"
+    "hyb_c": {
+     "decisions": 11,
+     "truncated_at": 10,
+     "final_equity": 86.6206574015,
+     "min_equity": 86.6206574015,
+     "fees": 13.586472598500002,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 1.5930299999990822,
+     "fills": 9,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 8,
+      "NONE": 2,
+      "data_limit:BEYOND_BEST": 1
+     },
+     "lev_rejects": {},
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 48550,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 0.6363636363636364,
+     "max_abs_pos_diff_lots_vs_s3": 5435
     },
-    {
-     "label": "IOC sell above the bid (cannot cross)",
-     "n": 1679,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -1.5392359999999883,
-     "variant": "s3"
+    "hyb_a": {
+     "decisions": 11,
+     "truncated_at": 10,
+     "final_equity": 86.6206574015,
+     "min_equity": 86.6206574015,
+     "fees": 13.586472598500002,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 1.5930299999990822,
+     "fills": 9,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 8,
+      "NONE": 2,
+      "data_limit:BEYOND_BEST": 1
+     },
+     "lev_rejects": {},
+     "est_wide_steps": 0,
+     "unverified_lots": 0,
+     "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 48550,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
+     "same_effect_as_s3": 1.0,
+     "same_position_path_as_s3": 0.6363636363636364,
+     "max_abs_pos_diff_lots_vs_s3": 5435
     },
-    {
-     "label": "close",
-     "n": 3358,
-     "fills": 1018,
-     "exec_vs_mark_usd": -1.3166199999949377,
-     "fees": 27.985761625499997,
-     "equity_delta": -26.66914162550001,
-     "variant": "hyb_a_deep"
+    "hyb_c_deep": {
+     "decisions": 294,
+     "truncated_at": null,
+     "final_equity": 0.9927982719996057,
+     "min_equity": 0.9927982719996057,
+     "fees": 87.219181728,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 4.77207999999947,
+     "fills": 236,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 235,
+      "NONE": 58,
+      "market:PARTIAL/BOOK_LIMIT": 1
+     },
+     "lev_rejects": {},
+     "est_wide_steps": 0,
+     "unverified_lots": 8938,
+     "unverified_fill_share": 0.028667650266213356,
+     "depth": {
+      "fill_lots_total": 311780,
+      "deeper_level_fills": {
+       "steps": 4,
+       "lots": 8938,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 4,
+         "lots": 8938
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {
+        "close": 1,
+        "open long 40x, full size": 1,
+        "reverse to long, full size": 1,
+        "reverse to short, full size": 1
+       }
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
+     "same_effect_as_s3": 0.9581881533101045,
+     "same_position_path_as_s3": 0.5818815331010453,
+     "max_abs_pos_diff_lots_vs_s3": 3922
     },
-    {
-     "label": "close",
-     "n": 3358,
-     "fills": 1020,
-     "exec_vs_mark_usd": -1.321299999994828,
-     "fees": 28.013809027499995,
-     "equity_delta": -26.692509027500023,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "close",
-     "n": 3358,
-     "fills": 991,
-     "exec_vs_mark_usd": 0.08725900000465181,
-     "fees": 27.21982117050001,
-     "equity_delta": -27.33828217050023,
-     "variant": "s3"
-    },
-    {
-     "label": "increase long",
-     "n": 1680,
-     "fills": 40,
-     "exec_vs_mark_usd": 0.017930000000001556,
-     "fees": 0.19761598350000004,
-     "equity_delta": -0.04029598350014574,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "increase long",
-     "n": 1680,
-     "fills": 40,
-     "exec_vs_mark_usd": 0.016370000000001994,
-     "fees": 0.1978948935,
-     "equity_delta": -0.04005489350017122,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "increase long",
-     "n": 1680,
-     "fills": 50,
-     "exec_vs_mark_usd": 0.03483999999998666,
-     "fees": 0.30338502300000003,
-     "equity_delta": -0.17686902299999518,
-     "variant": "s3"
-    },
-    {
-     "label": "leverage change while flat",
-     "n": 1679,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": 0.0,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "leverage change while flat",
-     "n": 1679,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": 0.0,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "leverage change while flat",
-     "n": 1679,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": 0.11160399999998649,
-     "variant": "s3"
-    },
-    {
-     "label": "leverage down to 1x, short open",
-     "n": 1679,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -0.9904637526250157,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "leverage down to 1x, short open",
-     "n": 1679,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -0.9718141452499767,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "leverage down to 1x, short open",
-     "n": 1679,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -0.24381576388821724,
-     "variant": "s3"
-    },
-    {
-     "label": "leverage down, position open",
-     "n": 1680,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": 0.8810800000000034,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "leverage down, position open",
-     "n": 1680,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": 0.8840700000000075,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "leverage down, position open",
-     "n": 1680,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": 0.793135999999973,
-     "variant": "s3"
-    },
-    {
-     "label": "leverage up, position open",
-     "n": 1680,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -0.04481999999993658,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "leverage up, position open",
-     "n": 1680,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -0.044789999999912844,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "leverage up, position open",
-     "n": 1680,
-     "fills": 0,
-     "exec_vs_mark_usd": 0.0,
-     "fees": 0.0,
-     "equity_delta": -0.032943000000007494,
-     "variant": "s3"
-    },
-    {
-     "label": "open long",
-     "n": 1680,
-     "fills": 444,
-     "exec_vs_mark_usd": 0.7290399999983546,
-     "fees": 10.4209606665,
-     "equity_delta": -10.473100666500116,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "open long",
-     "n": 1680,
-     "fills": 444,
-     "exec_vs_mark_usd": 0.7066299999983219,
-     "fees": 10.426952776499999,
-     "equity_delta": -10.457432776500028,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "open long",
-     "n": 1680,
-     "fills": 441,
-     "exec_vs_mark_usd": 1.2148469999983362,
-     "fees": 10.135865555999999,
-     "equity_delta": -10.306957556000155,
-     "variant": "s3"
-    },
-    {
-     "label": "open short",
-     "n": 1679,
-     "fills": 574,
-     "exec_vs_mark_usd": -0.3600799999970761,
-     "fees": 18.039535177499996,
-     "equity_delta": -19.73915204524996,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "open short",
-     "n": 1679,
-     "fills": 576,
-     "exec_vs_mark_usd": -0.37580999999715203,
-     "fees": 18.057632476499993,
-     "equity_delta": -19.726301325124947,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "open short",
-     "n": 1679,
-     "fills": 556,
-     "exec_vs_mark_usd": 0.3003420000031891,
-     "fees": 17.7033650625,
-     "equity_delta": -20.170951291999927,
-     "variant": "s3"
-    },
-    {
-     "label": "reduce long",
-     "n": 1680,
-     "fills": 118,
-     "exec_vs_mark_usd": -0.034219999999955064,
-     "fees": 0.7600028400000001,
-     "equity_delta": -0.7806228400000004,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "reduce long",
-     "n": 1680,
-     "fills": 118,
-     "exec_vs_mark_usd": -0.034219999999955064,
-     "fees": 0.7600028400000001,
-     "equity_delta": -0.7825028400000305,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "reduce long",
-     "n": 1680,
-     "fills": 119,
-     "exec_vs_mark_usd": 0.007940000000063563,
-     "fees": 0.7937136585,
-     "equity_delta": -0.8016246584998474,
-     "variant": "s3"
-    },
-    {
-     "label": "reverse to long",
-     "n": 1679,
-     "fills": 574,
-     "exec_vs_mark_usd": 2.0429099999933484,
-     "fees": 36.167864265,
-     "equity_delta": -36.82799426499983,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "reverse to long",
-     "n": 1679,
-     "fills": 576,
-     "exec_vs_mark_usd": 2.03048999999314,
-     "fees": 36.2076964785,
-     "equity_delta": -36.850166478499865,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "reverse to long",
-     "n": 1679,
-     "fills": 557,
-     "exec_vs_mark_usd": 3.397801999993625,
-     "fees": 34.830704268,
-     "equity_delta": -36.29885126799997,
-     "variant": "s3"
+    "hyb_a_deep": {
+     "decisions": 292,
+     "truncated_at": null,
+     "final_equity": 0.9928536134999146,
+     "min_equity": 0.9928536134999146,
+     "fees": 87.13475638649999,
+     "funding": 0.0,
+     "exec_vs_mark_usd": 4.827249999999246,
+     "fills": 234,
+     "liquidations": 0,
+     "outcomes": {
+      "FULL": 233,
+      "NONE": 58,
+      "market:PARTIAL/BOOK_LIMIT": 1
+     },
+     "lev_rejects": {},
+     "est_wide_steps": 0,
+     "unverified_lots": 8937,
+     "unverified_fill_share": 0.028692235085624025,
+     "depth": {
+      "fill_lots_total": 311478,
+      "deeper_level_fills": {
+       "steps": 4,
+       "lots": 8937,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 4,
+         "lots": 8937
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {
+        "close": 1,
+        "open long 40x, full size": 1,
+        "reverse to long, full size": 1,
+        "reverse to short, full size": 1
+       }
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
+     "same_effect_as_s3": 0.9581881533101045,
+     "same_position_path_as_s3": 0.5818815331010453,
+     "max_abs_pos_diff_lots_vs_s3": 3922
     }
-   ],
+   },
+   "rev40_by_label": {
+    "label": [
+     "close",
+     "close",
+     "close",
+     "open long 40x, full size",
+     "open long 40x, full size",
+     "open long 40x, full size",
+     "reverse to long, full size",
+     "reverse to long, full size",
+     "reverse to long, full size",
+     "reverse to short, full size",
+     "reverse to short, full size",
+     "reverse to short, full size",
+     "wait",
+     "wait",
+     "wait"
+    ],
+    "n": [
+     58,
+     59,
+     57,
+     59,
+     59,
+     58,
+     58,
+     59,
+     57,
+     59,
+     59,
+     58,
+     58,
+     58,
+     57
+    ],
+    "fills": [
+     58,
+     59,
+     54,
+     59,
+     59,
+     56,
+     58,
+     59,
+     55,
+     59,
+     59,
+     57,
+     0,
+     0,
+     0
+    ],
+    "exec_vs_mark_usd": [
+     -0.9109799999965205,
+     -0.9109799999967407,
+     -0.24196999999664826,
+     3.912849999995217,
+     3.9143399999954696,
+     5.729099999995448,
+     1.3471399999968128,
+     1.2934099999970385,
+     1.6473299999955984,
+     0.478240000003737,
+     0.47531000000370227,
+     1.9453700000042033,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "fees": [
+     21.240238266,
+     21.268532097,
+     19.981019097,
+     22.331201228999998,
+     22.345139834999998,
+     21.3443285175,
+     21.238848252,
+     21.2671033335,
+     19.4917331115,
+     22.3244686395,
+     22.3384064625,
+     20.8472406975,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "equity_delta": [
+     -20.329258266000018,
+     -20.357552097000013,
+     -19.310119096999998,
+     -36.81427122899935,
+     -36.83287983499954,
+     -37.96189851749931,
+     -19.06090825200072,
+     -19.003053333500844,
+     -17.570313111499754,
+     -22.802708639499997,
+     -22.8137164625,
+     -24.92663069749998,
+     0.0,
+     0.0,
+     0.7672299999999996
+    ],
+    "variant": [
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3",
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3"
+    ]
+   },
    "random": {
     "s3": {
      "decisions": 14785,
@@ -1094,6 +2837,58 @@
      "est_wide_steps": 0,
      "unverified_lots": 0,
      "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 360464,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 1.0,
      "same_position_path_as_s3": 1.0,
      "max_abs_pos_diff_lots_vs_s3": 0
@@ -1121,6 +2916,58 @@
      "est_wide_steps": 2,
      "unverified_lots": 0,
      "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 377692,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 0.9479841897233201,
      "same_position_path_as_s3": 0.2755731225296443,
      "max_abs_pos_diff_lots_vs_s3": 1414
@@ -1148,6 +2995,58 @@
      "est_wide_steps": 2,
      "unverified_lots": 0,
      "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 377618,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 0.9476679841897233,
      "same_position_path_as_s3": 0.2747826086956522,
      "max_abs_pos_diff_lots_vs_s3": 1414
@@ -1175,6 +3074,58 @@
      "est_wide_steps": 2,
      "unverified_lots": 0,
      "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 377692,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 0.9479841897233201,
      "same_position_path_as_s3": 0.2755731225296443,
      "max_abs_pos_diff_lots_vs_s3": 1414
@@ -1202,40 +3153,100 @@
      "est_wide_steps": 2,
      "unverified_lots": 0,
      "unverified_fill_share": 0.0,
+     "depth": {
+      "fill_lots_total": 377618,
+      "deeper_level_fills": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "depth_missing_cancels": {
+       "steps": 0,
+       "lots": 0,
+       "by_arrival_snapshot_age": {
+        "<1s": {
+         "steps": 0,
+         "lots": 0
+        },
+        "1-30s": {
+         "steps": 0,
+         "lots": 0
+        },
+        ">=30s (archive gap)": {
+         "steps": 0,
+         "lots": 0
+        }
+       },
+       "by_label": {}
+      },
+      "ioc_above_4000_usd": {
+       "orders": 0,
+       "req_notional_usd_max": null,
+       "effects": {},
+       "outcomes": {},
+       "filled_share_of_requested": 0.0,
+       "with_deeper_level_fills": 0,
+       "deeper_level_lots": 0,
+       "with_depth_missing": 0,
+       "depth_missing_lots": 0
+      }
+     },
      "same_effect_as_s3": 0.9476679841897233,
      "same_position_path_as_s3": 0.2747826086956522,
      "max_abs_pos_diff_lots_vs_s3": 1414
     }
    },
-   "random_by_label": [
-    {
-     "label": "random",
-     "n": 6325,
-     "fills": 955,
-     "exec_vs_mark_usd": 1.2020299999980977,
-     "fees": 107.16631339050004,
-     "equity_delta": -99.00220524000055,
-     "variant": "hyb_a_deep"
-    },
-    {
-     "label": "random",
-     "n": 6325,
-     "fills": 955,
-     "exec_vs_mark_usd": 1.1765199999990035,
-     "fees": 107.18749308150001,
-     "equity_delta": -99.00198872487498,
-     "variant": "hyb_c_deep"
-    },
-    {
-     "label": "random",
-     "n": 14785,
-     "fills": 895,
-     "exec_vs_mark_usd": 6.185709999998708,
-     "fees": 102.27119333399997,
-     "equity_delta": -99.0169988615326,
-     "variant": "s3"
-    }
-   ]
+   "random_by_label": {
+    "label": [
+     "random",
+     "random",
+     "random"
+    ],
+    "n": [
+     6325,
+     6325,
+     14785
+    ],
+    "fills": [
+     955,
+     955,
+     895
+    ],
+    "exec_vs_mark_usd": [
+     1.2020299999980977,
+     1.1765199999990035,
+     6.185709999998708
+    ],
+    "fees": [
+     107.16631339050001,
+     107.18749308150004,
+     102.271193334
+    ],
+    "equity_delta": [
+     -99.00220524000062,
+     -99.00198872487505,
+     -99.0169988615325
+    ],
+    "variant": [
+     "hyb_a_deep",
+     "hyb_c_deep",
+     "s3"
+    ]
+   }
   }
  }
 }

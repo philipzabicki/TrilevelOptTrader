@@ -5,19 +5,23 @@
   "decided": {
     "coin": "BTC",
     "account_mode": "isolated",
-    "equity0_usd": 10000.0,
+    "equity0_usd": 100.0,
     "leverage_in_action_space": true,
     "decision_interval_ms": 60000,
     "book_source": "l2book_snapshots_plus_node_fills (L4 queue validation: MISSING, no L4 for dev exists)",
     "end_of_episode": "mtm_v2: open position valued at mark, no forced close, no hypothetical exit fee",
-    "reward": {"name": "equity_delta_v1", "scale": 0.0001},
+    "reward": {
+      "name": "equity_delta_v1",
+      "scale": 0.0001
+    },
     "action": "two elements: order (type, side, price step, size fraction) and target leverage (2026-11-24)",
-    "execution": "calibrated best-level IOC model hyb (cal below 1 s snapshot age, trade-based above), chosen per the instruction of 2026-11-24 on Tardis BBO control days (reports/rl_exec_model_btc_perp.md); open: central vs adverse calibration (exec_variant) and the part of an order beyond the calibrated best level (exec_beyond_best: truncate = data limit ends the episode, replay_depth = replay levels, unverified)",
-    "decided_by_user": "2026-11-23: isolated, 10k USDC, leverage in actions, latencies as parameters, L2+fills with L4 marked missing; decision interval 1 min from the instruction"
+    "execution": "calibrated best-level IOC model hyb (cal below 1 s snapshot age, trade-based above), executed at the order's arrival; user 2026-11-24: central calibration for training, the part beyond the best level walks the replay depth (unverified, flagged); where no deeper level is known within the limit the IOC fills the covered part and the rest is cancelled as missing depth data. Observation carries the estimated bid / ask with size, availability, source and wider-group flag (snapshot age is snapshot_age_s).",
+    "decided_by_user": "2026-11-23: isolated, 10k USDC, leverage in actions, latencies as parameters, L2+fills with L4 marked missing; decision interval 1 min from the instruction",
+    "start_equity_note": "user 2026-11-24: start 100 USDC (replaces 10 000 USDC of 2026-11-23)"
   },
   "env": {
     "decision_interval_ms": 60000,
-    "equity0_usd": 10000.0,
+    "equity0_usd": 100.0,
     "obs_delay_ms": null,
     "action_latency_ms": null,
     "episode_len_ms": null,
@@ -32,10 +36,21 @@
     "leverages": null,
     "exec_model": "cal",
     "exec_cal": "configs/rl_exec_table_hyb_v1.json",
-    "exec_variant": null,
-    "exec_beyond_best": null
+    "exec_variant": "central",
+    "exec_beyond_best": "replay_depth"
   },
-  "reward": {"module": "trilevel_v1.rl.reward", "name": "equity_delta_v1", "scale": 0.0001},
-  "features": {"variant": "t221", "reference": "base25",
-               "decided_by_user": "2026-11-24: minute features of the winning trial (Student July replay after costs, study objective) in the observation; BASE kept as reference"}
+  "reward": {
+    "module": "trilevel_v1.rl.reward",
+    "name": "equity_delta_v1",
+    "scale": 0.0001
+  },
+  "features": {
+    "variant": "t221",
+    "reference": "base25",
+    "decided_by_user": "2026-11-24: minute features of the winning trial (Student July replay after costs, study objective) in the observation; BASE kept as reference"
+  },
+  "evaluation": {
+    "exec_variant": "adverse",
+    "decided_by_user": "2026-11-24: the adverse calibration evaluates the same trained policy later (rollout --exec-variant adverse)"
+  }
 }

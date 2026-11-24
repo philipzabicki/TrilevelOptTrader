@@ -52,8 +52,9 @@ def trace_frames(tr: dict) -> dict[str, pl.DataFrame]:
 
 
 def run(cfg_path: str, fragment: str, batch: int, threads: int, seed: int, episodes_per_env: int,
-        record: list[int], policy, out: Path, command: str = "", features: str | None = None) -> dict:
-    cfg = E.load_config(cfg_path)
+        record: list[int], policy, out: Path, command: str = "", features: str | None = None,
+        exec_variant: str | None = None) -> dict:
+    cfg = E.load_config(cfg_path, exec_variant)
     market, meta = E.make_market(fragment)
     if features is None and getattr(policy, "actor", None) is not None:
         features = getattr(policy.actor, "features", None) or "none"
@@ -125,6 +126,8 @@ def main(argv=None) -> int:
     ap.add_argument("--record", default="0")
     ap.add_argument("--policy", default="random", help="random | noop | ckpt:<path to train.py checkpoint>")
     ap.add_argument("--features", default=None, help="observation feature variant (overrides the config)")
+    ap.add_argument("--exec-variant", default=None,
+                    help="override the execution calibration, e.g. adverse to evaluate a policy trained on central")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     record = [int(x) for x in a.record.split(",") if x != ""]
@@ -133,7 +136,7 @@ def main(argv=None) -> int:
         from .train import load_policy
         policy = load_policy(policy[5:])
     info = run(a.config, a.fragment, a.batch, a.threads, a.seed, a.episodes_per_env, record, policy,
-               Path(a.out), " ".join(sys.argv), a.features)
+               Path(a.out), " ".join(sys.argv), a.features, a.exec_variant)
     print(json.dumps({k: info[k] for k in ("n_transitions", "n_traces", "config_sha256", "reward_source_sha256")}))
     return 0
 

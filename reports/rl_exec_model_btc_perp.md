@@ -436,7 +436,7 @@ sprawdzenia na testnecie.
 
 ## 8. Decyzje i ograniczenia
 
-**Do decyzji użytkownika:**
+**Do decyzji użytkownika** (stan sprzed 2026-11-24; punkty 1–3 rozstrzygnięte, zob. 8a):
 1. `exec_beyond_best`:
    - `truncate`: ściśle według instrukcji, ale epizody 100 USDC kończą się po kilkudziesięciu decyzjach;
    - `replay_depth`: niezweryfikowana głębokość, oznaczana, 0,1–2% ilości.
@@ -453,6 +453,86 @@ sprawdzenia na testnecie.
 **Zastrzeżenia:**
 - dni kontrolne to pięć pojedynczych dni, a tylko 07-01 jest w reżimie 5,4 s;
 - dla wieku 1–6 s i luk wnioski opierają się głównie na sztucznym wstrzymaniu migawek na dniach o kadencji 0,54 s.
+
+## 8a. Decyzje użytkownika z 2026-11-24 i ich wykonanie
+
+**Ustawienia w `configs/rl_env_v1.json`:**
+- `exec_variant: central`, `exec_beyond_best: replay_depth`;
+- start 100 USDC (wcześniej 10 000 USDC), cechy t221, decyzja co minutę, dźwignia jako osobny element akcji;
+- `evaluation.exec_variant: adverse`: kalibracja niekorzystna służy do późniejszej oceny tej samej wytrenowanej
+  polityki (`rollout --exec-variant adverse`, porównanie `execeval.py`).
+
+Pozostałe klucze `null` (opóźnienia, model anulowań, długość epizodu, tabele akcji) nadal czekają na decyzję.
+
+**Obserwacja** (12 pól, `env.OBS_NAMES_EXEC`, liczone w chwili obserwacji):
+- dla bid i ask: oszacowana cena w bp względem ostatniej transakcji, log1p ilości w BTC, dostępność;
+- źródło oszacowania (migawka / transakcje) i flaga szerszej grupy kalibracji;
+- wiek migawki to istniejące pole `snapshot_age_s`.
+
+Wykonanie jest liczone w chwili dotarcia zlecenia. Test sprawdza, że źródłem jest tabela transakcji dokładnie
+wtedy, gdy migawka ma ≥ 1 s, oraz że bid ≤ ask.
+
+**Brak dalszych poziomów:** gdy w granicy limitu nie ma znanego dalszego poziomu, IOC wykonuje część pokrytą
+najlepszą ofertą (i znanymi poziomami replayu), a resztę anuluje jako brak danych o głębokości:
+- `act_reason` DEPTH_NO_DATA = 4, ilość w `depth_missing_lots`;
+- bez obcięcia epizodu i bez odrzucenia giełdy.
+
+**Dalsze poziomy i IOC powyżej 4 000 USD, próby na dniach kontrolnych** (`hyb_c_deep`, dotarcie 300 ms,
+`probe_depth_by_size_age`):
+
+| próby | wielkość | wiek migawki | n | wypełnienie z dalszych poziomów | reszta anulowana (brak głębokości) | ta sama pozycja co BBO |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| naturalne | ≤ 4 000 USD | < 1 s | 175 260 | 3,2% | 0,005% | 0,996 |
+| | | 1–30 s | 35 340 | 0 | 0 | 0,992 |
+| | > 4 000 USD | < 1 s | 116 840 | 21,8% | 0,2% | 0,976 |
+| | | 1–30 s | 23 560 | 29,1% | 0,6% | 0,923 |
+| | | ≥ 30 s | 3 480 | 8,4% | 17,4% | 0,793 |
+| luka 30 s | ≤ 4 000 USD | ≥ 30 s | 215 820 | 0 | 0 | 0,991 |
+| | > 4 000 USD | ≥ 30 s | 143 880 | 18,8% | 8,1% | 0,858 |
+| luka 300 s | ≤ 4 000 USD | ≥ 30 s | 215 820 | 0 | 0 | 0,991 |
+| | > 4 000 USD | ≥ 30 s | 143 880 | 5,0% | 21,3% | 0,777 |
+
+- **Do 4 000 USD:** luka nie zmienia wyniku.
+- **Powyżej 4 000 USD w luce:** co piąte IOC w luce 300 s kończy się częściowo, z resztą anulowaną z braku danych o
+  głębokości. Zgodność pozycji z BBO spada wtedy do 0,78–0,86, przy czym BBO też nie zna dalszych poziomów.
+
+**IOC powyżej 4 000 USD w replayach.** Wielkość akcji to pozycja do zamknięcia plus wolne saldo × dźwignia. Margin
+zamykanej pozycji nie jest wliczany do nowej części. Odwrócenie od 100 USDC przy 40× sięga więc ~4 000–4 200 USD,
+a większe tylko przy kapitale wyższym niż start:
+- strumień losowy, kwiecień: 4 IOC powyżej 4 000 USD (maks. 4 203 USD; 2 zamknięcia, 1 odwrócenie): 3 pełne, 1 bez
+  wykonania po limicie, bez dalszych poziomów;
+- nowy scenariusz `rev40` (otwarcie 40× pełną wielkością, dwa odwrócenia, zamknięcie): zlecenia ~4 000 USD,
+  wypełnienia z dalszych poziomów w 10 i 4 krokach, wyłącznie przy migawce < 1 s, bez anulowanej reszty.
+
+| fragment / akcje | dalsze poziomy: kroki / loty | reszta anulowana: kroki / loty |
+| --- | --- | --- |
+| 04 cykl | 64 / 5 930 | 0 / 0 |
+| 04 losowe | 30 / 7 742 | 0 / 0 |
+| 04 rev40 | 10 / 2 972 | 0 / 0 |
+| 07 cykl | 7 / 254 | 0 / 0 |
+| 07 losowe | 0 / 0 | 0 / 0 |
+| 07 rev40 | 4 / 8 938 | 0 / 0 |
+
+Wszystkie wypełnienia z dalszych poziomów przypadają na migawki < 1 s. W luce lipcowej (6,5 doby) tabela
+transakcji daje najlepszej ofercie ilość rzędu kilku BTC, więc zlecenia konta 100 USDC mieszczą się w niej w całości.
+
+**Ta sama wytrenowana polityka, kalibracja centralna vs niekorzystna** (technicznie: PPO 20 iteracji na
+2026-07-01, batch 1 024, wariant central; potem 64 epizody z tymi samymi startami w obu wariantach):
+
+| | central | adverse |
+| --- | ---: | ---: |
+| średnie equity końcowe | 100,94 USD | 100,76 USD |
+| opłaty | 67,4 USD | 65,5 USD |
+| kroki z wypełnieniem | 245 | 229 |
+
+- różnica −0,17 USD, 95% bootstrap po epizodach [−0,68; +0,10];
+- tylko 7,8% epizodów kończy się niżej w wariancie niekorzystnym;
+- ograniczeń danych 0, dalszych poziomów 0.
+
+To test techniczny na dobie treningowej, nie wynik ekonomiczny.
+
+**Pozostałe testy po zmianach:** Rust 25/25, Python 18/18. Przepustowość bez zmian: 4 096 × 20 wątków, S3 687 tys.,
+`hyb` 663 tys. decyzji/s (z dodatkowym blokiem obserwacji).
 
 ## 9. Komendy
 

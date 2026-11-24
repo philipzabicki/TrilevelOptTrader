@@ -208,9 +208,34 @@ def test_exec_config_resolves_table_and_refuses_open_choices():
         E.resolve_exec({**base, "exec_variant": "median"})
     with pytest.raises(ValueError):
         E.resolve_exec({**base, "exec_beyond_best": None})
-    # the user-facing config keeps both choices open
-    with pytest.raises(ValueError, match="exec_variant"):
-        E.load_config(ROOT / "configs" / "rl_env_v1.json")
+    # user decisions 2026-11-24 in the RL config: central + replay_depth for training, adverse for evaluation
+    v1 = json.loads((ROOT / "configs" / "rl_env_v1.json").read_text(encoding="utf-8"))
+    assert (v1["env"]["exec_variant"], v1["env"]["exec_beyond_best"]) == ("central", "replay_depth")
+    assert v1["evaluation"]["exec_variant"] == "adverse" and v1["env"]["equity0_usd"] == 100.0
+    adv = E.load_config(EXEC, exec_variant="adverse")
+    assert adv["env"]["exec_cal_source"]["variant"] == "adverse"
+
+
+def test_exec_observation_block_names_and_values(market):
+    """The observation carries the estimated bid / ask (at the observation time) with size, availability, source
+    and wider-group flag; names line up with the engine's layout."""
+    from trilevel_v1.rl import env as E
+    cfg = E.load_config(EXEC)
+    core = hlsim.HlEnv(market, cfg["env"], 4, 2, [])
+    names = E.obs_names(cfg["env"]["obs_levels"], exec_obs=True)
+    assert core.obs_dim == len(names) == hlsim.OBS_FIXED + 4 * cfg["env"]["obs_levels"] + hlsim.OBS_EXEC
+    o = core.reset([1, 2, 3, 4])
+    for _ in range(5):
+        o = core.step(np.zeros((4, 2), np.int64))
+    ob = np.asarray(o["obs"])
+    ix = {n: i for i, n in enumerate(names)}
+    assert (ob[:, ix["est_bid_available"]] == 1).all() and (ob[:, ix["est_ask_available"]] == 1).all()
+    src = ob[:, ix["est_ask_src_snapshot"]] + ob[:, ix["est_ask_src_trade"]]
+    assert (src == 1).all()
+    # the trade table is the source exactly when the snapshot is at least 1 s old
+    old = ob[:, ix["snapshot_age_s"]] >= 1.0
+    assert np.array_equal(ob[:, ix["est_ask_src_trade"]] == 1, old)
+    assert (ob[:, ix["est_bid_bps_vs_last_trade"]] <= ob[:, ix["est_ask_bps_vs_last_trade"]]).all()
 
 
 @pytest.mark.parametrize("variant,beyond", [("central", "replay_depth"), ("adverse", "truncate")])
