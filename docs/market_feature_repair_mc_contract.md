@@ -87,3 +87,15 @@ czas emisji = `row_available_at`; niezmienność prefiksu; BASE25-mc: zapis = ba
 (cięcia w lukach), ścieżka per wiersz ze strumienia = batch, prefiks, HTF = niezależna referencja Polars, każda
 różnica względem `base-2.0` sklasyfikowana (0 niewyjaśnionych); tabela braków 25 kolumn z przyczynami; próba 100
 zasłoniętych fragmentów (20 × 1/2/5/15/42 min) z odniesieniami: stała cena i proste połączenie kotwic (diagnostyka).
+
+## v2: wspólna kalibracja i dostępność w czasie decyzji (2026-11-24)
+
+Decyzja użytkownika z 2026-11-24, nowa wersja `market_feature_repair_mc_v2`:
+
+- **Pliki:** config `configs/market_feature_repair_mc_v2.json`, kod `src/trilevel_v1/repair_mc2.py`, BASE25 `base-2.2-mc` (`configs/base_features_v2_2_mc.json`, `src/trilevel_v1/base25mc2.py`), raport [reports/market_feature_repair_mc_v2.md](../reports/market_feature_repair_mc_v2.md).
+- **Kalibracja:** histogramy, mapa wolumenu i siatka dawców są dopasowane raz, na wszystkich rzeczywistych świecach zamrożonego zakresu, łącznie z holdoutem.
+- **Oznaczenia:** zachowane (`origin` synthetic, `status` synthetic_mc, `quality` repaired_mc_v2).
+- **Dostępność:** w ścieżce historycznej minuta odtworzona jest dostępna w swoim czasie decyzji, bez czekania na prawą kotwicę.
+- **Przyczynowość:** minuty odtworzone nie są przyczynowe.
+- **Bez zmian:** v1 i wszystkie zbudowane na nim artefakty (study v4, t221, RL).
+- **Wymaga decyzji:** przełączenie konsumentów na v2.
