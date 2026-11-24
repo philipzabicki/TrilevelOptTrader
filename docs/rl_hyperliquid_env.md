@@ -294,6 +294,21 @@ Config `configs/rl_env_taker_tpsl_v1.json`, kod `trilevel_v1.rl.taker`, raport
   - transakcje sprzed 2025-07-27 (`node_fills` / `node_trades`) układane stabilnie po czasie, tak jak
     w `execmodel.load_trades_any`.
 
+## 6e. Porównanie skali nagrody (`configs/rl_reward_scale_v1.json`, 2026-11-24)
+
+Stara skala `equity_delta_v1` ×1e-4 zestawiona z nagrodą = zmiana equity netto w USDC na krok (×1). Oba warianty
+uczone od zera na seedach 37 / 38 / 39, do 68 997 120 decyzji, z checkpointem co 5 mln decyzji. Checkpoint wybiera
+PnL netto na walidacji 2026-02-03 → 2026-04-01, wyciętej z końca dawnego treningu; plan zamrożono przed startem.
+A / B / C służą tylko do diagnostyki. Kod: `src/trilevel_v1/rl/reward_scale.py`, raport
+[reports/rl_reward_scale_v1.md](../reports/rl_reward_scale_v1.md).
+
+- Krytyk uczy się tylko przy skali USD: EV 0,8–0,95 w treningu, 0,6–0,8 na walidacji. Przy starej skali EV < 0,
+  a norma gradientu wynosi ~1e-5.
+- Polityka USD zwiększa obrót i traci więcej. Wybór według walidacji wskazuje wczesne, mało aktywne checkpointy.
+- Na A / B / C wszystkie wybrane polityki tracą od −0,01 do −0,27 USD na epizod.
+- Silnik raportuje opłaty i obrót według źródła (`fees_tpsl`, `turnover_tpsl`, `fees_liq`, `turnover_liq`) oraz
+  `lev_after`.
+
 ## 7. Wydajność (kod commitu `dbf4a86`, i7-13650HX 14C/20T, 64 GB, RTX 4060 Laptop 8 GB, Windows 11, Rust 1.100 GNU, Python 3.14.5, torch 2.14.1+cu130, torchrl 0.15.0)
 
 Samo środowisko (`bench.py`, 60 decyzji, 3 powtórzenia, mediana; RSS 0,72 GB):
@@ -367,6 +382,8 @@ Wariant taker + SL / TP (fragmenty tygodniowe, pomiar na Tardis, trening, ocena,
 Model wykonania (pobranie S3 dev i Tardis BBO, kalibracja, kontrola, długie replaye, benchmark, rollout, render):
 `scripts\run_rl_env.ps1 -ExecModel [-ExecDownload]`. Pojedyncze komendy w
 [rl_exec_model_btc_perp §9](../reports/rl_exec_model_btc_perp.md).
+
+Porównanie skali nagrody: `python -m trilevel_v1.rl.reward_scale all --out data/rl/runs/reward_scale_v1`.
 
 ## 9. Testy
 
