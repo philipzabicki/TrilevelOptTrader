@@ -194,9 +194,15 @@ class Net(nn.Module):
             layers.append(nn.Linear(width, out))
             self.mlp = nn.Sequential(*layers)
         else:
-            self.enc = Encoder(fam, F, W, width, p)
+            if fam == "enc":           # gate x short-history study (gate_models): 64-D market representation
+                from .gate_models import MarketEncoder
+                self.enc = MarketEncoder(F, p)
+                edim = self.enc.out_dim
+            else:
+                self.enc = Encoder(fam, F, W, width, p)
+                edim = width
             self.acc_norm = nn.LayerNorm(ACCOUNT_DIM)
-            self.head = nn.Sequential(nn.Linear(width + ACCOUNT_DIM, width), nn.Tanh(), nn.Linear(width, out))
+            self.head = nn.Sequential(nn.Linear(edim + ACCOUNT_DIM, width), nn.Tanh(), nn.Linear(width, out))
 
     def features(self, feat_idx):
         return self.holder.fw.window(feat_idx, self.W)

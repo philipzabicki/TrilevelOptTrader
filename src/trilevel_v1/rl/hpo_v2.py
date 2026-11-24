@@ -325,11 +325,31 @@ def v1_evals(log=print):
         R._FEAT.pop("X", None)
 
 
+def eval_ckpt(name: str, block: str, seed: int, it: int, log=print) -> dict:
+    """Evaluate one registered checkpoint of a v2 run (central, same path as train_and_eval); no training, no stage."""
+    c = cfg()
+    d = rd(name, block, seed)
+    rec = R._j(d / "run.json")
+    key = str(it)
+    if key not in rec["checkpoints"]:
+        raise RuntimeError(f"{d}: checkpoint {it} not registered in run.json")
+    if key in rec["evals"]:
+        return rec["evals"][key]
+    ck = rec["checkpoints"][key]
+    rec["evals"][key] = R.evaluate_ckpt(c, block, d / ck["path"], "central", d / f"eval_{it:04d}_central.npz")
+    rec["evals"][key]["evaluated_by"] = "hpo_v2 eval-ckpt (single checkpoint, campaign paused)"
+    R._jw(rec, d / "run.json")
+    log(json.dumps({"run": f"{name}/{block}_s{seed}", "ckpt": it, "score": rec["evals"][key]["score"],
+                    "pnl_usd": rec["evals"][key]["pnl_usd"]}))
+    return rec["evals"][key]
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m trilevel_v1.rl.hpo_v2")
     ap.add_argument("cmd", choices=["freeze", "screen", "promote", "finalists", "adverse", "dense", "final",
-                                    "holdout", "report", "select", "v1-evals"])
+                                    "holdout", "report", "select", "v1-evals", "eval-ckpt"])
     ap.add_argument("--worker", default=None)
+    ap.add_argument("--run", default=None, help="eval-ckpt: NAME/BLOCK_sSEED@ITER, e.g. s10/apr_s37@49")
     a = ap.parse_args(argv)
     from trilevel_v1.featgen.campaign4 import high_qos
     high_qos()
@@ -343,6 +363,11 @@ def main(argv=None) -> int:
     elif a.cmd == "report":
         from . import hpo_report2
         hpo_report2.main()
+    elif a.cmd == "eval-ckpt":
+        nm, rest = a.run.split("/")
+        bs, it = rest.split("@")
+        b, sd = bs.split("_s")
+        eval_ckpt(nm, b, int(sd), int(it), log=log)
     elif a.cmd == "v1-evals":
         v1_evals(log=log)
     elif a.cmd in ("adverse", "dense", "holdout"):

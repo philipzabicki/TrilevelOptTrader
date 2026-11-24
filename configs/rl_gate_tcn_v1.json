@@ -1,0 +1,38 @@
+{
+  "schema": "rl_gate_tcn_v1",
+  "_comment": "Feature-group gates x short market history for the PPO agent (user instruction 2026-11-25, branch rl/hyperliquid-env). Environment, features, training fragments, low-discrepancy visit schedule, evaluation segments, metric, PPO settings (those of s00), bf16 and the central execution model (hyb + replay_depth) are those of rl_window_hpo_v2 (base_study); only the market encoder changes. Values under user_decisions come from the instruction; values under research_parameters are technical choices written before any result of this study (hashed into plan.json before the first training). Holdout (>= 2026-08-01) stays closed.",
+  "base_study": "configs/rl_window_hpo_v2.json",
+  "user_decisions": {
+    "variants": {
+      "A": "MLP encoder of the 354 current-minute features -> 64-D",
+      "B": "A with feature-group gates on the input",
+      "C": "the A encoder applied to every minute separately; causal TCN over the current minute and the 15 previous; its output added to the current minute's representation",
+      "D": "B's gates before every minute's encoder, then the same TCN branch as C"
+    },
+    "account": "the 64-D market representation is concatenated with the same account state only before the decision heads; the same actor and critic head construction in every variant; existing s00 shown alongside as an extra reference (A is trained separately because s00 mixes market features and the account from the first layer)",
+    "groups": "built from the metadata of the existing features by family and horizon; the map of all 354 columns saved; each gate sees the minute's market observation and scales its whole group before compression; multipliers start at 1 (2 * sigmoid(logit), zero-initialised logits); the same encoder and gate weights for every minute of the window",
+    "round1": "4 variants x Feb / Apr 2026, from scratch, seed 37, 49 iterations = 3 010 560 decisions; v2 chronological splits and visit schedule; s00 PPO parameters, bf16, central exec hyb + replay_depth; scaler fitted only on the block's training history",
+    "report": "per block: net USDC, daily log growth vs FLAT, PnL before fees, fees, turnover, training time; B-A and D-C (gates), C-A and D-B (time branch) per month and their mean",
+    "replication_rule": "if a variant improves the daily net result over A in both Feb and Apr, choose among those the one with the largest mean improvement; repeat it and A at seed 38 in Feb, Apr and an extra March block (trained only on data before 2026-03-01 UTC); same budget",
+    "history_control": "if the improving variant has the TCN: a control of identical architecture whose TCN gets 16 copies of the current observation, compared with the corresponding real-history variant at the same seeds, blocks and budget",
+    "stop": "if no variant improves A in both months of round 1, end with its results; longer windows, stateful GRU and S5 left to a later decision"
+  },
+  "blocks": {
+    "mar": {"start": "2026-03-01T00:00", "end": "2026-04-01T00:00",
+            "_comment": "replication block only; calendar month, end exclusive; trains on fragments ending at or before 2026-03-01 (the v1 fragment cut)"}
+  },
+  "research_parameters": {
+    "_comment": "technical choices fixed before any result (not agreed, not tuned)",
+    "ppo_from": "s00 of rl_window_hpo_v2: lr 3e-4, gamma 0.999, entropy coefficient 0.01; the rest of the PPO settings shared by the study",
+    "budget_iterations": 49,
+    "decisions": 3010560,
+    "encoder": "Linear(354, 128) -> tanh -> Linear(128, 64) -> tanh (enc_hidden 128, enc_dim 64); input = the standardised features as in s00 (no extra normalisation)",
+    "head": "as the sequence families of rl_window_hpo_v1: concat(64-D market, LayerNorm(24 account fields)) -> Linear(128) -> tanh -> one linear head per action element (actor) / one scalar (critic); separate actor and critic networks of the same variant",
+    "gates": "Linear(354, G) on the minute's standardised observation, weights and bias zero-initialised; multiplier 2 * sigmoid(logit) per group, broadcast to the group's columns",
+    "tcn": "on the per-minute 64-D encodings, oldest -> newest: residual causal Conv1d blocks of width 64, kernel 2, dilations 1, 2, 4, 8 (receptive field exactly 16), GELU (hpo_models.CausalConvBlock); output at the newest position -> Linear(64, 64), added to the current minute's encoding",
+    "window": "rows r-15 .. r of the shared standardised table, r = last row available at the observation (decision - 200 ms); A / B and the repeat control gather only row r",
+    "group_rule": "BASE25 split by its own horizon labels: 1-minute candle / volume / trade fields, calendar, funding, and one group per higher time frame (5m, 15m, 1h, 4h, 1d); RP and VP by their source horizon (short / medium / long / all, configurations of both trials together); ADX, MACD, CHAIKIN, KC, BB, STOCH, MA one group per family (their metadata carries periods, no horizon label)",
+    "parallel": "2 worker processes (10 simulator threads, GPU memory fraction 0.48 each), runs independent; the engine result does not depend on the thread count, the micro-batch only changes memory",
+    "decision_metric": "the v1 / v2 block score (net daily log growth of the continuous evaluation account, FLAT = 0); 'improves' = strictly greater"
+  }
+}

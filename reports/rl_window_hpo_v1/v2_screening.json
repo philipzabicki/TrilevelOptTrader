@@ -162,8 +162,8 @@
     "tcn_kernel": 3
    },
    "feb": -0.0016622751544307563,
-   "apr": null,
-   "score": null
+   "apr": 0.00012775082084906964,
+   "score": -0.0007672621667908434
   },
   {
    "name": "s11",
@@ -176,7 +176,7 @@
     "entropy_coeff": 0.01,
     "tcn_kernel": 3
    },
-   "feb": null,
+   "feb": -0.002940774666464102,
    "apr": null,
    "score": null
   },
