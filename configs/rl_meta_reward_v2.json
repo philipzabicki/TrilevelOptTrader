@@ -1,0 +1,77 @@
+{
+  "schema": "rl_meta_reward_v2",
+  "_comment": "Second meta-learned reward pilot for PPO s00 (user instruction 2026-11-25, branch rl/hyperliquid-env). Reward MLP, DeltaE initialisation, trial step, outer policy gradient, alpha rule, meta optimiser and the 49 x 2 budget are those of rl_meta_reward_v1 (code trilevel_v1.rl.meta_reward, unchanged); its artefacts (commit 1898923, data/rl/runs/meta_reward_v1) are only read. Environment, features (features2), s00 model / PPO, bf16, execution (central hyb + replay_depth), 100 USDC, mtm_v2 and the continuous evaluation are those of rl_window_hpo_v2 / rl_s00_budget_v1. Holdout (>= 2026-08-01) stays closed. user_decisions = the instruction; research_parameters = technical choices of this implementation, written before any result of this study (this file is hashed into plan.json before any run).",
+  "base_study": "configs/rl_meta_reward_v1.json",
+  "user_decisions": {
+    "hold_first": "pilot-1 policies with the frozen network reward at 6 M (Feb / Apr x seeds 37 / 38): first executed entry; paired replay with the same account state and the same entry, then the position held to the block end; passive variant without SL / TP and without further agent decisions; funding, liquidation and the final valuation by the existing rules; net PnL of policy and passive position, their difference, turnover, mean signed exposure",
+    "meta": "same reward MLP, initialisation, PPO, meta-gradient and 49 x 2 budget as pilot 1; 4 h outer accounts; outer result = actual log growth of equity after costs; DeltaE initialisation ends before the first meta update; PPO gets the whole network output during meta-learning",
+    "inner": "common inner training 2025-05-06 .. 2025-10-01 UTC (end exclusive)",
+    "JAN": "outer stretches only from January 2026, drawn as in pilot 1",
+    "MIX": "outer stretches from October 2025 to the end of January 2026, sampling spread over many weeks, equal weight to up, down and sideways blocks; classification rule of the 4 h stretches by the BTC move, their list and group counts written before the start; the realised move direction used only to choose outer stretches",
+    "same_for_both": "same seeds, initialisation and number of steps in JAN and MIX",
+    "delta_e_control": "PPO with DeltaE on the common inner set, its checkpoints evaluated on the same outer stretches as JAN and MIX; net result and turnover shown separately for every market direction",
+    "freeze": "JAN and MIX frozen before any transfer evaluation",
+    "transfer": "new s00 models on seeds 37 / 38, training data ending before the evaluated month; at 6 M decisions four rewards: DeltaE, minute log return of capital, JAN, MIX; same schedule, simulator and evaluation after costs; matching simple-reward results of earlier runs may be reused",
+    "blocks": "Feb and Apr for the comparison with pilot 1; May and June 2026 fixed now as two additional development blocks; their results are not used to choose a reward-network checkpoint or to change the configuration",
+    "per_block": "daily log growth, net PnL, fees, turnover, exposure; FLAT, passive long and short of 100 USDC nominal, comparison with holding the agent's first position",
+    "decision_rule": "MIX beats both simple rewards in 4 of 4 month x seed pairs of the new blocks (May, June); MIX - JAN and the advantage over holding the first position shown separately"
+  },
+  "split": {
+    "internal_start": "2025-05-06T00:00",
+    "internal_end": "2025-10-01T00:00",
+    "internal_rule": "training fragments of the v2 schedule rules (7-day blocks from 2025-05-06 without mark-gap days, fragments without an S3 l2Book day dropped) cut at 2025-10-01 (last one btc_20250930_1d); scaler of the actor and frozen input statistics / scaler of the reward networks on 2025-05-06 .. 2025-10-01",
+    "outer": {
+      "jan": {"start": "2026-01-01T00:00", "end": "2026-02-01T00:00", "blocks": ["meta"]},
+      "mix": {"start": "2025-10-01T00:00", "end": "2026-02-01T00:00", "blocks": ["mix10", "mix11", "mix12", "meta"]}
+    },
+    "outer_blocks": {
+      "mix10": {"start": "2025-10-01T00:00", "end": "2025-11-01T00:00"},
+      "mix11": {"start": "2025-11-01T00:00", "end": "2025-12-01T00:00"},
+      "mix12": {"start": "2025-12-01T00:00", "end": "2026-01-01T00:00"},
+      "meta": {"start": "2026-01-01T00:00", "end": "2026-02-01T00:00"}
+    },
+    "outer_rule": "evaluation segments of hpo_data.segments per calendar month (mark-gap days excluded), one evaluation fragment per segment (book from 1 h before, 30-day book seed; January = eval_meta_0 of pilot 1); an outer account lies wholly inside one segment"
+  },
+  "budget": {
+    "meta_updates_per_run": 49,
+    "ppo_runs": 2,
+    "inner_iterations_per_meta_update": 1,
+    "inner_decisions_per_iteration": 61440,
+    "conditions": ["jan", "mix"],
+    "delta_e_control_iterations": 49
+  },
+  "research_parameters": {
+    "_comment": "technical choices of this implementation, fixed before any result of this study; not user decisions, not tuned. Everything not listed is taken unchanged from rl_meta_reward_v1.research_parameters (copied into plan.json).",
+    "classification": {
+      "move": "r = ln(mark(t0 + 4 h) / mark(t0)), mark = last BTC asset_ctxs mark snapshot at or before the time (the price the evaluation values positions with)",
+      "threshold": "tau = 1/3-quantile of |r| over the MIX candidate list (computed once at freeze from prices only)",
+      "groups": "up: r >= tau; down: r <= -tau; sideways: |r| < tau",
+      "candidates": "MIX: 4 h stretches starting at every whole UTC hour with [t0, t0 + 4 h] inside one outer segment (Oct, Nov, Dec, Jan 2026), written to plan.json / mix_windows.parquet",
+      "jan_accounts": "JAN accounts start at uniform decision minutes as in pilot 1; each sampled account is classified afterwards with the same r and tau, only for reporting"
+    },
+    "mix_sampling": "per round and run 1024 accounts = 4 months x 256; within a month 85 / 85 / 85 accounts per group (up, down, sideways) + 1 extra account to group (round + run index) mod 3; within (month, group) uniform with replacement over the candidate stretches; numpy default_rng([start_seed, round, run seed, 2]); one engine batch of 256 accounts per month",
+    "jan_sampling": "as pilot 1: 1024 accounts, uniform over decision minutes of January with the whole 4 h inside the segment, numpy default_rng([start_seed, round, run seed]); start_seed 9001",
+    "checkpoint_evaluation": "real actors of JAN, MIX and the DeltaE control at iterations 0 .. 49 (iteration k = before the k-th PPO update; 49 = final) evaluated on the round-k outer start sets of both pools (JAN round-k set, MIX round-k set; round 49 uses k = 49 with the same rules), stochastic policy as the outer result, torch seed default_rng([7001, k, run seed, pool]) per rollout; per-account result, PnL, fees, turnover and group recorded",
+    "delta_e_control": "RewardTrainer(delta_usd) seeds 101 / 102 on the inner fragments, same low-discrepancy visit order / env seeds, 1 iteration per visit, 49 iterations; actor saved at every iteration",
+    "transfer_cuts": "fragment_cuts of rl_window_hpo_v1 + 2026-06-01, so that June trains on fragments ending at or before 2026-06-01; Feb / Apr fragment lists unchanged (checked at freeze)",
+    "transfer_checkpoint": 98,
+    "hold_first": "lockstep engine batch of 2 slots per evaluation segment: slot 0 = policy (must reproduce the stored evaluation), slot 1 = policy until its first step with a fill from a flat position (same action, SL / TP elements replaced by keep at that step), afterwards order noop, leverage kept, SL / TP cancelled if active (else keep); per segment (an account per segment)",
+    "passive_baselines": "per evaluation segment from 100 USDC: FLAT; long / short = taker IOC buy / sell size_frac 1.0 at 1x on the first decision (about 100 USDC nominal; actual notional reported), then noop, no SL / TP, held to the segment end (mtm_v2)",
+    "exposure": "mean over decision minutes of pos_after * mark_after / equity_after (signed), and of its absolute value; mean signed notional USD",
+    "parallel": "JAN and MIX meta runs in two processes (10 simulator threads, GPU fraction 0.48), the DeltaE control afterwards; transfer and replays on 2 workers"
+  },
+  "transfer": {
+    "rewards": {
+      "delta_usd": "equity_after - equity_before (USD); Feb / Apr reused from rl_s00_budget_v1 (reuse check of pilot 1), May / June new",
+      "log_return": "ln(max(E_after, 1)) - ln(max(E_before, 1)); Feb / Apr reused from rl_meta_reward_v1 transfer (same code and config), May / June new",
+      "jan": "frozen JAN network output",
+      "mix": "frozen MIX network output"
+    },
+    "blocks": {"comparison": ["feb", "apr"], "development": ["may", "jun"]},
+    "new_blocks": {"may": {"start": "2026-05-01T00:00", "end": "2026-06-01T00:00"},
+                   "jun": {"start": "2026-06-01T00:00", "end": "2026-07-01T00:00"}},
+    "seeds": [37, 38],
+    "checkpoints": [98],
+    "decision_rule": "MIX repeatably beats both simple rewards if, at 98 iterations (6 M decisions), its block score (daily log growth of the continuous account, FLAT = 0) is above both the DeltaE and the log-return score in each of the 4 (May, June) x (37, 38) pairs; Feb / Apr reported alongside, not decisive"
+  }
+}

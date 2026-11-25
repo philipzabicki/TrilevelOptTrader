@@ -1,0 +1,17 @@
+{
+ "frozen_before_transfer": true,
+ "frozen_utc": "2026-11-25T08:30:55.085276+00:00",
+ "git_head": "1898923539c1d6f472f4855efe78c8c0b459146c",
+ "meta_rounds": 49,
+ "scaler_sha": "d9e5bce24faacdde",
+ "nets": {
+  "jan": {
+   "path": "data/rl/runs/meta_reward_v2/reward_net_jan.pt",
+   "sha256": "7dfd6ec9ce46c8daa932d4b7278b7edbb76d95baa0a9dce5c150f2510056ed6f"
+  },
+  "mix": {
+   "path": "data/rl/runs/meta_reward_v2/reward_net_mix.pt",
+   "sha256": "518619e06e0d8b29b2abf5b8856a18fbebd42eaef196b1281279549e206a414a"
+  }
+ }
+}

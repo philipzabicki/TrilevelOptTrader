@@ -1,0 +1,2746 @@
+{
+ "rows": [
+  {
+   "block": "feb",
+   "seed": 37,
+   "kind": "comparison",
+   "baselines": {
+    "flat": {
+     "score": 0.0,
+     "pnl_usd": 0.0,
+     "fees_usd": 0.0,
+     "turnover_usd": 0.0,
+     "funding_usd": 0.0,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.0,
+     "exposure_mean_abs": 0.0,
+     "notional_mean_signed_usd": 0.0,
+     "days": 28.0
+    },
+    "long": {
+     "score": -0.005762965324790017,
+     "pnl_usd": -14.90169165930989,
+     "fees_usd": 0.0442845,
+     "turnover_usd": 98.41,
+     "funding_usd": -0.149907159309875,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.982975919495397,
+     "exposure_mean_abs": 0.982975919495397,
+     "notional_mean_signed_usd": 86.30359827628968,
+     "days": 28.0
+    },
+    "short": {
+     "score": 0.005043434749402842,
+     "pnl_usd": 15.167358179133302,
+     "fees_usd": 0.045346752,
+     "turnover_usd": 100.77056,
+     "funding_usd": 0.15350493113331204,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.789756521441125,
+     "exposure_mean_abs": 0.789756521441125,
+     "notional_mean_signed_usd": -88.37488463492065,
+     "days": 28.0
+    }
+   },
+   "delta_usd": {
+    "policy": {
+     "score": -0.019419816816658577,
+     "pnl_usd": -41.94357890983943,
+     "fees_usd": 31.7152865745,
+     "turnover_usd": 70478.41461,
+     "funding_usd": 0.11943766466083801,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.4678684406515747,
+     "exposure_mean_abs": 0.8072124474913335,
+     "notional_mean_signed_usd": -33.88040352008929,
+     "days": 28.0
+    },
+    "hold_first": {
+     "score": -0.011387804729062808,
+     "pnl_usd": -27.302161409035193,
+     "fees_usd": 1.7700588359999998,
+     "turnover_usd": 3933.4640799999997,
+     "funding_usd": -0.321782573035176,
+     "exhausted": false,
+     "liquidations": 1,
+     "exposure_mean_signed": 0.43949179556261514,
+     "exposure_mean_abs": 0.43949179556261514,
+     "notional_mean_signed_usd": 42.782138880952374,
+     "days": 28.0
+    },
+    "entries": [
+     {
+      "step": 1,
+      "t_utc": "2026-02-01T00:02:00+00:00",
+      "side": 1,
+      "order": 4,
+      "leverage": 40.0,
+      "notional_usd": 1979.26172,
+      "policy_action": [
+       4,
+       6,
+       3,
+       2
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": -0.008032012087595769,
+    "policy_minus_hold_pnl_usd": -14.641417500804238
+   },
+   "log_return": {
+    "policy": {
+     "score": -0.00021514833497350165,
+     "pnl_usd": -0.6006044548994254,
+     "fees_usd": 2.4183969254999997,
+     "turnover_usd": 5374.21539,
+     "funding_usd": 0.022422470600423003,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.12415368746006976,
+     "exposure_mean_abs": 0.12481633201669941,
+     "notional_mean_signed_usd": -12.464596393353174,
+     "days": 28.0
+    },
+    "hold_first": {
+     "score": 0.001339907475750218,
+     "pnl_usd": 3.823007180508853,
+     "fees_usd": 0.011049795,
+     "turnover_usd": 24.5551,
+     "funding_usd": 0.037176975508849006,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.2075809856041719,
+     "exposure_mean_abs": 0.2075809856041719,
+     "notional_mean_signed_usd": -21.39661723139881,
+     "days": 28.0
+    },
+    "entries": [
+     {
+      "step": 11,
+      "t_utc": "2026-02-01T00:12:00+00:00",
+      "side": -1,
+      "order": 7,
+      "leverage": 1.0,
+      "notional_usd": -24.58672,
+      "policy_action": [
+       7,
+       0,
+       6,
+       0
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": -0.0015550558107237198,
+    "policy_minus_hold_pnl_usd": -4.423611635408278
+   },
+   "jan": {
+    "policy": {
+     "score": 0.006200370430654338,
+     "pnl_usd": 18.959197723916603,
+     "fees_usd": 0.05668344,
+     "turnover_usd": 125.9632,
+     "funding_usd": 0.19188116391664,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.9622070137061391,
+     "exposure_mean_abs": 0.9622070137061391,
+     "notional_mean_signed_usd": -110.46860579365078,
+     "days": 28.0
+    },
+    "hold_first": {
+     "score": 0.006200370430654351,
+     "pnl_usd": 18.959197723916645,
+     "fees_usd": 0.05668344,
+     "turnover_usd": 125.9632,
+     "funding_usd": 0.19188116391664,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.9622070137061396,
+     "exposure_mean_abs": 0.9622070137061396,
+     "notional_mean_signed_usd": -110.46860579365078,
+     "days": 28.0
+    },
+    "entries": [
+     {
+      "step": 0,
+      "t_utc": "2026-02-01T00:01:00+00:00",
+      "side": -1,
+      "order": 7,
+      "leverage": 5.0,
+      "notional_usd": -125.88480000000001,
+      "policy_action": [
+       7,
+       3,
+       5,
+       3
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": -1.3010426069826053e-17,
+    "policy_minus_hold_pnl_usd": -4.263256414560601e-14
+   },
+   "mix": {
+    "policy": {
+     "score": -0.06667066735517171,
+     "pnl_usd": -84.53790569473242,
+     "fees_usd": 106.87266225,
+     "turnover_usd": 237494.80500000002,
+     "funding_usd": 0.10081655526684002,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -2.039541910584926,
+     "exposure_mean_abs": 2.0840798338058955,
+     "notional_mean_signed_usd": -68.55314317857143,
+     "days": 28.0
+    },
+    "hold_first": {
+     "score": -0.0034944202457799843,
+     "pnl_usd": -9.320943659509254,
+     "fees_usd": 0.039731274,
+     "turnover_usd": 88.29172,
+     "funding_usd": -0.022132385509274002,
+     "exhausted": false,
+     "liquidations": 1,
+     "exposure_mean_signed": 0.08284210003386419,
+     "exposure_mean_abs": 0.08284210003386419,
+     "notional_mean_signed_usd": 8.139620655257938,
+     "days": 28.0
+    },
+    "entries": [
+     {
+      "step": 1,
+      "t_utc": "2026-02-01T00:02:00+00:00",
+      "side": 1,
+      "order": 2,
+      "leverage": 5.0,
+      "notional_usd": 48.77354,
+      "policy_action": [
+       2,
+       3,
+       0,
+       3
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": -0.06317624710939174,
+    "policy_minus_hold_pnl_usd": -75.21696203522316
+   },
+   "mix_beats_both": false,
+   "jan_beats_both": true,
+   "mix_minus_jan": -0.07287103778582606,
+   "mix_minus_delta_usd": -0.047250850538513134,
+   "mix_minus_log_return": -0.06645551902019821
+  },
+  {
+   "block": "feb",
+   "seed": 38,
+   "kind": "comparison",
+   "baselines": {
+    "flat": {
+     "score": 0.0,
+     "pnl_usd": 0.0,
+     "fees_usd": 0.0,
+     "turnover_usd": 0.0,
+     "funding_usd": 0.0,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.0,
+     "exposure_mean_abs": 0.0,
+     "notional_mean_signed_usd": 0.0,
+     "days": 28.0
+    },
+    "long": {
+     "score": -0.005762965324790017,
+     "pnl_usd": -14.90169165930989,
+     "fees_usd": 0.0442845,
+     "turnover_usd": 98.41,
+     "funding_usd": -0.149907159309875,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.982975919495397,
+     "exposure_mean_abs": 0.982975919495397,
+     "notional_mean_signed_usd": 86.30359827628968,
+     "days": 28.0
+    },
+    "short": {
+     "score": 0.005043434749402842,
+     "pnl_usd": 15.167358179133302,
+     "fees_usd": 0.045346752,
+     "turnover_usd": 100.77056,
+     "funding_usd": 0.15350493113331204,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.789756521441125,
+     "exposure_mean_abs": 0.789756521441125,
+     "notional_mean_signed_usd": -88.37488463492065,
+     "days": 28.0
+    }
+   },
+   "delta_usd": {
+    "policy": {
+     "score": -0.002893224064833951,
+     "pnl_usd": -7.781578295442614,
+     "fees_usd": 1.1344760729999999,
+     "turnover_usd": 2521.0579399999997,
+     "funding_usd": -0.07512222244254199,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.3627814472437474,
+     "exposure_mean_abs": 0.36431391681190134,
+     "notional_mean_signed_usd": 34.80239437301588,
+     "days": 28.0
+    },
+    "hold_first": {
+     "score": -0.002742372795024605,
+     "pnl_usd": -7.391239063017721,
+     "fees_usd": 0.021965112,
+     "turnover_usd": 48.81136,
+     "funding_usd": -0.07435395101769801,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.4553186813807067,
+     "exposure_mean_abs": 0.4553186813807067,
+     "notional_mean_signed_usd": 42.806584745039686,
+     "days": 28.0
+    },
+    "entries": [
+     {
+      "step": 0,
+      "t_utc": "2026-02-01T00:01:00+00:00",
+      "side": 1,
+      "order": 4,
+      "leverage": 1.0,
+      "notional_usd": 48.78036,
+      "policy_action": [
+       4,
+       0,
+       3,
+       0
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": -0.0001508512698093459,
+    "policy_minus_hold_pnl_usd": -0.39033923242489266
+   },
+   "log_return": {
+    "policy": {
+     "score": -0.0015097300986089592,
+     "pnl_usd": -4.13914209751718,
+     "fees_usd": 6.141691602,
+     "turnover_usd": 13648.203560000002,
+     "funding_usd": 0.03506950448269701,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.19590951386025937,
+     "exposure_mean_abs": 0.19590951386025937,
+     "notional_mean_signed_usd": -19.553505691716268,
+     "days": 28.0
+    },
+    "hold_first": {
+     "score": 0.0026348715667299087,
+     "pnl_usd": 7.656606257566665,
+     "fees_usd": 0.022706208000000002,
+     "turnover_usd": 50.45824,
+     "funding_usd": 0.07675246556665602,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.4160027212746274,
+     "exposure_mean_abs": 0.4160027212746274,
+     "notional_mean_signed_usd": -44.13349934920635,
+     "days": 28.0
+    },
+    "entries": [
+     {
+      "step": 43,
+      "t_utc": "2026-02-01T00:44:00+00:00",
+      "side": -1,
+      "order": 6,
+      "leverage": 5.0,
+      "notional_usd": -50.44608,
+      "policy_action": [
+       6,
+       3,
+       3,
+       3
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": -0.004144601665338868,
+    "policy_minus_hold_pnl_usd": -11.795748355083845
+   },
+   "jan": {
+    "policy": {
+     "score": 0.011973685411591111,
+     "pnl_usd": 39.83083597054437,
+     "fees_usd": 0.135000657,
+     "turnover_usd": 300.00146,
+     "funding_usd": 0.44655662754426806,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.987601550423246,
+     "exposure_mean_abs": 1.987601550423246,
+     "notional_mean_signed_usd": -260.0660929303076,
+     "days": 28.0
+    },
+    "hold_first": {
+     "score": 0.011481856675917617,
+     "pnl_usd": 37.91839544783326,
+     "fees_usd": 0.11336688,
+     "turnover_usd": 251.9264,
+     "funding_usd": 0.38376232783328,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.713088153426996,
+     "exposure_mean_abs": 1.713088153426996,
+     "notional_mean_signed_usd": -220.93721158730156,
+     "days": 28.0
+    },
+    "entries": [
+     {
+      "step": 0,
+      "t_utc": "2026-02-01T00:01:00+00:00",
+      "side": -1,
+      "order": 7,
+      "leverage": 10.0,
+      "notional_usd": -251.76960000000003,
+      "policy_action": [
+       7,
+       4,
+       0,
+       2
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": 0.0004918287356734941,
+    "policy_minus_hold_pnl_usd": 1.9124405227111083
+   },
+   "mix": {
+    "policy": {
+     "score": -0.007511197061322916,
+     "pnl_usd": -18.966984671871828,
+     "fees_usd": 27.19107072,
+     "turnover_usd": 60424.6016,
+     "funding_usd": 0.162806048128225,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.9797840000175534,
+     "exposure_mean_abs": 0.9800290483809733,
+     "notional_mean_signed_usd": -87.67961098685515,
+     "days": 28.0
+    },
+    "hold_first": {
+     "score": 0.0050196212572060665,
+     "pnl_usd": 15.0905927391333,
+     "fees_usd": 0.045312192,
+     "turnover_usd": 100.69376000000001,
+     "funding_usd": 0.15350493113331204,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.7902749008059479,
+     "exposure_mean_abs": 0.7902749008059479,
+     "notional_mean_signed_usd": -88.37238692063492,
+     "days": 28.0
+    },
+    "entries": [
+     {
+      "step": 1,
+      "t_utc": "2026-02-01T00:02:00+00:00",
+      "side": -1,
+      "order": 9,
+      "leverage": 1.0,
+      "notional_usd": -100.69376000000001,
+      "policy_action": [
+       9,
+       0,
+       5,
+       5
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": -0.012530818318528984,
+    "policy_minus_hold_pnl_usd": -34.05757741100513
+   },
+   "mix_beats_both": false,
+   "jan_beats_both": true,
+   "mix_minus_jan": -0.01948488247291403,
+   "mix_minus_delta_usd": -0.004617972996488966,
+   "mix_minus_log_return": -0.006001466962713957
+  },
+  {
+   "block": "apr",
+   "seed": 37,
+   "kind": "comparison",
+   "baselines": {
+    "flat": {
+     "score": 0.0,
+     "pnl_usd": 0.0,
+     "fees_usd": 0.0,
+     "turnover_usd": 0.0,
+     "funding_usd": 0.0,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.0,
+     "exposure_mean_abs": 0.0,
+     "notional_mean_signed_usd": 0.0,
+     "days": 30.0
+    },
+    "long": {
+     "score": 0.0036808072345152526,
+     "pnl_usd": 11.675171508962507,
+     "fees_usd": 0.04452920999999999,
+     "turnover_usd": 98.95379999999999,
+     "funding_usd": 0.066050718962445,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.9900880188421264,
+     "exposure_mean_abs": 0.9900880188421264,
+     "notional_mean_signed_usd": 106.5129357037037,
+     "days": 30.0
+    },
+    "short": {
+     "score": -0.004264562230194143,
+     "pnl_usd": -12.009107123561861,
+     "fees_usd": 0.045449838,
+     "turnover_usd": 100.99964,
+     "funding_usd": -0.06741728556166796,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.187373033226703,
+     "exposure_mean_abs": 1.187373033226703,
+     "notional_mean_signed_usd": -108.71665161481481,
+     "days": 30.0
+    }
+   },
+   "delta_usd": {
+    "policy": {
+     "score": -0.0014124288841883441,
+     "pnl_usd": -4.148768322386516,
+     "fees_usd": 0.1343642265,
+     "turnover_usd": 298.58717,
+     "funding_usd": -0.04030409588647599,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.5748059968790807,
+     "exposure_mean_abs": 0.5748059968790807,
+     "notional_mean_signed_usd": -55.3758561849537,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": -0.0020641282346017236,
+     "pnl_usd": -6.004553561780924,
+     "fees_usd": 0.022724919,
+     "turnover_usd": 50.49982,
+     "funding_usd": -0.03370864278083398,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.5670384305878104,
+     "exposure_mean_abs": 0.5670384305878104,
+     "notional_mean_signed_usd": -54.358325807407404,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 0,
+      "t_utc": "2026-04-01T00:01:00+00:00",
+      "side": -1,
+      "order": 8,
+      "leverage": 1.0,
+      "notional_usd": -50.46578,
+      "policy_action": [
+       8,
+       0,
+       3,
+       6
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": 0.0006516993504133795,
+    "policy_minus_hold_pnl_usd": 1.8557852393944074
+   },
+   "log_return": {
+    "policy": {
+     "score": 4.032304878133791e-05,
+     "pnl_usd": 0.12104234352820242,
+     "fees_usd": 0.7288090425,
+     "turnover_usd": 1619.5756499999998,
+     "funding_usd": 0.008421386028264992,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.19083301130521405,
+     "exposure_mean_abs": 0.19096919565698195,
+     "notional_mean_signed_usd": 19.17249153935185,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.0007131242573813614,
+     "pnl_usd": 2.16242142350913,
+     "fees_usd": 0.008639945999999999,
+     "turnover_usd": 19.199879999999997,
+     "funding_usd": 0.012261369509143999,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.20135796267887668,
+     "exposure_mean_abs": 0.20135796267887668,
+     "notional_mean_signed_usd": 20.42299425833333,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 329,
+      "t_utc": "2026-04-01T05:30:00+00:00",
+      "side": 1,
+      "order": 2,
+      "leverage": 2.0,
+      "notional_usd": 19.19456,
+      "policy_action": [
+       2,
+       1,
+       4,
+       0
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": -0.0006728012086000235,
+    "policy_minus_hold_pnl_usd": -2.0413790799809277
+   },
+   "jan": {
+    "policy": {
+     "score": -0.004264562230194143,
+     "pnl_usd": -12.009107123561861,
+     "fees_usd": 0.045449838,
+     "turnover_usd": 100.99964,
+     "funding_usd": -0.06741728556166796,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.187373033226703,
+     "exposure_mean_abs": 1.187373033226703,
+     "notional_mean_signed_usd": -108.71665161481481,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": -0.004264562230194143,
+     "pnl_usd": -12.009107123561861,
+     "fees_usd": 0.045449838,
+     "turnover_usd": 100.99964,
+     "funding_usd": -0.06741728556166796,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.187373033226703,
+     "exposure_mean_abs": 1.187373033226703,
+     "notional_mean_signed_usd": -108.71665161481481,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 0,
+      "t_utc": "2026-04-01T00:01:00+00:00",
+      "side": -1,
+      "order": 9,
+      "leverage": 1.0,
+      "notional_usd": -100.93156,
+      "policy_action": [
+       9,
+       0,
+       6,
+       6
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": 0.0,
+    "policy_minus_hold_pnl_usd": 0.0
+   },
+   "mix": {
+    "policy": {
+     "score": -0.002078396759207253,
+     "pnl_usd": -6.044780241745443,
+     "fees_usd": 4.225618566,
+     "turnover_usd": 9390.263480000001,
+     "funding_usd": -0.11409167574557699,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.1930804458949051,
+     "exposure_mean_abs": 1.1934064815890946,
+     "notional_mean_signed_usd": -114.53878496018518,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.0007756331338936488,
+     "pnl_usd": 2.3541829147924886,
+     "fees_usd": 0.008897229,
+     "turnover_usd": 19.77162,
+     "funding_usd": 0.013210143792489002,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.2097087096543748,
+     "exposure_mean_abs": 0.2097087096543748,
+     "notional_mean_signed_usd": 21.302129336805553,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 1,
+      "t_utc": "2026-04-01T00:02:00+00:00",
+      "side": 1,
+      "order": 2,
+      "leverage": 2.0,
+      "notional_usd": 19.75741,
+      "policy_action": [
+       2,
+       1,
+       2,
+       5
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": -0.002854029893100902,
+    "policy_minus_hold_pnl_usd": -8.398963156537931
+   },
+   "mix_beats_both": false,
+   "jan_beats_both": false,
+   "mix_minus_jan": 0.0021861654709868896,
+   "mix_minus_delta_usd": -0.0006659678750189091,
+   "mix_minus_log_return": -0.002118719807988591
+  },
+  {
+   "block": "apr",
+   "seed": 38,
+   "kind": "comparison",
+   "baselines": {
+    "flat": {
+     "score": 0.0,
+     "pnl_usd": 0.0,
+     "fees_usd": 0.0,
+     "turnover_usd": 0.0,
+     "funding_usd": 0.0,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.0,
+     "exposure_mean_abs": 0.0,
+     "notional_mean_signed_usd": 0.0,
+     "days": 30.0
+    },
+    "long": {
+     "score": 0.0036808072345152526,
+     "pnl_usd": 11.675171508962507,
+     "fees_usd": 0.04452920999999999,
+     "turnover_usd": 98.95379999999999,
+     "funding_usd": 0.066050718962445,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.9900880188421264,
+     "exposure_mean_abs": 0.9900880188421264,
+     "notional_mean_signed_usd": 106.5129357037037,
+     "days": 30.0
+    },
+    "short": {
+     "score": -0.004264562230194143,
+     "pnl_usd": -12.009107123561861,
+     "fees_usd": 0.045449838,
+     "turnover_usd": 100.99964,
+     "funding_usd": -0.06741728556166796,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.187373033226703,
+     "exposure_mean_abs": 1.187373033226703,
+     "notional_mean_signed_usd": -108.71665161481481,
+     "days": 30.0
+    }
+   },
+   "delta_usd": {
+    "policy": {
+     "score": -0.0008357342834821709,
+     "pnl_usd": -2.4760335556076143,
+     "fees_usd": 0.12471583499999998,
+     "turnover_usd": 277.1463,
+     "funding_usd": -0.010817720607617992,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.23149748247333995,
+     "exposure_mean_abs": 0.25604305356387724,
+     "notional_mean_signed_usd": -22.660060860185187,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": -0.0010300897987340978,
+     "pnl_usd": -3.043008650717084,
+     "fees_usd": 0.011343811499999999,
+     "turnover_usd": 25.20847,
+     "funding_usd": -0.01616483921702199,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.276265020562055,
+     "exposure_mean_abs": 0.276265020562055,
+     "notional_mean_signed_usd": -27.046523599305555,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 228,
+      "t_utc": "2026-04-01T03:49:00+00:00",
+      "side": -1,
+      "order": 7,
+      "leverage": 1.0,
+      "notional_usd": -25.2118,
+      "policy_action": [
+       7,
+       0,
+       4,
+       0
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": 0.00019435551525192696,
+    "policy_minus_hold_pnl_usd": 0.5669750951094699
+   },
+   "log_return": {
+    "policy": {
+     "score": -0.0021268665041710836,
+     "pnl_usd": -6.181300527330464,
+     "fees_usd": 1.6275289995,
+     "turnover_usd": 3616.7311100000006,
+     "funding_usd": 0.011798472169431005,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.38601324698528355,
+     "exposure_mean_abs": 0.41690529198056236,
+     "notional_mean_signed_usd": -36.96568482175926,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": -0.0031730272686868394,
+     "pnl_usd": -9.080057375671274,
+     "fees_usd": 0.034054411500000006,
+     "turnover_usd": 75.67647000000001,
+     "funding_usd": -0.05056296417125102,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.8705470452062245,
+     "exposure_mean_abs": 0.8705470452062245,
+     "notional_mean_signed_usd": -81.53573642708334,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 1,
+      "t_utc": "2026-04-01T00:02:00+00:00",
+      "side": -1,
+      "order": 7,
+      "leverage": 3.0,
+      "notional_usd": -75.62319000000001,
+      "policy_action": [
+       7,
+       2,
+       0,
+       0
+      ],
+      "policy_sets_sl_tp_at_entry": false
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": 0.0010461607645157558,
+    "policy_minus_hold_pnl_usd": 2.8987568483408097
+   },
+   "jan": {
+    "policy": {
+     "score": -0.004264562230194143,
+     "pnl_usd": -12.009107123561861,
+     "fees_usd": 0.045449838,
+     "turnover_usd": 100.99964,
+     "funding_usd": -0.06741728556166796,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.187373033226703,
+     "exposure_mean_abs": 1.187373033226703,
+     "notional_mean_signed_usd": -108.71665161481481,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": -0.004264562230194143,
+     "pnl_usd": -12.009107123561861,
+     "fees_usd": 0.045449838,
+     "turnover_usd": 100.99964,
+     "funding_usd": -0.06741728556166796,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.187373033226703,
+     "exposure_mean_abs": 1.187373033226703,
+     "notional_mean_signed_usd": -108.71665161481481,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 0,
+      "t_utc": "2026-04-01T00:01:00+00:00",
+      "side": -1,
+      "order": 9,
+      "leverage": 1.0,
+      "notional_usd": -100.93156,
+      "policy_action": [
+       9,
+       0,
+       6,
+       5
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": 0.0,
+    "policy_minus_hold_pnl_usd": 0.0
+   },
+   "mix": {
+    "policy": {
+     "score": -0.006425405074489434,
+     "pnl_usd": -17.53219013428341,
+     "fees_usd": 2.7671521949999995,
+     "turnover_usd": 6149.2271,
+     "funding_usd": -0.06217793928347199,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.9942308102155182,
+     "exposure_mean_abs": 0.9942535427480244,
+     "notional_mean_signed_usd": -87.80028986458333,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.001899222461350295,
+     "pnl_usd": 5.863111630923086,
+     "fees_usd": 0.022081247999999998,
+     "turnover_usd": 49.06944,
+     "funding_usd": 0.03231287892309599,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.5082880714859412,
+     "exposure_mean_abs": 0.5082880714859412,
+     "notional_mean_signed_usd": 52.81316568333333,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 67,
+      "t_utc": "2026-04-01T01:08:00+00:00",
+      "side": 1,
+      "order": 2,
+      "leverage": 5.0,
+      "notional_usd": 49.112640000000006,
+      "policy_action": [
+       2,
+       3,
+       4,
+       0
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": -0.00832462753583973,
+    "policy_minus_hold_pnl_usd": -23.395301765206497
+   },
+   "mix_beats_both": false,
+   "jan_beats_both": false,
+   "mix_minus_jan": -0.0021608428442952913,
+   "mix_minus_delta_usd": -0.005589670791007263,
+   "mix_minus_log_return": -0.004298538570318351
+  },
+  {
+   "block": "may",
+   "seed": 37,
+   "kind": "development",
+   "baselines": {
+    "flat": {
+     "score": 0.0,
+     "pnl_usd": 0.0,
+     "fees_usd": 0.0,
+     "turnover_usd": 0.0,
+     "funding_usd": 0.0,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.0,
+     "exposure_mean_abs": 0.0,
+     "notional_mean_signed_usd": 0.0,
+     "days": 30.0
+    },
+    "long": {
+     "score": -0.001466665396719594,
+     "pnl_usd": -4.318492553046937,
+     "fees_usd": 0.08882611199999998,
+     "turnover_usd": 197.39136,
+     "funding_usd": -0.24988644104668398,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.9863517962729679,
+     "exposure_mean_abs": 0.9863517962729679,
+     "notional_mean_signed_usd": 100.9889612747685,
+     "days": 30.0
+    },
+    "short": {
+     "score": 0.0013850692679959133,
+     "pnl_usd": 4.232285956519462,
+     "fees_usd": 0.09051964200000001,
+     "turnover_usd": 201.15476,
+     "funding_usd": 0.255485598519328,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.0619189433292204,
+     "exposure_mean_abs": 1.0619189433292204,
+     "notional_mean_signed_usd": -103.31006527314817,
+     "days": 30.0
+    }
+   },
+   "delta_usd": {
+    "policy": {
+     "score": 0.0008980799293981086,
+     "pnl_usd": 2.7289847297110015,
+     "fees_usd": 0.056775996,
+     "turnover_usd": 126.16888,
+     "funding_usd": 0.12038072571101201,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.47315822486627834,
+     "exposure_mean_abs": 0.47315822486627834,
+     "notional_mean_signed_usd": -47.052849125,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.0003617820278273561,
+     "pnl_usd": 1.0905368731298637,
+     "fees_usd": 0.022644526499999998,
+     "turnover_usd": 50.32117,
+     "funding_usd": 0.063871399629832,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.2598245630632979,
+     "exposure_mean_abs": 0.2598245630632979,
+     "notional_mean_signed_usd": -25.817628488888886,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 3,
+      "t_utc": "2026-05-01T00:04:00+00:00",
+      "side": -1,
+      "order": 7,
+      "leverage": 1.0,
+      "notional_usd": -25.22322,
+      "policy_action": [
+       7,
+       0,
+       3,
+       3
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     },
+     {
+      "step": 14,
+      "t_utc": "2026-05-31T00:15:00+00:00",
+      "side": -1,
+      "order": 7,
+      "leverage": 1.0,
+      "notional_usd": -25.110020000000002,
+      "policy_action": [
+       7,
+       0,
+       4,
+       3
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true,
+     true
+    ],
+    "policy_minus_hold_score": 0.0005362979015707525,
+    "policy_minus_hold_pnl_usd": 1.6384478565811378
+   },
+   "log_return": {
+    "policy": {
+     "score": 3.646983540299998e-06,
+     "pnl_usd": 0.010959100276593858,
+     "fees_usd": 0.06618387149999999,
+     "turnover_usd": 147.07527,
+     "funding_usd": 0.054022971776564996,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.26208869674453095,
+     "exposure_mean_abs": 0.26208869674453095,
+     "notional_mean_signed_usd": -25.81460348449074,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.0007040776699969298,
+     "pnl_usd": 2.133702903871253,
+     "fees_usd": 0.03167761499999999,
+     "turnover_usd": 70.3947,
+     "funding_usd": 0.119950518871275,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.5123879046919254,
+     "exposure_mean_abs": 0.5123879046919254,
+     "notional_mean_signed_usd": -50.59285158263889,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 43,
+      "t_utc": "2026-05-01T00:44:00+00:00",
+      "side": -1,
+      "order": 7,
+      "leverage": 2.0,
+      "notional_usd": -50.46888,
+      "policy_action": [
+       7,
+       1,
+       0,
+       6
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     },
+     {
+      "step": 6,
+      "t_utc": "2026-05-31T00:07:00+00:00",
+      "side": -1,
+      "order": 6,
+      "leverage": 2.0,
+      "notional_usd": -19.93437,
+      "policy_action": [
+       6,
+       1,
+       5,
+       3
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true,
+     true
+    ],
+    "policy_minus_hold_score": -0.0007004306864566298,
+    "policy_minus_hold_pnl_usd": -2.122743803594659
+   },
+   "jan": {
+    "policy": {
+     "score": 0.0013850692679959133,
+     "pnl_usd": 4.232285956519462,
+     "fees_usd": 0.09051964200000001,
+     "turnover_usd": 201.15476,
+     "funding_usd": 0.255485598519328,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.0619189433292204,
+     "exposure_mean_abs": 1.0619189433292204,
+     "notional_mean_signed_usd": -103.31006527314817,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.0013850692679959133,
+     "pnl_usd": 4.232285956519462,
+     "fees_usd": 0.09051964200000001,
+     "turnover_usd": 201.15476,
+     "funding_usd": 0.255485598519328,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.0619189433292204,
+     "exposure_mean_abs": 1.0619189433292204,
+     "notional_mean_signed_usd": -103.31006527314817,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 0,
+      "t_utc": "2026-05-01T00:01:00+00:00",
+      "side": -1,
+      "order": 9,
+      "leverage": 1.0,
+      "notional_usd": -100.76088,
+      "policy_action": [
+       9,
+       0,
+       6,
+       6
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     },
+     {
+      "step": 0,
+      "t_utc": "2026-05-31T00:01:00+00:00",
+      "side": -1,
+      "order": 9,
+      "leverage": 1.0,
+      "notional_usd": -100.49176000000001,
+      "policy_action": [
+       9,
+       0,
+       6,
+       6
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true,
+     true
+    ],
+    "policy_minus_hold_score": 0.0,
+    "policy_minus_hold_pnl_usd": 0.0
+   },
+   "mix": {
+    "policy": {
+     "score": 0.0008398502045527761,
+     "pnl_usd": 2.544558915055461,
+     "fees_usd": 2.7381136995,
+     "turnover_usd": 6084.69711,
+     "funding_usd": 0.282322614555496,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.0439763911304176,
+     "exposure_mean_abs": 1.044113713579417,
+     "notional_mean_signed_usd": -100.48128431319445,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.0014017867938269748,
+     "pnl_usd": 4.2825833125194634,
+     "fees_usd": 0.090542286,
+     "turnover_usd": 201.20508,
+     "funding_usd": 0.255485598519328,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.061878834543822,
+     "exposure_mean_abs": 1.061878834543822,
+     "notional_mean_signed_usd": -103.307739075,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 0,
+      "t_utc": "2026-05-01T00:01:00+00:00",
+      "side": -1,
+      "order": 9,
+      "leverage": 1.0,
+      "notional_usd": -100.76088,
+      "policy_action": [
+       9,
+       0,
+       3,
+       6
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     },
+     {
+      "step": 1,
+      "t_utc": "2026-05-31T00:02:00+00:00",
+      "side": -1,
+      "order": 9,
+      "leverage": 1.0,
+      "notional_usd": -100.4496,
+      "policy_action": [
+       9,
+       0,
+       3,
+       6
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true,
+     true
+    ],
+    "policy_minus_hold_score": -0.0005619365892741986,
+    "policy_minus_hold_pnl_usd": -1.7380243974640024
+   },
+   "mix_beats_both": false,
+   "jan_beats_both": true,
+   "mix_minus_jan": -0.0005452190634431371,
+   "mix_minus_delta_usd": -5.822972484533244e-05,
+   "mix_minus_log_return": 0.0008362032210124761
+  },
+  {
+   "block": "may",
+   "seed": 38,
+   "kind": "development",
+   "baselines": {
+    "flat": {
+     "score": 0.0,
+     "pnl_usd": 0.0,
+     "fees_usd": 0.0,
+     "turnover_usd": 0.0,
+     "funding_usd": 0.0,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.0,
+     "exposure_mean_abs": 0.0,
+     "notional_mean_signed_usd": 0.0,
+     "days": 30.0
+    },
+    "long": {
+     "score": -0.001466665396719594,
+     "pnl_usd": -4.318492553046937,
+     "fees_usd": 0.08882611199999998,
+     "turnover_usd": 197.39136,
+     "funding_usd": -0.24988644104668398,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.9863517962729679,
+     "exposure_mean_abs": 0.9863517962729679,
+     "notional_mean_signed_usd": 100.9889612747685,
+     "days": 30.0
+    },
+    "short": {
+     "score": 0.0013850692679959133,
+     "pnl_usd": 4.232285956519462,
+     "fees_usd": 0.09051964200000001,
+     "turnover_usd": 201.15476,
+     "funding_usd": 0.255485598519328,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.0619189433292204,
+     "exposure_mean_abs": 1.0619189433292204,
+     "notional_mean_signed_usd": -103.31006527314817,
+     "days": 30.0
+    }
+   },
+   "delta_usd": {
+    "policy": {
+     "score": -0.00029639810022842426,
+     "pnl_usd": -0.8859884393701378,
+     "fees_usd": 0.136253772,
+     "turnover_usd": 302.78615999999994,
+     "funding_usd": -0.059284667370120996,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.2518537457230728,
+     "exposure_mean_abs": 0.2518537457230728,
+     "notional_mean_signed_usd": 25.404306693055556,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": -0.0004414914645783808,
+     "pnl_usd": -1.3168772880419795,
+     "fees_usd": 0.024043126499999998,
+     "turnover_usd": 53.42917,
+     "funding_usd": -0.070674161541976,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.29131347159456,
+     "exposure_mean_abs": 0.29131347159456,
+     "notional_mean_signed_usd": 29.328435225694445,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 12,
+      "t_utc": "2026-05-01T00:13:00+00:00",
+      "side": 1,
+      "order": 2,
+      "leverage": 3.0,
+      "notional_usd": 29.051000000000002,
+      "policy_action": [
+       2,
+       2,
+       3,
+       2
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     },
+     {
+      "step": 447,
+      "t_utc": "2026-05-31T07:28:00+00:00",
+      "side": 1,
+      "order": 3,
+      "leverage": 1.0,
+      "notional_usd": 24.38403,
+      "policy_action": [
+       3,
+       0,
+       4,
+       4
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true,
+     true
+    ],
+    "policy_minus_hold_score": 0.0001450933643499565,
+    "policy_minus_hold_pnl_usd": 0.43088884867184163
+   },
+   "log_return": {
+    "policy": {
+     "score": 0.0006027935072050334,
+     "pnl_usd": 1.8237648975465106,
+     "fees_usd": 0.17773984349999997,
+     "turnover_usd": 394.97743,
+     "funding_usd": 0.048134741046528,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.2826259741619988,
+     "exposure_mean_abs": 0.2826259741619988,
+     "notional_mean_signed_usd": -28.175850391666668,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.00028614995086407734,
+     "pnl_usd": 0.8616608060833926,
+     "fees_usd": 0.020232819,
+     "turnover_usd": 44.96182,
+     "funding_usd": 0.051693625083398,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.20625765262945256,
+     "exposure_mean_abs": 0.20625765262945256,
+     "notional_mean_signed_usd": -20.523229793055553,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 2,
+      "t_utc": "2026-05-01T00:03:00+00:00",
+      "side": -1,
+      "order": 6,
+      "leverage": 2.0,
+      "notional_usd": -19.860619999999997,
+      "policy_action": [
+       6,
+       1,
+       5,
+       6
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     },
+     {
+      "step": 4,
+      "t_utc": "2026-05-31T00:05:00+00:00",
+      "side": -1,
+      "order": 7,
+      "leverage": 1.0,
+      "notional_usd": -25.107640000000004,
+      "policy_action": [
+       7,
+       0,
+       3,
+       2
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true,
+     true
+    ],
+    "policy_minus_hold_score": 0.0003166435563409561,
+    "policy_minus_hold_pnl_usd": 0.962104091463118
+   },
+   "jan": {
+    "policy": {
+     "score": 0.0013850692679959133,
+     "pnl_usd": 4.232285956519462,
+     "fees_usd": 0.09051964200000001,
+     "turnover_usd": 201.15476,
+     "funding_usd": 0.255485598519328,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.0619189433292204,
+     "exposure_mean_abs": 1.0619189433292204,
+     "notional_mean_signed_usd": -103.31006527314817,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.0013850692679959133,
+     "pnl_usd": 4.232285956519462,
+     "fees_usd": 0.09051964200000001,
+     "turnover_usd": 201.15476,
+     "funding_usd": 0.255485598519328,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.0619189433292204,
+     "exposure_mean_abs": 1.0619189433292204,
+     "notional_mean_signed_usd": -103.31006527314817,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 0,
+      "t_utc": "2026-05-01T00:01:00+00:00",
+      "side": -1,
+      "order": 9,
+      "leverage": 1.0,
+      "notional_usd": -100.76088,
+      "policy_action": [
+       9,
+       0,
+       6,
+       6
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     },
+     {
+      "step": 0,
+      "t_utc": "2026-05-31T00:01:00+00:00",
+      "side": -1,
+      "order": 9,
+      "leverage": 1.0,
+      "notional_usd": -100.49176000000001,
+      "policy_action": [
+       9,
+       0,
+       6,
+       6
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true,
+     true
+    ],
+    "policy_minus_hold_score": 0.0,
+    "policy_minus_hold_pnl_usd": 0.0
+   },
+   "mix": {
+    "policy": {
+     "score": -0.0008262000903674509,
+     "pnl_usd": -2.440481779714432,
+     "fees_usd": 5.564124333,
+     "turnover_usd": 12364.720739999999,
+     "funding_usd": 0.225482553285562,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.0313209048091991,
+     "exposure_mean_abs": 1.0317788258999159,
+     "notional_mean_signed_usd": -95.8331890462963,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.00402178425048608,
+     "pnl_usd": 12.806608035020147,
+     "fees_usd": 0.15890985,
+     "turnover_usd": 353.13300000000004,
+     "funding_usd": 0.7018378850201241,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -3.2827222637158755,
+     "exposure_mean_abs": 3.2827222637158755,
+     "notional_mean_signed_usd": -301.4177615768519,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 18,
+      "t_utc": "2026-05-01T00:19:00+00:00",
+      "side": -1,
+      "order": 9,
+      "leverage": 3.0,
+      "notional_usd": -302.94396,
+      "policy_action": [
+       9,
+       2,
+       5,
+       6
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     },
+     {
+      "step": 15,
+      "t_utc": "2026-05-31T00:16:00+00:00",
+      "side": -1,
+      "order": 6,
+      "leverage": 5.0,
+      "notional_usd": -50.23568,
+      "policy_action": [
+       6,
+       3,
+       2,
+       6
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true,
+     true
+    ],
+    "policy_minus_hold_score": -0.004847984340853531,
+    "policy_minus_hold_pnl_usd": -15.24708981473458
+   },
+   "mix_beats_both": false,
+   "jan_beats_both": true,
+   "mix_minus_jan": -0.0022112693583633642,
+   "mix_minus_delta_usd": -0.0005298019901390266,
+   "mix_minus_log_return": -0.0014289935975724843
+  },
+  {
+   "block": "jun",
+   "seed": 37,
+   "kind": "development",
+   "baselines": {
+    "flat": {
+     "score": 0.0,
+     "pnl_usd": 0.0,
+     "fees_usd": 0.0,
+     "turnover_usd": 0.0,
+     "funding_usd": 0.0,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.0,
+     "exposure_mean_abs": 0.0,
+     "notional_mean_signed_usd": 0.0,
+     "days": 30.0
+    },
+    "long": {
+     "score": -0.0076866993727485915,
+     "pnl_usd": -20.59437537851599,
+     "fees_usd": 0.044415774000000005,
+     "turnover_usd": 98.70172000000001,
+     "funding_usd": -0.41511960451599195,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.9883375973961706,
+     "exposure_mean_abs": 0.9883375973961706,
+     "notional_mean_signed_usd": 84.7941837712963,
+     "days": 30.0
+    },
+    "short": {
+     "score": 0.006343887525712158,
+     "pnl_usd": 20.963253786505234,
+     "fees_usd": 0.0454095405,
+     "turnover_usd": 100.91009,
+     "funding_usd": 0.424413327005156,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.7598176086163869,
+     "exposure_mean_abs": 0.7598176086163869,
+     "notional_mean_signed_usd": -86.6925610199074,
+     "days": 30.0
+    }
+   },
+   "delta_usd": {
+    "policy": {
+     "score": 0.0034735682423246146,
+     "pnl_usd": 10.98302184454083,
+     "fees_usd": 3.3600748815,
+     "turnover_usd": 7466.833070000001,
+     "funding_usd": 0.201786726040786,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.40826929699191866,
+     "exposure_mean_abs": 0.41155732450023136,
+     "notional_mean_signed_usd": -43.5298578662037,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.0013580115937305711,
+     "pnl_usd": 4.158162148402482,
+     "fees_usd": 0.008961354,
+     "turnover_usd": 19.91412,
+     "funding_usd": 0.083643502402476,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.1660479916245172,
+     "exposure_mean_abs": 0.1660479916245172,
+     "notional_mean_signed_usd": -17.07479465,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 23,
+      "t_utc": "2026-06-01T00:24:00+00:00",
+      "side": -1,
+      "order": 6,
+      "leverage": 2.0,
+      "notional_usd": -19.923840000000002,
+      "policy_action": [
+       6,
+       1,
+       5,
+       5
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": 0.0021155566485940433,
+    "policy_minus_hold_pnl_usd": 6.824859696138347
+   },
+   "log_return": {
+    "policy": {
+     "score": -0.00105664560376628,
+     "pnl_usd": -3.120221018847701,
+     "fees_usd": 1.436297031,
+     "turnover_usd": 3191.7711799999993,
+     "funding_usd": 0.131056012152316,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.1915789960754679,
+     "exposure_mean_abs": 0.2595441696657533,
+     "notional_mean_signed_usd": -19.176842823842595,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.003314315715282517,
+     "pnl_usd": 10.454056635754426,
+     "fees_usd": 0.022561074000000004,
+     "turnover_usd": 50.135720000000006,
+     "funding_usd": 0.21065770975438405,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.401746009360943,
+     "exposure_mean_abs": 0.401746009360943,
+     "notional_mean_signed_usd": -43.02059768981483,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 8,
+      "t_utc": "2026-06-01T00:09:00+00:00",
+      "side": -1,
+      "order": 8,
+      "leverage": 1.0,
+      "notional_usd": -50.119400000000006,
+      "policy_action": [
+       8,
+       0,
+       3,
+       6
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": -0.004370961319048797,
+    "policy_minus_hold_pnl_usd": -13.574277654602128
+   },
+   "jan": {
+    "policy": {
+     "score": 0.006343887525712158,
+     "pnl_usd": 20.963253786505234,
+     "fees_usd": 0.0454095405,
+     "turnover_usd": 100.91009,
+     "funding_usd": 0.424413327005156,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.7598176086163869,
+     "exposure_mean_abs": 0.7598176086163869,
+     "notional_mean_signed_usd": -86.6925610199074,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.006343887525712158,
+     "pnl_usd": 20.963253786505234,
+     "fees_usd": 0.0454095405,
+     "turnover_usd": 100.91009,
+     "funding_usd": 0.424413327005156,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.7598176086163869,
+     "exposure_mean_abs": 0.7598176086163869,
+     "notional_mean_signed_usd": -86.6925610199074,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 0,
+      "t_utc": "2026-06-01T00:01:00+00:00",
+      "side": -1,
+      "order": 9,
+      "leverage": 1.0,
+      "notional_usd": -100.90735,
+      "policy_action": [
+       9,
+       0,
+       4,
+       4
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": 0.0,
+    "policy_minus_hold_pnl_usd": 0.0
+   },
+   "mix": {
+    "policy": {
+     "score": -0.025163000807813578,
+     "pnl_usd": -52.993769264985474,
+     "fees_usd": 79.55541690749999,
+     "turnover_usd": 176789.81535,
+     "funding_usd": 0.267217642515312,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.5962489073957274,
+     "exposure_mean_abs": 0.6284288582254818,
+     "notional_mean_signed_usd": -43.51268434976852,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.006343887525712158,
+     "pnl_usd": 20.963253786505234,
+     "fees_usd": 0.0454095405,
+     "turnover_usd": 100.91009,
+     "funding_usd": 0.424413327005156,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.7598176086163869,
+     "exposure_mean_abs": 0.7598176086163869,
+     "notional_mean_signed_usd": -86.6925610199074,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 0,
+      "t_utc": "2026-06-01T00:01:00+00:00",
+      "side": -1,
+      "order": 9,
+      "leverage": 1.0,
+      "notional_usd": -100.90735,
+      "policy_action": [
+       9,
+       0,
+       6,
+       6
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": -0.03150688833352574,
+    "policy_minus_hold_pnl_usd": -73.95702305149071
+   },
+   "mix_beats_both": false,
+   "jan_beats_both": true,
+   "mix_minus_jan": -0.03150688833352574,
+   "mix_minus_delta_usd": -0.028636569050138193,
+   "mix_minus_log_return": -0.0241063552040473
+  },
+  {
+   "block": "jun",
+   "seed": 38,
+   "kind": "development",
+   "baselines": {
+    "flat": {
+     "score": 0.0,
+     "pnl_usd": 0.0,
+     "fees_usd": 0.0,
+     "turnover_usd": 0.0,
+     "funding_usd": 0.0,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.0,
+     "exposure_mean_abs": 0.0,
+     "notional_mean_signed_usd": 0.0,
+     "days": 30.0
+    },
+    "long": {
+     "score": -0.0076866993727485915,
+     "pnl_usd": -20.59437537851599,
+     "fees_usd": 0.044415774000000005,
+     "turnover_usd": 98.70172000000001,
+     "funding_usd": -0.41511960451599195,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": 0.9883375973961706,
+     "exposure_mean_abs": 0.9883375973961706,
+     "notional_mean_signed_usd": 84.7941837712963,
+     "days": 30.0
+    },
+    "short": {
+     "score": 0.006343887525712158,
+     "pnl_usd": 20.963253786505234,
+     "fees_usd": 0.0454095405,
+     "turnover_usd": 100.91009,
+     "funding_usd": 0.424413327005156,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.7598176086163869,
+     "exposure_mean_abs": 0.7598176086163869,
+     "notional_mean_signed_usd": -86.6925610199074,
+     "days": 30.0
+    }
+   },
+   "delta_usd": {
+    "policy": {
+     "score": 0.0032782662555877135,
+     "pnl_usd": 10.334666934519802,
+     "fees_usd": 0.2059842555,
+     "turnover_usd": 457.74279,
+     "funding_usd": 0.14476119001988003,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.34243290951993044,
+     "exposure_mean_abs": 0.34342863901343534,
+     "notional_mean_signed_usd": -35.82499395069445,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.0013218174579211787,
+     "pnl_usd": 4.045126088152472,
+     "fees_usd": 0.0089106885,
+     "turnover_usd": 19.80153,
+     "funding_usd": 0.08314677665247601,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.16576523122613374,
+     "exposure_mean_abs": 0.16576523122613374,
+     "notional_mean_signed_usd": -17.02829058125,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 124,
+      "t_utc": "2026-06-01T02:05:00+00:00",
+      "side": -1,
+      "order": 6,
+      "leverage": 2.0,
+      "notional_usd": -19.80693,
+      "policy_action": [
+       6,
+       1,
+       5,
+       3
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": 0.0019564487976665348,
+    "policy_minus_hold_pnl_usd": 6.289540846367331
+   },
+   "log_return": {
+    "policy": {
+     "score": -0.0018483126269407365,
+     "pnl_usd": -5.394008686139017,
+     "fees_usd": 0.168636537,
+     "turnover_usd": 374.74786000000006,
+     "funding_usd": -0.0022721491389200016,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -0.06104571994454101,
+     "exposure_mean_abs": 0.3787163211827223,
+     "notional_mean_signed_usd": -5.5368471375,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": -0.0033160873380325548,
+     "pnl_usd": -9.46943161830616,
+     "fees_usd": 0.040236984,
+     "turnover_usd": 89.41552000000001,
+     "funding_usd": -0.04785463430614201,
+     "exhausted": false,
+     "liquidations": 1,
+     "exposure_mean_signed": 0.0748196511009722,
+     "exposure_mean_abs": 0.0748196511009722,
+     "notional_mean_signed_usd": 7.141415805324074,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 3,
+      "t_utc": "2026-06-01T00:04:00+00:00",
+      "side": 1,
+      "order": 2,
+      "leverage": 5.0,
+      "notional_usd": 49.446000000000005,
+      "policy_action": [
+       2,
+       3,
+       5,
+       6
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": 0.0014677747110918183,
+    "policy_minus_hold_pnl_usd": 4.075422932167143
+   },
+   "jan": {
+    "policy": {
+     "score": 0.014029656995942087,
+     "pnl_usd": 52.33162624076462,
+     "fees_usd": 0.11335812299999999,
+     "turnover_usd": 251.90694,
+     "funding_usd": 1.059484363764696,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.6064548472477664,
+     "exposure_mean_abs": 1.6064548472477664,
+     "notional_mean_signed_usd": -216.41500634166667,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.014029656995942103,
+     "pnl_usd": 52.33162624076468,
+     "fees_usd": 0.11335812299999999,
+     "turnover_usd": 251.90694,
+     "funding_usd": 1.059484363764696,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.6064548472477658,
+     "exposure_mean_abs": 1.6064548472477658,
+     "notional_mean_signed_usd": -216.41500634166667,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 0,
+      "t_utc": "2026-06-01T00:01:00+00:00",
+      "side": -1,
+      "order": 7,
+      "leverage": 10.0,
+      "notional_usd": -251.90009999999998,
+      "policy_action": [
+       7,
+       4,
+       2,
+       4
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": -1.5612511283791264e-17,
+    "policy_minus_hold_pnl_usd": -5.684341886080802e-14
+   },
+   "mix": {
+    "policy": {
+     "score": 4.1318563577762406e-05,
+     "pnl_usd": 0.12403254755247417,
+     "fees_usd": 38.043843502499996,
+     "turnover_usd": 84541.87445,
+     "funding_usd": 0.576466050052278,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.280230770827898,
+     "exposure_mean_abs": 1.2840261740474572,
+     "notional_mean_signed_usd": -124.7619653090278,
+     "days": 30.0
+    },
+    "hold_first": {
+     "score": 0.011671306177800121,
+     "pnl_usd": 41.926507573010326,
+     "fees_usd": 0.090819081,
+     "turnover_usd": 201.82018,
+     "funding_usd": 0.848826654010312,
+     "exhausted": false,
+     "liquidations": 0,
+     "exposure_mean_signed": -1.3553016716089652,
+     "exposure_mean_abs": 1.3553016716089652,
+     "notional_mean_signed_usd": -173.3851220398148,
+     "days": 30.0
+    },
+    "entries": [
+     {
+      "step": 0,
+      "t_utc": "2026-06-01T00:01:00+00:00",
+      "side": -1,
+      "order": 9,
+      "leverage": 2.0,
+      "notional_usd": -201.8147,
+      "policy_action": [
+       9,
+       1,
+       2,
+       5
+      ],
+      "policy_sets_sl_tp_at_entry": true
+     }
+    ],
+    "reproduces_stored_eval": true,
+    "paired_identical_to_entry": [
+     true
+    ],
+    "policy_minus_hold_score": -0.011629987614222358,
+    "policy_minus_hold_pnl_usd": -41.80247502545785
+   },
+   "mix_beats_both": false,
+   "jan_beats_both": true,
+   "mix_minus_jan": -0.013988338432364324,
+   "mix_minus_delta_usd": -0.003236947692009951,
+   "mix_minus_log_return": 0.0018896311905184989
+  }
+ ],
+ "summary": {
+  "development": {
+   "pairs": 4,
+   "mix_beats_both": 0,
+   "jan_beats_both": 4,
+   "mix_above_jan": 0,
+   "mean_score": {
+    "delta_usd": 0.0018383790817705031,
+    "log_return": -0.0005746294349904207,
+    "jan": 0.005785920764411518,
+    "mix": -0.0062770080325126225
+   },
+   "mean_policy_minus_hold_score": {
+    "delta_usd": 0.0011883491780453218,
+    "log_return": -0.0008217434345181632,
+    "jan": -3.903127820947816e-18,
+    "mix": -0.012136699219468958
+   },
+   "policy_above_hold": {
+    "delta_usd": 4,
+    "log_return": 2,
+    "jan": 0,
+    "mix": 0
+   },
+   "above_flat": {
+    "delta_usd": 3,
+    "log_return": 2,
+    "jan": 4,
+    "mix": 2
+   }
+  },
+  "comparison": {
+   "pairs": 4,
+   "mix_beats_both": 0,
+   "jan_beats_both": 2,
+   "mix_above_jan": 1,
+   "mean_score": {
+    "delta_usd": -0.00614030101229076,
+    "log_return": -0.0009528554722430516,
+    "jan": 0.0024112328454642907,
+    "mix": -0.02067141656254783
+   },
+   "mean_policy_minus_hold_score": {
+    "delta_usd": -0.001834202122934952,
+    "log_return": -0.0013315744800367138,
+    "jan": 0.00012295718391837026,
+    "mix": -0.02172143071421534
+   },
+   "policy_above_hold": {
+    "delta_usd": 2,
+    "log_return": 1,
+    "jan": 1,
+    "mix": 0
+   },
+   "above_flat": {
+    "delta_usd": 0,
+    "log_return": 1,
+    "jan": 2,
+    "mix": 0
+   }
+  }
+ },
+ "rule": "MIX repeatably beats both simple rewards if, at 98 iterations (6 M decisions), its block score (daily log growth of the continuous account, FLAT = 0) is above both the DeltaE and the log-return score in each of the 4 (May, June) x (37, 38) pairs; Feb / Apr reported alongside, not decisive",
+ "mix_repeatably_beats_both": false,
+ "hold_first_v1": {
+  "feb_s37": {
+   "policy": {
+    "score": 0.01162434654721202,
+    "pnl_usd": 38.46974987402825,
+    "fees_usd": 0.1355996295,
+    "turnover_usd": 301.33251,
+    "funding_usd": 0.4334995035284651,
+    "exhausted": false,
+    "liquidations": 0,
+    "exposure_mean_signed": -2.054695395940303,
+    "exposure_mean_abs": 2.054695395940303,
+    "notional_mean_signed_usd": -263.9201839831349,
+    "days": 28.0,
+    "segments": [
+     {
+      "segment": "eval_feb_0",
+      "start": "2026-02-01T00:00:00+00:00",
+      "end": "2026-03-01T00:00:00+00:00",
+      "days": 28.0,
+      "equity_end": 138.46974987402825,
+      "pnl_usd": 38.46974987402825,
+      "log_growth": 0.32548170332193654,
+      "exhausted": false,
+      "max_drawdown": 0.2885203981010874,
+      "turnover_usd": 301.33251,
+      "fees_usd": 0.1355996295,
+      "funding_usd": 0.4334995035284651,
+      "liquidations": 0,
+      "sl_exits": 0,
+      "tp_exits": 0,
+      "fees_tpsl_usd": 0.0,
+      "turnover_tpsl_usd": 0.0,
+      "fees_liq_usd": 0.0,
+      "bad_debt_usd": 0.0,
+      "minutes_in_position": 40319,
+      "reversals": 0,
+      "position_changes": 2,
+      "data_limited_steps": 0,
+      "data_limited_by_reason": {},
+      "data_limited_lots": 0.0,
+      "depth_no_data_orders": 0,
+      "depth_missing_lots": 0.0,
+      "steps": 40320,
+      "exposure_mean_signed": -2.054695395940303,
+      "exposure_mean_abs": 2.054695395940303,
+      "notional_mean_signed_usd": -263.9201839831349,
+      "share_long": 0.0,
+      "share_short": 0.9999751984126984
+     }
+    ]
+   },
+   "hold_first": {
+    "score": 0.006171550368284436,
+    "pnl_usd": 18.863240923916663,
+    "fees_usd": 0.05664024,
+    "turnover_usd": 125.86720000000001,
+    "funding_usd": 0.19188116391664,
+    "exhausted": false,
+    "liquidations": 0,
+    "exposure_mean_signed": -0.9629834168871221,
+    "exposure_mean_abs": 0.9629834168871221,
+    "notional_mean_signed_usd": -110.46548365079363,
+    "days": 28.0,
+    "segments": [
+     {
+      "segment": "eval_feb_0",
+      "start": "2026-02-01T00:00:00+00:00",
+      "end": "2026-03-01T00:00:00+00:00",
+      "days": 28.0,
+      "equity_end": 118.86324092391666,
+      "pnl_usd": 18.863240923916663,
+      "log_growth": 0.17280341031196422,
+      "exhausted": false,
+      "max_drawdown": 0.14958127299504276,
+      "turnover_usd": 125.86720000000001,
+      "fees_usd": 0.05664024,
+      "funding_usd": 0.19188116391664,
+      "liquidations": 0,
+      "sl_exits": 0,
+      "tp_exits": 0,
+      "fees_tpsl_usd": 0.0,
+      "turnover_tpsl_usd": 0.0,
+      "fees_liq_usd": 0.0,
+      "bad_debt_usd": 0.0,
+      "minutes_in_position": 40319,
+      "reversals": 0,
+      "position_changes": 1,
+      "data_limited_steps": 0,
+      "data_limited_by_reason": {},
+      "data_limited_lots": 0.0,
+      "depth_no_data_orders": 0,
+      "depth_missing_lots": 0.0,
+      "steps": 40320,
+      "exposure_mean_signed": -0.9629834168871221,
+      "exposure_mean_abs": 0.9629834168871221,
+      "notional_mean_signed_usd": -110.46548365079363,
+      "share_long": 0.0,
+      "share_short": 0.9999751984126984
+     }
+    ]
+   },
+   "entries": [
+    {
+     "step": 1,
+     "t_utc": "2026-02-01T00:02:00+00:00",
+     "side": -1,
+     "order": 7,
+     "leverage": 5.0,
+     "notional_usd": -125.86720000000001,
+     "policy_action": [
+      7,
+      3,
+      3,
+      0
+     ],
+     "policy_sets_sl_tp_at_entry": true
+    }
+   ],
+   "paired_identical_to_entry": [
+    true
+   ],
+   "ckpt": "D:/Cloud/filips19/github/TrilevelOptTrader-rl/data/rl/runs/meta_reward_v1/transfer/net/feb_s37/ckpt_0098.pt",
+   "ckpt_sha256": "498a322c0a5994b5bc4293d52100ba583f2d4590bc713d629a70b365f7c81d15",
+   "reproduces_stored_eval": true,
+   "policy_minus_hold_pnl_usd": 19.60650895011159,
+   "policy_minus_hold_score": 0.005452796178927583
+  },
+  "feb_s38": {
+   "policy": {
+    "score": 0.005079342518989285,
+    "pnl_usd": 15.283207690858845,
+    "fees_usd": 0.045097983,
+    "turnover_usd": 100.21774,
+    "funding_usd": 0.15230567385883303,
+    "exhausted": false,
+    "liquidations": 0,
+    "exposure_mean_signed": -0.782445867442343,
+    "exposure_mean_abs": 0.782445867442343,
+    "notional_mean_signed_usd": -87.67081596825396,
+    "days": 28.0,
+    "segments": [
+     {
+      "segment": "eval_feb_0",
+      "start": "2026-02-01T00:00:00+00:00",
+      "end": "2026-03-01T00:00:00+00:00",
+      "days": 28.0,
+      "equity_end": 115.28320769085884,
+      "pnl_usd": 15.283207690858845,
+      "log_growth": 0.1422215905317,
+      "exhausted": false,
+      "max_drawdown": 0.1243136414908218,
+      "turnover_usd": 100.21774,
+      "fees_usd": 0.045097983,
+      "funding_usd": 0.15230567385883303,
+      "liquidations": 0,
+      "sl_exits": 0,
+      "tp_exits": 0,
+      "fees_tpsl_usd": 0.0,
+      "turnover_tpsl_usd": 0.0,
+      "fees_liq_usd": 0.0,
+      "bad_debt_usd": 0.0,
+      "minutes_in_position": 40315,
+      "reversals": 0,
+      "position_changes": 2,
+      "data_limited_steps": 0,
+      "data_limited_by_reason": {},
+      "data_limited_lots": 0.0,
+      "depth_no_data_orders": 0,
+      "depth_missing_lots": 0.0,
+      "steps": 40320,
+      "exposure_mean_signed": -0.782445867442343,
+      "exposure_mean_abs": 0.782445867442343,
+      "notional_mean_signed_usd": -87.67081596825396,
+      "share_long": 0.0,
+      "share_short": 0.9998759920634921
+     }
+    ]
+   },
+   "hold_first": {
+    "score": 0.0026526935775330308,
+    "pnl_usd": 7.710342065566664,
+    "fees_usd": 0.0227304,
+    "turnover_usd": 50.51200000000001,
+    "funding_usd": 0.07675246556665602,
+    "exhausted": false,
+    "liquidations": 0,
+    "exposure_mean_signed": -0.4162694401346485,
+    "exposure_mean_abs": 0.4162694401346485,
+    "notional_mean_signed_usd": -44.181189968253975,
+    "days": 28.0,
+    "segments": [
+     {
+      "segment": "eval_feb_0",
+      "start": "2026-02-01T00:00:00+00:00",
+      "end": "2026-03-01T00:00:00+00:00",
+      "days": 28.0,
+      "equity_end": 107.71034206556666,
+      "pnl_usd": 7.710342065566664,
+      "log_growth": 0.07427542017092487,
+      "exhausted": false,
+      "max_drawdown": 0.06927866029160135,
+      "turnover_usd": 50.51200000000001,
+      "fees_usd": 0.0227304,
+      "funding_usd": 0.07675246556665602,
+      "liquidations": 0,
+      "sl_exits": 0,
+      "tp_exits": 0,
+      "fees_tpsl_usd": 0.0,
+      "turnover_tpsl_usd": 0.0,
+      "fees_liq_usd": 0.0,
+      "bad_debt_usd": 0.0,
+      "minutes_in_position": 40315,
+      "reversals": 0,
+      "position_changes": 1,
+      "data_limited_steps": 0,
+      "data_limited_by_reason": {},
+      "data_limited_lots": 0.0,
+      "depth_no_data_orders": 0,
+      "depth_missing_lots": 0.0,
+      "steps": 40320,
+      "exposure_mean_signed": -0.4162694401346485,
+      "exposure_mean_abs": 0.4162694401346485,
+      "notional_mean_signed_usd": -44.181189968253975,
+      "share_long": 0.0,
+      "share_short": 0.9998759920634921
+     }
+    ]
+   },
+   "entries": [
+    {
+     "step": 5,
+     "t_utc": "2026-02-01T00:06:00+00:00",
+     "side": -1,
+     "order": 6,
+     "leverage": 5.0,
+     "notional_usd": -50.498560000000005,
+     "policy_action": [
+      6,
+      3,
+      0,
+      0
+     ],
+     "policy_sets_sl_tp_at_entry": false
+    }
+   ],
+   "paired_identical_to_entry": [
+    true
+   ],
+   "ckpt": "D:/Cloud/filips19/github/TrilevelOptTrader-rl/data/rl/runs/meta_reward_v1/transfer/net/feb_s38/ckpt_0098.pt",
+   "ckpt_sha256": "b53c48fa0c5756e82a8750c11ab28ff2647a9aa26ec632447954cd762961a721",
+   "reproduces_stored_eval": true,
+   "policy_minus_hold_pnl_usd": 7.572865625292181,
+   "policy_minus_hold_score": 0.0024266489414562545
+  },
+  "apr_s37": {
+   "policy": {
+    "score": -0.004264562230194143,
+    "pnl_usd": -12.009107123561861,
+    "fees_usd": 0.045449838,
+    "turnover_usd": 100.99964,
+    "funding_usd": -0.06741728556166796,
+    "exhausted": false,
+    "liquidations": 0,
+    "exposure_mean_signed": -1.187373033226703,
+    "exposure_mean_abs": 1.187373033226703,
+    "notional_mean_signed_usd": -108.71665161481481,
+    "days": 30.0,
+    "segments": [
+     {
+      "segment": "eval_apr_0",
+      "start": "2026-04-01T00:00:00+00:00",
+      "end": "2026-05-01T00:00:00+00:00",
+      "days": 30.0,
+      "equity_end": 87.99089287643814,
+      "pnl_usd": -12.009107123561861,
+      "log_growth": -0.1279368669058243,
+      "exhausted": false,
+      "max_drawdown": 0.19542639861958955,
+      "turnover_usd": 100.99964,
+      "fees_usd": 0.045449838,
+      "funding_usd": -0.06741728556166796,
+      "liquidations": 0,
+      "sl_exits": 0,
+      "tp_exits": 0,
+      "fees_tpsl_usd": 0.0,
+      "turnover_tpsl_usd": 0.0,
+      "fees_liq_usd": 0.0,
+      "bad_debt_usd": 0.0,
+      "minutes_in_position": 43200,
+      "reversals": 0,
+      "position_changes": 1,
+      "data_limited_steps": 0,
+      "data_limited_by_reason": {},
+      "data_limited_lots": 0.0,
+      "depth_no_data_orders": 0,
+      "depth_missing_lots": 0.0,
+      "steps": 43200,
+      "exposure_mean_signed": -1.187373033226703,
+      "exposure_mean_abs": 1.187373033226703,
+      "notional_mean_signed_usd": -108.71665161481481,
+      "share_long": 0.0,
+      "share_short": 1.0
+     }
+    ]
+   },
+   "hold_first": {
+    "score": -0.004264562230194143,
+    "pnl_usd": -12.009107123561861,
+    "fees_usd": 0.045449838,
+    "turnover_usd": 100.99964,
+    "funding_usd": -0.06741728556166796,
+    "exhausted": false,
+    "liquidations": 0,
+    "exposure_mean_signed": -1.187373033226703,
+    "exposure_mean_abs": 1.187373033226703,
+    "notional_mean_signed_usd": -108.71665161481481,
+    "days": 30.0,
+    "segments": [
+     {
+      "segment": "eval_apr_0",
+      "start": "2026-04-01T00:00:00+00:00",
+      "end": "2026-05-01T00:00:00+00:00",
+      "days": 30.0,
+      "equity_end": 87.99089287643814,
+      "pnl_usd": -12.009107123561861,
+      "log_growth": -0.1279368669058243,
+      "exhausted": false,
+      "max_drawdown": 0.19542639861958955,
+      "turnover_usd": 100.99964,
+      "fees_usd": 0.045449838,
+      "funding_usd": -0.06741728556166796,
+      "liquidations": 0,
+      "sl_exits": 0,
+      "tp_exits": 0,
+      "fees_tpsl_usd": 0.0,
+      "turnover_tpsl_usd": 0.0,
+      "fees_liq_usd": 0.0,
+      "bad_debt_usd": 0.0,
+      "minutes_in_position": 43200,
+      "reversals": 0,
+      "position_changes": 1,
+      "data_limited_steps": 0,
+      "data_limited_by_reason": {},
+      "data_limited_lots": 0.0,
+      "depth_no_data_orders": 0,
+      "depth_missing_lots": 0.0,
+      "steps": 43200,
+      "exposure_mean_signed": -1.187373033226703,
+      "exposure_mean_abs": 1.187373033226703,
+      "notional_mean_signed_usd": -108.71665161481481,
+      "share_long": 0.0,
+      "share_short": 1.0
+     }
+    ]
+   },
+   "entries": [
+    {
+     "step": 0,
+     "t_utc": "2026-04-01T00:01:00+00:00",
+     "side": -1,
+     "order": 9,
+     "leverage": 1.0,
+     "notional_usd": -100.93156,
+     "policy_action": [
+      9,
+      0,
+      6,
+      0
+     ],
+     "policy_sets_sl_tp_at_entry": true
+    }
+   ],
+   "paired_identical_to_entry": [
+    true
+   ],
+   "ckpt": "D:/Cloud/filips19/github/TrilevelOptTrader-rl/data/rl/runs/meta_reward_v1/transfer/net/apr_s37/ckpt_0098.pt",
+   "ckpt_sha256": "9ec8c0840d62dbed10a3b69ef16a6711420abe6aab3d4b64fcf471b133737ce3",
+   "reproduces_stored_eval": true,
+   "policy_minus_hold_pnl_usd": 0.0,
+   "policy_minus_hold_score": 0.0
+  },
+  "apr_s38": {
+   "policy": {
+    "score": -0.004264562230194143,
+    "pnl_usd": -12.009107123561861,
+    "fees_usd": 0.045449838,
+    "turnover_usd": 100.99964,
+    "funding_usd": -0.06741728556166796,
+    "exhausted": false,
+    "liquidations": 0,
+    "exposure_mean_signed": -1.187373033226703,
+    "exposure_mean_abs": 1.187373033226703,
+    "notional_mean_signed_usd": -108.71665161481481,
+    "days": 30.0,
+    "segments": [
+     {
+      "segment": "eval_apr_0",
+      "start": "2026-04-01T00:00:00+00:00",
+      "end": "2026-05-01T00:00:00+00:00",
+      "days": 30.0,
+      "equity_end": 87.99089287643814,
+      "pnl_usd": -12.009107123561861,
+      "log_growth": -0.1279368669058243,
+      "exhausted": false,
+      "max_drawdown": 0.19542639861958955,
+      "turnover_usd": 100.99964,
+      "fees_usd": 0.045449838,
+      "funding_usd": -0.06741728556166796,
+      "liquidations": 0,
+      "sl_exits": 0,
+      "tp_exits": 0,
+      "fees_tpsl_usd": 0.0,
+      "turnover_tpsl_usd": 0.0,
+      "fees_liq_usd": 0.0,
+      "bad_debt_usd": 0.0,
+      "minutes_in_position": 43200,
+      "reversals": 0,
+      "position_changes": 1,
+      "data_limited_steps": 0,
+      "data_limited_by_reason": {},
+      "data_limited_lots": 0.0,
+      "depth_no_data_orders": 0,
+      "depth_missing_lots": 0.0,
+      "steps": 43200,
+      "exposure_mean_signed": -1.187373033226703,
+      "exposure_mean_abs": 1.187373033226703,
+      "notional_mean_signed_usd": -108.71665161481481,
+      "share_long": 0.0,
+      "share_short": 1.0
+     }
+    ]
+   },
+   "hold_first": {
+    "score": -0.004264562230194143,
+    "pnl_usd": -12.009107123561861,
+    "fees_usd": 0.045449838,
+    "turnover_usd": 100.99964,
+    "funding_usd": -0.06741728556166796,
+    "exhausted": false,
+    "liquidations": 0,
+    "exposure_mean_signed": -1.187373033226703,
+    "exposure_mean_abs": 1.187373033226703,
+    "notional_mean_signed_usd": -108.71665161481481,
+    "days": 30.0,
+    "segments": [
+     {
+      "segment": "eval_apr_0",
+      "start": "2026-04-01T00:00:00+00:00",
+      "end": "2026-05-01T00:00:00+00:00",
+      "days": 30.0,
+      "equity_end": 87.99089287643814,
+      "pnl_usd": -12.009107123561861,
+      "log_growth": -0.1279368669058243,
+      "exhausted": false,
+      "max_drawdown": 0.19542639861958955,
+      "turnover_usd": 100.99964,
+      "fees_usd": 0.045449838,
+      "funding_usd": -0.06741728556166796,
+      "liquidations": 0,
+      "sl_exits": 0,
+      "tp_exits": 0,
+      "fees_tpsl_usd": 0.0,
+      "turnover_tpsl_usd": 0.0,
+      "fees_liq_usd": 0.0,
+      "bad_debt_usd": 0.0,
+      "minutes_in_position": 43200,
+      "reversals": 0,
+      "position_changes": 1,
+      "data_limited_steps": 0,
+      "data_limited_by_reason": {},
+      "data_limited_lots": 0.0,
+      "depth_no_data_orders": 0,
+      "depth_missing_lots": 0.0,
+      "steps": 43200,
+      "exposure_mean_signed": -1.187373033226703,
+      "exposure_mean_abs": 1.187373033226703,
+      "notional_mean_signed_usd": -108.71665161481481,
+      "share_long": 0.0,
+      "share_short": 1.0
+     }
+    ]
+   },
+   "entries": [
+    {
+     "step": 0,
+     "t_utc": "2026-04-01T00:01:00+00:00",
+     "side": -1,
+     "order": 9,
+     "leverage": 1.0,
+     "notional_usd": -100.93156,
+     "policy_action": [
+      9,
+      0,
+      6,
+      6
+     ],
+     "policy_sets_sl_tp_at_entry": true
+    }
+   ],
+   "paired_identical_to_entry": [
+    true
+   ],
+   "ckpt": "D:/Cloud/filips19/github/TrilevelOptTrader-rl/data/rl/runs/meta_reward_v1/transfer/net/apr_s38/ckpt_0098.pt",
+   "ckpt_sha256": "de5f7d7ceb5f244958c57bd96283d1a4634d3a1816e574858c847c132c99752a",
+   "reproduces_stored_eval": true,
+   "policy_minus_hold_pnl_usd": 0.0,
+   "policy_minus_hold_score": 0.0
+  }
+ }
+}
