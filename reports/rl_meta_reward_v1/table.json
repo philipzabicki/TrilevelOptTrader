@@ -1,0 +1,387 @@
+{
+ "rows": [
+  {
+   "block": "feb",
+   "seed": 37,
+   "iterations": 49,
+   "decisions": 3010560,
+   "flat": {
+    "score": 0.0,
+    "pnl_usd": 0.0
+   },
+   "delta_usd": {
+    "score": 0.004086444125151595,
+    "pnl_usd": 12.122342793823805,
+    "fees_usd": 2.180634858,
+    "turnover_usd": 4845.855240000001,
+    "max_drawdown": 0.031348066511249884,
+    "exhausted": false,
+    "minutes_in_position": 40289
+   },
+   "log_return": {
+    "score": 0.001789458467239527,
+    "pnl_usd": 5.138131434826647,
+    "fees_usd": 2.2587382215,
+    "turnover_usd": 5019.41827,
+    "max_drawdown": 0.04213225208202931,
+    "exhausted": false,
+    "minutes_in_position": 36434
+   },
+   "net": {
+    "score": 0.0026760539148107695,
+    "pnl_usd": 7.780817309341202,
+    "fees_usd": 0.0670644135,
+    "turnover_usd": 149.03203000000002,
+    "max_drawdown": 0.07027422686677032,
+    "exhausted": false,
+    "minutes_in_position": 40317
+   },
+   "net_beats_both": false,
+   "net_minus_delta_usd": -0.0014103902103408251,
+   "net_minus_log_return": 0.0008865954475712424
+  },
+  {
+   "block": "apr",
+   "seed": 37,
+   "iterations": 49,
+   "decisions": 3010560,
+   "flat": {
+    "score": 0.0,
+    "pnl_usd": 0.0
+   },
+   "delta_usd": {
+    "score": -0.0019056023273772496,
+    "pnl_usd": -5.556467504948614,
+    "fees_usd": 0.058246677,
+    "turnover_usd": 129.43706,
+    "max_drawdown": 0.08182821568033394,
+    "exhausted": false,
+    "minutes_in_position": 43198
+   },
+   "log_return": {
+    "score": -0.00915959183439834,
+    "pnl_usd": -24.0266644304221,
+    "fees_usd": 3.4516271835,
+    "turnover_usd": 7670.28263,
+    "max_drawdown": 0.28167243284827637,
+    "exhausted": false,
+    "minutes_in_position": 42603
+   },
+   "net": {
+    "score": -0.004264562230194143,
+    "pnl_usd": -12.009107123561861,
+    "fees_usd": 0.045449838,
+    "turnover_usd": 100.99964,
+    "max_drawdown": 0.19542639861958955,
+    "exhausted": false,
+    "minutes_in_position": 43200
+   },
+   "net_beats_both": false,
+   "net_minus_delta_usd": -0.002358959902816893,
+   "net_minus_log_return": 0.0048950296042041975
+  },
+  {
+   "block": "feb",
+   "seed": 38,
+   "iterations": 49,
+   "decisions": 3010560,
+   "flat": {
+    "score": 0.0,
+    "pnl_usd": 0.0
+   },
+   "delta_usd": {
+    "score": -0.04481409266539737,
+    "pnl_usd": -71.48655896515035,
+    "fees_usd": 24.228772533,
+    "turnover_usd": 53841.71674000001,
+    "max_drawdown": 0.7247915749373046,
+    "exhausted": false,
+    "minutes_in_position": 3926
+   },
+   "log_return": {
+    "score": 0.0037890785736325447,
+    "pnl_usd": 11.192661512902461,
+    "fees_usd": 1.3563089235,
+    "turnover_usd": 3014.0198300000006,
+    "max_drawdown": 0.06740689685817691,
+    "exhausted": false,
+    "minutes_in_position": 40082
+   },
+   "net": {
+    "score": 0.011423829830149026,
+    "pnl_usd": 37.69449424410027,
+    "fees_usd": 0.1593304515,
+    "turnover_usd": 354.06767,
+    "max_drawdown": 0.33769813181835806,
+    "exhausted": false,
+    "minutes_in_position": 40320
+   },
+   "net_beats_both": true,
+   "net_minus_delta_usd": 0.05623792249554639,
+   "net_minus_log_return": 0.007634751256516481
+  },
+  {
+   "block": "apr",
+   "seed": 38,
+   "iterations": 49,
+   "decisions": 3010560,
+   "flat": {
+    "score": 0.0,
+    "pnl_usd": 0.0
+   },
+   "delta_usd": {
+    "score": -0.00014848623378087945,
+    "pnl_usd": -0.44446800566224454,
+    "fees_usd": 0.897075207,
+    "turnover_usd": 1993.50046,
+    "max_drawdown": 0.04480616179036523,
+    "exhausted": false,
+    "minutes_in_position": 42377
+   },
+   "log_return": {
+    "score": -0.004261376540100414,
+    "pnl_usd": -12.00069737023199,
+    "fees_usd": 9.6797347155,
+    "turnover_usd": 21510.52159,
+    "max_drawdown": 0.12412620076900427,
+    "exhausted": false,
+    "minutes_in_position": 35768
+   },
+   "net": {
+    "score": -0.004264562230194143,
+    "pnl_usd": -12.009107123561861,
+    "fees_usd": 0.045449838,
+    "turnover_usd": 100.99964,
+    "max_drawdown": 0.19542639861958955,
+    "exhausted": false,
+    "minutes_in_position": 43200
+   },
+   "net_beats_both": false,
+   "net_minus_delta_usd": -0.004116075996413263,
+   "net_minus_log_return": -3.185690093728856e-06
+  },
+  {
+   "block": "feb",
+   "seed": 37,
+   "iterations": 98,
+   "decisions": 6021120,
+   "flat": {
+    "score": 0.0,
+    "pnl_usd": 0.0
+   },
+   "delta_usd": {
+    "score": -0.019419816816658577,
+    "pnl_usd": -41.94357890983943,
+    "fees_usd": 31.7152865745,
+    "turnover_usd": 70478.41461,
+    "max_drawdown": 0.577359457296055,
+    "exhausted": false,
+    "minutes_in_position": 39404
+   },
+   "log_return": {
+    "score": -0.00021514833497350165,
+    "pnl_usd": -0.6006044548994254,
+    "fees_usd": 2.4183969254999997,
+    "turnover_usd": 5374.21539,
+    "max_drawdown": 0.03556120791456041,
+    "exhausted": false,
+    "minutes_in_position": 21021
+   },
+   "net": {
+    "score": 0.01162434654721202,
+    "pnl_usd": 38.46974987402825,
+    "fees_usd": 0.1355996295,
+    "turnover_usd": 301.33251,
+    "max_drawdown": 0.2885203981010874,
+    "exhausted": false,
+    "minutes_in_position": 40319
+   },
+   "net_beats_both": true,
+   "net_minus_delta_usd": 0.031044163363870596,
+   "net_minus_log_return": 0.011839494882185522
+  },
+  {
+   "block": "apr",
+   "seed": 37,
+   "iterations": 98,
+   "decisions": 6021120,
+   "flat": {
+    "score": 0.0,
+    "pnl_usd": 0.0
+   },
+   "delta_usd": {
+    "score": -0.0014124288841883441,
+    "pnl_usd": -4.148768322386516,
+    "fees_usd": 0.1343642265,
+    "turnover_usd": 298.58717,
+    "max_drawdown": 0.09432157843418076,
+    "exhausted": false,
+    "minutes_in_position": 43196
+   },
+   "log_return": {
+    "score": 4.032304878133791e-05,
+    "pnl_usd": 0.12104234352820242,
+    "fees_usd": 0.7288090425,
+    "turnover_usd": 1619.5756499999998,
+    "max_drawdown": 0.026792442949177597,
+    "exhausted": false,
+    "minutes_in_position": 36171
+   },
+   "net": {
+    "score": -0.004264562230194143,
+    "pnl_usd": -12.009107123561861,
+    "fees_usd": 0.045449838,
+    "turnover_usd": 100.99964,
+    "max_drawdown": 0.19542639861958955,
+    "exhausted": false,
+    "minutes_in_position": 43200
+   },
+   "net_beats_both": false,
+   "net_minus_delta_usd": -0.0028521333460057984,
+   "net_minus_log_return": -0.00430488527897548
+  },
+  {
+   "block": "feb",
+   "seed": 38,
+   "iterations": 98,
+   "decisions": 6021120,
+   "flat": {
+    "score": 0.0,
+    "pnl_usd": 0.0
+   },
+   "delta_usd": {
+    "score": -0.002893224064833951,
+    "pnl_usd": -7.781578295442614,
+    "fees_usd": 1.1344760729999999,
+    "turnover_usd": 2521.0579399999997,
+    "max_drawdown": 0.1036919007053616,
+    "exhausted": false,
+    "minutes_in_position": 40247
+   },
+   "log_return": {
+    "score": -0.0015097300986089592,
+    "pnl_usd": -4.13914209751718,
+    "fees_usd": 6.141691602,
+    "turnover_usd": 13648.203560000002,
+    "max_drawdown": 0.08136305578329117,
+    "exhausted": false,
+    "minutes_in_position": 22157
+   },
+   "net": {
+    "score": 0.005079342518989285,
+    "pnl_usd": 15.283207690858845,
+    "fees_usd": 0.045097983,
+    "turnover_usd": 100.21774,
+    "max_drawdown": 0.1243136414908218,
+    "exhausted": false,
+    "minutes_in_position": 40315
+   },
+   "net_beats_both": true,
+   "net_minus_delta_usd": 0.007972566583823237,
+   "net_minus_log_return": 0.006589072617598245
+  },
+  {
+   "block": "apr",
+   "seed": 38,
+   "iterations": 98,
+   "decisions": 6021120,
+   "flat": {
+    "score": 0.0,
+    "pnl_usd": 0.0
+   },
+   "delta_usd": {
+    "score": -0.0008357342834821709,
+    "pnl_usd": -2.4760335556076143,
+    "fees_usd": 0.12471583499999998,
+    "turnover_usd": 277.1463,
+    "max_drawdown": 0.050800370005417594,
+    "exhausted": false,
+    "minutes_in_position": 42959
+   },
+   "log_return": {
+    "score": -0.0021268665041710836,
+    "pnl_usd": -6.181300527330464,
+    "fees_usd": 1.6275289995,
+    "turnover_usd": 3616.7311100000006,
+    "max_drawdown": 0.08034467113314514,
+    "exhausted": false,
+    "minutes_in_position": 43049
+   },
+   "net": {
+    "score": -0.004264562230194143,
+    "pnl_usd": -12.009107123561861,
+    "fees_usd": 0.045449838,
+    "turnover_usd": 100.99964,
+    "max_drawdown": 0.19542639861958955,
+    "exhausted": false,
+    "minutes_in_position": 43200
+   },
+   "net_beats_both": false,
+   "net_minus_delta_usd": -0.003428827946711972,
+   "net_minus_log_return": -0.002137695726023059
+  }
+ ],
+ "summary": {
+  "49": {
+   "pairs": 4,
+   "net_beats_both": 1,
+   "mean_score": {
+    "delta_usd": -0.010695434275350977,
+    "log_return": -0.0019606078334066706,
+    "net": 0.0013926898211428776
+   },
+   "above_flat": {
+    "delta_usd": 1,
+    "log_return": 2,
+    "net": 2
+   }
+  },
+  "98": {
+   "pairs": 4,
+   "net_beats_both": 2,
+   "mean_score": {
+    "delta_usd": -0.00614030101229076,
+    "log_return": -0.0009528554722430516,
+    "net": 0.0020436411514532546
+   },
+   "above_flat": {
+    "delta_usd": 0,
+    "log_return": 1,
+    "net": 2
+   }
+  }
+ },
+ "rule": "the network reward repeatably beats both simple rewards if, at 6 M decisions (98 iterations), its block score (daily log growth of the continuous evaluation account, FLAT = 0) is above both the DeltaE and the log-return score in every one of the 4 block x seed pairs; 3 M reported alongside, not decisive",
+ "net_repeatably_beats_both": false,
+ "transfer_scalers": {
+  "log_return/feb_s37": [
+   "0caa54731fe5f327"
+  ],
+  "log_return/feb_s38": [
+   "0caa54731fe5f327"
+  ],
+  "log_return/apr_s37": [
+   "bcd3336aabc96ebc"
+  ],
+  "log_return/apr_s38": [
+   "bcd3336aabc96ebc"
+  ],
+  "net/feb_s37": [
+   "0caa54731fe5f327"
+  ],
+  "net/feb_s38": [
+   "0caa54731fe5f327"
+  ],
+  "net/apr_s37": [
+   "bcd3336aabc96ebc"
+  ],
+  "net/apr_s38": [
+   "bcd3336aabc96ebc"
+  ]
+ },
+ "delta_usd_scalers": {
+  "feb": "0caa54731fe5f327",
+  "apr": "bcd3336aabc96ebc"
+ },
+ "scalers_equal_to_delta_usd_runs": true
+}

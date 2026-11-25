@@ -1,0 +1,81 @@
+{
+  "schema": "rl_meta_reward_v1",
+  "_comment": "Pilot of a meta-learned reward for PPO s00 (user instruction 2026-11-25, branch rl/hyperliquid-env). Environment, features (features2, 354 columns), s00 model and PPO settings, bf16, execution (central hyb + replay_depth), 100 USDC, mtm_v2 and the continuous evaluation are those of rl_window_hpo_v2 / rl_s00_budget_v1 (read only; their runs are not rewritten). Holdout (>= 2026-08-01) stays closed. Values under user_decisions come from the instruction; research_parameters are technical choices written before any result of this study (this file is hashed into plan.json before training).",
+  "base_study": "configs/rl_s00_budget_v1.json",
+  "user_decisions": {
+    "reward_network": "MLP with two hidden layers of 32 and one output; input = market features available at the decision, account state before and after the step, chosen action, actual execution; its output is the whole PPO reward; every weight trainable; no predefined turnover / drawdown / exposure terms",
+    "init": "optional short supervised initialisation on equity_after - equity_before with inner-training transitions only, as a separate stage; from the first meta update no DeltaE reconstruction loss, nothing added to the output, no penalty for departing from DeltaE",
+    "meta_step": "rollout of the current s00 policy -> network rewards -> advantages with the gradient kept to the network outputs -> one trial actor step with the graph kept (trial parameters separate from the real actor and its optimizer; s00 heads, masks, log-probabilities) -> fresh stochastic trajectories of the trial actor on a separate market period -> outer result = log growth of net capital after costs from the simulator accounting, exhaustion as in the s00 evaluation -> policy-gradient estimate through the trial step to the network weights; the Rust simulator stays outside the graph; real actor / critic PPO goes on with the current network's rewards on the inner data",
+    "check": "toy environment with two actions and a known economic result: finite non-zero meta-gradient, the update makes the next trial step raise the better action's probability; no DeltaE reconstruction term in the update path",
+    "split": "inner PPO: available history before 2026-01-01; reward-network learning from outer results: January 2026; existing data coverage rules in both",
+    "budget": "49 meta updates for each of two separately initialised PPO runs with a shared reward network; outer evaluation on continuous stretches, 4 h per account at first; record actual outer result, scale of the network outputs, meta-gradient norm, wall time",
+    "transfer": "reward network frozen before any transfer result is read; s00 from scratch on seeds 37 and 38 for Feb and Apr with the splits, fragment order and budgets of the s00 comparison; checkpoints at 3 and 6 M decisions; rewards DeltaE USDC (existing results reusable after a compatibility check), minute log return with the evaluation equity floor, frozen network output; the same continuous replay after costs; net PnL and daily log growth per block x seed next to FLAT"
+  },
+  "split": {
+    "internal_end": "2026-01-01T00:00",
+    "outer_start": "2026-01-01T00:00",
+    "outer_end": "2026-02-01T00:00",
+    "internal_rule": "training fragments of the v2 schedule rules (7-day blocks from 2025-05-06 without mark-gap days, fragments without an S3 l2Book day dropped: btc_20251118_7d) that end at or before 2026-01-01 (the last one cut at 2026-01-01: btc_20251230_2d); scaler of the actor and frozen scaler of the reward network fitted on 2025-05-06 .. 2026-01-01",
+    "outer_rule": "January 2026 as continuous evaluation segments of hpo_data.segments (days with mark gaps inside or at the day edge excluded: none in January), one evaluation fragment eval_meta_0 (book from 1 h before, 30-day book seed)"
+  },
+  "budget": {
+    "meta_updates_per_run": 49,
+    "ppo_runs": 2,
+    "inner_iterations_per_meta_update": 1,
+    "inner_decisions_per_iteration": 61440,
+    "_comment": "one meta round = one inner PPO iteration of each run (61 440 decisions) + its trial step and outer batch; the two runs' meta-gradients averaged into ONE reward-network update per round, so each run contributes to 49 updates; 49 inner iterations = 3 010 560 decisions per run"
+  },
+  "research_parameters": {
+    "_comment": "technical choices of this implementation, fixed before any result; not user decisions, not tuned",
+    "meta_seeds": [101, 102],
+    "meta_seeds_rule": "seeds of the two meta-training PPO runs differ from the transfer seeds 37 / 38, so the network is not fitted to the exact initial weights of the transfer agents",
+    "reward_net_seed": 7,
+    "reward_net_hidden": 32,
+    "reward_net_activation": "tanh (as the s00 MLP)",
+    "input_standardisation": "mean / std of the network input over the initialisation training transitions, stored as buffers (statistics, not weights; never updated afterwards); std floored at input_sd_floor",
+    "input_sd_floor": 0.01,
+    "init": {
+      "used": true,
+      "collector_seeds": [201, 202],
+      "iterations_per_collector": 4,
+      "collector_rule": "randomly initialised s00 policies (own seeds, own low-discrepancy visit order and env seeds) on the inner fragments; 2 x 4 x 61 440 = 491 520 transitions",
+      "loss": "mean squared error to equity_after - equity_before (USD)",
+      "lr": 0.001,
+      "batch": 4096,
+      "epochs": 10,
+      "validation_share": 0.1,
+      "split_seed": 11
+    },
+    "trial_step": {
+      "optimizer": "plain gradient step theta' = theta - alpha * grad (Adam's first step is a sign step whose derivative w.r.t. the gradient vanishes)",
+      "loss": "s00 actor loss at the rollout policy: -mean(A * ratio) - entropy_coeff * mean(entropy), ratio = exp(logp - logp.detach()); clip of 0.2 does not bind at ratio 1; whole inner batch (61 440) as one step, fp32",
+      "advantages": "GAE (gamma 0.999, lambda 0.95, TorchRL semantics) of the network rewards with the critic's detached values, standardised over the whole batch (average_gae)",
+      "alpha_rule": "alpha = mean over the two runs of ||actor displacement of one real s00 PPO iteration|| / ||full-batch trial gradient||, measured on the round-0 inner batch with the initialised network (the real state restored afterwards); fixed for the whole pilot"
+    },
+    "outer": {
+      "account_hours": 4,
+      "accounts": 1024,
+      "start_rule": "uniform over decision minutes t0 with [t0, t0 + 4 h] inside a January segment, numpy default_rng([start_seed, round, run seed])",
+      "start_seed": 9001,
+      "policy": "stochastic (samples of every action element) with the trial parameters",
+      "result": "per account ln(max(E_end, 1 USDC) / 100); exhausted (equity < 1 USDC, terminated) = ln(1 / 100) as in the s00 evaluation; data limits continue (data_limit_continue) as in the evaluation",
+      "estimator": "REINFORCE on the mean result: sum_t grad logp(a_t) * (reward-to-go of the floored minute log-equity changes - per-minute mean over live accounts), divided by the number of accounts",
+      "logprob_chunk": 16384
+    },
+    "meta_lr": 0.001,
+    "meta_optimizer": "Adam on the reward network weights (ascent on the mean outer result); no clipping",
+    "parallel": "one process (two PPO runs interleaved per round), 14 simulator threads"
+  },
+  "transfer": {
+    "rewards": {
+      "delta_usd": "equity_after - equity_before (USD): existing rl_s00_budget_v1 runs reused after reuse-check",
+      "log_return": "ln(max(E_after, 1)) - ln(max(E_before, 1)), floor = min_equity_terminate_usd (1 USDC) of the evaluation",
+      "net": "output of the frozen reward network (its own frozen input scaler; no DeltaE added)"
+    },
+    "blocks": ["feb", "apr"],
+    "seeds": [37, 38],
+    "checkpoints": [49, 98],
+    "schedule": "rl_window_hpo_v2 config (lowdisc, 1 iteration per visit, training fragments before the block start, per-block scaler), s00 params, torch.manual_seed(seed) before the build: same initial weights, fragment order and env seeds for every reward",
+    "decision_rule": "the network reward repeatably beats both simple rewards if, at 6 M decisions (98 iterations), its block score (daily log growth of the continuous evaluation account, FLAT = 0) is above both the DeltaE and the log-return score in every one of the 4 block x seed pairs; 3 M reported alongside, not decisive"
+  }
+}

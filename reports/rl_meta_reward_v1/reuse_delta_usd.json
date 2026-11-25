@@ -1,0 +1,90 @@
+{
+ "checks": {
+  "params_equal_s00": true,
+  "features_equal": true,
+  "segments_equal": true,
+  "precision_equal": true,
+  "budgets_equal": true,
+  "decisions_per_iteration": true,
+  "base_config_sha_equal": true
+ },
+ "runs": {
+  "feb_s37": {
+   "seed": true,
+   "block": true,
+   "params": true,
+   "evals": [
+    "49",
+    "98",
+    "98_rev"
+   ],
+   "has_49_98": true,
+   "scaler_sha": [
+    "0caa54731fe5f327"
+   ],
+   "resumed": [
+    {
+     "from": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-rl\\data\\rl\\runs\\window_hpo_v1\\v2\\runs\\s00\\feb_s37\\ckpt_0049.pt",
+     "iteration": 49
+    }
+   ],
+   "train_segments": 1
+  },
+  "feb_s38": {
+   "seed": true,
+   "block": true,
+   "params": true,
+   "evals": [
+    "49",
+    "98",
+    "98_rev"
+   ],
+   "has_49_98": true,
+   "scaler_sha": [
+    "0caa54731fe5f327"
+   ],
+   "resumed": [],
+   "train_segments": 1
+  },
+  "apr_s37": {
+   "seed": true,
+   "block": true,
+   "params": true,
+   "evals": [
+    "49",
+    "98",
+    "98_rev"
+   ],
+   "has_49_98": true,
+   "scaler_sha": [
+    "bcd3336aabc96ebc"
+   ],
+   "resumed": [
+    {
+     "from": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-rl\\data\\rl\\runs\\window_hpo_v1\\v2\\runs\\s00\\apr_s37\\ckpt_0049.pt",
+     "iteration": 49
+    }
+   ],
+   "train_segments": 1
+  },
+  "apr_s38": {
+   "seed": true,
+   "block": true,
+   "params": true,
+   "evals": [
+    "49",
+    "98",
+    "98_rev"
+   ],
+   "has_49_98": true,
+   "scaler_sha": [
+    "bcd3336aabc96ebc"
+   ],
+   "resumed": [],
+   "train_segments": 1
+  }
+ },
+ "reusable": true,
+ "note": "seed 37: the 49 point is the v2 screening checkpoint, 98 was resumed from its full state (actor, critic, Adam, RNG, schedule position); seed 38 trained from scratch to 98",
+ "checked_utc": "2026-11-25T02:04:59.775150+00:00"
+}

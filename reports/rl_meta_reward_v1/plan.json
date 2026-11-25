@@ -1,0 +1,348 @@
+{
+ "schema": "rl-meta-reward-plan-1.0",
+ "config": "configs/rl_meta_reward_v1.json",
+ "config_sha256": "3146e9117f290a4a20b395c5363a979558d03b67b6aa9c77c8a73bfe14cc9bdb",
+ "base_plan": "data/rl/runs/window_hpo_v1/v2/plan.json",
+ "base_plan_config_sha256": "6c291020cfb9f877e5a3b3b2eae6bf27bd3cd08ea45830c01856e1ee94ec8a99",
+ "features": {
+  "sha256": "1147e674ac7dd3ba88e18ca94ba42c43aab5b0000fce219bce03fd4889467143",
+  "x_sha256": "3bce1fc64d06e249c9c21e6b3058dba16c12729b82e3ddd47e431cb8a837e59b",
+  "n_columns": 354,
+  "trials": [
+   {
+    "rank": 1,
+    "trial": "t221",
+    "teacher_id": "xo_c4446075a637f0be",
+    "student_Y": -0.07486144789845296,
+    "oracle_july_X": 0.6476068659325436
+   },
+   {
+    "rank": 2,
+    "trial": "t68",
+    "teacher_id": "xo_70c903222137085f",
+    "student_Y": -0.08962240366072093,
+    "oracle_july_X": 0.5917458882303939
+   }
+  ]
+ },
+ "precision": {
+  "mode": "bf16",
+  "detail": "torch.autocast(cuda, bfloat16) for every forward pass in rollouts and updates; TF32 matmul / cuDNN allowed; parameters, Adam state, logits, values, GAE and accounting in float32 / float64. One setting for every trial (technical, chosen from the throughput check before the study)."
+ },
+ "s00_params": {
+  "family": "mlp",
+  "window": 1,
+  "width": 128,
+  "lr": 0.0003,
+  "gamma": 0.999,
+  "entropy_coeff": 0.01,
+  "mlp_layers": 2
+ },
+ "split": {
+  "internal_end": "2026-01-01T00:00",
+  "outer_start": "2026-01-01T00:00",
+  "outer_end": "2026-02-01T00:00",
+  "internal_rule": "training fragments of the v2 schedule rules (7-day blocks from 2025-05-06 without mark-gap days, fragments without an S3 l2Book day dropped: btc_20251118_7d) that end at or before 2026-01-01 (the last one cut at 2026-01-01: btc_20251230_2d); scaler of the actor and frozen scaler of the reward network fitted on 2025-05-06 .. 2026-01-01",
+  "outer_rule": "January 2026 as continuous evaluation segments of hpo_data.segments (days with mark gaps inside or at the day edge excluded: none in January), one evaluation fragment eval_meta_0 (book from 1 h before, 30-day book seed)",
+  "internal_fragments": {
+   "btc_20250506_7d": {
+    "start": "2025-05-06T00:00:00+00:00",
+    "end": "2025-05-13T00:00:00+00:00",
+    "sha256": "4f674663b8e3af75e5f03d5fc06cf9ed57d5e266c6dc41b4a5d6675861284626"
+   },
+   "btc_20250513_7d": {
+    "start": "2025-05-13T00:00:00+00:00",
+    "end": "2025-05-20T00:00:00+00:00",
+    "sha256": "bd9f4675c3b46739daa554ad65feaba1ee48d2d6257c2f2e2740609f862d9e0a"
+   },
+   "btc_20250520_7d": {
+    "start": "2025-05-20T00:00:00+00:00",
+    "end": "2025-05-27T00:00:00+00:00",
+    "sha256": "7925ba147a7784e283de28d9ce48b8678e4242a6a72c5373b9dcc496562ed646"
+   },
+   "btc_20250527_7d": {
+    "start": "2025-05-27T00:00:00+00:00",
+    "end": "2025-06-03T00:00:00+00:00",
+    "sha256": "5e60b1e78cce19c8046de6f11a16858662712a5e8c3ce59ae25fb4d5de51a31b"
+   },
+   "btc_20250603_7d": {
+    "start": "2025-06-03T00:00:00+00:00",
+    "end": "2025-06-10T00:00:00+00:00",
+    "sha256": "b0453966a2ab704e71be2f6cc0cccc783e3f8f9d0368db9231d877445dae47cd"
+   },
+   "btc_20250610_7d": {
+    "start": "2025-06-10T00:00:00+00:00",
+    "end": "2025-06-17T00:00:00+00:00",
+    "sha256": "df3aab24f2cc816661c1dd3051f725e79dd754e35ee76a4f399b331b20b26e5b"
+   },
+   "btc_20250617_7d": {
+    "start": "2025-06-17T00:00:00+00:00",
+    "end": "2025-06-24T00:00:00+00:00",
+    "sha256": "64677f14bdec81b22b5f30ef17151e81dc4fc979c1680393601a0913cc344940"
+   },
+   "btc_20250624_7d": {
+    "start": "2025-06-24T00:00:00+00:00",
+    "end": "2025-07-01T00:00:00+00:00",
+    "sha256": "fe1d277c7e77fce71a05abf246ed090ccd80e9ab60424a4eec5d9000fb283226"
+   },
+   "btc_20250701_7d": {
+    "start": "2025-07-01T00:00:00+00:00",
+    "end": "2025-07-08T00:00:00+00:00",
+    "sha256": "efe21f71cdf19212cf2c449cadc6fef4c7b1af055673b845dfe61f8094b03bc4"
+   },
+   "btc_20250708_7d": {
+    "start": "2025-07-08T00:00:00+00:00",
+    "end": "2025-07-15T00:00:00+00:00",
+    "sha256": "f43e5a47dc580810321c0e9166bdaf2b0c34e6950286e077b231aa6356eca140"
+   },
+   "btc_20250715_7d": {
+    "start": "2025-07-15T00:00:00+00:00",
+    "end": "2025-07-22T00:00:00+00:00",
+    "sha256": "e06e8fe769f72363323e896bfbc761f880120c9a6de572030c32c3ba24e63614"
+   },
+   "btc_20250722_7d": {
+    "start": "2025-07-22T00:00:00+00:00",
+    "end": "2025-07-29T00:00:00+00:00",
+    "sha256": "2f098544d74b0f1b60ac45897f9db4250ea80ccd7157ed89002a4873d105505e"
+   },
+   "btc_20250729_7d": {
+    "start": "2025-07-29T00:00:00+00:00",
+    "end": "2025-08-05T00:00:00+00:00",
+    "sha256": "f66bc84c8074bb7f10a8569bf990305c2e191ed109c1d356ac5ff28c227ae560"
+   },
+   "btc_20250805_7d": {
+    "start": "2025-08-05T00:00:00+00:00",
+    "end": "2025-08-12T00:00:00+00:00",
+    "sha256": "6910385f01795be53af0e1c811a3ab9ad1baf9573c9b5455680e0177f595f007"
+   },
+   "btc_20250812_7d": {
+    "start": "2025-08-12T00:00:00+00:00",
+    "end": "2025-08-19T00:00:00+00:00",
+    "sha256": "8dd44ffcdaa99261773cca9309f4cdc5a2ea34bd76996e78c45a28a7c2ef8621"
+   },
+   "btc_20250819_7d": {
+    "start": "2025-08-19T00:00:00+00:00",
+    "end": "2025-08-26T00:00:00+00:00",
+    "sha256": "7b8506f23bc51064193b81260be678be8414a16a38b58b45afcee3a28e8ce8cc"
+   },
+   "btc_20250826_7d": {
+    "start": "2025-08-26T00:00:00+00:00",
+    "end": "2025-09-02T00:00:00+00:00",
+    "sha256": "e64ec3977ca172efe9ff360ef4d7421f253dfdbb1765993705b3c3f5f5249de1"
+   },
+   "btc_20250902_7d": {
+    "start": "2025-09-02T00:00:00+00:00",
+    "end": "2025-09-09T00:00:00+00:00",
+    "sha256": "2651f5ab4b5445bec359b50592aff52aca1e4c168268e749d3df60a0177bc9d8"
+   },
+   "btc_20250909_7d": {
+    "start": "2025-09-09T00:00:00+00:00",
+    "end": "2025-09-16T00:00:00+00:00",
+    "sha256": "a10a995f6ddb91b52d357bde82b3f6437ad41f94bc53d91546158a691738dce1"
+   },
+   "btc_20250916_7d": {
+    "start": "2025-09-16T00:00:00+00:00",
+    "end": "2025-09-23T00:00:00+00:00",
+    "sha256": "fa81c44461dbace4f807d601ae51b3efb21a7e1cf403d8e20579c45d00656dc9"
+   },
+   "btc_20250923_7d": {
+    "start": "2025-09-23T00:00:00+00:00",
+    "end": "2025-09-30T00:00:00+00:00",
+    "sha256": "694d812903713b27e88f019e7c24687b6fdfe18b0c4be1b93bb6df5d7aed24f9"
+   },
+   "btc_20250930_7d": {
+    "start": "2025-09-30T00:00:00+00:00",
+    "end": "2025-10-07T00:00:00+00:00",
+    "sha256": "5f812740204a0c2138a298e9a05a476c20295818f92f5156d8e72ccb9103baed"
+   },
+   "btc_20251007_7d": {
+    "start": "2025-10-07T00:00:00+00:00",
+    "end": "2025-10-14T00:00:00+00:00",
+    "sha256": "d9a26a553f97735505e77b82b203f9d463a93b267514af42bbdf65bd4890d873"
+   },
+   "btc_20251014_7d": {
+    "start": "2025-10-14T00:00:00+00:00",
+    "end": "2025-10-21T00:00:00+00:00",
+    "sha256": "5f79fec8ab9fb6519f64a60fadfca68afa86a573ef3c822dce2ccc4637a9ee39"
+   },
+   "btc_20251021_7d": {
+    "start": "2025-10-21T00:00:00+00:00",
+    "end": "2025-10-28T00:00:00+00:00",
+    "sha256": "f50ae236976c0bd83070ec059db38433cb1b8df518e5129ef72324b2c50ea7f5"
+   },
+   "btc_20251028_7d": {
+    "start": "2025-10-28T00:00:00+00:00",
+    "end": "2025-11-04T00:00:00+00:00",
+    "sha256": "0925d089661807765b4dc065e0c2a9799b4636a8e73cc1eb66a63c6ff6a4d707"
+   },
+   "btc_20251104_7d": {
+    "start": "2025-11-04T00:00:00+00:00",
+    "end": "2025-11-11T00:00:00+00:00",
+    "sha256": "c425c709a360091e5f5dcb57bbac2d0413bd2f29a3ca29f3636cae0fa8c00d30"
+   },
+   "btc_20251111_7d": {
+    "start": "2025-11-11T00:00:00+00:00",
+    "end": "2025-11-18T00:00:00+00:00",
+    "sha256": "d02c53aba142ab19bc87d7b928c0e786b1d2f87d5cce21e6266724fe3fa38a00"
+   },
+   "btc_20251125_7d": {
+    "start": "2025-11-25T00:00:00+00:00",
+    "end": "2025-12-02T00:00:00+00:00",
+    "sha256": "c28416b80c5ad08c7a19707f91c01c85afb90975cf059d9650cf84e47ef2010a"
+   },
+   "btc_20251202_7d": {
+    "start": "2025-12-02T00:00:00+00:00",
+    "end": "2025-12-09T00:00:00+00:00",
+    "sha256": "5e980c5bb08eaae232a6372ae5ed840364b45359aa27b159cc40a6bc5a054a63"
+   },
+   "btc_20251209_7d": {
+    "start": "2025-12-09T00:00:00+00:00",
+    "end": "2025-12-16T00:00:00+00:00",
+    "sha256": "d27c22bb7b516ae90efeca8b656e76a412588e5d3fac429c5aa3b21b568b4755"
+   },
+   "btc_20251216_7d": {
+    "start": "2025-12-16T00:00:00+00:00",
+    "end": "2025-12-23T00:00:00+00:00",
+    "sha256": "35bbdb96e5ad429787cd1c5a2542d20d6d34a6048fdbee42c88885f9b5e9bd4a"
+   },
+   "btc_20251223_7d": {
+    "start": "2025-12-23T00:00:00+00:00",
+    "end": "2025-12-30T00:00:00+00:00",
+    "sha256": "98d0a1e03b1c1ebe903922b4f8f003194646f02b14584d0b06f4ae0073831fca"
+   },
+   "btc_20251230_2d": {
+    "start": "2025-12-30T00:00:00+00:00",
+    "end": "2026-01-01T00:00:00+00:00",
+    "sha256": "25723c31868fdb5e2e53a1a996a52ac3caa18d6a1137bf4d01529ab2b97a0bfe"
+   }
+  },
+  "internal_excluded_days": {
+   "mark_gap_inside_day": [],
+   "mark_missing_at_day_edge": [],
+   "all": []
+  },
+  "outer_segments": [
+   {
+    "name": "eval_meta_0",
+    "start": "2026-01-01T00:00:00+00:00",
+    "end": "2026-02-01T00:00:00+00:00",
+    "days": 31.0,
+    "fragment_sha256": "ee1e95f36aac5aa918b715ec2b55af441c548fa55a9cd349d82f3606fc34d6e4"
+   }
+  ],
+  "outer_excluded_days": {
+   "mark_gap_inside_day": [],
+   "mark_missing_at_day_edge": [],
+   "all": []
+  }
+ },
+ "budget": {
+  "meta_updates_per_run": 49,
+  "ppo_runs": 2,
+  "inner_iterations_per_meta_update": 1,
+  "inner_decisions_per_iteration": 61440,
+  "_comment": "one meta round = one inner PPO iteration of each run (61 440 decisions) + its trial step and outer batch; the two runs' meta-gradients averaged into ONE reward-network update per round, so each run contributes to 49 updates; 49 inner iterations = 3 010 560 decisions per run"
+ },
+ "research_parameters": {
+  "_comment": "technical choices of this implementation, fixed before any result; not user decisions, not tuned",
+  "meta_seeds": [
+   101,
+   102
+  ],
+  "meta_seeds_rule": "seeds of the two meta-training PPO runs differ from the transfer seeds 37 / 38, so the network is not fitted to the exact initial weights of the transfer agents",
+  "reward_net_seed": 7,
+  "reward_net_hidden": 32,
+  "reward_net_activation": "tanh (as the s00 MLP)",
+  "input_standardisation": "mean / std of the network input over the initialisation training transitions, stored as buffers (statistics, not weights; never updated afterwards); std floored at input_sd_floor",
+  "input_sd_floor": 0.01,
+  "init": {
+   "used": true,
+   "collector_seeds": [
+    201,
+    202
+   ],
+   "iterations_per_collector": 4,
+   "collector_rule": "randomly initialised s00 policies (own seeds, own low-discrepancy visit order and env seeds) on the inner fragments; 2 x 4 x 61 440 = 491 520 transitions",
+   "loss": "mean squared error to equity_after - equity_before (USD)",
+   "lr": 0.001,
+   "batch": 4096,
+   "epochs": 10,
+   "validation_share": 0.1,
+   "split_seed": 11
+  },
+  "trial_step": {
+   "optimizer": "plain gradient step theta' = theta - alpha * grad (Adam's first step is a sign step whose derivative w.r.t. the gradient vanishes)",
+   "loss": "s00 actor loss at the rollout policy: -mean(A * ratio) - entropy_coeff * mean(entropy), ratio = exp(logp - logp.detach()); clip of 0.2 does not bind at ratio 1; whole inner batch (61 440) as one step, fp32",
+   "advantages": "GAE (gamma 0.999, lambda 0.95, TorchRL semantics) of the network rewards with the critic's detached values, standardised over the whole batch (average_gae)",
+   "alpha_rule": "alpha = mean over the two runs of ||actor displacement of one real s00 PPO iteration|| / ||full-batch trial gradient||, measured on the round-0 inner batch with the initialised network (the real state restored afterwards); fixed for the whole pilot"
+  },
+  "outer": {
+   "account_hours": 4,
+   "accounts": 1024,
+   "start_rule": "uniform over decision minutes t0 with [t0, t0 + 4 h] inside a January segment, numpy default_rng([start_seed, round, run seed])",
+   "start_seed": 9001,
+   "policy": "stochastic (samples of every action element) with the trial parameters",
+   "result": "per account ln(max(E_end, 1 USDC) / 100); exhausted (equity < 1 USDC, terminated) = ln(1 / 100) as in the s00 evaluation; data limits continue (data_limit_continue) as in the evaluation",
+   "estimator": "REINFORCE on the mean result: sum_t grad logp(a_t) * (reward-to-go of the floored minute log-equity changes - per-minute mean over live accounts), divided by the number of accounts",
+   "logprob_chunk": 16384
+  },
+  "meta_lr": 0.001,
+  "meta_optimizer": "Adam on the reward network weights (ascent on the mean outer result); no clipping",
+  "parallel": "one process (two PPO runs interleaved per round), 14 simulator threads"
+ },
+ "transfer": {
+  "rewards": {
+   "delta_usd": "equity_after - equity_before (USD): existing rl_s00_budget_v1 runs reused after reuse-check",
+   "log_return": "ln(max(E_after, 1)) - ln(max(E_before, 1)), floor = min_equity_terminate_usd (1 USDC) of the evaluation",
+   "net": "output of the frozen reward network (its own frozen input scaler; no DeltaE added)"
+  },
+  "blocks": [
+   "feb",
+   "apr"
+  ],
+  "seeds": [
+   37,
+   38
+  ],
+  "checkpoints": [
+   49,
+   98
+  ],
+  "schedule": "rl_window_hpo_v2 config (lowdisc, 1 iteration per visit, training fragments before the block start, per-block scaler), s00 params, torch.manual_seed(seed) before the build: same initial weights, fragment order and env seeds for every reward",
+  "decision_rule": "the network reward repeatably beats both simple rewards if, at 6 M decisions (98 iterations), its block score (daily log growth of the continuous evaluation account, FLAT = 0) is above both the DeltaE and the log-return score in every one of the 4 block x seed pairs; 3 M reported alongside, not decisive"
+ },
+ "s00_comparison_segments": {
+  "feb": [
+   {
+    "name": "eval_feb_0",
+    "start": "2026-02-01T00:00:00+00:00",
+    "end": "2026-03-01T00:00:00+00:00",
+    "days": 28.0,
+    "fragment_sha256": "fe8b69f1d4becdef65270cbb4f99e20cb6e1316fae61e127c75a8848e34691a1",
+    "counts": {
+     "snapshots": 4287360,
+     "trades": 14454140,
+     "ctx": 40380,
+     "funding": 672
+    }
+   }
+  ],
+  "apr": [
+   {
+    "name": "eval_apr_0",
+    "start": "2026-04-01T00:00:00+00:00",
+    "end": "2026-05-01T00:00:00+00:00",
+    "days": 30.0,
+    "fragment_sha256": "1f5cd8c0e24b3d2ba812309c7af91e2e9e4cd57361077fb1386ac9d8f161b418",
+    "counts": {
+     "snapshots": 4666408,
+     "trades": 15349205,
+     "ctx": 43259,
+     "funding": 720
+    }
+   }
+  ]
+ },
+ "git_head": "1a3afdde79fed057aba8cb6421364054c9a13259",
+ "frozen_utc": "2026-11-25T02:02:31.548112+00:00"
+}
