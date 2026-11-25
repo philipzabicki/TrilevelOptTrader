@@ -1,0 +1,73 @@
+{
+  "schema": "rl_handmade_reward_pilot_v1",
+  "_comment": "Pilot of three hand-made PPO rewards against the DeltaE control (user instruction 2026-11-25, branch rl/hyperliquid-env). Training and evaluation protocol = transfer of rl_meta_reward_v2 (commit 266b521, data/rl/runs/meta_reward_v2): s00 model / PPO / bf16, transfer_cfg fragments (training ends before the evaluated month), 98 iterations = 6 021 120 decisions, continuous deterministic evaluation from 100 USDC (condition B of rl_eval_mode_v1). Holdout (>= 2026-08-01) stays closed. This file is hashed into plan.json before the first training. user_decisions = the instruction; research_parameters = technical choices / readings of the executor, fixed before any result of this study (flagged in the report).",
+  "base_study": {"config": "configs/rl_meta_reward_v2.json", "study": "data/rl/runs/meta_reward_v2", "commit": "266b521",
+                 "eval_mode": "configs/rl_eval_mode_v1.json (condition B), commit 94a4967"},
+  "control": {
+    "name": "delta_usd",
+    "definition": "reward = equity_after - equity_before in USDC, scale 1 (trilevel_v1.rl.meta_reward.RewardTrainer reward_mode delta_usd, equal to hpo_train.Trainer); equity already contains the actual fees and funding of the step",
+    "scale": 1.0,
+    "stored_runs": {"feb": "data/rl/runs/s00_budget_v1/runs/s00/{block}_s{seed}", "apr": "data/rl/runs/s00_budget_v1/runs/s00/{block}_s{seed}",
+                    "may": "data/rl/runs/meta_reward_v2/transfer/delta_usd/{block}_s{seed}", "jun": "data/rl/runs/meta_reward_v2/transfer/delta_usd/{block}_s{seed}"},
+    "reuse_rule": "a stored control is reused only if params, seed, block, checkpoint 98 / decisions, features sha, scaler sha, fragment list, precision and env configuration equal those of the candidate runs and its stored evaluation is reproduced bit for bit by this study's evaluation; otherwise it is retrained in the pair with this study's runner"
+  },
+  "user_decisions": {
+    "variants": {
+      "fee_bonus": "DeltaE - 0.50 x max(fees_usd, 0); the extra penalty acts only in the training reward, the engine settles the actual fees by the existing rules",
+      "log_growth": "100 x [ln(max(E_after, 1)) - ln(max(E_before, 1))], equity in USDC; the floor of 1 USDC belongs to the reward formula; the account-termination rule of the pilot is kept",
+      "drawdown": "DeltaE - 0.25 x max(D_after - D_before, 0), D = running equity peak of the episode - current equity (USDC); existing drawdown_penalty_v1 with penalty 0.25; peak reset separately for every slot at the episode reset"
+    },
+    "scale": "the formulas are given before the common multiplier scale of the control (1.0)",
+    "pairs": "Feb, Apr, May, June 2026 x seeds 37 and 38, as meta reward v2; each variant trained on the same data prefix as the control of that month; same initialisation, PPO settings, schedule and episode starts; features, action space, SL / TP and execution model unchanged; checkpoint at the v2 final budget (98 iterations, about 6 M decisions)",
+    "trainings": "24 candidate trainings; the 8 stored DeltaE policies reused if initial state, data, training configuration and evaluation protocol agree, else retrained in the pair",
+    "evaluation": "condition B: deterministic action choice, continuous account from 100 USDC per month (per evaluation segment), existing exhaustion rule; FLAT evaluated with the same protocol; May and June = main comparison, Feb and Apr = diagnostics; development only",
+    "per_pair_metrics": "score in permille of daily log growth, difference vs DeltaE and vs FLAT, net PnL, PnL before fees, actual fees, funding, turnover, mean absolute exposure, maximum drawdown, exhaustions; with zero DeltaE turnover the absolute turnover difference; with an exhaustion also the account's active time",
+    "improves_delta_e": "a variant improves DeltaE if it wins in at least 3 of the 4 main pairs and has the higher mean of those four scores",
+    "economic_signal": "additionally a positive mean score vs FLAT separately in May and in June",
+    "fees_split": "how much the candidate saved on fees and how much it gained or gave back before fees, vs DeltaE",
+    "predictions": {
+      "fee_bonus": "at least 25% lower turnover in the median of the paired changes and a better net result than DeltaE in at least 3 of the 4 May / June pairs; the user's favourite for the highest mean net improvement",
+      "log_growth": "smaller maximum percentage drawdown in at least 3 of 4 pairs; mean net improvement weaker than for the fee bonus",
+      "drawdown": "smaller maximum percentage drawdown in at least 3 of 4 pairs and lower mean absolute exposure in the main comparison"
+    },
+    "verdicts": "confirmed, rejected or unresolved with a concrete reason, for each prediction",
+    "outputs": "separate results directory data/rl/runs/handmade_reward_pilot_v1; v2 and eval_mode artefacts kept unchanged; local commit, no push, no merge"
+  },
+  "research_parameters": {
+    "_comment": "technical choices / readings of the executor, fixed before any training of this study; not user decisions, not tuned",
+    "reward_functions": {
+      "module": "trilevel_v1.rl.reward",
+      "fee_bonus": {"name": "fee_bonus_v1", "scale": 1.0, "fee_penalty": 0.5},
+      "log_growth": {"name": "log_growth_v1", "scale": 1.0, "multiplier": 100.0, "floor_usd": 1.0},
+      "drawdown": {"name": "drawdown_penalty_v1", "scale": 1.0, "penalty": 0.25},
+      "delta_usd": {"name": "equity_delta_v1", "scale": 1.0},
+      "fees_field": "engine step field fees (USD, positive = paid; includes taker, SL / TP and liquidation fees of the step)",
+      "state_reset": "reward state (running peak) dropped for every slot whose episode ended (terminated or truncated) before its next step, and for all slots at the start of every fragment visit (new engine); a missing peak is seeded with equity_before of the step (100 USDC after a reset)"
+    },
+    "runner": "trilevel_v1.rl.handmade_reward.HandmadeTrainer = meta_reward.RewardTrainer rollout with the reward taken from the configured reward function; everything else (hpo_train.Trainer init, seeds, schedule lowdisc, env seeds, PPO update) unchanged",
+    "smoke": "1 PPO iteration per variant (and delta_usd) on the Feb s37 configuration in smoke/; checks: reward spec in run.json, reward recomputed from the recorded step components, peak reset at episode ends",
+    "delta_e_rerun_check": "one DeltaE rerun (may, seed 37, 98 iterations) through the new runner, compared with the stored control (actor weights and evaluation), to measure whether training is bit-reproducible; technical check, not a training of the study; it does not replace the stored control",
+    "checkpoint": 98,
+    "eval": "per (block, seed) one engine batch per evaluation segment with slots FLAT, DeltaE, fee_bonus, log_growth, drawdown (each slot driven by its own deterministic actor, mode of every element, one slot at a time as hpo_eval.run_segment); block score = hpo_eval.block_score (exhausted -> ln(1/100) / days)",
+    "score_unit": "permille per day = 1000 x block score",
+    "metrics": {
+      "pnl_before_fees": "net PnL + fees (fees positive = paid); funding reported separately (net PnL = before fees - fees, funding included in the before-fees figure as in equity)",
+      "pnl_price": "net PnL + fees - funding (price PnL only), reported alongside",
+      "max_drawdown": "per segment account 1 - E / running max(100, E) over decision minutes up to exhaustion; block value = maximum over the block's segments; in percent",
+      "exposure_mean_abs": "mean over the account's active decision minutes of |pos_after x mark_after| / equity_after, averaged over segments weighted by active minutes (meta_reward_v2._exposure rule)",
+      "active_time": "decision minutes until and including the terminating step / segment minutes, per segment and block",
+      "turnover_change": "(candidate - DeltaE) / DeltaE turnover; if the DeltaE turnover is 0 the absolute difference in USD is reported instead and the pair is not counted in the relative median"
+    },
+    "prediction_readings": {
+      "pairs": "\"pairs\" = the 4 main pairs (May, June x 37, 38) unless stated otherwise; Feb / Apr reported as diagnostics with the same statistics",
+      "turnover_median": "median of the 4 main paired relative turnover changes <= -0.25; the 8-pair median reported alongside",
+      "better_net": "candidate score > DeltaE score (strict)",
+      "smaller_drawdown": "candidate block max drawdown < DeltaE block max drawdown (strict)",
+      "lower_exposure": "mean over the 4 main pairs of exposure_mean_abs lower than that of DeltaE",
+      "mean_improvement": "mean over the 4 main pairs of (candidate score - DeltaE score)",
+      "favourite": "fee_bonus has the highest mean improvement of the three variants (reported, part of the fee-bonus prediction text)",
+      "unresolved": "a prediction is unresolved only if a needed number is missing (failed run / evaluation) or the reading above is not decidable; ties count as not satisfied"
+    },
+    "parallel": {"workers": 2, "threads": 10, "gpu_fraction": 0.48}
+  }
+}

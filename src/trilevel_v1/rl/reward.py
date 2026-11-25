@@ -66,6 +66,25 @@ def drawdown_penalty_v1(tr: dict, config: dict) -> RewardOut:
     return RewardOut(r.to(torch.float32), c, {"peak": peak1})
 
 
+def fee_bonus_v1(tr: dict, config: dict) -> RewardOut:
+    """Net equity change minus ``fee_penalty`` times the fees paid in the step (an extra training penalty on top of
+    the fees already inside the equity change; rebates, fees < 0, are not penalised), times ``scale``."""
+    c = equity_components(tr)
+    scale, lam = float(config["scale"]), float(config["fee_penalty"])
+    extra = lam * torch.clamp(c["fees"], min=0.0)
+    c = {**c, "fee_penalty": extra}
+    return RewardOut(((c["equity_delta"] - extra) * scale).to(torch.float32), c, {})
+
+
+def log_growth_v1(tr: dict, config: dict) -> RewardOut:
+    """``multiplier`` x [ln(max(E_after, floor)) - ln(max(E_before, floor))] times ``scale`` (equity in USD)."""
+    c = equity_components(tr)
+    scale, mult, floor = float(config["scale"]), float(config["multiplier"]), float(config["floor_usd"])
+    lg = torch.log(torch.clamp(_f(tr["equity_after"]), min=floor)) - torch.log(torch.clamp(_f(tr["equity_before"]), min=floor))
+    c = {**c, "log_growth": lg}
+    return RewardOut((mult * lg * scale).to(torch.float32), c, {})
+
+
 def resolve(config: dict):
     mod = importlib.import_module(config["module"])
     fn = getattr(mod, config["name"])

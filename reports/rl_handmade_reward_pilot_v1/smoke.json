@@ -1,0 +1,114 @@
+{
+ "fee_bonus": {
+  "variant": "fee_bonus",
+  "reward_spec": {
+   "module": "trilevel_v1.rl.reward",
+   "name": "fee_bonus_v1",
+   "scale": 1.0,
+   "fee_penalty": 0.5
+  },
+  "checkpoint": "ckpt_0001.pt",
+  "checkpoint_exists": true,
+  "reward_fn_sha256": "4926de2695e12942ba5418526d90ef268098f18e05386ae875627a4295839dfa",
+  "trainer": "HandmadeTrainer",
+  "steps": 180,
+  "batch": 1024,
+  "iterations": 1,
+  "decisions": 61440,
+  "max_abs_diff_vs_formula": 7.038623053290394e-07,
+  "episode_ends": 3072,
+  "terminations": 0,
+  "fees_sum_usd": 41183.5446448155,
+  "reward_sum": -62622.45572333393,
+  "delta_e_sum_usd": -42030.68339956652,
+  "peak_reset_checked_steps": 0,
+  "peak_reset_ok": null,
+  "mean_reward_logged": [
+   -0.37063518166542053
+  ]
+ },
+ "log_growth": {
+  "variant": "log_growth",
+  "reward_spec": {
+   "module": "trilevel_v1.rl.reward",
+   "name": "log_growth_v1",
+   "scale": 1.0,
+   "multiplier": 100.0,
+   "floor_usd": 1.0
+  },
+  "checkpoint": "ckpt_0001.pt",
+  "checkpoint_exists": true,
+  "reward_fn_sha256": "3a40319025aa0cf6fb7abccb020c2e74e6d72ebde5da4859b445aa1fa245c0f0",
+  "trainer": "HandmadeTrainer",
+  "steps": 180,
+  "batch": 1024,
+  "iterations": 1,
+  "decisions": 61440,
+  "max_abs_diff_vs_formula": 7.659554519534595e-07,
+  "episode_ends": 3072,
+  "terminations": 0,
+  "fees_sum_usd": 41154.9043636215,
+  "reward_sum": -45707.07267996444,
+  "delta_e_sum_usd": -41868.65935715559,
+  "peak_reset_checked_steps": 0,
+  "peak_reset_ok": null,
+  "mean_reward_logged": [
+   -0.274635910987854
+  ]
+ },
+ "drawdown": {
+  "variant": "drawdown",
+  "reward_spec": {
+   "module": "trilevel_v1.rl.reward",
+   "name": "drawdown_penalty_v1",
+   "scale": 1.0,
+   "penalty": 0.25
+  },
+  "checkpoint": "ckpt_0001.pt",
+  "checkpoint_exists": true,
+  "reward_fn_sha256": "b6c52197964def25010875209fb69eca4358bbea29188a9533bbeffd1ba565a3",
+  "trainer": "HandmadeTrainer",
+  "steps": 180,
+  "batch": 1024,
+  "iterations": 1,
+  "decisions": 61440,
+  "max_abs_diff_vs_formula": 9.055712979488817e-07,
+  "episode_ends": 3072,
+  "terminations": 0,
+  "fees_sum_usd": 41267.330935407,
+  "reward_sum": -56050.16306754059,
+  "delta_e_sum_usd": -42028.196081435126,
+  "peak_reset_checked_steps": 1,
+  "peak_reset_ok": true,
+  "mean_reward_logged": [
+   -0.3325265944004059
+  ]
+ },
+ "delta_usd": {
+  "variant": "delta_usd",
+  "reward_spec": {
+   "module": "trilevel_v1.rl.reward",
+   "name": "equity_delta_v1",
+   "scale": 1.0
+  },
+  "checkpoint": "ckpt_0001.pt",
+  "checkpoint_exists": true,
+  "reward_fn_sha256": "31c683191b002e43d509f891bda19570c6fc80d49d6fb773bd2e93784b09950e",
+  "trainer": "HandmadeTrainer",
+  "steps": 180,
+  "batch": 1024,
+  "iterations": 1,
+  "decisions": 61440,
+  "max_abs_diff_vs_formula": 8.896044931816505e-07,
+  "episode_ends": 3072,
+  "terminations": 0,
+  "fees_sum_usd": 41169.690844578,
+  "reward_sum": -41915.6003012298,
+  "delta_e_sum_usd": -41915.600305217886,
+  "peak_reset_checked_steps": 0,
+  "peak_reset_ok": null,
+  "mean_reward_logged": [
+   -0.24972081184387207
+  ]
+ }
+}
