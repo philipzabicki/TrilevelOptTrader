@@ -28,9 +28,11 @@ function Two([string]$name, [string]$cmd) {
   $s = Stamp
   $p0 = Start-Process -FilePath $py -ArgumentList @("-m", "trilevel_v1.rl.gate_tcn", $cmd, "--worker", "0/2") -NoNewWindow `
         -PassThru -RedirectStandardOutput "$logd\$name-w0-$s.log" -RedirectStandardError "$logd\$name-w0-$s.err"
+  $null = $p0.Handle   # PowerShell 5.1: without a cached handle ExitCode stays empty after exit
   Start-Sleep -Seconds 20
   $p1 = Start-Process -FilePath $py -ArgumentList @("-m", "trilevel_v1.rl.gate_tcn", $cmd, "--worker", "1/2") -NoNewWindow `
         -PassThru -RedirectStandardOutput "$logd\$name-w1-$s.log" -RedirectStandardError "$logd\$name-w1-$s.err"
+  $null = $p1.Handle
   $p0.WaitForExit(); $p1.WaitForExit()
   if ($p0.ExitCode -ne 0 -or $p1.ExitCode -ne 0) { throw "$name failed (exit $($p0.ExitCode) / $($p1.ExitCode))" }
 }
