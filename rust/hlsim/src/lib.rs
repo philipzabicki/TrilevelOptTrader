@@ -108,11 +108,12 @@ mod py {
             Some(v) if !v.is_none() => match v.extract::<String>()?.as_str() {
                 "limit" => ActionSet::Limit,
                 "taker_tpsl" => ActionSet::TakerTpsl,
-                _ => return Err(PyValueError::new_err("action_set must be limit|taker_tpsl")),
+                "taker_target" => ActionSet::TakerTarget,
+                _ => return Err(PyValueError::new_err("action_set must be limit|taker_tpsl|taker_target")),
             },
             _ => ActionSet::Limit,
         };
-        let taker = action_set == ActionSet::TakerTpsl;
+        let taker = action_set.is_taker();
         Ok(Config {
             action_set,
             ioc_protection: if taker { req(d, "ioc_protection")? } else { 0.0 },

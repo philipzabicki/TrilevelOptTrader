@@ -1146,3 +1146,92 @@ fn taker_policy_input_and_masks_with_triggers_are_identical_across_execution_var
         assert_eq!(v.1, seen[0].1, "action mask differs between execution variants");
     }
 }
+
+// ------------------------------------------------------------------------------- taker target exposure (TakerTarget)
+/// Same catalog as `taker_cfg` with target semantics: 0 KEEP, 1 target 0 (close), 2/3 long target 0.5 / 1.0 of the
+/// reachable long, 4/5 short target 0.5 / 1.0 of the reachable short; leverage index 1 = 5x.
+fn target_cfg() -> Config {
+    let mut c = taker_cfg();
+    c.action_set = ActionSet::TakerTarget;
+    c
+}
+
+#[test]
+fn target_keep_increase_partial_reduction_reversal_and_close() {
+    // book deep enough for every order of the sequence (taker fills deplete the levels until the next snapshot)
+    let mb = MB::new()
+        .snap(0, [(49_999, 50_000), (49_998, 50_000), (49_997, 50_000)], [(50_001, 50_000), (50_002, 50_000), (50_003, 50_000)])
+        .end(1000 * S);
+    let c = target_cfg();
+    assert_eq!(c.catalog().len(), taker_cfg().catalog().len());
+    assert!(c.action_set.is_taker());
+    let mut e = ep_cfg(mb, c, 1 * S);
+    e.process_until(1 * S);
+    let (buy_px, sell_px) = (px(50_500), px(49_500)); // mark 50 000 +/- ioc_protection 1 %
+    let mut mask = vec![false; e.catalog.len() + 2 + 4 + 4];
+    e.fill_mask(&mut mask);
+    // flat: KEEP offered, close not, every target offered
+    assert!(mask[0] && !mask[1] && mask[2..6].iter().all(|&m| m));
+    // long target 1.0 at 5x from flat = the whole reachable long (as the old buy 1.0 from flat)
+    let tgt = e.target_lots(1, buy_px, 1.0, 5);
+    assert!(tgt > 9_000, "{tgt}");
+    e.out = StepOut::default();
+    e.execute_full_action_for_test(3, 1, KEEP, KEEP);
+    assert_eq!(e.acct.pos, tgt);
+    assert!(!e.out.act_reversal);
+    // KEEP: nothing is sent, the position stays
+    e.out = StepOut::default();
+    e.execute_full_action_for_test(0, 1, KEEP, KEEP);
+    assert_eq!((e.acct.pos, e.out.n_taker_fills), (tgt, 0));
+    // long target 0.5 of (position + what the free balance opens): partial reduction, reduce-only sell of the rest
+    let pos0 = e.acct.pos;
+    let t2 = e.target_lots(1, buy_px, 0.5, 5);
+    assert!(t2 > 0 && t2 < pos0);
+    assert_eq!(e.target_order(t2), (-1, pos0 - t2, true));
+    e.out = StepOut::default();
+    e.execute_full_action_for_test(2, 1, KEEP, KEEP);
+    assert_eq!(e.acct.pos, t2);
+    assert!(!e.out.act_reversal && e.out.n_taker_fills > 0);
+    // short target 0.5: one IOC for position + target (reversal, margin of the new side from the free balance)
+    let t3 = e.target_lots(-1, sell_px, 0.5, 5);
+    assert!(t3 < 0);
+    assert_eq!(e.target_order(t3), (-1, t2 - t3, false));
+    e.out = StepOut::default();
+    e.execute_full_action_for_test(4, 1, KEEP, KEEP);
+    assert_eq!(e.acct.pos, t3);
+    assert!(e.out.act_reversal);
+    // short target 1.0 from a short: increase by what the free balance opens
+    let t4 = e.target_lots(-1, sell_px, 1.0, 5);
+    assert!(t4 < t3);
+    assert_eq!(e.target_order(t4), (-1, t3 - t4, false));
+    e.out = StepOut::default();
+    e.execute_full_action_for_test(5, 1, KEEP, KEEP);
+    assert_eq!(e.acct.pos, t4);
+    // target 0: close (reduce-only)
+    e.out = StepOut::default();
+    e.execute_full_action_for_test(1, 1, KEEP, KEEP);
+    assert_eq!(e.acct.pos, 0);
+    // only fees and the spread were paid on the way (flat mark): equity a little below the start
+    let eq = e.acct.equity(e.mark);
+    assert!(eq < 1_000.0 && eq > 980.0, "{eq}");
+    // a target equal to the position is not offered and sends nothing
+    assert_eq!(e.target_order(0), (0, 0, false));
+}
+
+#[test]
+fn target_mask_hides_targets_that_do_not_move_the_position() {
+    let mb = MB::new().deep_snap(0).end(1000 * S);
+    let mut e = ep_cfg(mb, target_cfg(), 1 * S);
+    e.process_until(1 * S);
+    e.out = StepOut::default();
+    e.execute_full_action_for_test(3, 1, KEEP, KEEP); // whole reachable long at 5x: almost no free balance left
+    let mut mask = vec![false; e.catalog.len() + 2 + 4 + 4];
+    e.fill_mask(&mut mask);
+    let lev = e.acct.lev;
+    for &(i, frac) in [(3usize, 1.0f64), (2, 0.5)].iter() {
+        let (_, lots, ro) = e.target_order(e.target_lots(1, px(50_500), frac, lev));
+        assert_eq!(mask[i], lots > 0 && (ro || lots as f64 * 1e-5 * 50_000.0 >= 10.0), "action {i}");
+    }
+    // long 0.5 is a reduction (offered), close offered, KEEP offered
+    assert!(mask[0] && mask[1] && mask[2]);
+}

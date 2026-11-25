@@ -248,10 +248,24 @@ pub mod data_limit {
 ///     protection) is set by the execution layer at `ioc_protection` beyond the mark. Two more action elements set,
 ///     change or cancel a position-bound Market stop loss and take profit (`sl_bps` / `tp_bps`: distance of the trigger
 ///     from the mark at arrival). No GTC / ALO, no price-step choice.
+///   * `TakerTarget`: as `TakerTpsl` (same catalog size, IOC taker execution, leverage and SL / TP elements), but the
+///     sized elements choose a signed TARGET position instead of an order: noop = KEEP (hold the current position),
+///     close = target 0, buy / sell x size = long / short target of `size_frac` of the largest position reachable on
+///     that side now (`target_lots`). The engine sends one IOC for the difference target - current position:
+///     reduce-only when it only reduces (partial reduction / close), otherwise a normal order (increase, or a
+///     reversal under the same margin rule as `TakerTpsl`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ActionSet {
     Limit,
     TakerTpsl,
+    TakerTarget,
+}
+
+impl ActionSet {
+    /// Taker execution with position-bound SL / TP elements (`TakerTpsl` or `TakerTarget`).
+    pub fn is_taker(self) -> bool {
+        matches!(self, ActionSet::TakerTpsl | ActionSet::TakerTarget)
+    }
 }
 
 /// Option of a stop-loss / take-profit action element: 0 = keep, 1 = cancel, 2 + k = set at distance k.
@@ -341,7 +355,7 @@ impl Config {
                 return Err("exec_model simple: half_spread_bps and slip_bps must be >= 0".into());
             }
         }
-        if self.action_set == ActionSet::TakerTpsl {
+        if self.action_set.is_taker() {
             if self.policy_input != PolicyInput::Account {
                 return Err("action_set taker_tpsl needs policy_input account".into());
             }
@@ -365,14 +379,14 @@ impl Config {
     /// leverage, applied with Hyperliquid `updateLeverage` semantics before the order; see `update_leverage`).
     /// Size of the stop-loss / take-profit action elements (0 when the action set has none).
     pub fn n_sl(&self) -> usize {
-        if self.action_set == ActionSet::TakerTpsl { tpsl_opt::SET0 + self.sl_bps.len() } else { 0 }
+        if self.action_set.is_taker() { tpsl_opt::SET0 + self.sl_bps.len() } else { 0 }
     }
     pub fn n_tp(&self) -> usize {
-        if self.action_set == ActionSet::TakerTpsl { tpsl_opt::SET0 + self.tp_bps.len() } else { 0 }
+        if self.action_set.is_taker() { tpsl_opt::SET0 + self.tp_bps.len() } else { 0 }
     }
 
     pub fn catalog(&self) -> Vec<ActionDef> {
-        if self.action_set == ActionSet::TakerTpsl {
+        if self.action_set.is_taker() {
             let mut v = vec![
                 ActionDef { op: Op::Noop, side: 0, step: 0, size_frac: 0.0 },
                 ActionDef { op: Op::Close, side: 0, step: 0, size_frac: 0.0 },
@@ -806,7 +820,7 @@ impl Episode {
         OBS_FIXED + 4 * cfg.obs_levels + if cfg.exec.estimated() { OBS_EXEC } else { 0 }
     }
     pub fn obs_dim(cfg: &Config) -> usize {
-        Self::obs_dim_base(cfg) + if cfg.action_set == ActionSet::TakerTpsl { OBS_TPSL } else { 0 }
+        Self::obs_dim_base(cfg) + if cfg.action_set.is_taker() { OBS_TPSL } else { 0 }
     }
 
     /// Deterministic start from the seed: decision grid aligned to the decision interval.
@@ -1872,6 +1886,30 @@ impl Episode {
         reject::NONE
     }
 
+    /// (TakerTarget) signed target position (lots) of a sized element: `frac` of the largest position reachable on
+    /// `side` now = the current position if it is on that side + what the free balance opens at leverage `lev` and
+    /// price `px` (as `order_lots`; on the other side only the free balance counts, the reversal margin rule).
+    pub fn target_lots(&self, side: i8, px: i64, frac: f64, lev: u32) -> i64 {
+        let p = usd(px);
+        let pos = self.acct.pos;
+        let same = if pos != 0 && pos.signum() == side as i64 { pos.abs() } else { 0 };
+        let open = (self.acct.free().max(0.0) * lev as f64 / p * SZ_SCALE).floor() as i64;
+        side as i64 * (((same + open) as f64) * frac).floor() as i64
+    }
+
+    /// (TakerTarget) order that moves the position to `tgt`: (side, lots, reduce_only); lots = 0 when already there.
+    /// Reduce-only when the order only reduces the current position (no sign change beyond flat).
+    pub fn target_order(&self, tgt: i64) -> (i8, i64, bool) {
+        let pos = self.acct.pos;
+        let d = tgt - pos;
+        if d == 0 {
+            return (0, 0, false);
+        }
+        let side: i8 = if d > 0 { 1 } else { -1 };
+        let reduce_only = pos != 0 && (side as i64) != pos.signum() && d.abs() <= pos.abs();
+        (side, d.abs(), reduce_only)
+    }
+
     fn order_lots(&self, side: i8, px: i64, frac: f64, lev: u32) -> i64 {
         let p = usd(px);
         let pos = self.acct.pos;
@@ -1968,7 +2006,7 @@ impl Episode {
 
     fn execute_action(&mut self, idx: usize, lev_idx: usize, sl: usize, tp: usize) {
         self.execute_order(idx, lev_idx);
-        if self.cfg.action_set == ActionSet::TakerTpsl {
+        if self.cfg.action_set.is_taker() {
             self.apply_tpsl(0, sl);
             self.apply_tpsl(1, tp);
         }
@@ -1978,7 +2016,7 @@ impl Episode {
         let target = self.cfg.leverages[lev_idx];
         self.update_leverage(target);
         let a = self.catalog[idx];
-        let taker = self.cfg.action_set == ActionSet::TakerTpsl;
+        let taker = self.cfg.action_set.is_taker();
         match a.op {
             Op::Noop => {}
             Op::CancelAll => self.cancel_all(),
@@ -2000,6 +2038,19 @@ impl Episode {
                 let st = price_step(raw);
                 let px = if side > 0 { (raw + st - 1).div_euclid(st) * st } else { raw.div_euclid(st) * st };
                 self.submit(Op::Ioc, side, px, pos.abs(), lev, true);
+            }
+            Op::Ioc if self.cfg.action_set == ActionSet::TakerTarget => {
+                let lev = self.acct.lev;
+                let px = self.taker_limit(a.side);
+                let tgt = self.target_lots(a.side, px, a.size_frac, lev);
+                let (side, lots, reduce_only) = self.target_order(tgt);
+                if lots == 0 {
+                    // already at the target: nothing to send (recorded as SIZE_ZERO, like an empty order)
+                    self.reject(reject::SIZE_ZERO, a.side, px, 0);
+                    return;
+                }
+                let px = if side == a.side { px } else { self.taker_limit(side) };
+                self.submit(Op::Ioc, side, px, lots, lev, reduce_only);
             }
             Op::Ioc if taker => {
                 let lev = self.acct.lev;
@@ -2162,7 +2213,7 @@ impl Episode {
             mask[cat.len() + j] = l == lev || self.leverage_need(l) <= free + 1e-9;
         }
         let pm = (self.mark * PX_SCALE).round() as i64;
-        let taker = self.cfg.action_set == ActionSet::TakerTpsl;
+        let taker = self.cfg.action_set.is_taker();
         for (i, a) in cat.iter().enumerate() {
             mask[i] = match a.op {
                 Op::Noop => true,
@@ -2171,6 +2222,12 @@ impl Episode {
                 _ => {
                     if a.op != Op::Ioc && self.orders.len() >= self.cfg.max_open_orders {
                         false
+                    } else if pm > 0 && self.cfg.action_set == ActionSet::TakerTarget {
+                        // target: offered when it moves the position and the order passes the entry checks
+                        // (reduce-only orders have no minimum notional, as in `submit`)
+                        let px = self.taker_limit(a.side);
+                        let (_, lots, ro) = self.target_order(self.target_lots(a.side, px, a.size_frac, lev));
+                        lots > 0 && (ro || btc(lots) * self.mark >= self.m.min_notional)
                     } else if pm > 0 {
                         // taker: sized at the protected limit exactly as at execution (mark-based)
                         let px = if taker { self.taker_limit(a.side) } else { pm };
@@ -2245,7 +2302,7 @@ impl Episode {
         put(self.out.last_reject as f32, &mut k);
         put(self.out.n_fills as f32, &mut k);
         assert_eq!(k, OBS_ACCOUNT);
-        if c.action_set == ActionSet::TakerTpsl {
+        if c.action_set.is_taker() {
             // own active triggers (bps vs the mark) and whether one fired in the last step
             for g in [self.sl, self.tp] {
                 match g {

@@ -1,0 +1,486 @@
+{
+ "rows": [
+  {
+   "block": "feb",
+   "seed": 37,
+   "iterations": 49,
+   "decisions": 3010560,
+   "score": 0.004086444125151595,
+   "pnl_usd": 12.122342793823805,
+   "fees_usd": 2.180634858,
+   "turnover_usd": 4845.855240000001,
+   "funding_usd": 0.011917651823725001,
+   "max_drawdown": 0.031348066511249884,
+   "exhausted": false,
+   "sl_exits": 4,
+   "tp_exits": 5,
+   "minutes_in_position": 40289,
+   "days": 28.0,
+   "reversals": null
+  },
+  {
+   "block": "feb",
+   "seed": 37,
+   "iterations": 98,
+   "decisions": 6021120,
+   "score": -0.019419816816658577,
+   "pnl_usd": -41.94357890983943,
+   "fees_usd": 31.7152865745,
+   "turnover_usd": 70478.41461,
+   "funding_usd": 0.11943766466083801,
+   "max_drawdown": 0.577359457296055,
+   "exhausted": false,
+   "sl_exits": 193,
+   "tp_exits": 11,
+   "minutes_in_position": 39404,
+   "days": 28.0,
+   "reversals": null
+  },
+  {
+   "block": "apr",
+   "seed": 37,
+   "iterations": 49,
+   "decisions": 3010560,
+   "score": -0.0019056023273772496,
+   "pnl_usd": -5.556467504948614,
+   "fees_usd": 0.058246677,
+   "turnover_usd": 129.43706,
+   "funding_usd": -0.01289082794853999,
+   "max_drawdown": 0.08182821568033394,
+   "exhausted": false,
+   "sl_exits": 1,
+   "tp_exits": 0,
+   "minutes_in_position": 43198,
+   "days": 30.0,
+   "reversals": null
+  },
+  {
+   "block": "apr",
+   "seed": 37,
+   "iterations": 98,
+   "decisions": 6021120,
+   "score": -0.0014124288841883441,
+   "pnl_usd": -4.148768322386516,
+   "fees_usd": 0.1343642265,
+   "turnover_usd": 298.58717,
+   "funding_usd": -0.04030409588647599,
+   "max_drawdown": 0.09432157843418076,
+   "exhausted": false,
+   "sl_exits": 2,
+   "tp_exits": 0,
+   "minutes_in_position": 43196,
+   "days": 30.0,
+   "reversals": null
+  },
+  {
+   "block": "feb",
+   "seed": 38,
+   "iterations": 49,
+   "decisions": 3010560,
+   "score": -0.04481409266539737,
+   "pnl_usd": -71.48655896515035,
+   "fees_usd": 24.228772533,
+   "turnover_usd": 53841.71674000001,
+   "funding_usd": -0.057026432150405,
+   "max_drawdown": 0.7247915749373046,
+   "exhausted": false,
+   "sl_exits": 98,
+   "tp_exits": 413,
+   "minutes_in_position": 3926,
+   "days": 28.0,
+   "reversals": 0
+  },
+  {
+   "block": "feb",
+   "seed": 38,
+   "iterations": 98,
+   "decisions": 6021120,
+   "score": -0.002893224064833951,
+   "pnl_usd": -7.781578295442614,
+   "fees_usd": 1.1344760729999999,
+   "turnover_usd": 2521.0579399999997,
+   "funding_usd": -0.07512222244254199,
+   "max_drawdown": 0.1036919007053616,
+   "exhausted": false,
+   "sl_exits": 15,
+   "tp_exits": 18,
+   "minutes_in_position": 40247,
+   "days": 28.0,
+   "reversals": 0
+  },
+  {
+   "block": "apr",
+   "seed": 38,
+   "iterations": 49,
+   "decisions": 3010560,
+   "score": -0.00014848623378087945,
+   "pnl_usd": -0.44446800566224454,
+   "fees_usd": 0.897075207,
+   "turnover_usd": 1993.50046,
+   "funding_usd": 0.031757201337715,
+   "max_drawdown": 0.04480616179036523,
+   "exhausted": false,
+   "sl_exits": 24,
+   "tp_exits": 10,
+   "minutes_in_position": 42377,
+   "days": 30.0,
+   "reversals": 0
+  },
+  {
+   "block": "apr",
+   "seed": 38,
+   "iterations": 98,
+   "decisions": 6021120,
+   "score": -0.0008357342834821709,
+   "pnl_usd": -2.4760335556076143,
+   "fees_usd": 0.12471583499999998,
+   "turnover_usd": 277.1463,
+   "funding_usd": -0.010817720607617992,
+   "max_drawdown": 0.050800370005417594,
+   "exhausted": false,
+   "sl_exits": 4,
+   "tp_exits": 1,
+   "minutes_in_position": 42959,
+   "days": 30.0,
+   "reversals": 0
+  }
+ ],
+ "diff_98_49": {
+  "per_run": [
+   {
+    "block": "feb",
+    "seed": 37,
+    "98-49": {
+     "score": -0.023506260941810173,
+     "pnl_usd": -54.065921703663236,
+     "turnover_usd": 65632.55937,
+     "fees_usd": 29.534651716499997,
+     "max_drawdown": 0.5460113907848051
+    }
+   },
+   {
+    "block": "apr",
+    "seed": 37,
+    "98-49": {
+     "score": 0.0004931734431889055,
+     "pnl_usd": 1.407699182562098,
+     "turnover_usd": 169.15011,
+     "fees_usd": 0.07611754949999999,
+     "max_drawdown": 0.012493362753846826
+    }
+   },
+   {
+    "block": "feb",
+    "seed": 38,
+    "98-49": {
+     "score": 0.04192086860056342,
+     "pnl_usd": 63.70498066970774,
+     "turnover_usd": -51320.65880000001,
+     "fees_usd": -23.094296460000002,
+     "max_drawdown": -0.621099674231943
+    }
+   },
+   {
+    "block": "apr",
+    "seed": 38,
+    "98-49": {
+     "score": -0.0006872480497012914,
+     "pnl_usd": -2.0315655499453698,
+     "turnover_usd": -1716.3541599999999,
+     "fees_usd": -0.772359372,
+     "max_drawdown": 0.005994208215052366
+    }
+   }
+  ],
+  "mean_score_diff_per_seed": {
+   "37": -0.011506543749310634,
+   "38": 0.020616810275431063
+  }
+ },
+ "decision": {
+  "rule": "if the mean daily result over both blocks increases (6 M vs 3 M) for both seeds: extend the same four runs to 196 iterations (12 042 240 decisions), add the third point and stop. Otherwise run the action comparison",
+  "per_run": [
+   {
+    "block": "feb",
+    "seed": 37,
+    "98-49": {
+     "score": -0.023506260941810173,
+     "pnl_usd": -54.065921703663236,
+     "turnover_usd": 65632.55937,
+     "fees_usd": 29.534651716499997,
+     "max_drawdown": 0.5460113907848051
+    }
+   },
+   {
+    "block": "apr",
+    "seed": 37,
+    "98-49": {
+     "score": 0.0004931734431889055,
+     "pnl_usd": 1.407699182562098,
+     "turnover_usd": 169.15011,
+     "fees_usd": 0.07611754949999999,
+     "max_drawdown": 0.012493362753846826
+    }
+   },
+   {
+    "block": "feb",
+    "seed": 38,
+    "98-49": {
+     "score": 0.04192086860056342,
+     "pnl_usd": 63.70498066970774,
+     "turnover_usd": -51320.65880000001,
+     "fees_usd": -23.094296460000002,
+     "max_drawdown": -0.621099674231943
+    }
+   },
+   {
+    "block": "apr",
+    "seed": 38,
+    "98-49": {
+     "score": -0.0006872480497012914,
+     "pnl_usd": -2.0315655499453698,
+     "turnover_usd": -1716.3541599999999,
+     "fees_usd": -0.772359372,
+     "max_drawdown": 0.005994208215052366
+    }
+   }
+  ],
+  "mean_score_diff_per_seed": {
+   "37": -0.011506543749310634,
+   "38": 0.020616810275431063
+  },
+  "both_seeds_increase": false,
+  "next": "action comparison (target exposure vs current actions)",
+  "fixed_utc": "2026-11-25T01:24:16.422637+00:00"
+ },
+ "actions": [
+  {
+   "block": "feb",
+   "seed": 37,
+   "s00": {
+    "block": "feb",
+    "seed": 37,
+    "iterations": 98,
+    "decisions": 6021120,
+    "score": -0.019419816816658577,
+    "pnl_usd": -41.94357890983943,
+    "fees_usd": 31.7152865745,
+    "turnover_usd": 70478.41461,
+    "funding_usd": 0.11943766466083801,
+    "max_drawdown": 0.577359457296055,
+    "exhausted": false,
+    "sl_exits": 193,
+    "tp_exits": 11,
+    "minutes_in_position": 39404,
+    "days": 28.0,
+    "reversals": 0,
+    "position_changes": 444
+   },
+   "target": {
+    "block": "feb",
+    "seed": 37,
+    "iterations": 98,
+    "decisions": 6021120,
+    "score": 0.000988260508307998,
+    "pnl_usd": 2.8057700380505963,
+    "fees_usd": 1.0755807389999998,
+    "turnover_usd": 2390.17942,
+    "funding_usd": 0.006050777050637997,
+    "max_drawdown": 0.04786181270446377,
+    "exhausted": false,
+    "sl_exits": 21,
+    "tp_exits": 4,
+    "minutes_in_position": 16068,
+    "days": 28.0,
+    "reversals": 0,
+    "position_changes": 42
+   },
+   "target_minus_s00": {
+    "score": 0.020408077324966575,
+    "pnl_usd": 44.74934894789003,
+    "turnover_usd": -68088.23519,
+    "fees_usd": -30.6397058355,
+    "max_drawdown": -0.5294976445915912,
+    "reversals": 0,
+    "position_changes": -402
+   },
+   "target_vs_flat": {
+    "score": 0.000988260508307998,
+    "pnl_usd": 2.8057700380505963,
+    "above_flat": true
+   }
+  },
+  {
+   "block": "apr",
+   "seed": 37,
+   "s00": {
+    "block": "apr",
+    "seed": 37,
+    "iterations": 98,
+    "decisions": 6021120,
+    "score": -0.0014124288841883441,
+    "pnl_usd": -4.148768322386516,
+    "fees_usd": 0.1343642265,
+    "turnover_usd": 298.58717,
+    "funding_usd": -0.04030409588647599,
+    "max_drawdown": 0.09432157843418076,
+    "exhausted": false,
+    "sl_exits": 2,
+    "tp_exits": 0,
+    "minutes_in_position": 43196,
+    "days": 30.0,
+    "reversals": 0,
+    "position_changes": 5
+   },
+   "target": {
+    "block": "apr",
+    "seed": 37,
+    "iterations": 98,
+    "decisions": 6021120,
+    "score": -0.000734644265206406,
+    "pnl_usd": -2.179823638139311,
+    "fees_usd": 0.1588082805,
+    "turnover_usd": 352.90729,
+    "funding_usd": -0.013385357639324002,
+    "max_drawdown": 0.03852270170011418,
+    "exhausted": false,
+    "sl_exits": 1,
+    "tp_exits": 7,
+    "minutes_in_position": 42708,
+    "days": 30.0,
+    "reversals": 0,
+    "position_changes": 13
+   },
+   "target_minus_s00": {
+    "score": 0.0006777846189819381,
+    "pnl_usd": 1.9689446842472051,
+    "turnover_usd": 54.320119999999974,
+    "fees_usd": 0.02444405400000002,
+    "max_drawdown": -0.05579887673406658,
+    "reversals": 0,
+    "position_changes": 8
+   },
+   "target_vs_flat": {
+    "score": -0.000734644265206406,
+    "pnl_usd": -2.179823638139311,
+    "above_flat": false
+   }
+  },
+  {
+   "block": "feb",
+   "seed": 38,
+   "s00": {
+    "block": "feb",
+    "seed": 38,
+    "iterations": 98,
+    "decisions": 6021120,
+    "score": -0.002893224064833951,
+    "pnl_usd": -7.781578295442614,
+    "fees_usd": 1.1344760729999999,
+    "turnover_usd": 2521.0579399999997,
+    "funding_usd": -0.07512222244254199,
+    "max_drawdown": 0.1036919007053616,
+    "exhausted": false,
+    "sl_exits": 15,
+    "tp_exits": 18,
+    "minutes_in_position": 40247,
+    "days": 28.0,
+    "reversals": 0,
+    "position_changes": 45
+   },
+   "target": {
+    "block": "feb",
+    "seed": 38,
+    "iterations": 98,
+    "decisions": 6021120,
+    "score": 0.001329184448247508,
+    "pnl_usd": 3.791839544783315,
+    "fees_usd": 0.011336688,
+    "turnover_usd": 25.19264,
+    "funding_usd": 0.03837623278332801,
+    "max_drawdown": 0.03663280962019655,
+    "exhausted": false,
+    "sl_exits": 0,
+    "tp_exits": 0,
+    "minutes_in_position": 40320,
+    "days": 28.0,
+    "reversals": 0,
+    "position_changes": 1
+   },
+   "target_minus_s00": {
+    "score": 0.004222408513081459,
+    "pnl_usd": 11.573417840225929,
+    "turnover_usd": -2495.8652999999995,
+    "fees_usd": -1.1231393849999998,
+    "max_drawdown": -0.06705909108516506,
+    "reversals": 0,
+    "position_changes": -44
+   },
+   "target_vs_flat": {
+    "score": 0.001329184448247508,
+    "pnl_usd": 3.791839544783315,
+    "above_flat": true
+   }
+  },
+  {
+   "block": "apr",
+   "seed": 38,
+   "s00": {
+    "block": "apr",
+    "seed": 38,
+    "iterations": 98,
+    "decisions": 6021120,
+    "score": -0.0008357342834821709,
+    "pnl_usd": -2.4760335556076143,
+    "fees_usd": 0.12471583499999998,
+    "turnover_usd": 277.1463,
+    "funding_usd": -0.010817720607617992,
+    "max_drawdown": 0.050800370005417594,
+    "exhausted": false,
+    "sl_exits": 4,
+    "tp_exits": 1,
+    "minutes_in_position": 42959,
+    "days": 30.0,
+    "reversals": 0,
+    "position_changes": 11
+   },
+   "target": {
+    "block": "apr",
+    "seed": 38,
+    "iterations": 98,
+    "decisions": 6021120,
+    "score": -0.0010705428993372803,
+    "pnl_usd": -3.16060360783176,
+    "fees_usd": 0.049994082,
+    "turnover_usd": 111.09796,
+    "funding_usd": -0.015549525831742995,
+    "max_drawdown": 0.047657538252492415,
+    "exhausted": false,
+    "sl_exits": 1,
+    "tp_exits": 1,
+    "minutes_in_position": 43135,
+    "days": 30.0,
+    "reversals": 0,
+    "position_changes": 5
+   },
+   "target_minus_s00": {
+    "score": -0.0002348086158551094,
+    "pnl_usd": -0.6845700522241458,
+    "turnover_usd": -166.04834,
+    "fees_usd": -0.07472175299999997,
+    "max_drawdown": -0.0031428317529251792,
+    "reversals": 0,
+    "position_changes": -6
+   },
+   "target_vs_flat": {
+    "score": -0.0010705428993372803,
+    "pnl_usd": -3.16060360783176,
+    "above_flat": false
+   }
+  }
+ ],
+ "actions_mean_score_diff_per_seed": {
+  "37": 0.010542930971974257,
+  "38": 0.0019937999486131746
+ }
+}

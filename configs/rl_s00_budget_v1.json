@@ -1,0 +1,22 @@
+{
+  "schema": "rl_s00_budget_v1",
+  "_comment": "Repeatability and training budget of s00 (MLP W = 1) of rl_window_hpo_v2, then (only if the budget step does not give a repeatable gain) target-exposure actions vs the current actions. User instruction 2026-11-25, branch rl/hyperliquid-env. Environment, features, per-block scaler, v2 low-discrepancy schedule, bf16, reward, actions, execution hyb + replay_depth (central), the continuous evaluation path and FLAT = 0 are those of rl_window_hpo_v2 (base_study). Holdout (>= 2026-08-01) stays closed. Original v2 results are read, never rewritten.",
+  "base_study": "configs/rl_window_hpo_v2.json",
+  "user_decisions": {
+    "reference": "s00 of the v2 screening (MLP, window 1 minute)",
+    "blocks": "the v2 blocks: Feb 2026 evaluated by a model trained on data before 2026-02-01; Apr 2026 by a separate model trained on data before 2026-04-01",
+    "seed37": "existing v2 results at 49 iterations (3 010 560 decisions); both runs resumed from the full-state ckpt_0049.pt (optimizer, RNG, schedule position) to 98 iterations (6 021 120 decisions)",
+    "seed38": "both runs from scratch, checkpoints evaluated at 49 and 98 iterations",
+    "runs": "only these four runs; new artefacts stored separately (data/rl/runs/s00_budget_v1), v2 results kept; single-run path (not the v2 launcher)",
+    "report_budget": "per block x seed at 3 M and 6 M: net PnL USDC, daily log growth, turnover, fees, max drawdown; 6 M - 3 M per run and the mean over both blocks per seed",
+    "rule": "if the mean daily result over both blocks increases (6 M vs 3 M) for both seeds: extend the same four runs to 196 iterations (12 042 240 decisions), add the third point and stop. Otherwise run the action comparison",
+    "action_comparison": "control = s00 with the current actions at 6 M (the budget runs, same blocks and seeds); new variant = same PPO and MLP from scratch to 6 M on the same blocks and seeds, the trading head choosing a signed target exposure: the existing size levels for long and short, target 0 = close, KEEP = hold the current position. The engine orders the difference target - current through the same taker mechanism; separate leverage and SL / TP decisions, margin, rounding and minimum-notional rules unchanged. KEEP, close, partial reduction and reversal checked before training. Paired comparison per block and seed: net result vs s00 and FLAT, change of turnover, fees and number of reversals"
+  },
+  "research_parameters": {
+    "_comment": "technical choices fixed before any result of this study",
+    "budget_iterations": [49, 98],
+    "extension_iterations": 196,
+    "decision_metric": "the v2 block score (net daily log growth of the continuous evaluation account, FLAT = 0); 'increases' = strictly greater (mean over Feb and Apr of the 98 score minus that of the 49 score > 0, for seed 37 and for seed 38)",
+    "parallel": "2 worker processes (10 simulator threads, GPU memory fraction 0.48 each), runs independent"
+  }
+}

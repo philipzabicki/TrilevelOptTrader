@@ -100,6 +100,10 @@ def summarise_segment(rec: dict, env_cfg: dict, seg: dict) -> dict:
              "turnover_tpsl_usd": float(rec["turnover_tpsl"][i].sum()), "fees_liq_usd": float(rec["fees_liq"][i].sum()),
              "bad_debt_usd": float(rec["bad_debt"][i].sum()),
              "minutes_in_position": int((rec["pos_after"][i] != 0).sum()),
+             # position sign changes from one step to the next (long <-> short within one decision; flat -> short
+             # after long is not counted)
+             "reversals": int((np.sign(rec["pos_after"][i][1:]) * np.sign(rec["pos_after"][i][:-1]) < 0).sum()),
+             "position_changes": int((np.diff(np.concatenate([[0.0], rec["pos_after"][i]])) != 0).sum()),
              "data_limited_steps": int(rec["data_limited"][i].sum()),
              "data_limited_by_reason": {str(int(c)): int(((rec["data_limited"][i] > 0) & (rec["data_limit_reason"][i] == c)).sum())
                                         for c in np.unique(rec["data_limit_reason"][i][rec["data_limited"][i] > 0])},

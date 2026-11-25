@@ -85,9 +85,10 @@ def obs_names(obs_levels: int, features=None, exec_obs: bool = False, policy_inp
               action_set: str = "limit") -> list[str]:
     """exec_obs: the engine's calibrated-execution block (exec_model "cal"), estimated at the observation time; the
     snapshot age is the fixed field `snapshot_age_s`. policy_input "account": only the account block (then
-    obs_levels / exec_obs do not apply); action_set "taker_tpsl" adds the stop-loss / take-profit block."""
+    obs_levels / exec_obs do not apply); action_set "taker_tpsl" / "taker_target" adds the stop-loss / take-profit
+    block."""
     if policy_input == "account":
-        tp = list(OBS_NAMES_TPSL) if action_set == "taker_tpsl" else []
+        tp = list(OBS_NAMES_TPSL) if action_set in ("taker_tpsl", "taker_target") else []
         return list(OBS_NAMES_ACCOUNT) + tp + (list(features.names) if features is not None else [])
     names = list(OBS_NAMES_FIXED)
     for side in ("bid", "ask"):

@@ -1,0 +1,115 @@
+{
+ "schema": "rl-s00-budget-plan-1.0",
+ "config": "configs/rl_s00_budget_v1.json",
+ "config_sha256": "df1e18a4d7dc938b5bc662cc376d063931fff0640c925c2250ec29e896ce32d0",
+ "base_plan": "data/rl/runs/window_hpo_v1/v2/plan.json",
+ "base_plan_config_sha256": "6c291020cfb9f877e5a3b3b2eae6bf27bd3cd08ea45830c01856e1ee94ec8a99",
+ "features": {
+  "sha256": "1147e674ac7dd3ba88e18ca94ba42c43aab5b0000fce219bce03fd4889467143",
+  "x_sha256": "3bce1fc64d06e249c9c21e6b3058dba16c12729b82e3ddd47e431cb8a837e59b",
+  "n_columns": 354,
+  "trials": [
+   {
+    "rank": 1,
+    "trial": "t221",
+    "teacher_id": "xo_c4446075a637f0be",
+    "student_Y": -0.07486144789845296,
+    "oracle_july_X": 0.6476068659325436
+   },
+   {
+    "rank": 2,
+    "trial": "t68",
+    "teacher_id": "xo_70c903222137085f",
+    "student_Y": -0.08962240366072093,
+    "oracle_july_X": 0.5917458882303939
+   }
+  ]
+ },
+ "segments": {
+  "feb": [
+   {
+    "name": "eval_feb_0",
+    "start": "2026-02-01T00:00:00+00:00",
+    "end": "2026-03-01T00:00:00+00:00",
+    "days": 28.0,
+    "fragment_sha256": "fe8b69f1d4becdef65270cbb4f99e20cb6e1316fae61e127c75a8848e34691a1",
+    "counts": {
+     "snapshots": 4287360,
+     "trades": 14454140,
+     "ctx": 40380,
+     "funding": 672
+    }
+   }
+  ],
+  "apr": [
+   {
+    "name": "eval_apr_0",
+    "start": "2026-04-01T00:00:00+00:00",
+    "end": "2026-05-01T00:00:00+00:00",
+    "days": 30.0,
+    "fragment_sha256": "1f5cd8c0e24b3d2ba812309c7af91e2e9e4cd57361077fb1386ac9d8f161b418",
+    "counts": {
+     "snapshots": 4666408,
+     "trades": 15349205,
+     "ctx": 43259,
+     "funding": 720
+    }
+   }
+  ]
+ },
+ "precision": {
+  "mode": "bf16",
+  "detail": "torch.autocast(cuda, bfloat16) for every forward pass in rollouts and updates; TF32 matmul / cuDNN allowed; parameters, Adam state, logits, values, GAE and accounting in float32 / float64. One setting for every trial (technical, chosen from the throughput check before the study)."
+ },
+ "micro_batch": "start: MLP 4096 (W <= 32) / 2048; sequence families 4096 (W <= 16) / 2048 (W <= 32) / 1024; halved on CUDA out-of-memory; the 4096 minibatch gradient does not depend on it",
+ "criterion": "block result = sum_segments ln(E_end/100) / total days (exhausted -> ln(1/100) / days); trial = mean over blocks (screening) / over blocks x seeds (runoff, per budget); ties -> earlier",
+ "params": {
+  "family": "mlp",
+  "window": 1,
+  "width": 128,
+  "lr": 0.0003,
+  "gamma": 0.999,
+  "entropy_coeff": 0.01,
+  "mlp_layers": 2
+ },
+ "budgets": [
+  49,
+  98
+ ],
+ "extension": 196,
+ "decisions_per_iteration": 61440,
+ "runs": [
+  {
+   "block": "feb",
+   "seed": 37
+  },
+  {
+   "block": "feb",
+   "seed": 38
+  },
+  {
+   "block": "apr",
+   "seed": 37
+  },
+  {
+   "block": "apr",
+   "seed": 38
+  }
+ ],
+ "v2_seed37": {
+  "feb": {
+   "run": "data/rl/runs/window_hpo_v1/v2/runs/s00/feb_s37",
+   "ckpt_0049_sha256": "2da7e0f1d76394be3ad3d2f7c290455ce5b1f958184a7cc8bc1b69f8bff06652",
+   "score_49": 0.004086444125151595,
+   "scaler_sha": "0caa54731fe5f327"
+  },
+  "apr": {
+   "run": "data/rl/runs/window_hpo_v1/v2/runs/s00/apr_s37",
+   "ckpt_0049_sha256": "6925c7b495743c3b65962f46824bfb0e4b60f571359ded952dbcbccc64e99d3e",
+   "score_49": -0.0019056023273772496,
+   "scaler_sha": "bcd3336aabc96ebc"
+  }
+ },
+ "git_head": "e6216a7b6adf2ec23ce8dda14246cf418e69d24e",
+ "frozen_utc": "2026-11-25T01:11:19.545802+00:00"
+}

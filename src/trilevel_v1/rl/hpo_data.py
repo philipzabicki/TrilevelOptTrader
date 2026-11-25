@@ -124,6 +124,11 @@ def env_config(cfg: dict, exec_variant: str = "central") -> dict:
     base = E.load_config(cfg["base_config"], exec_variant=exec_variant)
     base["reward"] = {"module": "trilevel_v1.rl.reward", "name": "equity_delta_v1", "scale": 1.0}
     base.pop("features", None)
+    a = cfg.get("research_parameters", {}).get("action_set")
+    if a is not None:          # e.g. "taker_target" (rl_s00_budget_v1 action comparison); absent = base config's
+        if base["env"].get("action_set") != "taker_tpsl" or a not in ("taker_tpsl", "taker_target"):
+            raise ValueError(f"action_set override {a!r} on {base['env'].get('action_set')!r}")
+        base["env"]["action_set"] = a
     return base
 
 

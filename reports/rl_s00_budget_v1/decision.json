@@ -1,0 +1,56 @@
+{
+ "rule": "if the mean daily result over both blocks increases (6 M vs 3 M) for both seeds: extend the same four runs to 196 iterations (12 042 240 decisions), add the third point and stop. Otherwise run the action comparison",
+ "per_run": [
+  {
+   "block": "feb",
+   "seed": 37,
+   "98-49": {
+    "score": -0.023506260941810173,
+    "pnl_usd": -54.065921703663236,
+    "turnover_usd": 65632.55937,
+    "fees_usd": 29.534651716499997,
+    "max_drawdown": 0.5460113907848051
+   }
+  },
+  {
+   "block": "apr",
+   "seed": 37,
+   "98-49": {
+    "score": 0.0004931734431889055,
+    "pnl_usd": 1.407699182562098,
+    "turnover_usd": 169.15011,
+    "fees_usd": 0.07611754949999999,
+    "max_drawdown": 0.012493362753846826
+   }
+  },
+  {
+   "block": "feb",
+   "seed": 38,
+   "98-49": {
+    "score": 0.04192086860056342,
+    "pnl_usd": 63.70498066970774,
+    "turnover_usd": -51320.65880000001,
+    "fees_usd": -23.094296460000002,
+    "max_drawdown": -0.621099674231943
+   }
+  },
+  {
+   "block": "apr",
+   "seed": 38,
+   "98-49": {
+    "score": -0.0006872480497012914,
+    "pnl_usd": -2.0315655499453698,
+    "turnover_usd": -1716.3541599999999,
+    "fees_usd": -0.772359372,
+    "max_drawdown": 0.005994208215052366
+   }
+  }
+ ],
+ "mean_score_diff_per_seed": {
+  "37": -0.011506543749310634,
+  "38": 0.020616810275431063
+ },
+ "both_seeds_increase": false,
+ "next": "action comparison (target exposure vs current actions)",
+ "fixed_utc": "2026-11-25T01:24:16.422637+00:00"
+}
