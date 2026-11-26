@@ -1,0 +1,112 @@
+{
+  "schema": "rl_arch_study_v1",
+  "_comment": "Architecture selection for the BTC-PERP Hyperliquid RL agent (user instruction 2026-11-25, branch rl/hyperliquid-env). Stage 1: imitation of two Oracles by 24 architectures (one shared market encoder, one head per Oracle). Stage 2: 6-8 of them from random weights in the existing PPO (rl_window_hpo_v2 environment, reward, actions, evaluation). Values under user_decisions come from the instruction; values under research_parameters are technical choices written before any model result (this file is hashed into the plans). Holdout (>= 2026-08-01) stays closed for the whole study.",
+  "user_decisions": {
+    "teachers": "t221 and t68 of trilevel_full_oracle_v4 (the two trials whose generator columns form the 354-column features2 table)",
+    "input": "BASE25 + t221 + t68 (features2, 354 columns) for every architecture",
+    "heads": "one shared market encoder, two heads (one per Oracle); a head reads its own teacher's state where the architecture conditions the history read on it; equal loss weight of both teachers; Oracle's real action space",
+    "solve_boundaries": "labels from Oracle partitions consistent with the splits; missing partitions are solved again with the same solver and parameters (development only)",
+    "splits": "two chronological development splits fixed before any ranking: the first screens, the second retrains and checks the PPO candidates; scaler and class weights fitted on the training part of each split",
+    "window": "measure the real available context first; 64 minutes is the reference",
+    "screening": "24 configurations, GPU float32, common minutes / labels / loss / checkpoint rule / one seed; time and VRAM reported apart from quality",
+    "ranking": "mean AP of position-changing actions, per Oracle, on all minutes eligible for that action; class frequencies and counts per change type; rare classes flagged; log loss on all minutes; hits / misses / false signals for entries, exits and reversals; decision rule fixed before evaluation",
+    "ppo_selection": "two strong simple baselines, 2-3 hybrids strong for both teachers, at most one clear single-teacher specialist, one architecture with average imitation chosen beforehand for its mechanism; a control needed to read the best hybrid gets the last place if it fits within 8",
+    "ppo": "random initial weights; the architecture keeps its market encoder and its fusion with the account state, outputs feed the current PPO heads; same PPO, DeltaE reward, execution simulator, observation and action spaces"
+  },
+  "research_parameters": {
+    "teachers": {
+      "t221": {
+        "teacher_id": "xo_c4446075a637f0be"
+      },
+      "t68": {
+        "teacher_id": "xo_70c903222137085f"
+      }
+    },
+    "oracle_run_root": "data/rl/runs/arch_study_v1/oracle",
+    "splits": {
+      "_comment": "UTC, [start, end). oracle_train = solve range of the training path (history start -> train end, from FLAT), its labels feed fit and inner rows; oracle_valid = solve range of the validation path (from FLAT at the validation start). Supervised rows start at the warm-up end 2025-04-21 10:48 (labels and features). Inner = last 30 days of the training range, used only for the checkpoint rule (not fitted on).",
+      "S1": {
+        "role": "screening",
+        "train": [
+          "2025-03-22T10:48:00Z",
+          "2026-01-01T00:00:00Z"
+        ],
+        "inner": [
+          "2025-12-02T00:00:00Z",
+          "2026-01-01T00:00:00Z"
+        ],
+        "valid": [
+          "2026-01-01T00:00:00Z",
+          "2026-04-01T00:00:00Z"
+        ]
+      },
+      "S2": {
+        "role": "check",
+        "train": [
+          "2025-03-22T10:48:00Z",
+          "2026-06-02T00:00:00Z"
+        ],
+        "inner": [
+          "2026-05-03T00:00:00Z",
+          "2026-06-02T00:00:00Z"
+        ],
+        "valid": [
+          "2026-06-02T00:00:00Z",
+          "2026-08-01T00:00:00Z"
+        ]
+      }
+    },
+    "split_rationale": "S2 validation starts at the end of the generator fitting / selection rows of v4 (2026-06-02); S1 validation lies inside those rows (in-sample for the feature choice). Both validations are inside development.",
+    "teacher_state": "pre-decision state of that teacher's own path at decision row t: side in {-1, 0, +1} (engine pos_notional_rel sign) and entry_bps_vs_mark / 100 = (entry fill price / close of row t - 1) * 100 (engine entry_bps_vs_mark convention, 0 when flat). Budget use, time in position and size are not given (PPO cannot observe the Oracle budget; Oracle size is not comparable to the agent's)",
+    "action_coding": "the head predicts the post-decision position side[t + 1] in {FLAT, LONG, SHORT}; with the pre-decision side[t] this is the Oracle action: KEEP (same side), OPEN_LONG / OPEN_SHORT (from FLAT), CLOSE_LONG / CLOSE_SHORT (to FLAT), REV_LS / REV_SL (reversal)",
+    "valid_minutes": "decision row t in the split part, label row t + 1 inside the same solve range, window rows t - W + 1 .. t inside the table, no repaired (synthetic) minute among the window rows (history reset at gaps: such minutes are left out for every model)",
+    "class_weights": "per teacher and pre-decision side, w_c = sqrt(N_side / (3 * N_c)) over the three post-decision classes on the fit rows (classes absent in fit get weight 1), normalised so the mean weight over fit rows is 1; equal teacher weight = the two teachers' weighted losses averaged. Scaler (prep.fit: median impute, mean / std) on the fit rows only; fit rows = training part minus the inner rows",
+    "probabilities": "reported probabilities and log loss: logits corrected by - log(w_c) of the (teacher, side) cell (prior correction of the weighted training)",
+    "decision_rule": "hits / misses / false signals use argmax of the uncorrected (weighted-training) distribution; a predicted change matches an Oracle change of the same type within +- 15 minutes on the eligible minutes; fixed before evaluation",
+    "ap": "per teacher and change type (OPEN_LONG, OPEN_SHORT, CLOSE_LONG, CLOSE_SHORT, REV_LS, REV_SL): eligible minutes = valid minutes whose pre-decision side allows the type, score = corrected probability of the post-decision side of that type, AP = sklearn average_precision_score; a type with < 10 events in the evaluated part is RARE: reported, not in the ranking mean",
+    "ranking_score": "per teacher mean AP over its non-rare types; architecture score = mean of the two teachers; ties -> earlier configuration",
+    "checkpoint_rule": "evaluate the inner rows every 1/8 of the budget; keep the checkpoint with the lowest inner log loss (mean of both teachers, corrected probabilities); the validation part is never used for the choice",
+    "seed": 37,
+    "precision": "float32 (TF32 off)",
+    "window_minutes": 64,
+    "optimizer": "AdamW lr 3e-4, weight decay 1e-4, cosine decay to 10 %, 2 % warm-up, batch 512, grad clip 1.0",
+    "budget": "4000 updates of batch 512 for every configuration (6.4 epochs of the S1 fit rows), inner evaluation every 500; fixed after the pilot (data/rl/runs/arch_study_v1/pilot.json: b_mlp 2.9 ms, ps_h 7.5 ms, gt_h 114 ms per update, peak VRAM <= 3.5 GB; inner log loss of all three already rises between 200 and 400 updates, so a longer budget only adds cost; gt_h bounds the cost at ~8 min). Single worker (two processes risk overfilling the 8 GB card)",
+    "window_choice": "64 minutes kept: measured share of development minutes with >= W minutes since the last repaired minute: 16 -> 99.8 %, 64 -> 99.3 %, 128 -> 98.7 %, 256 -> 97.5 % (imitation_stats.json); minutes whose 64-window holds a repaired minute are left out for every model (MLP W1 included)",
+    "ranked_types_note": "with the < 10 events rule only REV_LS and REV_SL are ranked in both splits and both teachers (entries / exits have 0-6 events per part); written after the class counts, before any model result",
+    "ppo_selection_rule": {
+      "_comment": "fixed before the screening results",
+      "mechanism_pick": "pr_h (position state as the query of the history read: the mechanism closest to what PPO needs) enters PPO regardless of its imitation rank; if it qualifies as a strong hybrid it takes a hybrid place and the mechanism place goes to moe_h",
+      "strong_both": "hybrid (role hybrid) with mean AP above the median of all 24 for each teacher separately, ordered by architecture score",
+      "specialist": "a configuration (any role) ranked first for one teacher and below the median for the other; at most one, highest single-teacher AP",
+      "simple_baselines": "the two best of the 6 baselines / homogeneous controls by architecture score; b_mlp (= s00, the PPO reference) is the fixed PPO baseline regardless (if it is not among the two best it is added and the list shrinks elsewhere)",
+      "check_stage": "S2 retrains from scratch every candidate plus the two controls of each candidate hybrid (the porownywalne kontrole); the PPO list is confirmed on S2: a hybrid that falls to or below the median of the S2 runs for either teacher is replaced by the next S1 candidate only if that one is also run on S2",
+      "limit": "at most 8 PPO models; the control needed to read the best hybrid takes the last place if it fits"
+    },
+    "ppo_stage_rules": {
+      "_comment": "fixed before any PPO run of this study, after reading the recoverable curves of earlier trainings",
+      "curve_check": "earlier curves: reward_scale_v1 (6 runs, 14 checkpoints 5-68 M): Spearman of the run ranking at <= 25 M with the final one 0.03-0.49, non-monotone curves; s00_budget_v1: 3 M -> 6 M changes sign between seeds (Feb s37 +0.0041 -> -0.0194, s38 -0.0448 -> -0.0029); v2 3 M vs v1 12 M screening keeps the order of only 3 configurations with Spearman 0.5. Early rankings (0.75 / 1.5 M) are not reliable -> longer first stage for every model",
+      "stage1": "every PPO model incl. s00: Feb and Apr 2026, seed 37, 49 iterations (3.01 M decisions), checkpoints 12 / 25 / 49 (0.74 / 1.54 / 3.01 M) evaluated as a curve; no model is dropped before 49",
+      "promotion": "at most three hybrids (role hybrid, the mechanism pick included) by the mean over Feb / Apr of the paired difference score(model) - score(s00) at 49 (same block, seed, schedule, episode starts, evaluation); a hybrid whose difference is <= 0 in both blocks at 49 and in both blocks at 25 is not promoted (no sign of catching up on its curve); ties -> earlier in the PPO list",
+      "final": "s00 + finalists on Feb, Apr, Jul 2026 x seeds 37 / 38 / 39 (seed 37 Feb / Apr resume the stage-1 full state from 49), to 98 iterations (6.02 M); main result at 98, 49 shown too",
+      "report": "per model: difference to s00 and to FLAT per block x seed; mean, mean without the best block, mean without the best seed; verdict positive / negative only if all three share the sign and >= 2/3 of the cells have it, else unresolved",
+      "parallel": "2 worker processes (HPO_THREADS 10, HPO_GPU_FRACTION 0.48) as in earlier studies"
+    },
+    "ppo_selection_amendments": [
+      {
+        "n": 1,
+        "when": "after the S1 ranking, before S2 and PPO",
+        "issue": "the pre-committed mechanism pick (pr_h, fallback moe_h) qualified as strong hybrid for both teachers, and the fallback did too, so the rule left no architecture with average imitation (required by the instruction)",
+        "fix": "the hybrid whose S1 rank is closest to the median rank 12.5 (rank alone, no other result looked at): ma_h (rank 14; GRU -> attention -> GRU -> attention). Placed before the control of the best hybrid (moe_single), which keeps the last place",
+        "ppo_models": [
+          "s00",
+          "b_gru",
+          "moe_h",
+          "pr_h",
+          "ps_h",
+          "ma_h",
+          "moe_single"
+        ]
+      }
+    ]
+  }
+}

@@ -198,6 +198,12 @@ class Net(nn.Module):
                 from .gate_models import MarketEncoder
                 self.enc = MarketEncoder(F, p)
                 edim = self.enc.out_dim
+            elif fam == "arch":        # architecture study (arch_models): encoder + its fusion with the account
+                from .arch_models import build as build_arch
+                if int(p["arch_spec"]["window"]) != W:
+                    raise ValueError("arch_spec window != params window")
+                self.enc = build_arch(p["arch_spec"], F, ACCOUNT_DIM)
+                edim = self.enc.out_dim
             else:
                 self.enc = Encoder(fam, F, W, width, p)
                 edim = width
@@ -211,6 +217,10 @@ class Net(nn.Module):
         x = self.features(feat_idx)
         if self.family == "mlp":
             return self.mlp(torch.cat([x.reshape(x.shape[0], -1), account], -1))
+        if self.family == "arch":
+            a = self.acc_norm(account)
+            e = self.enc.read(self.enc.market(x), a)
+            return self.head(torch.cat([e, a], -1))
         e = self.enc(x)
         return self.head(torch.cat([e, self.acc_norm(account)], -1))
 
