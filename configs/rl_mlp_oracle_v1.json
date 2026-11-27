@@ -1,0 +1,54 @@
+{
+  "schema": "rl_mlp_oracle_v1",
+  "_comment": "MLP study of Oracle position imitation on the full-development targets (user instruction 2026-11-27, branch study/mlp-oracle-v1, worktree TrilevelOptTrader-mlp). user_decisions = the instruction; technical = execution details chosen before any model result (this file is hashed into the plan). Holdout [2026-08-01, 2026-11-03) is read only by the holdout stage, after the model is frozen.",
+  "user_decisions": {
+    "features": "the existing 354 market columns BASE25 base-2.2-mc + t221 + t68 (rl-features-2.0, features2/meta.json of rl_arch_study_v1): version, order and definitions unchanged; generators and feature choice frozen",
+    "teachers": "the Oracles of t221 and t68 (trilevel_full_oracle_v4); exact f, h_min, tau, W read from the local ledger at full precision",
+    "targets": "complete full-development path of each teacher: hard source_class and soft q_flat / q_long / q_short with the trial's tau and W on one time axis; features of the closed candle t <-> position after the open of t + 1; missing targets are solved again on the whole Oracle period (never per month / split, never cut from another path)",
+    "network": "shared MLP, two linear heads of three logits (FLAT, LONG, SHORT), one per teacher; history = consecutive feature vectors concatenated in time order, current candle last; market features only",
+    "space": {
+      "n_layers": "int 1-7",
+      "width": "int 16-1024 (common to all hidden layers)",
+      "activation": "ReLU / GELU / SiLU chosen independently for every existing hidden layer",
+      "dropout": "float 0.0-0.30, one value after every hidden activation",
+      "history": "int 1-120 minutes, current minute included",
+      "lr": "AdamW learning rate float 1e-4-3e-3, log",
+      "weight_decay": "AdamW weight decay float 1e-6-1e-2, log"
+    },
+    "loss": "soft cross-entropy on the full q; per minute the mean of the two heads' losses; equal weight of every training minute; argmax only for replay predictions",
+    "precision": "PyTorch CUDA float32, AMP off, TF32 off",
+    "data_path": "shared feature buffers / indices across trials; windows gathered per batch from one feature table (no materialised 120-minute window set)",
+    "blocks": "May, June, July 2026 UTC; per block a fresh model on the history before the month; scaler fitted on that block's training data; the same eligible validation minutes for every history length; window ends at decision candle t, label t + 1 inside the right range",
+    "change_windows": "per teacher once: minutes within +-5 of an open / close / reversal of its hard path, by label minute; union of overlapping windows",
+    "objective": "per head and month 0.5 * mean soft CE around changes + 0.5 * mean soft CE outside; trial = mean over both heads and three months; TPE minimises it; missing groups shown explicitly, never zero",
+    "epoch_choice": "the same 50/50 metric averaged over the heads of that month; Student budget: max 15 epochs, patience 3, fixed scheduler horizon",
+    "reported_beside": "plain soft CE on all minutes, both components, design J and PnL after costs from the Student replay, per teacher and month; execution at the open of t + 1",
+    "budget": "12 random + 36 TPE configurations, seed 37, all three months; resumable Optuna state / block results / checkpoints; short technical trials outside the budget",
+    "finalists": "top 5 retrained on seeds 38 and 39 on the same blocks; seed-37 result kept; winner by the mean of the same metric over three seeds",
+    "final": "epochs = median of the winner's best epochs over 3 months x 3 seeds; retrain from scratch on the whole development, seed 37; freeze weights, scaler, configuration",
+    "holdout": "BTC-PERP [2026-08-01 00:00, 2026-11-03 00:00) UTC: test replay of the frozen model, each head separately; never used for configuration, epochs, weights or head choice; OHLCV preparation unchanged (BASE25 base-2.2-mc)"
+  },
+  "technical": {
+    "months": {
+      "2026-05": ["2026-05-01T00:00:00Z", "2026-06-01T00:00:00Z"],
+      "2026-06": ["2026-06-01T00:00:00Z", "2026-07-01T00:00:00Z"],
+      "2026-07": ["2026-07-01T00:00:00Z", "2026-08-01T00:00:00Z"]
+    },
+    "holdout": ["2026-08-01T00:00:00Z", "2026-11-03T00:00:00Z"],
+    "labels_source": "trilevel_full_oracle_v4 teachers/<id>/fold0/labels (xo-labels-1.0, rows [0, 715032), COMPLETE) verified and copied with the full path into data/rl/runs/mlp_oracle_v1/targets/<teacher>",
+    "eligible_rows": "decision row t >= 43200 (label support start 2025-04-21 10:48) and t <= 715030, with no repaired (synthetic) minute among rows t - 119 .. t: the gap rule of rl_arch_study_v1 applied with the longest allowed history (120), so every history length uses the same rows",
+    "train_rows": "eligible decision rows whose label minute t + 1 is before the month start",
+    "valid_rows": "eligible decision rows whose label minute t + 1 lies in the month (decision rows month_start - 1 .. month_end - 2)",
+    "final_rows": "every eligible decision row of the development (label minute <= 2026-07-31 23:59)",
+    "scaler": "students.market_only.prep (median imputation of non-finite values, mean / sd) fitted on the block's training decision rows; window rows before the first training row use the same scaler",
+    "optimizer": "AdamW betas (0.9, 0.999), eps 1e-8; batch 256, linear warm-up over ceil(5 %) of the 15-epoch step horizon, then cosine to lr / 100 at 15 epochs; grad-norm clip 1.0 (the Student recipe of student_expanding_v1 with the sampled lr / weight decay)",
+    "early_stopping": "after every epoch the month score (mean of both heads' 50/50 score); best = lowest (min_delta 0, ties -> earlier epoch); stop after 3 epochs without improvement or at 15; the model of the best epoch is replayed",
+    "shuffle": "per epoch permutation of the training rows from numpy default_rng([seed, epoch]); weights initialised after torch.manual_seed(seed)",
+    "sampler": "Optuna 5.0.0 TPESampler(n_startup_trials=12) with its other defaults; the sampler of trial k is seeded with 37 + k (proposals reproducible after a restart); the 12 startup trials are its independent random samples",
+    "trial_ties": "equal value -> earlier trial number",
+    "replay": "the v4 Student July protocol (extopt.next_student.replay_student): sub-grid of the month, decisions on every row of it from the frozen best-epoch model (argmax of each head), own account from FLAT / 10 000 USDC, unlimited openings, physical hold 1 minute, mtm_v2 booking by replay.py; J of the raw series against the teacher's full-development path slice",
+    "holdout_replay": "holdout grid of students v1 (eval_market.npz, original candles, mtm_v2), decision rows 0 .. L - 1 = global feature rows 715032 + r; execution and booking as above; no Oracle path exists beyond 2026-08-01, so J is not computed on the holdout",
+    "prior_reference": "constant prediction = mean q of the block's training rows, reported as a reference row (not a trial)",
+    "determinism": "torch.use_deterministic_algorithms(True), CUBLAS_WORKSPACE_CONFIG=:4096:8"
+  }
+}
