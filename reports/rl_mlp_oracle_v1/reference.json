@@ -1,0 +1,227 @@
+{
+ "prior_reference": {
+  "2026-05": {
+   "t221": {
+    "n_near": 121,
+    "n_far": 44033,
+    "ce_near": 1.5656039114474076,
+    "ce_far": 0.7775859513892344,
+    "score": 1.171594931418321,
+    "ce_all": 0.7797454425602958,
+    "status": "OK",
+    "prior": [
+     0.0027639265617025953,
+     0.5387868857990024,
+     0.4584491876424923
+    ]
+   },
+   "t68": {
+    "n_near": 99,
+    "n_far": 44055,
+    "ce_near": 1.058900525746117,
+    "ce_far": 0.7409141404511522,
+    "score": 0.8999073330986347,
+    "ce_all": 0.7416271144092128,
+    "status": "OK",
+    "prior": [
+     0.013449426806485528,
+     0.5362062291778084,
+     0.45034434401482903
+    ]
+   },
+   "score": 1.0357511322584778
+  },
+  "2026-06": {
+   "t221": {
+    "n_near": 286,
+    "n_far": 42428,
+    "ce_near": 0.69633839345659,
+    "ce_far": 0.7016398372886049,
+    "score": 0.6989891153725974,
+    "ce_all": 0.7016043404272488,
+    "status": "OK",
+    "prior": [
+     0.003512974056276471,
+     0.5280217790910811,
+     0.46846524685517055
+    ]
+   },
+   "t68": {
+    "n_near": 242,
+    "n_far": 42472,
+    "ce_near": 0.9825871124692321,
+    "ce_far": 0.7523800244827783,
+    "score": 0.8674835684760052,
+    "ce_all": 0.7536842833977178,
+    "status": "OK",
+    "prior": [
+     0.012742984226022618,
+     0.526277269525532,
+     0.46097974624882254
+    ]
+   },
+   "score": 0.7832363419243014
+  },
+  "2026-07": {
+   "t221": {
+    "n_near": 165,
+    "n_far": 43989,
+    "ce_near": 0.8845187056632233,
+    "ce_far": 0.7467127026401421,
+    "score": 0.8156157041516827,
+    "ce_all": 0.747227672756073,
+    "status": "OK",
+    "prior": [
+     0.003270732055356612,
+     0.5242751859637663,
+     0.4724540819836187
+    ]
+   },
+   "t68": {
+    "n_near": 143,
+    "n_far": 44011,
+    "ce_near": 0.8639211662863588,
+    "ce_far": 0.7491806492916983,
+    "score": 0.8065509077890285,
+    "ce_all": 0.7495522553507241,
+    "status": "OK",
+    "prior": [
+     0.012594502425814093,
+     0.5205507537386315,
+     0.46685474383739345
+    ]
+   },
+   "score": 0.8110833059703556
+  },
+  "value": 0.876690260051045,
+  "near": 1.0086449691781547,
+  "far": 0.7447355509239352
+ },
+ "counts": {
+  "t": "2026-11-27T18:34:02.317443+00:00",
+  "eligible_rows": 663589,
+  "eligible_rule_dropped_synthetic": 8242,
+  "final_rows": 663589,
+  "months": {
+   "2026-05": {
+    "train_rows": 532567,
+    "valid_rows": 44154,
+    "train_last_label_row": 582551,
+    "month_rows": [
+     582552,
+     627192
+    ],
+    "valid_decision_rows": [
+     582551,
+     627190
+    ],
+    "teachers": {
+     "t221": {
+      "near_rows": 121,
+      "far_rows": 44033,
+      "changes_in_month": {
+       "open": 2,
+       "close": 2,
+       "reversal": 7
+      }
+     },
+     "t68": {
+      "near_rows": 99,
+      "far_rows": 44055,
+      "changes_in_month": {
+       "open": 1,
+       "close": 1,
+       "reversal": 7
+      }
+     }
+    }
+   },
+   "2026-06": {
+    "train_rows": 576721,
+    "valid_rows": 42714,
+    "train_last_label_row": 627191,
+    "month_rows": [
+     627192,
+     670392
+    ],
+    "valid_decision_rows": [
+     627191,
+     670390
+    ],
+    "teachers": {
+     "t221": {
+      "near_rows": 286,
+      "far_rows": 42428,
+      "changes_in_month": {
+       "open": 0,
+       "close": 0,
+       "reversal": 26
+      }
+     },
+     "t68": {
+      "near_rows": 242,
+      "far_rows": 42472,
+      "changes_in_month": {
+       "open": 2,
+       "close": 2,
+       "reversal": 18
+      }
+     }
+    }
+   },
+   "2026-07": {
+    "train_rows": 619435,
+    "valid_rows": 44154,
+    "train_last_label_row": 670391,
+    "month_rows": [
+     670392,
+     715032
+    ],
+    "valid_decision_rows": [
+     670391,
+     715030
+    ],
+    "teachers": {
+     "t221": {
+      "near_rows": 165,
+      "far_rows": 43989,
+      "changes_in_month": {
+       "open": 0,
+       "close": 1,
+       "reversal": 14
+      }
+     },
+     "t68": {
+      "near_rows": 143,
+      "far_rows": 44011,
+      "changes_in_month": {
+       "open": 0,
+       "close": 1,
+       "reversal": 12
+      }
+     }
+    }
+   }
+  },
+  "feature_meta": {
+   "path": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-rl\\data\\rl\\features2",
+   "sha256": "1147e674ac7dd3ba88e18ca94ba42c43aab5b0000fce219bce03fd4889467143",
+   "x_sha256": "3bce1fc64d06e249c9c21e6b3058dba16c12729b82e3ddd47e431cb8a837e59b",
+   "n_columns": 354,
+   "data_version": {
+    "repair_version": "market_feature_repair_mc_v2",
+    "repair_view_key": "68bc6c84d21affdd",
+    "repair_view_sha256": "9664a2ecf29055bcdc982ab29eeedfba920eb7398bbf1abf80b1b2f6c9998a6f",
+    "repair_code_id": "488a092ab6a75e72",
+    "base_code_id": "1f92b342fc3c8824+488a092ab6a75e72",
+    "base_schema": "base-2.2-mc",
+    "base_dev_sha256": "3bb8bcfc016c222a6456374def93d8210b9ac06c3492fdceb6088ac0162581e6",
+    "base_dev_key": "8e255f9eb9f975ea"
+   },
+   "trials": [
+    "t221",
+    "t68"
+   ]
+  }
+ }
+}
