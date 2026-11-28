@@ -532,7 +532,7 @@ def run_config(ctx: Context, p: dict, root: Path, side_hook=None, log=log) -> di
         if r["status"] == REJECTED:
             status = REJECTED
             first = {"seed": sd, "month": r["rejected_month"],
-                     "replays_done": [{"seed": sd2, "month": m["month"], "score_usdc": m["closed_score"]["score_usdc"],
+                     "replays_done": [{"seed": int(sd2), "month": m["month"], "score_usdc": m["closed_score"]["score_usdc"],
                                        "closes": m["closed_score"]["closes"]}
                                       for sd2, rr in seeds.items() for m in rr["months"]]}
             break
