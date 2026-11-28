@@ -425,8 +425,9 @@ def run_train(data, bufs, p, heads, block, recipe, d: Path, fracs) -> dict:
            "clipped_share": float(np.mean(run.clipped)) if run.clipped else 0.0,
            "train_s": run.train_s, "peak_vram_alloc_gb": torch.cuda.max_memory_allocated() / 1e9,
            "t": now(), "complete": True}
-    from hlhist.array_cache import write_npz
-    write_npz(d / "grad_norms.npz", norm=norms, clipped=np.asarray(run.clipped, bool))
+    cl = np.asarray(run.clipped, bool) if run.clipped else np.zeros(len(norms), bool)
+    _pw(pl.DataFrame({"step": np.arange(len(norms), dtype=np.int32), "grad_norm": norms, "clipped": cl}),
+        d / "grad_norms.parquet")
     _jw(res, d / "result.json")
     del run
     torch.cuda.empty_cache()
@@ -476,7 +477,7 @@ def screen(log=log) -> dict:
         if need:
             p99s, note = {}, []
             for h in TEACHERS:
-                z = np.load(OUT / "screen" / recipe_id(r) / h / "grad_norms.npz")["norm"]
+                z = pl.read_parquet(OUT / "screen" / recipe_id(r) / h / "grad_norms.parquet")["grad_norm"].to_numpy()
                 p99s[h] = float(np.percentile(z, 99)) if len(z) >= P99_MIN else None
             if all(v is None for v in p99s.values()):
                 raise RuntimeError(f"{recipe_id(r)}: both records too short for a p99")
