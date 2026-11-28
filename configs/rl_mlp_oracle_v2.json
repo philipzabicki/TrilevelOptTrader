@@ -1,0 +1,53 @@
+{
+  "schema": "rl_mlp_oracle_v2",
+  "_comment": "Re-test of the trial-39 MLP for t221 / t68 (user instruction 2026-11-28, branch study/mlp-oracle-v2, worktree TrilevelOptTrader-mlp2). user_decisions = the instruction and the answers of 2026-11-28 (clipping rule, calibration models); technical = execution details fixed before any result (this file is hashed into the plan). The holdout is not read.",
+  "user_decisions": {
+    "data": "after the OHLCV repair every candle is an ordinary RAW candle: its origin never affects features, windows, row eligibility, targets, training or evaluation; the v1 filter that dropped a row with a repaired minute in its history is removed",
+    "features": "the same 354 market columns (rl-features-2.0, features2) with their existing definitions; no new feature choice",
+    "targets": "the verified complete full-development targets of t221 and t68 of rl_mlp_oracle_v1 (own path of each teacher over the whole development, full q in the order FLAT, LONG, SHORT); features of the closed candle t <-> position after the open of t + 1",
+    "loss": "per Oracle 0.5 * mean soft CE over label minutes within +-5 of a change of its hard path (overlapping windows counted once) + 0.5 * mean over the other minutes; the same in training and evaluation; batch training with per-row weight N / (2 n) from the group sizes of the whole training set of the block and teacher",
+    "architecture": "trial 39 of rl_mlp_oracle_v1 with the exact ledger parameters: 3 hidden layers x 26, ReLU / SiLU / ReLU, history 10 minutes, dropout and weight decay of the ledger",
+    "screening": {
+      "block": "train on label minutes before 2026-04-01 UTC, evaluate on April 2026; two separate MLPs (t221, t68), seed 37, AdamW",
+      "batch": [256, 1024],
+      "lr": ["1e-4", "trial 39 exact"],
+      "schedule": ["constant from the start", "linear warm-up over the first 5 % of the steps of the first epoch, then constant"],
+      "checkpoints_epochs": [0.25, 0.5, 1, 2],
+      "recorded": "50/50 score, both components, training time, number of updates, gradient norms",
+      "clipping": "start without clipping and record the gradient norm before the update; NaN / inf in the loss or gradient aborts the run before the update; a finite norm above 10x the median marks the run for a repeat even if it finished; if either of the two MLPs meets this condition, repeat the same configuration with clipping for both Oracles with the same seed; one common threshold = the larger of the two p99 of finite norms of the unclipped runs; if one record is too short for a p99, use the other p99 and note it; every finished, numerically correct variant enters the recipe choice; report the share of clipped steps; if a clipped variant wins, its threshold is frozen for every model of May, June and July",
+      "selection": "one common recipe and training length by the mean April 50/50 score of both separate MLPs, recorded before the May-July comparison"
+    },
+    "comparison": {
+      "variants": ["separate MLP t221", "separate MLP t68", "shared MLP with two heads (control): mean of the two Oracles' 50/50 losses"],
+      "blocks": "per variant three trainings from scratch, seed 37: history before May / June / July, evaluation in that month of 2026 UTC; recipe and length chosen in April",
+      "reported": "per Oracle and month: 50/50 score, both components, PnL after costs; constant reference = 50/50-weighted q on the block's training part, scored the same way",
+      "choice": "one Oracle with the largest mean improvement of its separate MLP over its own constant reference over May-July; per-month improvements shown; if both lose to the reference, stated next to the choice"
+    },
+    "calibration": "the historical checkpoint of old trial 39 trained before June does not exist -> the same diagnosis on the new frozen June-block models: both the separate MLPs and the shared two-head model (answer 2026-11-28), each labelled; temperature per head fitted on June; mixture with the constant distribution, share fitted only on June; July: raw, temperature, mixture, constant on the same minutes and the 50/50 score; check that a positive temperature keeps the position choice",
+    "scope": "ends with the comparison and the choice of one Oracle; holdout from 2026-08-01 not read"
+  },
+  "technical": {
+    "v1_run": "D:/Cloud/filips19/github/TrilevelOptTrader-mlp/data/rl/runs/mlp_oracle_v1 (targets/<teacher>/targets.parquet + path_trades.parquet + manifest.json, ledger.json): read only, sha256 checked against the manifests",
+    "eligible_rows": "decision row t with label support (t >= 43200, label minute 2025-04-21 10:48) and a label minute inside the development (t <= 715030); no other exclusion; history rows t - 9 .. t always exist (t >= 43200)",
+    "blocks": {
+      "2026-04": ["2026-04-01T00:00:00Z", "2026-05-01T00:00:00Z"],
+      "2026-05": ["2026-05-01T00:00:00Z", "2026-06-01T00:00:00Z"],
+      "2026-06": ["2026-06-01T00:00:00Z", "2026-07-01T00:00:00Z"],
+      "2026-07": ["2026-07-01T00:00:00Z", "2026-08-01T00:00:00Z"]
+    },
+    "train_rows": "eligible rows whose label minute t + 1 is before the block start",
+    "valid_rows": "eligible rows whose label minute t + 1 lies in the block month",
+    "scaler": "students.market_only.prep (median imputation of non-finite values, mean / sd) fitted on the block's training rows (as v1)",
+    "steps": "steps per epoch spe = ceil(N / batch); checkpoint at fraction f = round(f * spe) updates; one run of 2 epochs gives all four checkpoints (constant lr after the warm-up, the warm-up lies in the first epoch, so the trajectory up to a checkpoint does not depend on the total length); warm-up length ceil(0.05 * spe) steps, lr_k = lr * (k + 1) / warm for k < warm",
+    "shuffle": "per epoch permutation of the training rows from numpy default_rng([seed, epoch]); weights initialised after torch.manual_seed(seed)",
+    "optimizer": "AdamW betas (0.9, 0.999), eps 1e-8, ledger weight decay",
+    "batch_loss": "per head mean over the batch of w_i * soft CE_i, w = N / (2 n_group); shared model: mean of the two heads",
+    "grad_norm": "total L2 norm of all parameter gradients after backward, before clipping / update, every step",
+    "spike_median": "median of all finite pre-update norms of the same run (whole run)",
+    "p99_min_steps": 100,
+    "selection_ties": "equal value -> earlier variant in the order batch 256, 1024 / lr 1e-4, trial 39 / constant, warm-up / unclipped, clipped / length 0.25, 0.5, 1, 2",
+    "precision": "PyTorch CUDA float32, TF32 off, deterministic algorithms (as v1)",
+    "replay": "the v1 Student protocol (extopt.student.BlockGrids + market_only.evaluate.evaluate_prediction): every decision row of the month sub-grid, argmax of the head, own account from FLAT / 10 000 USDC, unlimited openings, physical hold 1 minute, mtm_v2 booking; constant reference replayed with the argmax of its distribution",
+    "calibration": "June-block models of the comparison; temperature T = exp(u), u in [-6, 6] by bounded scalar minimisation of the June 50/50 score; mixture (1 - a) * p_raw + a * c, a in [0, 1] by bounded minimisation of the June 50/50 score, c = constant reference of the June block; July rows scored with raw, temperature, mixture, the June-block constant and (beside it) the July-block constant of the comparison"
+  }
+}
