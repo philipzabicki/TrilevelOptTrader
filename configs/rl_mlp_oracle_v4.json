@@ -1,0 +1,44 @@
+{
+  "schema": "rl_mlp_oracle_v4",
+  "_comment": "MLP HPO with independent per-layer parameters on the t68 targets (user instruction 2026-11-28, branch study/mlp-oracle-v4, worktree TrilevelOptTrader-mlp4, started from study/mlp-oracle-v3 9fc3b70, no push / merge). user_decisions = the instruction; technical = execution details fixed before the first trial (this file is hashed into the plan). [2026-08-01, 2026-11-03) is the period of economic selection: every trial is replayed on it and its result steers the following TPE proposals.",
+  "user_decisions": {
+    "space": {
+      "n_layers": "int 1-7 hidden layers",
+      "width_i": "int 16-1024, own width for every existing hidden layer (every integer allowed)",
+      "act_i": "relu / gelu / silu, own activation for every existing hidden layer",
+      "dropout_i": "own choice for every existing hidden layer: off or on; off = exactly p = 0 and no Dropout module; on = own p_i, float in the previous range up to 0.30",
+      "layer_order": "Linear -> activation -> optional Dropout, also in the last hidden layer; output = one linear head with three logits FLAT, LONG, SHORT",
+      "history": "int 1-120 minutes including the current candle; feature vectors concatenated in time order",
+      "lr": "AdamW, float 1e-4-3e-3, log",
+      "weight_decay": "AdamW, float 1e-6-1e-2, log",
+      "record": "width, activation, dropout state and p stored separately for every layer; test of network construction with different widths and a mix of layers with and without dropout"
+    },
+    "data": "the same 354 features and the full q of t68; features of candle t <-> position after the open of t + 1; v3 data processing including the RP NaN handling (scaler median); restored candles treated like every other candle",
+    "training": "per trial three models from scratch on seeds 37, 38, 39; every model on the whole available development before 2026-08-01 00:00 UTC; scaler fitted on the development only; the v3 50/50 loss on the full q (half the weight on minutes within +-5 of a change of the t68 path, half on the rest); v3 recipe: one epoch, AdamW, effective batch 256, warm-up over the first 5 % of the epoch's steps then the constant trial lr, clipping threshold in full precision from v3, CUDA float32, AMP and TF32 off; micro-batches with gradient accumulation only if needed",
+    "objective": "for each of the three frozen models a replay on [2026-08-01 00:00, 2026-11-03 00:00) UTC from 10 000 USDC with the v3 execution and costs (argmax of the raw prediction, execution at the open of t + 1); Optuna maximises the mean net PnL in USDC of the three independent replays, told after all three seeds; cross-entropy trains, the trial ranking uses only the net PnL",
+    "budget": "100 trials: 25 random, then 75 TPE; every trial on all three seeds (300 trainings); parameters and the state of every seed stored separately so an interrupted trial is finished without retraining finished seeds",
+    "reference": "outside the budget: trial 82 of v3 with the exact ledger parameters (shared width and shared p) by the same three-seed protocol; check that the seed-37 replay reproduces the stored v3 result",
+    "report": "for every trial net PnL per seed, mean, worst, fees, trades and LONG<->SHORT reversals; FLAT / LONG / SHORT time shares of the winner and trial 82, compared on the same three seeds; FLAT as the economic reference; exact winner architecture, checkpoints, scalers, raw predictions of the three winner seeds, Optuna database location; August-November marked as the period of economic selection"
+  },
+  "technical": {
+    "v1_run": "D:/Cloud/filips19/github/TrilevelOptTrader-mlp/data/rl/runs/mlp_oracle_v1/targets/t68 (read only, sha256 against its manifest, content equal to v2 / v3)",
+    "v3_run": "D:/Cloud/filips19/github/TrilevelOptTrader-mlp3/data/rl/runs/mlp_oracle_v3 (read only): plan.json recipe.clip = full-precision clipping threshold (12.917593278884889, from v2 selection.json), ledger.json trial 82 parameters, final/ (seed-37 reference: weights, scaler, holdout.json)",
+    "rows": "training rows = every eligible development row (label support t >= 43200, label minute t + 1 before 2026-08-01, i.e. t <= 715030), as the v3 final model; no other exclusion; scaler fitted on these rows (prep.fit: inf -> missing, median imputation, mean / sd)",
+    "loss_weights": "row weight N / (2 n_group) over the whole training set (near = label minute within +-5 of a change minute of the t68 hard path)",
+    "steps": "spe = ceil(N / 256) updates in the one epoch (last batch holds the remainder); warm-up ceil(0.05 * spe) steps, lr_k = lr * (k + 1) / warm for k < warm, then lr",
+    "micro_batches": "not used: the largest point of the space (7 x 1024, history 120) took 2.9 GB peak VRAM at batch 256 in the v1 pilot on the same 8 GB GPU; the per-layer widths do not exceed that point",
+    "shuffle_init": "permutation of the training rows from numpy default_rng([seed, 1]); weights initialised after torch.manual_seed(seed) (as v2 / v3)",
+    "optimizer": "AdamW betas (0.9, 0.999), eps 1e-8, trial lr / weight decay; clip_grad_norm_ after recording the pre-clip norm",
+    "precision": "PyTorch CUDA float32, TF32 off, deterministic algorithms (as v1-v3)",
+    "suggest": "order: n_layers; for i = 0..n-1: width_i, act_i, dropout_i (off / on), dropout_p_i (only when on, float 0.0-0.30, linear); then history, lr, weight_decay",
+    "sampler": "as v3: per trial number k a TPESampler(n_startup_trials=25, seed=37 + k) with the other Optuna 5.0.0 defaults; direction maximize; trials 0-24 from its random start, 25-99 TPE; a RUNNING trial after an interruption is resumed with its stored parameters; study rl_mlp_oracle_v4 in optuna.db",
+    "ties": "equal mean PnL -> earlier trial number (winner)",
+    "replay_utc": ["2026-08-01T00:00:00Z", "2026-11-03T00:00:00Z"],
+    "replay": "market grid of students/v1/40994b2729a1 eval_market.npz (as the v3 holdout); feature rows of the period from features2 scaled with the development scaler; every decision row, argmax of the raw logits, own account from FLAT / 10 000 USDC, unlimited openings, physical hold 1 minute, mtm_v2 booking (students.market_only.evaluate execute / economics); prediction written with sha256 before execution and checked after it; no Oracle path beyond 2026-08-01 -> J not computed",
+    "flat_reference": "the same replay with FLAT on every decision row",
+    "per_seed_storage": "runs/<cfg_id>/s<seed>/: result.json (complete flag), ckpt.pt (weights, no optimizer state), prediction.parquet (float32 logits, probabilities, side), trades.parquet, equity_hourly.parquet, grad_norms.parquet; a finished seed is never retrained",
+    "scaler": "one development scaler (identical for every trial and seed) written to scalers/development.json",
+    "reference_t82": "reference_t82/s<seed>/ with the same storage; seed 37 must equal the v3 final model (weights bit for bit, scaler file sha, prediction sha, PnL, fees, trades)",
+    "order": "plan.json frozen first; the trial-82 reference runs before the first trial and the study does not start unless its seed-37 check passes (code check, outside the budget, not in optuna.db / ledger)"
+  }
+}
