@@ -50,6 +50,7 @@ ROW_ITER_ALLOWED = {
     "trilevel_v1/rl/mlp_oracle3.py": 3,   # prep.apply(X, pp): vectorised NumPy scaler (block / June->July / holdout), 2026-11-28
     "trilevel_v1/rl/mlp_oracle4.py": 1,   # prep.apply(X, pp): vectorised NumPy scaler (development scaler on dev + replay rows), 2026-11-28
     "trilevel_v1/rl/mlp_oracle5.py": 1,   # prep.apply(X, pp): vectorised NumPy scaler (the same development scaler as v4), 2026-11-28
+    "trilevel_v1/rl/mlp_oracle6.py": 1,   # prep.apply(X, pp): vectorised NumPy scaler (training part before July), 2026-11-28
 }
 
 

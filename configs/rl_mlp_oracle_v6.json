@@ -1,0 +1,49 @@
+{
+  "schema": "rl_mlp_oracle_v6",
+  "_comment": "MLP HPO with early stopping on July, adaptive gradient clipping in the space and three monthly replays with a zero-close rejection rule (user instruction 2026-11-28 'Zaimplementuj i uruchom study rl_mlp_oracle_v6'; branch study/mlp-oracle-v6, worktree TrilevelOptTrader-mlp6, started from study/mlp-oracle-v5 ddc77c43a5bea29c874e15696a3ec8607ec433f7). user_decisions = the instruction; technical = execution details fixed before the first trial (this file is hashed into plan.json). August, September and October 2026 are the period of economic selection: every trial is replayed on them and its score steers the following TPE proposals.",
+  "user_decisions": {
+    "start_point": "v5 space of MLPs, the 354 features, the full q of Oracle t68, target aligned to t + 1, argmax of the raw logits, v5 execution and v5 closed-position score; new Optuna database and new artefact directory; this configuration written and committed before the first trial",
+    "budget": "3 start trials outside the budget + 25 random + 75 TPE; a trial rejected after a monthly replay uses its place in its phase",
+    "start": "full parameters of the admissible v5 trials 0, 80, 96 in this order (v5 ledger, numbers and parameters checked against the v5 ranking), each with clip_mode = adaptive and clip_tail = 0.01, inserted with enqueue_trial and scored by the normal v6 path; only hyperparameters come from v5, weights and results are computed from scratch",
+    "split": "UTC by the time of the target t + 1: training = eligible targets before 2026-07-01 00:00 UTC; CE validation = targets in [2026-07-01, 2026-08-01); input history may reach before the validation start; scaler and training-loss weights from the training part only; the existing t68 path and labels (computed up to 2026-08-01, so earlier targets may depend on July prices; stated in the report)",
+    "training": "from random initialisation separately for seeds 37, 38, 39; AdamW, batch 256, CUDA float32; whole windows shuffled with the candle order inside a window kept; LR warm-up over the first 5 % of the steps of the first epoch, then the constant trial LR",
+    "early_stopping": "at most 15 epochs; after every full epoch the July soft CE 50/50 (half the mean CE in the +-5 minute windows around changes of the t68 position, half the mean CE outside them); every strictly lower CE updates the best checkpoint and resets the counter; stop after 3 consecutive epochs without improvement or after 15 epochs; ties -> the earlier checkpoint; every replay of a seed uses only its best checkpoint; CE history, best epoch and stop reason stored",
+    "clipping": "clip_mode in {off, adaptive}; only for adaptive clip_tail log-uniform in [0.005, 0.05] (thresholds p99.5 .. p95), for the whole study; adaptive: the first 256 updates collect global L2 gradient norms before clipping; from update 257 the threshold is the 1 - clip_tail quantile of at most the 1024 previous raw norms; the current norm is appended after the threshold is fixed; the history runs over the whole training of a seed, across epochs; raw norms, thresholds and the clipped share stored; a non-finite loss or gradient ends the trial before the weight update and is recorded as a numerical error of the trial, separate from a missing close",
+    "replays": "sequential: seed 37 training and its three replays, then seed 38, then seed 39; per checkpoint the UTC months [2026-08-01, 2026-09-01), [2026-09-01, 2026-10-01), [2026-10-01, 2026-11-01); every replay from 10 000 USDC and position zero, earlier candles kept as input context, account and position reset at the month boundary",
+    "rejection": "every seed x month pair needs >= 1 real close (an executed exit to FLAT or the close at a reversal); the month end is settled as the v5 replay end, without a forced close; at the first pair with zero closes: store seed, month and the replays already done, skip the remaining months and the trainings of later seeds, store the Optuna constraint zero_close_month = +1 before tell and finish the trial PRUNED with value None (no trial.report history); CE and partial results kept in the artefacts",
+    "complete": "all 9 pairs pass -> constraint 0 and COMPLETE; an admissible trial needs exactly 3 trainings and 9 replays; resume reuses complete artefacts and keeps the rejection decision of an already stored pair",
+    "objective": "per pair the USDC closed_score of v5; maximise 0.5 * mean(all 9 scores) + 0.5 * mean(the 3 lowest of these 9); each of the 9 cells has equal weight in the first term; weights frozen in this configuration, outside the HPO space",
+    "report": "both objective components, the 3 x 3 matrix, means per seed and per month, closes, fees, funding, final PnL with the open position marked, max drawdown; Sharpe and Sortino as diagnostics from daily returns of the account value, per seed, skipping the jump at the reset, threshold 0, zero denominator -> N/A; numbers of admissible / rejected / numerical-error trials, place of the first rejection, number of skipped trainings, distribution of the best epochs and share hitting the 15-epoch limit; leader overall and leader among the new trials; no admissible configuration -> no winner",
+    "verification": "on the real launcher path: interruption after the first zero-close month saves the remaining replays and trainings, the database holds PRUNED, constraint +1 and no objective value; the complete path, month bounds, account reset, best-checkpoint choice and aggregation (6 x +300 and 3 x -300 -> mean +100, lowest tercile -300, objective -100 USDC)",
+    "storage": "code and the small report in local commits on the study branch"
+  },
+  "objective": {
+    "weight_mean_all": 0.5,
+    "weight_mean_lowest": 0.5,
+    "n_lowest": 3,
+    "cells": 9
+  },
+  "space_extra": {
+    "clip_mode": ["off", "adaptive"],
+    "clip_tail": {"low": 0.005, "high": 0.05, "log": true, "only_if": "clip_mode == adaptive"}
+  },
+  "start_trials": [
+    {"v5_trial": 0, "v5_rank": 1, "v5_cfg_id": "8aaf35f48c2e637d", "add": {"clip_mode": "adaptive", "clip_tail": 0.01}},
+    {"v5_trial": 80, "v5_rank": 2, "v5_cfg_id": "f456af9402ea6abb", "add": {"clip_mode": "adaptive", "clip_tail": 0.01}},
+    {"v5_trial": 96, "v5_rank": 3, "v5_cfg_id": "fd365f2767207adb", "add": {"clip_mode": "adaptive", "clip_tail": 0.01}}
+  ],
+  "technical": {
+    "trial_numbers": "0-2 = enqueued v5 trials 0, 80, 96 (origin v5_start); 3-27 = random; 28-102 = tpe; each number is one trial whatever its end state (COMPLETE, PRUNED, FAIL)",
+    "samplers": "as v5: enqueued trials ask() with RandomSampler(seed=37 + number), all parameters fixed by enqueue_trial (checked after suggest); random: a new RandomSampler(seed=37 + number) per trial; tpe: a new TPESampler(n_startup_trials=0, seed=37 + number) per trial with the other Optuna 5.0.0 defaults, created only when all earlier trials are finished; direction maximize; study rl_mlp_oracle_v6 in optuna.db",
+    "parameter_order": "v5 order (n_layers; per layer width, act, dropout, p if on; history, lr, weight_decay), then clip_mode, then clip_tail if adaptive",
+    "numerical_error": "the trial is told FAIL (no value, no constraint) and keeps its place in its phase; remaining seeds / months are not run; the study continues",
+    "validation_ce": "float64 log-softmax of the float32 logits of the best-checkpoint candidate (model.eval(), evaluation batch 4096), soft CE against the full q, score_5050 of mlp_oracle2 (near = label minute within +-5 minutes of a change of the t68 position); a non-finite validation CE is never strictly lower",
+    "epochs": "epoch e (0-based) visits the training windows in the order numpy default_rng([seed, 1, e]).permutation(N); the last batch of an epoch is the remainder (as v5); the warm-up uses ceil(0.05 * steps per epoch) steps (as v5); best weights kept as an exact copy of the state_dict",
+    "clip_quantile": "numpy.quantile(..., method='linear') of the last min(1024, steps so far) raw norms; torch.nn.utils.clip_grad_norm_ with that threshold; clipped = raw norm > threshold; off -> no clipping at all",
+    "replay": "per month the eval_market.npz grid of students/v1/40994b2729a1 sliced to [month start, month end) (Market.slice, horizon, prepare mtm_v2): every decision row, prediction of the feature row of the same minute with the full development-period context, argmax of the raw logits, execution at the open of t + 1, mtm_v2, prediction sha256 before execution and checked after it; closed_score.seed_score on the same trades booked once more by replay.py",
+    "daily_equity": "account value at 00:00 UTC of every day of the month (equity0 at the month start, then the end-of-minute equity of the last minute of each day; the last value = equity_final); daily returns inside a month only; Sharpe = mean / std (ddof 1), Sortino = mean / sqrt(mean(min(r, 0)^2)), both per day and x sqrt(365)",
+    "per_seed_storage": "runs/<cfg_id>/s<seed>/: train.json (CE history, best epoch, stop reason, clipping stats), ckpt.pt (best checkpoint), grad_norms.parquet (step, epoch, raw norm, threshold, clipped), <month>/result.json + prediction.parquet + trades.parquet + equity_daily.parquet; runs/<cfg_id>/decision.json (status, first rejection)",
+    "v5_sources": "TrilevelOptTrader-mlp5/data/rl/runs/mlp_oracle_v5/ledger.json (read only; parameters and ranking only)",
+    "order": "plan.json frozen before the first trial; launcher checks in checks/ with their own Optuna database before the study"
+  }
+}
