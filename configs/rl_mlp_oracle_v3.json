@@ -1,0 +1,53 @@
+{
+  "schema": "rl_mlp_oracle_v3",
+  "_comment": "New MLP HPO on the t68 targets (user instruction 2026-11-28, branch study/mlp-oracle-v3, worktree TrilevelOptTrader-mlp3, no push / merge). user_decisions = the instruction; technical = execution details fixed before the first trial (this file is hashed into the plan). The holdout is read only by the final replay of the frozen model.",
+  "user_decisions": {
+    "features": "the existing 354 market columns of v2 (BASE25 + t221 + t68 features, rl-features-2.0 / features2); choice and definitions frozen",
+    "data": "after the OHLCV repair every candle is an ordinary RAW candle: origin never affects features, windows, row eligibility, training or evaluation; the corrected v2 pipeline with the 8 242 restored rows; the v2 NaN handling of the RP columns (median of the block scaler)",
+    "target": "only the full q of t68; one head, three logits FLAT, LONG, SHORT; the verified complete v2 targets (v1 full-development path of t68); features of the closed candle t <-> position after the open of t + 1; rows of every block taken from one complete target set",
+    "loss": "the same 50/50 soft CE in training and validation: 0.5 * mean over label minutes within +-5 of a change of the t68 hard path (overlapping windows once) + 0.5 * mean over the other minutes; training row weights N / (2 n) from the group sizes of the whole training part of the block (as v2)",
+    "validation": "May, June, July 2026 UTC; per month a separate model from scratch on the data before the month start; scaler fitted on the training part of the block only; every history length scored on the same minutes of the block (input ending at candle t, label t + 1 inside the month)",
+    "objective": "minimise the mean of the three monthly 50/50 scores of the raw predictions; per month both loss components and the difference to the constant distribution (50/50-weighted mean training q) are reported; the stored separate t68 MLP of v2 is an extra reference outside the budget",
+    "space": {
+      "n_layers": "int 1-7",
+      "width": "int 16-1024, one width for all hidden layers",
+      "act_i": "relu / gelu / silu, separately for each existing hidden layer",
+      "dropout": "float 0.0-0.30, one value, after the activations",
+      "history": "int 1-120 minutes including the current candle; consecutive feature vectors concatenated in time order",
+      "lr": "AdamW, float 1e-4-3e-3, log",
+      "weight_decay": "AdamW, float 1e-6-1e-2, log"
+    },
+    "recipe": "the chosen v2 recipe apart from lr / weight decay: effective batch 256; linear warm-up over the first 5 % of the steps of one epoch up to the trial lr, then constant; gradient clipping at the stored v2 threshold (12.92 rounded); one epoch; CUDA float32, AMP and TF32 off; windows gathered from the base feature table per batch; gradient accumulation only if the largest configuration needs smaller micro-batches",
+    "budget": "exactly 100 HPO trials on training seed 37: 25 random proposals, then 75 TPE proposals using the results; Optuna state and every block result stored so the series resumes without re-sampling finished trials",
+    "finalists": "the 5 best configurations also on seeds 38 and 39 in the same three blocks (seed-37 results reused); winner by the mean 50/50 score over months and seeds; outside the 100-trial budget; checkpoints and raw predictions of the finalists kept; calibration outside the HPO ranking and the winner choice; storage allows repeating the mixture test with the constant distribution without retraining",
+    "final": "the winner retrained from scratch on the whole available development, seed 37, one epoch; model, scaler, feature order and configuration frozen",
+    "holdout": "final replay of the frozen model on [2026-08-01 00:00, 2026-11-03 00:00) UTC with the existing booking after costs, argmax of the model prediction, execution at the open of t + 1; only after the choice and freezing",
+    "report": "table of 100 trials (proposal origin, parameters, per-month results); finalists per seed and month, both loss components, advantage over the constant distribution, comparison with the separate v2 t68 MLP; PnL after costs on development and holdout, trades, costs; J where the proper reference path exists; local paths"
+  },
+  "technical": {
+    "v1_run": "D:/Cloud/filips19/github/TrilevelOptTrader-mlp/data/rl/runs/mlp_oracle_v1/targets/t68 (read only, sha256 against its manifest, content_sha256 equal to the v2 plan)",
+    "v2_run": "D:/Cloud/filips19/github/TrilevelOptTrader-mlp2/data/rl/runs/mlp_oracle_v2 (read only): selection.json gives batch / schedule / clip, compare.json + compare/sep_t68 give the v2 reference, scalers/<block>.json for the scaler check",
+    "eligible_rows": "decision row t with label support (t >= 43200) and a label inside the development (t <= 715030); no other exclusion (as v2)",
+    "blocks": {
+      "2026-05": ["2026-05-01T00:00:00Z", "2026-06-01T00:00:00Z"],
+      "2026-06": ["2026-06-01T00:00:00Z", "2026-07-01T00:00:00Z"],
+      "2026-07": ["2026-07-01T00:00:00Z", "2026-08-01T00:00:00Z"]
+    },
+    "train_rows": "eligible rows whose label minute t + 1 is before the block start; valid rows: label minute in the month (as v2)",
+    "final_rows": "every eligible row (label minute before 2026-08-01); scaler fitted on these rows",
+    "steps": "spe = ceil(N / 256) updates in the one epoch (the last batch holds the remainder, as v2); warm-up ceil(0.05 * spe) steps, lr_k = lr * (k + 1) / warm for k < warm, then lr",
+    "micro_batches": "not used: the largest point of the space (7 x 1024, history 120) took 2.9 GB peak VRAM at batch 256 in the v1 pilot on the same 8 GB GPU",
+    "shuffle_init": "permutation of the training rows from numpy default_rng([seed, 1]); weights initialised after torch.manual_seed(seed) (as v2)",
+    "optimizer": "AdamW betas (0.9, 0.999), eps 1e-8, trial lr / weight decay; clip_grad_norm_ at the v2 threshold after recording the pre-clip norm",
+    "precision": "PyTorch CUDA float32, TF32 off, deterministic algorithms (as v1 / v2)",
+    "sampler": "as v1: per trial number k a TPESampler(n_startup_trials=25, seed=37 + k) with the other Optuna 5.0.0 defaults; trials 0-24 come from its random start, 25-99 from TPE; a RUNNING trial after an interruption is resumed with its stored parameters; study rl_mlp_oracle_v3 in optuna.db",
+    "suggest": "as v1 suggest(): n_layers, width, act_0..act_{n-1}, dropout, history, lr, weight_decay in this order",
+    "ties": "equal value -> earlier trial number (top 5 and winner)",
+    "replay": "every block model: the v2 protocol (extopt.student.BlockGrids + market_only.evaluate.evaluate_prediction): every decision row of the month sub-grid, argmax, own account from FLAT / 10 000 USDC, unlimited openings, physical hold 1 minute, mtm_v2; J against the slice of the t68 full-development path; constant reference replayed with the argmax of its distribution",
+    "predictions": "per block model prediction.parquet with float32 logits and probabilities on the union of the valid rows and the replay rows; for every finalist June-block model also its logits on the July valid rows with the June-block scaler (for a later mixture test fitted on June, scored on July as in v2)",
+    "checkpoints": "weights of every block model (ckpt.pt, no optimizer state) are kept",
+    "check_before_study": "outside the budget, not in optuna.db / ledger: the v3 code retrains the v2 separate t68 MLP (trial-39 architecture, v2 recipe) on the three blocks; scores must equal v2 compare.json and the block scaler sha must equal the v2 scalers, else stop",
+    "holdout_utc": ["2026-08-01T00:00:00Z", "2026-11-03T00:00:00Z"],
+    "holdout": "market grid of students/v1/40994b2729a1 eval_market.npz (as v1), feature rows of the holdout from features2 scaled with the frozen scaler; prediction written with sha before execution; no Oracle path beyond 2026-08-01 -> J not computed"
+  }
+}
