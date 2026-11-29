@@ -1,0 +1,73 @@
+{
+ "winner": 38,
+ "winner_in_budget": 38,
+ "rule": "best objective 0.5 mean(9) + 0.5 mean(3 lowest) among COMPLETE trials (ties -> earlier); no admissible trial -> no winner",
+ "optuna_best_trial": 38,
+ "optuna_best_value": -5068.397395262407,
+ "optuna_agrees": true,
+ "cfg_id": "2f9258e1492fad62",
+ "params": {
+  "n_layers": 7,
+  "layers": [
+   {
+    "width": 35,
+    "act": "silu",
+    "dropout": true,
+    "p": 0.2929861489254852
+   },
+   {
+    "width": 118,
+    "act": "silu",
+    "dropout": false,
+    "p": 0.0
+   },
+   {
+    "width": 241,
+    "act": "silu",
+    "dropout": true,
+    "p": 0.1555563673559066
+   },
+   {
+    "width": 237,
+    "act": "gelu",
+    "dropout": false,
+    "p": 0.0
+   },
+   {
+    "width": 553,
+    "act": "silu",
+    "dropout": false,
+    "p": 0.0
+   },
+   {
+    "width": 120,
+    "act": "relu",
+    "dropout": true,
+    "p": 0.2133610181482064
+   },
+   {
+    "width": 1004,
+    "act": "relu",
+    "dropout": true,
+    "p": 0.00594215456729108
+   }
+  ],
+  "history": 112,
+  "lr": 0.002839914554246921,
+  "weight_decay": 8.966189164164464e-06,
+  "clip": {
+   "mode": "adaptive",
+   "tail": 0.014820819943106467
+  }
+ },
+ "value": -5068.397395262407,
+ "dirs": {
+  "37": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-mlp6\\data\\rl\\runs\\mlp_oracle_v6\\runs\\2f9258e1492fad62\\s37",
+  "38": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-mlp6\\data\\rl\\runs\\mlp_oracle_v6\\runs\\2f9258e1492fad62\\s38",
+  "39": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-mlp6\\data\\rl\\runs\\mlp_oracle_v6\\runs\\2f9258e1492fad62\\s39"
+ },
+ "t": "2026-11-29T01:58:37.376764+00:00",
+ "scaler": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-mlp6\\data\\rl\\runs\\mlp_oracle_v6\\scalers\\train_before_july.json",
+ "optuna_db": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-mlp6\\data\\rl\\runs\\mlp_oracle_v6\\optuna.db",
+ "study": "rl_mlp_oracle_v6"
+}

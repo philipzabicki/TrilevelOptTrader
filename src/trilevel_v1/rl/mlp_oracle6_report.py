@@ -124,7 +124,10 @@ def write() -> dict:
          "candles as context, v5 execution and closed-position score, no forced close at the month end. The first "
          "seed x month without a real close prunes the trial (constraint zero_close_month = +1, PRUNED, no value); "
          "remaining months and later seeds are not run.",
-         "- Objective (complete trials): 0.5 x mean of the 9 cells + 0.5 x mean of the 3 lowest cells.", ""]
+         "- Objective (complete trials): 0.5 x mean of the 9 cells + 0.5 x mean of the 3 lowest cells.",
+         "- Execution choices fixed in the configuration before the first trial (not stated in the instruction): "
+         "clip_mode off = no clipping at all; a numerical error would end the trial as FAIL keeping its phase slot "
+         "(did not occur); epoch e visits windows in the order default_rng([seed, 1, e]).", ""]
     if chk:
         a, b = chk["prune"], chk["complete"]
         L += ["## Launcher-path checks (before the study)", "",
@@ -182,7 +185,11 @@ def write() -> dict:
     v5 = {t["number"]: t for t in M._j(M.V5_RUN / "ledger.json")["trials"]}
     for t in tr[:M.N_START]:
         n5 = M.START_V5[t["number"]]
-        L.append(f"| {t['number']} | {n5} | {t['status']} | {f2(t['value'])} | {t['first_stop']} | "
+        fs = t["first_stop"]
+        fs_s = "-" if fs is None else (f"s{fs['seed']} {fs['month']} (replays before: "
+                                       + ", ".join(f"s{r['seed']} {r['month']} {f2(r['score_usdc'])} / {r['closes']} closes"
+                                                   for r in fs.get("replays_done", [])) + ")")
+        L.append(f"| {t['number']} | {n5} | {t['status']} | {f2(t['value'])} | {fs_s} | "
                  f"{f2(v5[n5]['value'])} |")
     L += ["", "The v5 numbers come from a different protocol (one epoch on the whole development, one replay "
           "2026-08-01..11-03) and are listed only for orientation.", "",
