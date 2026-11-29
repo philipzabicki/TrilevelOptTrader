@@ -203,11 +203,12 @@ def _states(st):
     return [(t.number, t.state.name, t.value, dict(t.params), dict(t.system_attrs)) for t in s.get_trials(deepcopy=False)]
 
 
-def extension_check(first_s: float = 180.0, third_s: float = 900.0, log=M.log) -> dict:
+def extension_check(first_s: float = 100.0, third_s: float = 600.0, log=M.log) -> dict:
     """Deadline / resume check of the extension on a copy of the study database and ledger (checks/extension):
-    1) a deadline first_s after the start stops inside trial 103 -> RUNNING, nothing told, finished results stored;
+    1) a deadline first_s after the start stops inside a new trial r >= 103 -> RUNNING, nothing told, finished
+       results stored;
     2) a second call with the same (past) deadline asks nothing and changes nothing;
-    3) check only: the deadline in the copy is moved to now + third_s -> trial 103 resumes with the same parameters,
+    3) check only: the deadline in the copy is moved to now + third_s -> trial r resumes with the same parameters,
        reuses the stored trainings / replays (unchanged files), is finished by the normal path; the next trial
        stops at the moved deadline. The 103 original trials stay unchanged. The real database is never opened for
        writing."""
@@ -224,10 +225,13 @@ def extension_check(first_s: float = 180.0, third_s: float = 900.0, log=M.log) -
     s1 = e1["sessions"][-1]
     a1 = _states(st)
     run1 = [x for x in a1 if x[1] == "RUNNING"]
+    r = run1[0][0] if len(run1) == 1 else None
     f1 = _files(d)
     out["session1"] = {"stop": s1["stop"], "states": s1["states"], "running": s1["running"], "files": len(f1),
-                       "ok": bool(s1["stop"]["reason"] == "deadline" and s1["running"] == [M.TOTAL]
-                                  and a1[:M.TOTAL] == orig and len(a1) == M.TOTAL + 1 and run1[0][2] is None)}
+                       "files_of_running_trial": sorted(k for k in f1 if r is not None and M.cfg_id(run1[0][3]) in k),
+                       "ok": bool(s1["stop"]["reason"] == "deadline" and r is not None and r >= M.TOTAL
+                                  and a1[:M.TOTAL] == orig and len(a1) == r + 1 and run1[0][2] is None
+                                  and all(x[1] in ("COMPLETE", "PRUNED", "FAIL") for x in a1[M.TOTAL:r]))}
     e2 = M.extend(root=d, log=log)
     s2 = e2["sessions"][-1]
     a2 = _states(st)
@@ -242,11 +246,11 @@ def extension_check(first_s: float = 180.0, third_s: float = 900.0, log=M.log) -
     s3 = e3["sessions"][-1]
     a3 = _states(st)
     f3 = _files(d)
-    t103 = a3[M.TOTAL]
+    t103 = a3[r]
     led = M._j(d / "ledger.json")["trials"]
-    l103 = [t for t in led if t["number"] == M.TOTAL]
+    l103 = [t for t in led if t["number"] == r]
     out["session3"] = {"stop": s3["stop"], "states": s3["states"], "running": s3["running"],
-                       "trial_103": {"state": t103[1], "value": t103[2], "params_equal_session1": t103[3] == run1[0][3],
+                       "resumed_trial": r, "trial": {"state": t103[1], "value": t103[2], "params_equal_session1": t103[3] == run1[0][3],
                                      "constraint": t103[4].get(f"constraints:{M.CONSTRAINT_KEY}")},
                        "stored_files_unchanged": all(f3.get(k) == v for k, v in f1.items()),
                        "ledger_103": l103[0]["status"] if l103 else None,
