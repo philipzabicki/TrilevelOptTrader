@@ -62,6 +62,18 @@ COMPLETE, REJECTED, NUMERICAL = "complete", "rejected", "numerical_error"
 _j, _jw, _pw, sha_file, now, log, ns = V1._j, V1._jw, V1._pw, V1.sha_file, V1.now, V1.log, V1.ns
 
 
+class DeadlineReached(RuntimeError):
+    """The time limit of a study extension was reached at a safe boundary (nothing partial is told to Optuna)."""
+
+
+DEADLINE = None                                                # unix seconds; set only by the extension driver
+
+
+def check_deadline(where: str) -> None:
+    if DEADLINE is not None and time.time() >= DEADLINE:
+        raise DeadlineReached(where)
+
+
 def cfg() -> dict:
     return _j(CFG)
 
@@ -244,6 +256,8 @@ class Context:
 class Run(M4.Run):
     """v5 network / optimiser; several epochs with early stopping on July and the trial's clipping rule."""
 
+    _canon = staticmethod(lambda p: canon(p))
+
     def __init__(self, ctx: Context, p: dict, seed: int):
         super().__init__(ctx, p, seed)                       # M4.Run: seed, model, AdamW, rows, weights, offsets
         self.p6 = canon(p)
@@ -264,6 +278,7 @@ class Run(M4.Run):
         torch.cuda.synchronize()
         t0 = time.perf_counter()
         for k in range(self.spe):
+            check_deadline(f"batch {k} of epoch {e + 1}")       # before the batch: no update half-applied
             pos = perm[k * self.B:(k + 1) * self.B]
             idx = self.rows[pos]
             outs = self.model(V1.gather(self.Z, idx, self.off))
@@ -307,6 +322,7 @@ class Run(M4.Run):
             loss0, n0 = self.loss_sum, self.step
             if not self.train_epoch_e(e):
                 return {"status": NUMERICAL, "aborted": self.aborted, "ce_history": self.ce_hist}
+            check_deadline(f"July validation after epoch {e + 1}")
             sc = self.valid_ce()
             ce = sc["score"]
             rec = {"epoch": e + 1, "ce_5050": ce, "ce_near": sc["ce_near"], "ce_far": sc["ce_far"],
@@ -345,7 +361,7 @@ class Run(M4.Run):
 
     def load_best(self, path: Path) -> dict:
         ck = self.torch.load(path, map_location=self.dev, weights_only=False)
-        if canon(ck["params"]) != self.p6 or ck["seed"] != self.seed:
+        if self._canon(ck["params"]) != self.p6 or ck["seed"] != self.seed:
             raise RuntimeError(f"{path}: checkpoint of different inputs")
         self.model.load_state_dict({k: v.to(self.dev) for k, v in ck["model"].items()})
         self.best = {"epoch": ck["best_epoch"], "ce": ck["best_ce"], "step": ck["best_step"]}
@@ -403,7 +419,8 @@ def replay_month(ctx: Context, month: str, sides: np.ndarray, label: str) -> dic
             "equity_daily": daily_equity(ctx, month, rep.path["equity"], float(rep.summary["equity_final"]))}
 
 
-def run_month(ctx: Context, run: Run, cid: str, seed: int, month: str, d: Path, side_hook=None) -> dict:
+def run_month(ctx: Context, run: Run, cid: str, seed: int, month: str, d: Path, side_hook=None,
+              prefix: str = "mlp6") -> dict:
     res = _j(d / "result.json")
     if res and res.get("complete"):
         return res
@@ -422,7 +439,7 @@ def run_month(ctx: Context, run: Run, cid: str, seed: int, month: str, d: Path, 
         if not np.array_equal(new, sides):
             override = {"rows_changed": int((new != sides).sum()), "rule": getattr(side_hook, "rule", "check")}
         sides = new
-    label = f"mlp6_{cid}_s{seed}_{month}"
+    label = f"{prefix}_{cid}_s{seed}_{month}"
     r = replay_month(ctx, month, sides, label)
     if sha_file(d / "prediction.parquet") != psha:
         raise RuntimeError("prediction changed during execution")
@@ -442,9 +459,23 @@ def run_month(ctx: Context, run: Run, cid: str, seed: int, month: str, d: Path, 
     return res
 
 
-def run_seed(ctx: Context, p: dict, seed: int, root: Path, side_hook=None, log=log) -> dict:
+class Arch:
+    """Network family used by run_seed / run_config: canonical form, id, training class, replay label prefix.
+    The study uses mlp_arch() (the v6 MLP); the TCN diagnosis (mlp_oracle6_tcn) passes its own."""
+
+    def __init__(self, name, canon_fn, cfg_id_fn, run_cls, prefix):
+        self.name, self.canon, self.cfg_id, self.Run, self.prefix = name, canon_fn, cfg_id_fn, run_cls, prefix
+
+
+def mlp_arch() -> Arch:
+    return Arch("mlp", canon, cfg_id, Run, "mlp6")
+
+
+def run_seed(ctx: Context, p: dict, seed: int, root: Path, side_hook=None, log=log, arch: Arch | None = None) -> dict:
     """Train seed (or reuse its stored best checkpoint), then replay the months in order until the first month
     without a real close. Returns {"status", "train", "months": [result...], "rejected_month"}."""
+    A = arch or mlp_arch()
+    canon, cfg_id, Run = A.canon, A.cfg_id, A.Run           # noqa: N806 (family of this run)
     torch = ctx.torch
     cid = cfg_id(p)
     d = root / cid / f"s{seed}"
@@ -456,6 +487,7 @@ def run_seed(ctx: Context, p: dict, seed: int, root: Path, side_hook=None, log=l
         if tj["status"] == NUMERICAL:
             return {"status": NUMERICAL, "train": tj, "months": []}
     else:
+        check_deadline(f"before training seed {seed}")
         torch.cuda.reset_peak_memory_stats()
         t0 = time.perf_counter()
         run = Run(ctx, p, seed)
@@ -497,12 +529,13 @@ def run_seed(ctx: Context, p: dict, seed: int, root: Path, side_hook=None, log=l
         md = d / name
         res = _j(md / "result.json")
         if not (res and res.get("complete")):
+            check_deadline(f"before replay seed {seed} {name}")
             if run is None:
                 run = Run(ctx, p, seed)
                 run.load_best(d / "ckpt.pt")
                 if sha_file(d / "ckpt.pt") != tj["weights_sha256"]:
                     raise RuntimeError(f"{d}: checkpoint changed")
-            res = run_month(ctx, run, cid, seed, name, md, side_hook)
+            res = run_month(ctx, run, cid, seed, name, md, side_hook, A.prefix)
         if res["cfg_id"] != cid or res["seed"] != seed or res["month"] != name:
             raise RuntimeError(f"{md}: stored replay of different inputs")
         out.append(res)
@@ -518,13 +551,15 @@ def run_seed(ctx: Context, p: dict, seed: int, root: Path, side_hook=None, log=l
     return {"status": REJECTED if rej else COMPLETE, "train": tj, "months": out, "rejected_month": rej}
 
 
-def run_config(ctx: Context, p: dict, root: Path, side_hook=None, log=log) -> dict:
+def run_config(ctx: Context, p: dict, root: Path, side_hook=None, log=log, arch: Arch | None = None) -> dict:
     """Seeds 37, 38, 39 in order; stop at the first numerical error or zero-close month. Writes decision.json."""
+    A = arch or mlp_arch()
+    canon, cfg_id = A.canon, A.cfg_id
     cid = cfg_id(p)
     seeds = {}
     status, first = COMPLETE, None
     for sd in SEEDS:
-        r = run_seed(ctx, p, sd, root, side_hook, log)
+        r = run_seed(ctx, p, sd, root, side_hook, log, A)
         seeds[str(sd)] = r
         if r["status"] == NUMERICAL:
             status, first = NUMERICAL, {"seed": sd, "aborted": r["train"].get("aborted")}
@@ -664,6 +699,7 @@ def drive(st: str, runner, ledger: Path, starts: list, n_random: int = N_RANDOM,
         done = [t for t in trials if t.state in finished]
         if len(done) >= total:
             break
+        check_deadline(f"before ask / resume (finished trials {len(done)})")
         bad = [t.number for t in trials if t.state not in finished + (TrialState.RUNNING, TrialState.WAITING)]
         if bad:
             raise RuntimeError(f"unexpected trial state in the study: {bad}")
@@ -697,7 +733,7 @@ def drive(st: str, runner, ledger: Path, starts: list, n_random: int = N_RANDOM,
         ts = finish_trial(s, number, flat, res)
         rec = {"number": number, "phase": ph,
                "origin": (f"v5 trial {origins[number]}" if ph == "v5_start" and number < len(origins) else ph),
-               "in_budget": ph != "v5_start",
+               "in_budget": ph != "v5_start", "extension": number >= TOTAL,
                "sampler": {"v5_start": "enqueue_trial (RandomSampler, all parameters fixed)",
                            "random": "RandomSampler", "tpe": "TPESampler(n_startup_trials=0)"}[ph],
                "sampler_seed": SEED0 + number, "training_seeds": list(SEEDS), "optuna_params": flat,
@@ -801,9 +837,71 @@ def study(log=log) -> dict:
     return w
 
 
+EXT_HOURS = 12.0
+EXT_TPE = 10 ** 6                       # no trial count: the extension is limited only by its deadline
+
+
+def extend(hours: float = EXT_HOURS, root: Path = OUT, log=log) -> dict:
+    """Continue rl_mlp_oracle_v6 with TPE after its 103 trials (same database, ledger, space, sampler seeding
+    37 + number, scoring and close rule) until a deadline fixed once in root/extension.json (start + hours).
+    The deadline is checked before every ask / resume, before every training batch, before every July validation,
+    before every training and every monthly replay. At the deadline the stored trainings / replays stay, the trial
+    in progress stays RUNNING (resumed by the next call) and nothing partial is told to Optuna."""
+    global DEADLINE
+    plan()
+    chk = _j(OUT / "checks" / "checks.json")
+    if not (chk and chk.get("ok")):
+        raise RuntimeError("launcher checks missing")
+    st = storage(root)
+    import optuna
+    s = optuna.load_study(study_name=STUDY, storage=st)
+    fin = [t for t in s.get_trials(deepcopy=False) if t.state.name in ("COMPLETE", "PRUNED", "FAIL")]
+    ef = root / "extension.json"
+    ext = _j(ef)
+    if ext is None:
+        if len(fin) < TOTAL:
+            raise RuntimeError(f"the original {TOTAL} trials are not finished ({len(fin)})")
+        t0 = time.time()
+        ext = {"study": STUDY, "storage": st, "hours": float(hours), "start_unix": t0,
+               "start_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t0)),
+               "deadline_unix": t0 + 3600.0 * float(hours),
+               "deadline_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t0 + 3600.0 * float(hours))),
+               "finished_before": len(fin), "first_new_trial": TOTAL, "sampler": "TPESampler(n_startup_trials=0, "
+               "seed=37 + number), new per trial, all earlier trials finished", "sessions": []}
+        _jw(ext, ef)
+    DEADLINE = float(ext["deadline_unix"])
+    sess = {"start_utc": now(), "finished_at_start": len(fin)}
+    log(f"extension: deadline {ext['deadline_utc']} ({(DEADLINE - time.time()) / 3600:.2f} h left), "
+        f"{len(fin)} finished trials")
+    ctx = None
+    stop = None
+    try:
+        check_deadline("session start")
+        ctx = Context(root=root)
+        trials = drive(st, lambda p: run_config(ctx, p, root / "runs", log=log), root / "ledger.json", start_params(),
+                       n_tpe=EXT_TPE, log=log)
+        stop = {"reason": "budget", "n": len(trials)}
+    except DeadlineReached as e:
+        stop = {"reason": "deadline", "where": str(e)}
+        log(f"extension: deadline reached ({e})")
+    finally:
+        DEADLINE = None
+    s = optuna.load_study(study_name=STUDY, storage=st)
+    tr = s.get_trials(deepcopy=False)
+    sess.update({"end_utc": now(), "stop": stop,
+                 "states": {k: sum(t.state.name == k for t in tr) for k in ("COMPLETE", "PRUNED", "FAIL", "RUNNING")},
+                 "running": [t.number for t in tr if t.state.name == "RUNNING"], "n_trials": len(tr)})
+    ext = _j(ef)
+    ext["sessions"].append(sess)
+    _jw(ext, ef)
+    log(f"extension session: {sess}")
+    return ext
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m trilevel_v1.rl.mlp_oracle6")
-    ap.add_argument("cmd", choices=["counts", "check", "study", "report"])
+    ap.add_argument("cmd", choices=["counts", "check", "study", "report", "extend", "extcheck"])
+    ap.add_argument("--hours", type=float, default=EXT_HOURS)
     a = ap.parse_args(argv)
     if a.cmd == "counts":
         print(json.dumps(Context().counts(), indent=1))
@@ -816,6 +914,15 @@ def main(argv=None) -> int:
         from trilevel_v1.featgen.campaign4 import high_qos
         high_qos()
         study()
+    elif a.cmd == "extend":
+        from trilevel_v1.featgen.campaign4 import high_qos
+        high_qos()
+        extend(a.hours)
+    elif a.cmd == "extcheck":
+        from trilevel_v1.featgen.campaign4 import high_qos
+        from . import mlp_oracle6_check as K
+        high_qos()
+        K.extension_check()
     else:
         from . import mlp_oracle6_report as R
         R.write()

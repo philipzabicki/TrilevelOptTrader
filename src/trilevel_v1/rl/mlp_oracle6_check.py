@@ -189,3 +189,73 @@ def run(log=M.log) -> dict:
     if not out["ok"]:
         raise RuntimeError("launcher checks failed: study not started")
     return out
+
+
+# ================================================================================================ extension check
+def _files(root):
+    return {str(p.relative_to(root)): p.stat().st_mtime_ns for p in sorted((root / "runs").rglob("*"))
+            if p.is_file() and p.name in ("train.json", "result.json", "ckpt.pt", "prediction.parquet")}
+
+
+def _states(st):
+    import optuna
+    s = optuna.load_study(study_name=M.STUDY, storage=st)
+    return [(t.number, t.state.name, t.value, dict(t.params), dict(t.system_attrs)) for t in s.get_trials(deepcopy=False)]
+
+
+def extension_check(first_s: float = 180.0, third_s: float = 900.0, log=M.log) -> dict:
+    """Deadline / resume check of the extension on a copy of the study database and ledger (checks/extension):
+    1) a deadline first_s after the start stops inside trial 103 -> RUNNING, nothing told, finished results stored;
+    2) a second call with the same (past) deadline asks nothing and changes nothing;
+    3) check only: the deadline in the copy is moved to now + third_s -> trial 103 resumes with the same parameters,
+       reuses the stored trainings / replays (unchanged files), is finished by the normal path; the next trial
+       stops at the moved deadline. The 103 original trials stay unchanged. The real database is never opened for
+       writing."""
+    d = M.OUT / "checks" / "extension"
+    if d.exists():
+        shutil.rmtree(d)
+    d.mkdir(parents=True)
+    shutil.copy2(M.OUT / "optuna.db", d / "optuna.db")
+    shutil.copy2(M.OUT / "ledger.json", d / "ledger.json")
+    st = M.storage(d)
+    orig = _states(st)
+    out = {"t": M.now(), "root": str(d), "first_deadline_s": first_s}
+    e1 = M.extend(hours=first_s / 3600.0, root=d, log=log)
+    s1 = e1["sessions"][-1]
+    a1 = _states(st)
+    run1 = [x for x in a1 if x[1] == "RUNNING"]
+    f1 = _files(d)
+    out["session1"] = {"stop": s1["stop"], "states": s1["states"], "running": s1["running"], "files": len(f1),
+                       "ok": bool(s1["stop"]["reason"] == "deadline" and s1["running"] == [M.TOTAL]
+                                  and a1[:M.TOTAL] == orig and len(a1) == M.TOTAL + 1 and run1[0][2] is None)}
+    e2 = M.extend(root=d, log=log)
+    s2 = e2["sessions"][-1]
+    a2 = _states(st)
+    out["session2"] = {"stop": s2["stop"], "ok": bool(s2["stop"]["reason"] == "deadline" and a2 == a1
+                                                     and _files(d) == f1 and "session start" in s2["stop"]["where"])}
+    ext = M._j(d / "extension.json")
+    ext["deadline_unix_original"] = ext["deadline_unix"]
+    ext["deadline_unix"] = time.time() + third_s
+    ext["check_only"] = "deadline moved for session 3 of the extension check (copy of the database)"
+    M._jw(ext, d / "extension.json")
+    e3 = M.extend(root=d, log=log)
+    s3 = e3["sessions"][-1]
+    a3 = _states(st)
+    f3 = _files(d)
+    t103 = a3[M.TOTAL]
+    led = M._j(d / "ledger.json")["trials"]
+    l103 = [t for t in led if t["number"] == M.TOTAL]
+    out["session3"] = {"stop": s3["stop"], "states": s3["states"], "running": s3["running"],
+                       "trial_103": {"state": t103[1], "value": t103[2], "params_equal_session1": t103[3] == run1[0][3],
+                                     "constraint": t103[4].get(f"constraints:{M.CONSTRAINT_KEY}")},
+                       "stored_files_unchanged": all(f3.get(k) == v for k, v in f1.items()),
+                       "ledger_103": l103[0]["status"] if l103 else None,
+                       "ok": bool(t103[1] in ("COMPLETE", "PRUNED") and t103[3] == run1[0][3]
+                                  and all(f3.get(k) == v for k, v in f1.items()) and a3[:M.TOTAL] == orig
+                                  and bool(l103) and s3["stop"]["reason"] == "deadline")}
+    out["ok"] = bool(out["session1"]["ok"] and out["session2"]["ok"] and out["session3"]["ok"])
+    M._jw(out, M.OUT / "checks" / "extension_check.json")
+    log(f"extension check ok={out['ok']}")
+    if not out["ok"]:
+        raise RuntimeError("extension check failed")
+    return out

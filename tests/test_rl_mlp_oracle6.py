@@ -183,3 +183,64 @@ def test_resume_running(tmp_path):
     assert [t.state.name for t in s.trials][:2] == ["COMPLETE", "RUNNING"]
     tr = M.drive(st, base, led, M.start_params(), n_random=1, n_tpe=1, log=lambda *a: None)
     assert [t["number"] for t in tr] == list(range(5)) and all(t["status"] == M.COMPLETE for t in tr)
+
+
+def test_deadline_leaves_running_and_resumes(tmp_path):
+    """Extension driver: a deadline inside a trial leaves it RUNNING with nothing told; the next call resumes it."""
+    st = f"sqlite:///{(tmp_path / 'o.db').as_posix()}"
+    led = tmp_path / "ledger.json"
+    base = runner_from(lambda p, sd, m: None if m is None else (1.0, 1), [])
+    n = {"k": 0}
+
+    def late(p):
+        n["k"] += 1
+        if n["k"] == 3:                                    # third trial hits the deadline inside its work
+            M.DEADLINE = 0.0
+            M.check_deadline("inside trial")
+        return base(p)
+    try:
+        with pytest.raises(M.DeadlineReached):
+            M.drive(st, late, led, M.start_params(), n_random=1, n_tpe=1, log=lambda *a: None)
+    finally:
+        M.DEADLINE = None
+    s = optuna.load_study(study_name=M.STUDY, storage=st)
+    assert [t.state.name for t in s.trials] == ["COMPLETE", "COMPLETE", "RUNNING"]
+    assert s.trials[2].value is None and s.trials[2].intermediate_values == {}
+    M.DEADLINE = 0.0                                       # past deadline: nothing is asked
+    try:
+        with pytest.raises(M.DeadlineReached):
+            M.drive(st, base, led, M.start_params(), n_random=1, n_tpe=1, log=lambda *a: None)
+    finally:
+        M.DEADLINE = None
+    assert len(optuna.load_study(study_name=M.STUDY, storage=st).trials) == 3
+    tr = M.drive(st, base, led, M.start_params(), n_random=1, n_tpe=1, log=lambda *a: None)
+    assert [t["number"] for t in tr] == list(range(5)) and all(t["status"] == M.COMPLETE for t in tr)
+
+
+def test_tcn_shape_params_causal():
+    torch = pytest.importorskip("torch")
+    from trilevel_v1.rl import mlp_oracle6_tcn as T
+    c = {"window": 112, "d_model": 64, "kernel": 5, "dilations": [1, 2, 4, 8, 16], "head_hidden": 64}
+    torch.manual_seed(0)
+    m = T.build_model(354, c).double()
+    assert sum(x.numel() for x in m.parameters()) == 53891
+    x = torch.randn(2, 112, 354, dtype=torch.float64)
+    full = m(x.reshape(2, -1))[0]
+    # a window ending at the same minute but with the oldest minutes replaced by zeros beyond the receptive field
+    # (125 > 112: every minute matters) -> changing minute 0 changes the output; changing nothing gives equality
+    x2 = x.clone()
+    x2[:, 0] += 1.0
+    assert not torch.allclose(m(x2.reshape(2, -1))[0], full)
+    # causality of the blocks: the representation at minute t of a longer sequence equals that of its prefix
+    z = m.proj(x).transpose(1, 2)
+    h = z
+    for b in m.blocks:
+        h = b(h)
+    hp = z[:, :, :60]
+    for b in m.blocks:
+        hp = b(hp)
+    assert torch.allclose(h[:, :, :60], hp)
+    c1 = dict(c, window=1)
+    torch.manual_seed(0)
+    m1 = T.build_model(354, c1).double()
+    assert m1(x[:, -1:].reshape(2, -1))[0].shape == (2, 3)

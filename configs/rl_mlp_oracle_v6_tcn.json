@@ -1,0 +1,26 @@
+{
+  "schema": "rl_mlp_oracle_v6_tcn",
+  "_comment": "Architecture diagnosis next to rl_mlp_oracle_v6 (user instruction 2026-11-29: check a causal TCN and write the comparison with the MLP before resuming the v6 study). Not an Optuna trial: the v6 Optuna history holds only MLP trials. Artefacts in data/rl/runs/mlp_oracle_v6_tcn of the TrilevelOptTrader-mlp6 worktree.",
+  "user_decisions": {
+    "variants": "causal TCN with a 112-minute window and a control with the same TCN and a 1-minute window; reference = the 9 stored results of v6 trial 38",
+    "architecture": "time-shared projection 354 -> 64 at every minute; 5 residual blocks, each one causal depthwise convolution over time (kernel 5) then pointwise 64 -> 64, SiLU and the residual addition; dilations 1, 2, 4, 8, 16; padding on the left only; representation of the last minute after the TCN concatenated with the direct projection of the same minute before the TCN; head 128 -> 64 -> 3 with SiLU between the linear layers; outputs three logits FLAT, LONG, SHORT",
+    "unchanged": "only the architecture changes (and the window length in the control); the 354 market features, the full q of t68, alignment to t + 1, soft CE 50/50, July early stopping and argmax are kept; LR, weight decay and clipping from v6 trial 38; both TCN variants use the same training settings",
+    "protocol": "normal v6 protocol for seeds 37, 38, 39: each best checkpoint replayed per month from 10 000 USDC and position zero; rejection after the first cell without a close; the same objective",
+    "report": "configurations, parameter counts and the comparison in a separate report: v6 score, mean, lower tercile, closes, fees and the result before fees on the same executed trades; training time and best epochs; on rejection the seed and month"
+  },
+  "reference_trial": 38,
+  "reference_cfg_id": "2f9258e1492fad62",
+  "variants": [
+    {"name": "tcn_w112", "window": 112},
+    {"name": "tcn_w1", "window": 1}
+  ],
+  "architecture": {"d_model": 64, "kernel": 5, "dilations": [1, 2, 4, 8, 16], "head_hidden": 64, "act": "silu"},
+  "technical": {
+    "from_trial_38": "lr, weight_decay and clip {mode adaptive, tail} copied from the v6 ledger record of trial 38 (checked against reports/rl_mlp_oracle_v6/winner.json); the MLP layers, widths, activations and dropout of trial 38 are architecture and are not carried over (the TCN has no dropout)",
+    "training": "the v6 recipe unchanged (mlp_oracle6.Run.train_epoch_e / fit): AdamW betas (0.9, 0.999), eps 1e-8, batch 256, float32, no AMP / TF32, warm-up ceil(5 % of the steps of one epoch) then constant LR, epoch order default_rng([seed, 1, e]), adaptive clipping (256 warm updates, 1024 previous norms), <= 15 epochs, patience 3, July soft CE 50/50; deterministic algorithms; torch.manual_seed(seed) before the model is created",
+    "input": "the v6 window gather (rows t - window + 1 .. t, current minute last) of the scaled 354 features, reshaped to (batch, window, 354); the receptive field of the 5 blocks is 1 + 4 x 31 = 125 minutes, so in the 112-minute variant the earliest taps fall on the zero left padding; in the 1-minute variant every convolution sees only the current minute (the other taps are zero padding)",
+    "init": "PyTorch default initialisation of nn.Linear / nn.Conv1d; conv bias on; pointwise as Conv1d kernel 1",
+    "replay_and_score": "mlp_oracle6.run_seed / run_config with the TCN family (same month grids, executor, closed_score, decision.json); replay label prefix tcn6",
+    "result_before_fees": "closed-position score + fees of the same replay (fees of closed trades + entry fee of the position open at the month end), i.e. the score of the same executed trades without commissions"
+  }
+}
