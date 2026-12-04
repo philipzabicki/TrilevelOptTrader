@@ -1,0 +1,41 @@
+{
+  "schema": "rl_t136_ppo_pilot_v1",
+  "_comment": "A/B pilot: 87 learned features of t136 (rl_tcn_oracle_v3, worktree TrilevelOptTrader-mlp6) appended to the current PPO observation (user instruction 2026-12-03, branch rl/hyperliquid-env). user_decisions = the instruction; research_parameters = technical readings of the executor, fixed before any training of this pilot (hashed into plan.json). Holdout (>= 2026-08-01) stays closed.",
+  "user_decisions": {
+    "t136": "trial 136 of rl_tcn_oracle_v3, the three checkpoints chosen on the July validation (block 2026-07, seeds 37 / 38 / 39; IL models trained on rows with label minute before 2026-07-01); PPO seed s paired with t136 seed s; architecture, order of the 354 features, imputation and scaling of that training reproduced exactly",
+    "t136_input": "decision at minute t: t136 window [t-1, t] on the feature time axis of the environment; the 87 values of the last TCN block at minute t, before the head 87 -> 58 -> 3; t136 in eval(), float32, no gradients; vectors computed once in batches per seed and read per minute",
+    "variants": {"A": "current PPO observation + 87 zeros", "B": "current PPO observation + the 87 t136 values"},
+    "init": "actor and critic from scratch, identical initial weights within an A/B pair of a seed",
+    "ppo": "same PPO network, step budget, training settings and replay blocks as the current market-taker PPO pilot; config recorded in the report",
+    "trainings": "6: A and B x seeds 37, 38, 39",
+    "kept": "decision every minute, start 100 USDC, current reward, execution, fees and the action space with size, leverage, SL and TP; trading decisions by the PPO actor",
+    "checks": "t136 forward vs the vector PPO receives (same two minutes); batch path vs single step; change of the features at t+1 leaves the observation at t unchanged; A / B rollout smoke test; t136 weights identical after a PPO update",
+    "protocol": "development only; existing PPO checkpoint protocol and replay in both variants; replay on data seen in training marked as diagnostics",
+    "report": "per seed and block: net PnL A and B, B-A, vs FLAT, fees, turnover, closes, reversals; summary: mean B-A, pairs where B beat A and FLAT",
+    "outputs": "separate pilot directory; existing repository changes and earlier checkpoints kept"
+  },
+  "research_parameters": {
+    "_comment": "technical readings fixed before any training of this pilot; not tuned",
+    "base_pilot": {
+      "study": "rl_arch_study_v1 PPO stage (commit 9f0c6b4, data/rl/runs/arch_study_v1/ppo): baseline s00 of rl_window_hpo_v2",
+      "network": "s00: family mlp, window 1, 2 x 128 tanh, LayerNorm over the whole input (features + 24 account fields), separate actor and critic",
+      "settings": "hpo_v2.cfg(): rl_window_hpo_v1 config with the v2 low-discrepancy schedule (1 iteration per fragment visit), PPO of s00 (lr 3e-4, gamma 0.999, entropy 0.01), bf16 autocast, per-block scaler, env taker_tpsl + equity_delta_v1 reward in USDC, exec hyb + replay_depth central",
+      "budget": "98 iterations = 6 021 120 decisions; full-state checkpoints 12 / 25 / 49 / 98",
+      "checkpoint_protocol": "main result at the fixed final checkpoint 98, 49 shown (arch study final stage); no selection on evaluation results",
+      "replay": "continuous deterministic evaluation from 100 USDC per common segment of a block (hpo_eval.evaluate_block, exec central), FLAT = 0"
+    },
+    "training_period": "6 trainings allow one training range per (variant, seed): the jul block of the base pilot (fragments ending at or before 2026-07-01 00:00 UTC; scaler on [train_start, 2026-07-01)), the same end as the t136 training rows",
+    "replay_blocks": {"jul": "main: 2026-07 segments, after the end of the PPO and t136 training", "feb": "diagnostic: inside the PPO training range and the t136 training rows", "apr": "diagnostic: inside the PPO training range and the t136 training rows"},
+    "evaluated_checkpoints": {"jul": [12, 25, 49, 98], "feb": [49, 98], "apr": [49, 98]},
+    "evaluation_scaler": "every replay of a model uses the table of its training (jul scaler + its 87 columns); the per-block scaler of feb / apr is not used because the model was not trained on it",
+    "observation": "feature table columns = the 354 standardised PPO columns, then 87 columns (A zeros, B t136 vectors); the row index of an observation is the existing one (last features2 row available at t_obs - obs_delay), so the t136 vector of row r uses rows r-1 and r; holdout rows of the 87 columns are NaN (never read)",
+    "t136_vectors": "rows 1 .. dev_rows-1 of features2 (row 0 has no previous row: NaN); t136 scaler = the stored 2026-07 scaler of tcn_oracle_v3 (refitted and compared); numerics of the t136 training (TF32 off, highest matmul precision, deterministic algorithms), eval batch of the stored result; stored per seed as compressed npz in the pilot directory with sha256",
+    "t136_reproduction": "the head applied to the stored vectors must reproduce the stored July validation logits (valid_logits.npz) and July prediction logits exactly",
+    "tolerance": "vector comparisons across different batch shapes (reference forward of two minutes, single step): max |delta| <= 1e-5 * max(1, |ref|) per element, bitwise equality reported alongside; same-shape recomputations must be bitwise equal",
+    "two_minutes": ["2026-07-15T12:00:00Z", "2026-07-15T12:01:00Z"],
+    "causality_check": "raw features2 row r+1 (r = row of the first of the two minutes) set to +1000 on every column and, separately, to NaN; the t136 vector and the gathered PPO observation of row r must stay bitwise equal, row r+1 must change",
+    "pipeline_check": "the pilot runner with no extra columns trains s00 jul seed 37 to 12 iterations; actor weights must equal the stored arch-study ckpt_0012.pt bitwise",
+    "closes": "close = decision step after which the position is zero while it was non-zero before (incl. SL / TP / liquidation); a long <-> short flip within one step is a reversal, counted separately",
+    "parallel": {"workers": 2, "threads": 10, "gpu_fraction": 0.48}
+  }
+}

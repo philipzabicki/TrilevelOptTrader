@@ -35,6 +35,7 @@ import hlsim
 
 from . import env as E
 from . import hpo_data as HD
+from . import cont_action as CA
 from . import hpo_models as HM
 from .train import explained_variance, grad_norm
 
@@ -122,9 +123,14 @@ class Trainer:
         self.frags = HD.block_fragments(cfg, HD.train_fragments(cfg), block)
         self.obs = Obs(self.env_cfg, fs, device)
         torch.manual_seed(self.seed)
-        A = 2 + 2 * len(self.env_cfg["size_fracs"])
-        self.dims = (A, len(self.env_cfg["leverages"]), 2 + len(self.env_cfg["sl_bps"]), 2 + len(self.env_cfg["tp_bps"]))
-        self.actor, self.critic, self.holder = HM.build(self.p, fs.F, *self.dims, HM.FeatureWindow(X), device)
+        self.cont = CA.spec(self.env_cfg) if CA.is_continuous(self.env_cfg) else None
+        if self.cont is not None:
+            self.dims = tuple(CA.sizes(self.cont)[:4])
+            self.actor, self.critic, self.holder = HM.build_cont(self.p, fs.F, self.cont, HM.FeatureWindow(X), device)
+        else:
+            A = 2 + 2 * len(self.env_cfg["size_fracs"])
+            self.dims = (A, len(self.env_cfg["leverages"]), 2 + len(self.env_cfg["sl_bps"]), 2 + len(self.env_cfg["tp_bps"]))
+            self.actor, self.critic, self.holder = HM.build(self.p, fs.F, *self.dims, HM.FeatureWindow(X), device)
         self.loss = ClipPPOLoss(self.actor, self.critic, clip_epsilon=self.ppo["clip_epsilon"],
                                 entropy_coeff=float(self.p["entropy_coeff"]), normalize_advantage=False,
                                 loss_critic_type=self.ppo["loss_critic_type"], critic_coeff=self.ppo["critic_coeff"])
@@ -145,6 +151,7 @@ class Trainer:
                 "rng_cuda": torch.cuda.get_rng_state() if self.device.type == "cuda" else None,
                 "it": self.it, "decisions": self.decisions, "visit": self.visit, "params": self.p,
                 "block": self.block, "seed": self.seed, "dims": self.dims, "F": self.fs.F,
+                **({"action_mode": "continuous", "cont_spec": self.cont} if self.cont is not None else {}),
                 "account_names": self.obs.names, "features_sha256": self.fs.meta["sha256"]}
 
     def save(self, path: Path, resumable: bool) -> None:
@@ -177,8 +184,11 @@ class Trainer:
             with torch.no_grad(), set_exploration_type(ExplorationType.RANDOM), self._ac():
                 a = self.actor(cur.clone(False))
                 v = self.critic(cur.select("feat_idx", "account"))["state_value"]
-            act = a["action"].cpu().numpy().astype(np.int64)
-            out = core.step(np.ascontiguousarray(act))
+            if self.cont is not None:      # continuous: the action before any engine rounding is stored
+                out = CA.step(core, a["action"].float().cpu().numpy(), self.cont)
+            else:
+                act = a["action"].cpu().numpy().astype(np.int64)
+                out = core.step(np.ascontiguousarray(act))
             rew = (np.asarray(out["equity_after"], np.float64) - np.asarray(out["equity_before"], np.float64))
             term = np.asarray(out["terminated"], bool)
             done = term | np.asarray(out["truncated"], bool)
@@ -363,7 +373,7 @@ class Trainer:
 def load_eval_actor(path: Path, fw: HM.FeatureWindow, device):
     """Actor of a checkpoint for evaluation (deterministic use: mode of every element)."""
     st = torch.load(path, map_location="cpu", weights_only=False)
-    actor, critic, holder = HM.build(st["params"], st["F"], *st["dims"], fw, device)
+    actor, critic, holder = HM.build_any(st["params"], st["F"], st["dims"], fw, device, st.get("cont_spec"))
     actor.load_state_dict(st["actor"])
     actor.eval()
     return actor, st

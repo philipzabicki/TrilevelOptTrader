@@ -1,0 +1,38 @@
+{
+  "schema": "rl_t136_ppo_cont_v1",
+  "_comment": "Repeat of the t136 -> PPO A/B pilot (configs/rl_t136_ppo_pilot_v1.json, plan data/rl/runs/t136_ppo_pilot_v1/plan.json) on the continuous action space (user instruction 2026-12-03, branch rl/continuous-actions, worktree TrilevelOptTrader-rlc). Everything not listed under action_space is the frozen plan of the first pilot. user_decisions = the instruction; technical_choices = implementation details of the instruction fixed before any training of this run (hashed into plan.json); holdout (>= 2026-08-01) stays closed.",
+  "base_plan": "data/rl/runs/t136_ppo_pilot_v1/plan.json",
+  "user_decisions": {
+    "action_space": {
+      "order": "no order, CLOSE, BUY or SELL",
+      "leverage": "every integer 1x .. 40x, step 1",
+      "size": "BUY / SELL: continuous fraction 1 % .. 100 % of the available order size as defined by the engine (order_lots); no state-dependent lower bound in PPO, no raising to the minimum; Rust computes the size, floors the lots to the instrument precision, checks notional, margin and the other order rules after the execution latency and refuses an infeasible order with its reason",
+      "sl_tp": "SL and TP each KEEP, CANCEL or SET; SET distance continuous from the mark; LONG: SL 0.01 % .. below 100 %, TP 0.01 % .. 1000 %; SHORT: SL 0.01 % .. 100 %, TP 0.01 % .. below 100 %; log scale in the actor",
+      "order_of_elements": "leverage, order, SL, TP; a SET price is checked after rounding to the tick against the side of the position actually left after the fill: positive and on the protective side of the mark; the old < 50 % SL / TP limit does not apply in the continuous mode",
+      "ppo": "rollout stores the action before rounding and its log_prob; the update recomputes log_prob of the same action with the same masks; the size term only for BUY / SELL, the SL (TP) distance term only for the corresponding SET; activity follows the actor's own decision",
+      "discrete": "old checkpoints stay reproducible in the discrete mode"
+    },
+    "engine_domain": {"lev_max": 40, "size_frac_min": 0.01, "sl_bps_min": 1.0, "sl_bps_max": 10000.0, "tp_bps_min": 1.0, "tp_bps_max": 100000.0},
+    "trainings": "6 from scratch: A (current PPO observation + 87 zeros) and B (+ the 87 values of the frozen t136), seeds 37 / 38 / 39; t136 seed paired with the PPO seed, identical PPO initialisation within a pair, the same 62 training fragments, start 100 USDC, reward, costs, delays and execution model as the first pilot; 98 iterations = 6 021 120 decisions each",
+    "replays": "the replays of the first pilot: July main at checkpoint 98, checkpoint 49 shown, February and April diagnostics; final holdout closed",
+    "report": "per seed and block: net PnL A and B, B-A, vs FLAT, fees, turnover, closes; reject reasons; distributions of the chosen sizes, leverages and thresholds; results apart from the first pilot; a ready replay of one new checkpoint"
+  },
+  "technical_choices": {
+    "_comment": "implementation details of the instruction, fixed before training; not tuned",
+    "distribution": "order / leverage / SL kind / TP kind: masked categoricals (TorchRL MaskedCategorical); size and the two distances: Beta(1 + softplus(a), 1 + softplus(b)) on (0, 1) from the same actor network (extra outputs), samples kept in [1e-6, 1 - 1e-6] (the stored value is the clamped one)",
+    "mapping": "size fraction = 0.01 + u * 0.99 (linear); distance bps = exp(ln min + u * (ln max - ln min)) with SL [1, 10000] and TP [1, 100000] bps = the union of the long / short ranges; the side-dependent limits (long SL < 100 %, short TP < 100 %) are enforced by the engine price check after rounding (price must be positive)",
+    "entropy": "sum of the categorical entropies + P(active) x differential Beta entropy per continuous value (exact entropy of the factorisation), same entropy coefficient 0.01",
+    "deterministic_replay": "mode of every categorical, mode of every Beta ((a - 1) / (a + b - 2), a, b > 1)",
+    "masks": "order: NOOP always, CLOSE only with a position, BUY / SELL whenever the mark is known; leverage: the engine's existing rule (current leverage, or a change whose margin need fits the free balance); SL / TP: KEEP always, CANCEL only with an active trigger, SET always",
+    "flat": "NOOP, leverage option 0 (1x = reset leverage), KEEP, KEEP",
+    "network": "s00 actor with output 4 + 40 + 3 + 3 logits + 3 x 2 Beta parameters (instead of 10 + 7 + 7 + 7); critic unchanged",
+    "parallel": {"workers": 2, "threads": 10, "gpu_fraction": 0.48}
+  },
+  "checks_before_training": {
+    "grid": "same real fragment, discrete grid actions vs the same actions in continuous form: every step record, observation and engine event equal",
+    "between_grid": "fractions / distances between grid points, leverage 17x, too small order refused with its reason, SL / TP bounds for long and short",
+    "log_prob": "frozen weights: log_prob recomputed for the stored rollout action with the same masks equals the rollout value (same batch shape: bitwise; update micro-batch shape under bf16: reported); changing an inactive value leaves log_prob bitwise unchanged",
+    "discrete_reproduction": "old checkpoints replayed in the discrete mode with the new engine reproduce the stored evaluations; the discrete training path reproduces the stored arch-study s00 checkpoint 12 bitwise",
+    "replay_view": "replay with network recording gives the same actions, fills, rewards and PnL as the ordinary evaluation"
+  }
+}

@@ -48,6 +48,7 @@ fn level_err(pred: &[(i64, i64)], act: &[(i64, i64)], n: usize, is_bid: bool) ->
 pub fn validate_l2(m: Arc<Market>, cmp_levels: usize) -> L2Validation {
     let cfg = Arc::new(Config {
         action_set: ActionSet::Limit, ioc_protection: 0.0, tpsl_protection: 0.0, sl_bps: vec![], tp_bps: vec![],
+        action_mode: ActionMode::Discrete, cont: ContSpec::default(),
         decision_interval_ns: 60_000_000_000,
         obs_delay_ns: 0,
         action_latency_ns: 0,

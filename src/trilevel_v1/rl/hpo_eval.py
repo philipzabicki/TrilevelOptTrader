@@ -21,6 +21,7 @@ from torchrl.envs.utils import ExplorationType, set_exploration_type
 
 import hlsim
 
+from . import cont_action as CA
 from . import env as E
 from . import hpo_data as HD
 from .hpo_train import Obs
@@ -28,7 +29,9 @@ from .hpo_train import Obs
 DEPTH_NO_DATA = 4
 FIELDS = ("equity_after", "pos_after", "fees", "funding", "turnover", "liquidated", "sl_n", "tp_n", "data_limited",
           "data_limit_reason", "data_limit_lots", "act_reason", "depth_missing_lots", "fees_tpsl", "turnover_tpsl",
-          "fees_liq", "act_fill_lots", "lev_after", "terminated", "bad_debt")
+          "fees_liq", "act_fill_lots", "lev_after", "terminated", "bad_debt", "last_reject", "lev_reject",
+          "sl_reject", "tp_reject", "act_status", "n_rejects", "sl_set", "tp_set", "sl_px_set", "tp_px_set",
+          "mark_before", "act_req_lots", "lev_changed", "pos_act_after")
 
 
 def segment_env_cfg(cfg: dict, seg: dict, exec_variant: str) -> dict:
@@ -41,7 +44,7 @@ def segment_env_cfg(cfg: dict, seg: dict, exec_variant: str) -> dict:
 
 @torch.no_grad()
 def run_segment(cfg: dict, seg: dict, actors: list, fs, exec_variant: str, threads: int, device,
-                market=None) -> dict:
+                market=None, record_actions: bool = False) -> dict:
     """actors: list of actor modules (None = FLAT: always no order, keep leverage / SL / TP)."""
     env_cfg = segment_env_cfg(cfg, seg, exec_variant)
     if market is None:
@@ -53,23 +56,33 @@ def run_segment(cfg: dict, seg: dict, actors: list, fs, exec_variant: str, threa
     out = core.reset_at([t0] * P)
     n_steps = int(round(env_cfg["episode_len_ms"] / env_cfg["decision_interval_ms"]))
     rec = {k: np.zeros((P, n_steps), np.float64) for k in FIELDS}
-    lev0 = env_cfg["leverages"].index(env_cfg["leverages"][0])
+    cont = CA.is_continuous(env_cfg)
+    lev0 = 0 if cont else env_cfg["leverages"].index(env_cfg["leverages"][0])
+    acts_log = [] if record_actions else None
     for k in range(n_steps):
         td = obs.td(out)
-        acts = np.zeros((P, 4), np.int64)
+        acts = CA.flat_action(P) if cont else np.zeros((P, 4), np.int64)
         for i, a in enumerate(actors):
             if a is None:      # FLAT: no order, leverage stays at its reset value (index 0), no SL / TP
-                acts[i] = [0, lev0, 0, 0]
+                if not cont:
+                    acts[i] = [0, lev0, 0, 0]
                 continue
             with set_exploration_type(ExplorationType.DETERMINISTIC):
-                acts[i] = a(td[i:i + 1].clone(False))["action"].cpu().numpy()[0]
-        out = core.step(np.ascontiguousarray(acts))
+                acts[i] = a(td[i:i + 1].clone(False))["action"].float().cpu().numpy()[0] if cont else \
+                    a(td[i:i + 1].clone(False))["action"].cpu().numpy()[0]
+        if acts_log is not None:
+            acts_log.append(acts.copy())
+        out = CA.engine_step(core, acts, env_cfg)
         for f in FIELDS:
             rec[f][:, k] = np.asarray(out[f], np.float64)
         if np.asarray(out["truncated"]).all() or (np.asarray(out["terminated"]) | np.asarray(out["truncated"])).all():
             rec = {f: v[:, :k + 1] for f, v in rec.items()}
             break
-    return summarise_segment(rec, env_cfg, seg)
+    res = summarise_segment(rec, env_cfg, seg)
+    if acts_log is not None:
+        res["actions"] = np.stack(acts_log, 1)          # [P, steps, K] as sent to the engine (before rounding)
+        res["records"] = rec
+    return res
 
 
 def summarise_segment(rec: dict, env_cfg: dict, seg: dict) -> dict:

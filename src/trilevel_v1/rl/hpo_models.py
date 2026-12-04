@@ -249,5 +249,27 @@ def build(p: dict, F: int, n_actions: int, n_lev: int, n_sl: int, n_tp: int, fw:
     return actor, critic, holder
 
 
+def build_cont(p: dict, F: int, sp: dict, fw: FeatureWindow | None, device):
+    """Continuous action space (cont_action): same networks, actor heads = 4 order + lev_max leverage + 3 SL + 3 TP
+    logits and three (alpha, beta) pairs; distribution HybridActionDist."""
+    from . import cont_action as CA
+    holder = _Holder(fw)
+    actor_net = Net(p, F, CA.sizes(sp), holder)
+    mod = TensorDictModule(actor_net, in_keys=["feat_idx", "account"], out_keys=list(CA.HEADS))
+    in_keys = {h: h for h in CA.HEADS}
+    in_keys.update(CA.MASKS)
+    actor = ProbabilisticActor(mod, in_keys=in_keys, out_keys=["action"], distribution_class=CA.HybridActionDist,
+                               return_log_prob=True).to(device)
+    critic = ValueOperator(Net(p, F, [1], holder), in_keys=["feat_idx", "account"]).to(device)
+    return actor, critic, holder
+
+
+def build_any(st_or_p: dict, F: int, dims, fw: FeatureWindow | None, device, cont_spec: dict | None = None):
+    """Discrete build (dims = (A, n_lev, n_sl, n_tp)) or continuous build (cont_spec given)."""
+    if cont_spec is not None:
+        return build_cont(st_or_p, F, cont_spec, fw, device)
+    return build(st_or_p, F, *dims, fw, device)
+
+
 def n_params(m: nn.Module) -> int:
     return sum(x.numel() for x in m.parameters())

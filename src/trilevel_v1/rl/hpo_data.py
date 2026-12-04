@@ -129,6 +129,16 @@ def env_config(cfg: dict, exec_variant: str = "central") -> dict:
         if base["env"].get("action_set") != "taker_tpsl" or a not in ("taker_tpsl", "taker_target"):
             raise ValueError(f"action_set override {a!r} on {base['env'].get('action_set')!r}")
         base["env"]["action_set"] = a
+    ca = cfg.get("research_parameters", {}).get("continuous_actions")
+    if ca is not None:         # continuous action space (cont_action); the grid keys are removed
+        env = base["env"]
+        if env.get("action_set") != "taker_tpsl":
+            raise ValueError("continuous_actions needs action_set taker_tpsl")
+        for k in ("size_fracs", "leverages", "sl_bps", "tp_bps"):
+            env.pop(k, None)
+        env["action_mode"] = "continuous"
+        for k in ("lev_max", "size_frac_min", "sl_bps_min", "sl_bps_max", "tp_bps_min", "tp_bps_max"):
+            env[k] = ca[k]
     return base
 
 

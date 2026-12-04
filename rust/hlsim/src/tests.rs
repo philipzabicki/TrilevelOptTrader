@@ -91,6 +91,7 @@ impl MB {
 fn cfg(cm: CancelModel) -> Config {
     Config {
         action_set: ActionSet::Limit, ioc_protection: 0.0, tpsl_protection: 0.0, sl_bps: vec![], tp_bps: vec![],
+        action_mode: ActionMode::Discrete, cont: ContSpec::default(),
         decision_interval_ns: 60 * S,
         obs_delay_ns: 0,
         action_latency_ns: 0,
@@ -1234,4 +1235,359 @@ fn target_mask_hides_targets_that_do_not_move_the_position() {
     }
     // long 0.5 is a reduction (offered), close offered, KEEP offered
     assert!(mask[0] && mask[1] && mask[2]);
+}
+
+/// Branching for paired counterfactual replays (HlEnv.copy_env clones the episode): a clone stepped with the same
+/// actions as its source stays bit-identical (account, triggers, step records, observation); `pos_act_before` /
+/// `pos_act_after` bracket the order element.
+#[test]
+fn cloned_episode_steps_identically_and_pos_act_brackets_the_order() {
+    let mut mb = MB::new().deep_snap(0);
+    for k in 1..700 {
+        if k % 60 == 30 {
+            mb = mb.deep_snap(k * S);
+        }
+        mb = mb.trade(k * S, if k % 2 == 0 { 50_001 } else { 49_999 }, 300, if k % 2 == 0 { 1 } else { -1 })
+               .mark(k * S, 50_000.0 + (k % 7) as f64 * 3.0);
+    }
+    let mb = mb.end(1000 * S);
+    let mut e = ep_cfg(mb, taker_cfg(), 60 * S);
+    let n = Episode::obs_dim(&e.cfg);
+    let w = e.catalog.len() + 2 + 4 + 4;
+    let (mut o1, mut m1, mut o2, mut m2) = (vec![0f32; n], vec![false; w], vec![0f32; n], vec![false; w]);
+    e.step(2, 1, SET50, SET50, &mut o1, &mut m1);
+    assert_eq!((e.out.pos_act_before, e.out.pos_act_after > 0), (0, true));
+    let mut c = e.clone();
+    for (k, &a) in [0usize, 4, 0, 5, 1, 3, 0].iter().enumerate() {
+        let sl = if k % 2 == 0 { SET10 } else { KEEP };
+        e.step(a, 1, sl, KEEP, &mut o1, &mut m1);
+        c.step(a, 1, sl, KEEP, &mut o2, &mut m2);
+        assert_eq!(e.acct.pos, c.acct.pos);
+        assert_eq!(e.acct.balance.to_bits(), c.acct.balance.to_bits());
+        assert_eq!(e.out.equity_after.to_bits(), c.out.equity_after.to_bits());
+        assert_eq!(e.out.fees.to_bits(), c.out.fees.to_bits());
+        assert_eq!((e.out.pos_act_before, e.out.pos_act_after), (c.out.pos_act_before, c.out.pos_act_after));
+        assert_eq!(e.sl, c.sl);
+        assert_eq!(o1, o2);
+        assert_eq!(m1, m2);
+        if e.out.act_fill_lots == 0 {
+            assert_eq!(e.out.pos_act_before, e.out.pos_act_after);
+        } else {
+            assert_ne!(e.out.pos_act_before, e.out.pos_act_after);
+        }
+    }
+}
+
+#[test]
+fn sl_tighten_only_blocks_loosening_and_cancel_and_leaves_a_clone_untouched() {
+    let mut mb = MB::new().deep_snap(0);
+    for k in 1..700 {
+        if k % 60 == 30 {
+            mb = mb.deep_snap(k * S);
+        }
+        mb = mb.trade(k * S, if k % 2 == 0 { 50_001 } else { 49_999 }, 300, if k % 2 == 0 { 1 } else { -1 })
+               .mark(k * S, 50_000.0 + (k % 7) as f64 * 3.0);
+    }
+    let mb = mb.end(1000 * S);
+    let mut e = ep_cfg(mb, taker_cfg(), 60 * S);
+    let n = Episode::obs_dim(&e.cfg);
+    let w = e.catalog.len() + 2 + 4 + 4;
+    let (mut o1, mut m1, mut o2, mut m2, mut o3, mut m3) =
+        (vec![0f32; n], vec![false; w], vec![0f32; n], vec![false; w], vec![0f32; n], vec![false; w]);
+    e.step(2, 1, SET10, KEEP, &mut o1, &mut m1); // long with a tight stop
+    let px0 = e.sl.unwrap().px;
+    assert_eq!(e.out.sl_px_end, usd(px0));
+    let mut a = e.clone(); // identical actions: must stay identical to e
+    let mut t = e.clone(); // tighten-only: a wider set and a cancel are refused
+    t.sl_tighten_only = true;
+    t.step(0, 1, SET50, KEEP, &mut o3, &mut m3);
+    assert_eq!(t.out.sl_block, 1);
+    assert_eq!(t.sl.unwrap().px, px0);
+    assert_eq!((t.out.sl_px_pre, t.out.sl_px_post), (usd(px0), usd(px0)));
+    for (k, &sl) in [SET50, tpsl_opt::CANCEL, SET10, KEEP].iter().enumerate() {
+        e.step(0, 1, sl, KEEP, &mut o1, &mut m1);
+        a.step(0, 1, sl, KEEP, &mut o2, &mut m2);
+        if k == 1 {
+            t.step(0, 1, tpsl_opt::CANCEL, KEEP, &mut o3, &mut m3);
+            assert_eq!(t.out.sl_block, 2);
+            assert!(t.sl.is_some());
+        }
+        assert_eq!(e.sl, a.sl);
+        assert_eq!(e.out.equity_after.to_bits(), a.out.equity_after.to_bits());
+        assert_eq!((e.out.sl_px_pre.to_bits(), e.out.sl_px_post.to_bits(), e.out.sl_block),
+                   (a.out.sl_px_pre.to_bits(), a.out.sl_px_post.to_bits(), a.out.sl_block));
+        assert_eq!(o1, o2);
+        assert_eq!(m1, m2);
+    }
+    assert!(e.sl.is_some() && !e.sl_tighten_only && !a.sl_tighten_only);
+    // a tighter set (stop moved up for the long) is accepted under tighten-only
+    let mut u = t.clone();
+    let before = u.sl.unwrap().px;
+    u.step(0, 1, SET10, KEEP, &mut o3, &mut m3);
+    assert!(u.out.sl_block == 0 || u.sl.unwrap().px >= before);
+    assert!(u.sl.unwrap().px >= before);
+}
+
+// ------------------------------------------------------------------------------------- continuous action mode
+/// Discrete grid of the PPO pilots (size 10/25/50/100 %, leverage 1..40 in 7 steps, SL / TP 15..250 bps).
+fn grid_cfg() -> Config {
+    let mut c = taker_cfg();
+    c.size_fracs = vec![0.1, 0.25, 0.5, 1.0];
+    c.leverages = vec![1, 2, 3, 5, 10, 20, 40];
+    c.sl_bps = vec![15.0, 30.0, 60.0, 120.0, 250.0];
+    c.tp_bps = vec![15.0, 30.0, 60.0, 120.0, 250.0];
+    c.equity0 = 100.0;
+    c.min_equity_terminate = 1.0;
+    c.episode_len_ns = 3000 * S;
+    c
+}
+
+fn cont_cfg() -> Config {
+    let mut c = grid_cfg();
+    c.action_mode = ActionMode::Continuous;
+    c.cont = ContSpec { lev_max: 40, size_frac_min: 0.01, sl_bps_min: 1.0, sl_bps_max: 10_000.0, tp_bps_min: 1.0,
+                        tp_bps_max: 100_000.0 };
+    c.size_fracs = vec![];
+    c.leverages = vec![];
+    c.sl_bps = vec![];
+    c.tp_bps = vec![];
+    c
+}
+
+fn split(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// Random-walk market: mark every second (moves of up to +/- 40 USD), a deep snapshot around it every 5 s and
+/// trades on both sides, so SL / TP triggers fire and IOCs fill at varying prices.
+fn walk_market(seed: u64, secs: i64) -> MB {
+    let mut st = seed;
+    let mut mb = MB::new();
+    mb.m.mk_t.clear();
+    mb.m.mark_px.clear();
+    mb.m.oracle_px.clear();
+    mb.m.ctx_funding.clear();
+    let mut mid: i64 = 50_000;
+    for k in 0..=secs {
+        let r = (split(&mut st) % 81) as i64 - 40;
+        mid = (mid + r).clamp(45_000, 55_000);
+        mb = mb.mark(k * S, mid as f64);
+        if k % 5 == 0 {
+            mb = mb.snap(k * S, [(mid - 1, 4_000), (mid - 2, 4_000), (mid - 3, 4_000)],
+                         [(mid + 1, 4_000), (mid + 2, 4_000), (mid + 3, 4_000)]);
+        }
+        if k % 3 == 1 {
+            let side = if split(&mut st) % 2 == 0 { 1 } else { -1 };
+            mb = mb.trade(k * S + S / 2, if side > 0 { mid + 1 } else { mid - 1 }, 200, side);
+        }
+        if k % 1800 == 900 {
+            mb = mb.funding(k * S, 0.0001, mid as f64);
+        }
+    }
+    mb
+}
+
+/// Discrete grid action -> the same action in continuous form.
+fn to_cont(c: &Config, idx: usize, li: usize, sl: usize, tp: usize) -> ContAction {
+    let n = c.size_fracs.len();
+    let (kind, frac) = if idx < 2 { (idx, 0.5) } else if idx < 2 + n { (cont_order::BUY, c.size_fracs[idx - 2]) }
+                       else { (cont_order::SELL, c.size_fracs[idx - 2 - n]) };
+    let el = |o: usize, v: &Vec<f64>| if o < tpsl_opt::SET0 { (o, 7.0) } else { (tpsl_opt::SET0, v[o - tpsl_opt::SET0]) };
+    let (sk, sb) = el(sl, &c.sl_bps);
+    let (tk, tb) = el(tp, &c.tp_bps);
+    ContAction { kind, frac, lev: c.leverages[li], sl_kind: sk, sl_bps: sb, tp_kind: tk, tp_bps: tb }
+}
+
+fn same_out(a: &StepOut, b: &StepOut, k: usize) {
+    let fa = format!("{:?}", a);
+    let fb = format!("{:?}", b);
+    assert_eq!(fa, fb, "step {k}: step records differ");
+}
+
+#[test]
+fn cont_on_grid_points_executes_exactly_like_discrete() {
+    for seed in [1u64, 2, 3] {
+        let mb = walk_market(seed, 3200);
+        let m = Arc::new(mb.m);
+        let (cd, cc) = (Arc::new(grid_cfg()), Arc::new(cont_cfg()));
+        let mut d = Episode::new(m.clone(), cd.clone(), Arc::new(cd.catalog()), true);
+        let mut c = Episode::new(m.clone(), cc.clone(), Arc::new(cc.catalog()), true);
+        d.seek(10 * S);
+        c.seek(10 * S);
+        let (nd, nc) = (Episode::obs_dim(&cd), Episode::obs_dim(&cc));
+        assert_eq!(nd, nc);
+        let wd = d.catalog.len() + cd.n_lev() + cd.n_sl() + cd.n_tp();
+        let wc = c.catalog.len() + cc.n_lev() + cc.n_sl() + cc.n_tp();
+        assert_eq!(wc, 4 + 40 + 3 + 3);
+        let (mut od, mut md, mut oc, mut mc) = (vec![0f32; nd], vec![false; wd], vec![0f32; nc], vec![false; wc]);
+        let mut st = seed * 77;
+        let (mut fills, mut sets, mut trig) = (0, 0, 0);
+        for k in 0..45 {
+            let idx = (split(&mut st) % d.catalog.len() as u64) as usize;
+            let li = (split(&mut st) % 7) as usize;
+            let sl = (split(&mut st) % 7) as usize;
+            let tp = (split(&mut st) % 7) as usize;
+            let ca = to_cont(&cd, idx, li, sl, tp);
+            cc.check_cont(&ca).unwrap();
+            d.step(idx, li, sl, tp, &mut od, &mut md);
+            c.step_cont(&ca, &mut oc, &mut mc);
+            same_out(&d.out, &c.out, k);
+            assert_eq!(od, oc, "step {k}: observations differ");
+            fills += d.out.n_fills;
+            sets += d.out.sl_set as i32 + d.out.tp_set as i32;
+            trig += d.out.sl_n + d.out.tp_n;
+            if d.done {
+                break;
+            }
+        }
+        let (td, tc) = (d.trace.as_ref().unwrap(), c.trace.as_ref().unwrap());
+        assert_eq!(td.e_kind, tc.e_kind);
+        assert_eq!(td.e_px, tc.e_px);
+        assert_eq!(td.e_sz, tc.e_sz);
+        assert_eq!(td.e_fee, tc.e_fee);
+        assert_eq!(td.e_code, tc.e_code);
+        assert_eq!(td.b_equity, tc.b_equity);
+        assert!(fills > 5 && sets > 5 && trig > 0, "seed {seed}: weak coverage fills {fills} sets {sets} triggers {trig}");
+    }
+}
+
+fn cont_ep(mb: MB, eq0: f64) -> Episode {
+    let mut c = cont_cfg();
+    c.equity0 = eq0;
+    let mut e = ep_cfg(mb, c, 1 * S);
+    e.process_until(1 * S);
+    e.out = StepOut::default();
+    e
+}
+
+fn ca(kind: usize, frac: f64, lev: u32) -> ContAction {
+    ContAction { kind, frac, lev, sl_kind: tpsl_opt::KEEP, sl_bps: 0.0, tp_kind: tpsl_opt::KEEP, tp_bps: 0.0 }
+}
+
+#[test]
+fn cont_between_grid_size_leverage_and_distance() {
+    let mb = MB::new().deep_snap(0).end(1000 * S);
+    let mut e = cont_ep(mb, 1_000.0);
+    let mut a = ca(cont_order::BUY, 0.37, 17);
+    a.sl_kind = tpsl_opt::SET0;
+    a.sl_bps = 42.5;
+    a.tp_kind = tpsl_opt::SET0;
+    a.tp_bps = 333.3;
+    e.execute_cont_for_test(&a);
+    assert_eq!(e.acct.lev, 17);
+    // order_lots: floor(free * 17 / limit * 1e5) * 0.37, floored; limit = mark * 1.01 rounded toward the mark
+    let lim = 505_000.0 / 10.0;
+    let open = (1_000.0 * 17.0 / lim * SZ_SCALE).floor() as i64;
+    let want = ((open as f64) * 0.37).floor() as i64;
+    assert_eq!(e.out.act_req_lots, want);
+    assert_eq!(e.acct.pos, want);
+    let sl_raw = 50_000.0 * (1.0 - 42.5e-4) * PX_SCALE;
+    let tp_raw = 50_000.0 * (1.0 + 333.3e-4) * PX_SCALE;
+    assert_eq!(e.sl.unwrap().px, (sl_raw.round() as i64).div_euclid(10) * 10); // down, whole dollars
+    assert_eq!(e.tp.unwrap().px, ((tp_raw.round() as i64) + 9).div_euclid(10) * 10); // up
+    assert!(usd(e.sl.unwrap().px) <= 50_000.0 * (1.0 - 42.5e-4));
+    assert!((e.out.sl_px_set - usd(e.sl.unwrap().px)).abs() < 1e-9 && e.out.tp_px_set > 50_000.0);
+}
+
+#[test]
+fn cont_order_too_small_is_rejected_with_reason_not_resized() {
+    let mb = MB::new().deep_snap(0).end(1000 * S);
+    let mut e = cont_ep(mb, 100.0);
+    e.execute_cont_for_test(&ca(cont_order::BUY, 0.01, 1)); // ~0.99 USD notional < 10 USD minimum
+    assert_eq!(e.out.last_reject, reject::MIN_NOTIONAL);
+    assert_eq!(e.out.act_status, act_status::REJECT);
+    assert_eq!(e.acct.pos, 0);
+    assert!(e.out.act_req_lots > 0 && (btc(e.out.act_req_lots) * 50_000.0) < 10.0);
+    // too small even to give one lot: SIZE_ZERO
+    let mut e = cont_ep(MB::new().deep_snap(0).end(1000 * S), 0.004);
+    e.execute_cont_for_test(&ca(cont_order::SELL, 0.01, 1));
+    assert_eq!(e.out.last_reject, reject::SIZE_ZERO);
+    // 1 % at 40x of 100 USD is above the minimum: executed
+    let mut e = cont_ep(MB::new().deep_snap(0).end(1000 * S), 100.0);
+    e.execute_cont_for_test(&ca(cont_order::BUY, 0.01, 40));
+    assert_eq!(e.out.act_status, act_status::FULL);
+    assert!(e.acct.pos > 0);
+}
+
+fn set_both(kind: usize, frac: f64, sl: f64, tp: f64) -> ContAction {
+    ContAction { kind, frac, lev: 5, sl_kind: tpsl_opt::SET0, sl_bps: sl, tp_kind: tpsl_opt::SET0, tp_bps: tp }
+}
+
+#[test]
+fn cont_tpsl_bounds_for_long_and_short() {
+    let mk = || cont_ep(MB::new().deep_snap(0).end(1000 * S), 1_000.0);
+    // long: SL below the mark (0.01 % .. < 100 %), TP above (0.01 % .. 1000 %)
+    let mut e = mk();
+    e.execute_cont_for_test(&set_both(cont_order::BUY, 0.5, 1.0, 100_000.0));
+    let (sl, tp) = (usd(e.sl.unwrap().px), usd(e.tp.unwrap().px));
+    assert!(sl < 50_000.0 && sl >= 49_990.0, "1 bp long SL {sl}");
+    assert_eq!(tp, 550_000.0);
+    let mut e = mk();
+    e.execute_cont_for_test(&set_both(cont_order::BUY, 0.5, 9_999.0, 1.0));
+    assert!(e.sl.unwrap().px > 0 && usd(e.sl.unwrap().px) <= 5.0, "99.99 % long SL");
+    assert!(usd(e.tp.unwrap().px) > 50_000.0 && usd(e.tp.unwrap().px) <= 50_010.0);
+    let mut e = mk();
+    e.execute_cont_for_test(&set_both(cont_order::BUY, 0.5, 10_000.0, 50.0));
+    assert!(e.sl.is_none() && e.out.sl_reject == reject::TPSL_PRICE, "100 % long SL: price 0 refused");
+    assert!(e.tp.is_some() && e.out.tp_reject == reject::NONE);
+    // short: SL above the mark (0.01 % .. 100 %), TP below (0.01 % .. < 100 %)
+    let mut e = mk();
+    e.execute_cont_for_test(&set_both(cont_order::SELL, 0.5, 10_000.0, 9_999.0));
+    assert_eq!(usd(e.sl.unwrap().px), 100_000.0);
+    assert!(e.tp.unwrap().px > 0 && usd(e.tp.unwrap().px) <= 5.0);
+    let mut e = mk();
+    e.execute_cont_for_test(&set_both(cont_order::SELL, 0.5, 1.0, 10_000.0));
+    assert!(usd(e.sl.unwrap().px) > 50_000.0 && usd(e.sl.unwrap().px) <= 50_010.0);
+    assert!(e.tp.is_none() && e.out.tp_reject == reject::TPSL_PRICE, "100 % short TP: price 0 refused");
+    let mut e = mk();
+    e.execute_cont_for_test(&set_both(cont_order::SELL, 0.5, 1.0, 1.0));
+    assert!(usd(e.tp.unwrap().px) < 50_000.0);
+    // domain of the active values (caller error, not an exchange reject)
+    let c = cont_cfg();
+    assert!(c.check_cont(&set_both(cont_order::BUY, 0.5, 0.5, 10.0)).is_err());
+    assert!(c.check_cont(&set_both(cont_order::BUY, 0.5, 10.0, 100_001.0)).is_err());
+    assert!(c.check_cont(&set_both(cont_order::BUY, 0.005, 10.0, 10.0)).is_err());
+    assert!(c.check_cont(&ca(cont_order::BUY, 0.5, 41)).is_err());
+    assert!(c.check_cont(&ca(cont_order::BUY, 0.5, 0)).is_err());
+    // inactive values are not checked
+    assert!(c.check_cont(&ContAction { kind: cont_order::NOOP, frac: -3.0, lev: 1, sl_kind: tpsl_opt::KEEP,
+                                       sl_bps: -1.0, tp_kind: tpsl_opt::CANCEL, tp_bps: 1e9 }).is_ok());
+}
+
+#[test]
+fn cont_tpsl_side_is_the_position_left_after_the_fill() {
+    let mk = || cont_ep(MB::new().deep_snap(0).end(1000 * S), 1_000.0);
+    let mut e = mk();
+    e.execute_cont_for_test(&ca(cont_order::BUY, 0.3, 5));
+    assert!(e.acct.pos > 0);
+    // a sell of 100 % of the available size reverses to short: the SL is placed above the mark
+    e.out = StepOut::default();
+    e.execute_cont_for_test(&set_both(cont_order::SELL, 1.0, 50.0, 50.0));
+    assert!(e.acct.pos < 0, "reversed");
+    assert!(usd(e.sl.unwrap().px) > 50_000.0 && usd(e.tp.unwrap().px) < 50_000.0);
+    // close + set in one action: no position after the order element -> NO_POSITION
+    e.out = StepOut::default();
+    e.execute_cont_for_test(&set_both(cont_order::CLOSE, 0.5, 50.0, 50.0));
+    assert_eq!(e.acct.pos, 0);
+    assert_eq!((e.out.sl_reject, e.out.tp_reject), (reject::NO_POSITION, reject::NO_POSITION));
+}
+
+#[test]
+fn cont_mask_offers_kinds_without_a_size_floor() {
+    let mb = MB::new().deep_snap(0).end(1000 * S);
+    let mut e = cont_ep(mb, 0.2); // even 100 % at 40x (~7.9 USD) is below the minimum notional
+    let n = Episode::obs_dim(&e.cfg);
+    let w = 4 + 40 + 3 + 3;
+    let (mut o, mut m) = (vec![0f32; n], vec![false; w]);
+    e.initial_obs(&mut o, &mut m);
+    assert_eq!(&m[..4], &[true, false, true, true]);
+    assert!(m[4..44].iter().all(|&x| x), "no position: every leverage reachable {:?}", m);
+    assert_eq!(&m[44..47], &[true, false, true]);
+    assert_eq!(&m[47..50], &[true, false, true]);
+    e.step_cont(&ca(cont_order::BUY, 1.0, 40), &mut o, &mut m);
+    assert_eq!(e.out.last_reject, reject::MIN_NOTIONAL);
 }

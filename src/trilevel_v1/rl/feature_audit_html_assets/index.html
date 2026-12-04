@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>features2 — eksplorator 354 cech (MLP v6 / TCN v2)</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header id="top">
+  <div class="ttl">
+    <h1>features2: 354 cechy minuta po minucie</h1>
+    <div id="subtitle" class="sub">ładowanie indeksu…</div>
+  </div>
+  <nav id="tabs">
+    <button data-tab="explorer" class="on">Eksplorator</button>
+    <button data-tab="table">Tabela cech</button>
+    <button data-tab="months">Miesiące: braki i drift</button>
+    <button data-tab="corr">Korelacje</button>
+    <button data-tab="method">Metodyka</button>
+  </nav>
+</header>
+<div id="app">
+  <aside id="side">
+    <input id="q" type="search" placeholder="Szukaj: pełna nazwa lub fragment" autocomplete="off">
+    <div class="row2">
+      <label>Rodzina <select id="fFam"></select></label>
+      <label>Generator <select id="fGen"></select></label>
+    </div>
+    <label class="full">Flaga audytu <select id="fFlag"></select></label>
+    <div id="count" class="muted"></div>
+    <ul id="list"></ul>
+  </aside>
+  <main>
+    <section id="tab-explorer" class="tab on">
+      <div id="details"></div>
+      <div id="toolbar">
+        <div class="grp" id="rangeBtns"></div>
+        <div class="grp">
+          <select id="monthSel"><option value="">Miesiąc…</option></select>
+          <button id="zIn" title="Przybliż (kółko myszy)">+</button>
+          <button id="zOut" title="Oddal">−</button>
+          <button id="pL" title="W lewo">◀</button>
+          <button id="pR" title="W prawo">▶</button>
+          <button id="zReset" title="Cały zakres (dwuklik na wykresie)">Reset</button>
+        </div>
+        <div class="grp">
+          <label><input type="checkbox" id="cRaw" checked> surowe</label>
+          <label><input type="checkbox" id="cZ" checked> wejście modelu (z)</label>
+          <label><input type="checkbox" id="cLines" checked> linie ±5 / ±10</label>
+          <label title="Oś Y od 0,5 do 99,5 percentyla widocznych wartości; wartości poza zakresem przycięte i oznaczone na krawędzi"><input type="checkbox" id="cRobust"> oś odporna</label>
+        </div>
+      </div>
+      <div id="rangeInfo" class="muted"></div>
+      <div id="charts"></div>
+      <div id="legend" class="legend"></div>
+      <div id="lower">
+        <div class="card" id="histCard">
+          <div class="cardh"><b>Rozkład</b>
+            <label><input type="radio" name="hm" value="pdf" checked> histogram</label>
+            <label><input type="radio" name="hm" value="cdf"> dystrybuanta</label>
+          </div>
+          <canvas id="hist" height="230"></canvas>
+          <div id="histNote" class="muted small"></div>
+        </div>
+        <div class="card" id="anomCard"><div class="cardh"><b>Największe anomalie</b> <span class="muted small">kliknij, aby otworzyć wykres w otoczeniu</span></div><div id="anoms"></div></div>
+      </div>
+      <div class="card"><div class="cardh"><b>Statystyki per okres</b> <span class="muted small">surowe wartości; z = wejście modelu ze skalera treningu sprzed lipca</span></div><div id="pstats"></div></div>
+    </section>
+    <section id="tab-table" class="tab">
+      <div class="tbar">
+        <label>Okres statystyk <select id="tPeriod"></select></label>
+        <span id="tCount" class="muted"></span>
+        <span class="muted small">Filtry z lewego panelu obowiązują także tutaj. Kliknij nagłówek, aby sortować; nazwę, aby otworzyć wykres; maks. |z|, aby otworzyć jego otoczenie.</span>
+      </div>
+      <div id="tWrap"><table id="ftab"><thead></thead><tbody></tbody></table></div>
+    </section>
+    <section id="tab-months" class="tab">
+      <div class="tbar">
+        <label>Miara <select id="mMetric"></select></label>
+        <span id="mNote" class="muted small"></span>
+      </div>
+      <div id="mWrap"><canvas id="mcan"></canvas></div>
+      <div id="mLegend" class="legend"></div>
+    </section>
+    <section id="tab-corr" class="tab">
+      <div class="tbar">
+        <label>Miara <select id="cMetric">
+          <option value="pearson_raw">Pearson, surowe (pary kompletne)</option>
+          <option value="spearman_raw">Spearman, surowe (pary kompletne)</option>
+          <option value="pearson_after_scaler">Pearson po imputacji i skalowaniu</option>
+        </select></label>
+        <span id="cNote" class="muted small"></span>
+      </div>
+      <div class="corrbox">
+        <div id="cWrap"><canvas id="ccan"></canvas></div>
+        <div id="cPairs" class="card"></div>
+      </div>
+    </section>
+    <section id="tab-method" class="tab"><div id="method"></div></section>
+  </main>
+</div>
+<div id="tip"></div>
+<script src="data/index.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

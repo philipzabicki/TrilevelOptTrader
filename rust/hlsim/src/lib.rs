@@ -114,12 +114,30 @@ mod py {
             _ => ActionSet::Limit,
         };
         let taker = action_set.is_taker();
+        let action_mode = match d.get_item("action_mode")? {
+            Some(v) if !v.is_none() => match v.extract::<String>()?.as_str() {
+                "discrete" => ActionMode::Discrete,
+                "continuous" => ActionMode::Continuous,
+                _ => return Err(PyValueError::new_err("action_mode must be discrete|continuous")),
+            },
+            _ => ActionMode::Discrete,
+        };
+        let cont_mode = action_mode == ActionMode::Continuous;
+        let cont = if cont_mode {
+            ContSpec { lev_max: req(d, "lev_max")?, size_frac_min: req(d, "size_frac_min")?,
+                       sl_bps_min: req(d, "sl_bps_min")?, sl_bps_max: req(d, "sl_bps_max")?,
+                       tp_bps_min: req(d, "tp_bps_min")?, tp_bps_max: req(d, "tp_bps_max")? }
+        } else {
+            ContSpec::default()
+        };
         Ok(Config {
             action_set,
+            action_mode,
+            cont,
             ioc_protection: if taker { req(d, "ioc_protection")? } else { 0.0 },
             tpsl_protection: if taker { req(d, "tpsl_protection")? } else { 0.0 },
-            sl_bps: if taker { req(d, "sl_bps")? } else { vec![] },
-            tp_bps: if taker { req(d, "tp_bps")? } else { vec![] },
+            sl_bps: if taker && !cont_mode { req(d, "sl_bps")? } else { vec![] },
+            tp_bps: if taker && !cont_mode { req(d, "tp_bps")? } else { vec![] },
             decision_interval_ns: ms("decision_interval_ms")?,
             obs_delay_ns: ms("obs_delay_ms")?,
             action_latency_ns: ms("action_latency_ms")?,
@@ -132,8 +150,8 @@ mod py {
             close_slippage: req(d, "close_slippage")?,
             obs_levels: req(d, "obs_levels")?,
             price_steps: req(d, "price_steps")?,
-            size_fracs: req(d, "size_fracs")?,
-            leverages: req(d, "leverages")?,
+            size_fracs: if cont_mode { vec![] } else { req(d, "size_fracs")? },
+            leverages: if cont_mode { vec![] } else { req(d, "leverages")? },
             exec: parse_exec(d)?,
             policy_input: match d.get_item("policy_input")? {
                 Some(v) if !v.is_none() => match v.extract::<String>()?.as_str() {
@@ -265,7 +283,7 @@ mod py {
                 .build()
                 .map_err(|e| PyValueError::new_err(e.to_string()))?;
             let obs_dim = Episode::obs_dim(&cfg);
-            let n_lev = cfg.leverages.len();
+            let n_lev = cfg.n_lev();
             let (n_sl, n_tp) = (cfg.n_sl(), cfg.n_tp());
             Ok(HlEnv { eps, pool, obs_dim, obs: vec![0.0; batch * obs_dim],
                        mask: vec![false; batch * (cat.len() + n_lev + n_sl + n_tp)], cfg, cat, n_lev, n_sl, n_tp })
@@ -308,7 +326,26 @@ mod py {
         }
         #[getter]
         fn leverages(&self) -> Vec<u32> {
-            self.cfg.leverages.clone()
+            (0..self.cfg.n_lev()).map(|j| self.cfg.lev_of(j)).collect()
+        }
+        #[getter]
+        fn action_mode(&self) -> &'static str {
+            match self.cfg.action_mode { ActionMode::Discrete => "discrete", ActionMode::Continuous => "continuous" }
+        }
+        /// continuous domain: lev_max, size_frac_min, sl_bps_min / max, tp_bps_min / max (None in discrete mode)
+        fn cont_spec<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyDict>>> {
+            if self.cfg.action_mode != ActionMode::Continuous {
+                return Ok(None);
+            }
+            let c = &self.cfg.cont;
+            let d = PyDict::new(py);
+            d.set_item("lev_max", c.lev_max)?;
+            d.set_item("size_frac_min", c.size_frac_min)?;
+            d.set_item("sl_bps_min", c.sl_bps_min)?;
+            d.set_item("sl_bps_max", c.sl_bps_max)?;
+            d.set_item("tp_bps_min", c.tp_bps_min)?;
+            d.set_item("tp_bps_max", c.tp_bps_max)?;
+            Ok(Some(d))
         }
 
         fn catalog<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
@@ -397,6 +434,9 @@ mod py {
         /// actions: int64 [B, 2] = (order element index, leverage element index), or [B, 4] with the stop-loss and
         /// take-profit elements (action_set taker_tpsl)
         fn step<'py>(&mut self, py: Python<'py>, actions: PyReadonlyArray2<'py, i64>) -> PyResult<Bound<'py, PyDict>> {
+            if self.cfg.action_mode == ActionMode::Continuous {
+                return Err(PyValueError::new_err("action_mode continuous: use step_cont"));
+            }
             let k = if self.n_sl > 0 { 4 } else { 2 };
             if actions.shape() != [self.eps.len(), k] {
                 return Err(PyValueError::new_err(format!("actions must be int64 [batch, {k}]")));
@@ -421,6 +461,83 @@ mod py {
                 })
             });
             self.pack(py, true)
+        }
+
+        /// Continuous action mode, one value per episode: order kind (0 noop, 1 close, 2 buy, 3 sell), size fraction
+        /// (read for buy / sell), integer target leverage 1 ..= lev_max, SL kind (0 keep, 1 cancel, 2 set) and distance
+        /// in bps (read for a set), TP kind and distance. Every active value is checked against the domain first.
+        #[allow(clippy::too_many_arguments)]
+        fn step_cont<'py>(&mut self, py: Python<'py>, kind: PyReadonlyArray1<'py, i64>, frac: PyReadonlyArray1<'py, f64>,
+                          lev: PyReadonlyArray1<'py, i64>, sl_kind: PyReadonlyArray1<'py, i64>,
+                          sl_bps: PyReadonlyArray1<'py, f64>, tp_kind: PyReadonlyArray1<'py, i64>,
+                          tp_bps: PyReadonlyArray1<'py, f64>) -> PyResult<Bound<'py, PyDict>> {
+            if self.cfg.action_mode != ActionMode::Continuous {
+                return Err(PyValueError::new_err("action_mode discrete: use step"));
+            }
+            let b = self.eps.len();
+            let (k, f, l, sk, sb, tk, tb) = (kind.as_slice()?, frac.as_slice()?, lev.as_slice()?, sl_kind.as_slice()?,
+                                             sl_bps.as_slice()?, tp_kind.as_slice()?, tp_bps.as_slice()?);
+            if [k.len(), f.len(), l.len(), sk.len(), sb.len(), tk.len(), tb.len()].iter().any(|&n| n != b) {
+                return Err(PyValueError::new_err("step_cont: one value per episode in every array"));
+            }
+            let mut acts = Vec::with_capacity(b);
+            for i in 0..b {
+                if k[i] < 0 || l[i] < 0 || sk[i] < 0 || tk[i] < 0 {
+                    return Err(PyValueError::new_err("step_cont: negative kind / leverage"));
+                }
+                let a = ContAction { kind: k[i] as usize, frac: f[i], lev: l[i] as u32, sl_kind: sk[i] as usize,
+                                     sl_bps: sb[i], tp_kind: tk[i] as usize, tp_bps: tb[i] };
+                self.cfg.check_cont(&a).map_err(|e| PyValueError::new_err(format!("env {i}: {e}")))?;
+                acts.push(a);
+            }
+            let (d, a) = (self.obs_dim, self.mask_w());
+            let (eps, obs, mask, pool) = (&mut self.eps, &mut self.obs, &mut self.mask, &self.pool);
+            py.detach(|| {
+                pool.install(|| {
+                    eps.par_iter_mut()
+                        .zip(obs.par_chunks_mut(d))
+                        .zip(mask.par_chunks_mut(a))
+                        .zip(acts.par_iter())
+                        .for_each(|(((e, o), m), act)| e.step_cont(act, o, m))
+                })
+            });
+            self.pack(py, true)
+        }
+
+        /// Branch the account: episode `dst` becomes an exact copy of episode `src` (book replay position,
+        /// account, orders, SL / TP, flow counters, last step record) together with its last observation and
+        /// mask. Used for paired counterfactual replays; the stepping of the other episodes is unchanged.
+        fn copy_env(&mut self, src: usize, dst: usize) -> PyResult<()> {
+            let b = self.eps.len();
+            if src >= b || dst >= b {
+                return Err(PyValueError::new_err("env index"));
+            }
+            if src == dst {
+                return Ok(());
+            }
+            self.eps[dst] = self.eps[src].clone();
+            let (d, a) = (self.obs_dim, self.mask_w());
+            self.obs.copy_within(src * d..(src + 1) * d, dst * d);
+            self.mask.copy_within(src * a..(src + 1) * a, dst * a);
+            Ok(())
+        }
+
+        /// Diagnostic switch per episode (kept by reset and copied by copy_env): the SL element may not move an
+        /// existing stop loss away from the mark nor cancel it (Episode::sl_tighten_only).
+        fn set_sl_tighten_only(&mut self, env: usize, on: bool) -> PyResult<()> {
+            let e = self.eps.get_mut(env).ok_or_else(|| PyValueError::new_err("env index"))?;
+            e.sl_tighten_only = on;
+            Ok(())
+        }
+
+        /// Book states of the trace are recorded only for t in [t_from, t_to) (events and decisions always).
+        fn set_trace_window(&mut self, env: usize, t_from: i64, t_to: i64) -> PyResult<()> {
+            let e = self.eps.get_mut(env).ok_or_else(|| PyValueError::new_err("env index"))?;
+            if e.trace.is_none() {
+                return Err(PyValueError::new_err("trace not enabled for this env"));
+            }
+            e.trace_book_window = (t_from, t_to);
+            Ok(())
         }
 
         fn trace<'py>(&self, py: Python<'py>, env: usize) -> PyResult<Bound<'py, PyDict>> {
@@ -604,6 +721,15 @@ mod py {
             put!(fees_liq);
             put!(turnover_liq);
             put!(lev_after);
+            put!(pos_act_before);
+            put!(pos_act_after);
+            put!(sl_px_pre);
+            put!(sl_px_post);
+            put!(sl_px_end);
+            put!(sl_block);
+            put!(tp_px_end);
+            put!(sl_px_set);
+            put!(tp_px_set);
             Ok(d)
         }
     }
