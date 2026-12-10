@@ -1,0 +1,265 @@
+{
+ "name": "pipeline_redesign_v1",
+ "status": "meta_study_restart_prepared_2026-12-08 (dense-checkpoint Student, one feature pass of 1024)",
+ "recorded_at": "2026-12-07",
+ "note": "One place for the user's decisions of 2026-12-06/07 about re-running the whole chain. Later stage configs must read their calendar from here. Fields with null are not decided yet.",
+ "data": {
+  "range": [
+   "2025-03-22T10:48:00Z",
+   "2026-12-01T00:00:00Z"
+  ],
+  "raw_update": "2026-12-07: missing raw days appended (node_fills_by_block 3.11-30.11, l2Book Nov, funding, asset_ctxs); nothing re-downloaded",
+  "bars": "market-2_parser2.0_cls2.1 (tail update, 619 days valid)",
+  "gap_rule": "every gap is filled with the best available model prediction, never ignored, excluded or dropped (user rule 2026-12-06)",
+  "candle_repair": {
+   "config": "configs/market_feature_repair_mc_v2_20261201.json",
+   "module": "trilevel_v1.repair_mc2r",
+   "method": "MC repair v2 unchanged (global calibration over every real candle of the processed range, rule 2026-11-24)"
+  },
+  "mark_oracle_funding": {
+   "module": "trilevel_v1.rl.ctx_model",
+   "version": "ctx_model_v2",
+   "table": "data/results/ctx_model/ctx_model_v2/ctx_minutes.parquet",
+   "simulator": "rl/data.load_ctx: archive snapshots unchanged, modelled minute values for every minute without one (user decision 2026-12-07)"
+  },
+  "book_gaps": "sparse l2Book gaps are not a problem; book impact of own orders ignored (user 2026-12-06)",
+  "book": "l2Book archive is sparse from 2026-11-10 (~1 snapshot/min); not a problem (user 2026-12-07): exec model 'cal' prices taker fills from the last trade + calibrated slippage, depth matters only beyond the best level (identical up to ~8k USD, reports/rl_exec_depth_btc_perp.md); policy input 'account' has no book fields",
+  "status": "complete (2026-12-07)"
+ },
+ "calendar": {
+  "holdout": {
+   "rule": "always the last month of data",
+   "start": "2026-11-01T00:00:00Z",
+   "end": "2026-12-01T00:00:00Z"
+  },
+  "warmup": {
+   "rule": "first month of data (user 2026-12-07); one common warm-up for all feature columns; VP and RP need none",
+   "minutes": 43200,
+   "usable_from": "2025-04-21T10:48:00Z",
+   "evidence": "data/results/featgen/warmup_measure_20261207/warmup.json: worst case of the domain without VIDYA needs 16.7 days (1% of column std) / 18.5 days (0.1%)"
+  },
+  "oracle_range": {
+   "rule": "Oracle path computed over the whole data range WITHOUT the holdout",
+   "start": "2025-03-22T10:48:00Z",
+   "end": "2026-11-01T00:00:00Z"
+  },
+  "folds": {
+   "rule": "common expanding folds for every stage; 3 validation months right before the holdout; early stopping on the last 2 weeks before each validation month; folds only choose configurations",
+   "items": [
+    {
+     "id": 1,
+     "train": [
+      "2025-04-21T10:48:00Z",
+      "2026-07-18T00:00:00Z"
+     ],
+     "early_stopping": [
+      "2026-07-18T00:00:00Z",
+      "2026-08-01T00:00:00Z"
+     ],
+     "validation": [
+      "2026-08-01T00:00:00Z",
+      "2026-09-01T00:00:00Z"
+     ]
+    },
+    {
+     "id": 2,
+     "train": [
+      "2025-04-21T10:48:00Z",
+      "2026-08-18T00:00:00Z"
+     ],
+     "early_stopping": [
+      "2026-08-18T00:00:00Z",
+      "2026-09-01T00:00:00Z"
+     ],
+     "validation": [
+      "2026-09-01T00:00:00Z",
+      "2026-10-01T00:00:00Z"
+     ]
+    },
+    {
+     "id": 3,
+     "train": [
+      "2025-04-21T10:48:00Z",
+      "2026-09-17T00:00:00Z"
+     ],
+     "early_stopping": [
+      "2026-09-17T00:00:00Z",
+      "2026-10-01T00:00:00Z"
+     ],
+     "validation": [
+      "2026-10-01T00:00:00Z",
+      "2026-11-01T00:00:00Z"
+     ]
+    }
+   ]
+  },
+  "final_training": {
+   "range": [
+    "2025-04-21T10:48:00Z",
+    "2026-11-01T00:00:00Z"
+   ],
+   "length_rule": "number of epochs / steps taken from the folds (e.g. median); user: hard question, (a) for now"
+  }
+ },
+ "stages": {
+  "1_meta_study": "sampler proposes Oracle parameters -> Oracle labels -> feature selection with the fast v5 proxy metric -> Student (current fixed model, may change later) gets the full feature set; the Student result is the objective",
+  "2_network_search": "search of the signal-network architecture on the chosen generators (Students are only a simple proxy of stage 1)",
+  "3_ppo": "last study; pure PPO reward (no Oracle labels / auxiliary loss); signal-network ARCHITECTURE from stage 2, its weights trained together with actor and critic; PPO gets the maximal training range",
+  "handover": "stages pass recipes (architecture, hyperparameters, generator configurations), not frozen weights",
+  "1_meta_study_details": {
+   "seeds": "top 2 of every previous study with the same searched parameters (f mode, f, h_min, tau, W) by their own old score: trilevel_full_oracle_v4, trilevel_ninefold_student_v3, trilevel_single_selection_v2, oracle_external_opt_v1_1 (8 seeds); a weak result on the new protocol is accepted",
+   "then": "random proposals, then TPE",
+   "random_count": 20,
+   "tpe_budget": "first grant: 100 evaluations in total (8 seeds + 20 random + 72 TPE); later resumed with further grants (user 2026-12-07)",
+   "oracle_space": "unchanged from v4 (configs/trilevel_next_search_space.json space)",
+   "objective": "relative CE drop of the Student vs the constant label distribution of its training rows, (CE_const - CE_student) / CE_const, mean over the 3 validation months",
+   "side_metrics": [
+    "Student log return after costs per validation month"
+   ],
+   "feature_selection": "one selection per trial; the v5 metric uses the 3 common folds as cross-validation",
+   "student": "trained on each of the 3 folds (expanding train, early stopping on the 2 weeks before the validation month)",
+   "student_checkpoints": {
+    "decision": "user 2026-12-08 after step 1 (GRU W16 with the t136 checkpoint grid on t02/t03/t06): GRU W16 L recipe unchanged, dense checkpoints, patience counted in checkpoints",
+    "epoch1_fractions": [
+     [
+      1,
+      32
+     ],
+     [
+      2,
+      32
+     ],
+     [
+      3,
+      32
+     ],
+     [
+      4,
+      32
+     ],
+     [
+      5,
+      32
+     ],
+     [
+      6,
+      32
+     ],
+     [
+      7,
+      32
+     ],
+     [
+      8,
+      32
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "after_epoch1": "a checkpoint after every full epoch",
+    "patience_checkpoints": 3,
+    "max_epochs": 15,
+    "monitor": "soft CE of the fold's early-stopping 2 weeks (lower is better; ties keep the earlier checkpoint)"
+   },
+   "total_evaluations_first_grant": 100,
+   "feature_generations": 1,
+   "feature_budget_per_pass": 1024,
+   "feature_budget_per_generator": {
+    "RP": 21,
+    "VP": 39,
+    "ADX": 76,
+    "MACD": 121,
+    "CHAIKIN": 143,
+    "KC": 146,
+    "BB": 145,
+    "STOCH": 156,
+    "MA": 177
+   },
+   "feature_budget_note": "user 2026-12-08 (final): ONE pass over the 9 generators with 1024 valid configurations, split = the v4 split (configs/trilevel_next_search_space.json); replaces 2 x 2048 (2026-12-07) and 1 x 3072 (2026-12-08, stopped after t00); the proxy serves mainly to choose the Oracle parameters, a richer selection is run later on the chosen Oracle",
+   "labels_refused_rule": {
+    "decision": "user 2026-12-08 after t54 (f 313, h_min 5, tau 1.2e-05, W 50): when the label stage refuses a trial's labels (technical gate of the soft-label engine, fixed 2026-11-13), the trial is complete without a Student and the optimizer is told Y = -1; the refusal reason is stored, no real Y exists",
+    "Y": -1.0
+   }
+  },
+  "numbering_user": "data -> features -> meta-study (Student = proxy for feature selection) -> signal-network architecture study on the chosen feature set and Oracle -> PPO; account size decided in the PPO stage",
+  "2_network_search_details": {
+   "oracle": {
+    "trial": "t77",
+    "f": 35.568467373103715,
+    "h_min": 14,
+    "tau": 5.1283734081390845e-05,
+    "W": 30,
+    "why": "leader of meta5_seed_avg_v1 (mean Y 0.1724 over selector seeds 37-41, 2x sample)"
+   },
+   "feature_set": {
+    "decision": "user 2026-12-09: stage 2 uses the generator configurations of the richer fit 2 x 10240 on t77 (155 columns), although the one-pass test 1 x 10240 gave a higher Student Y (0.1744 vs 0.1611)",
+    "source": "data/results/trilevel/meta5_leader_fit_v1/t77 (config configs/meta5_leader_fit_v1.json, plan ce33185176ab0481, 4x selector sample, seed 37)",
+    "comparison": "data/results/trilevel/meta5_one_pass_test_v1/t77 (86 columns, identical first-pass decisions)"
+   },
+   "decisions_2026-12-09": {
+    "objective": "same as the meta-study: relative CE drop vs the constant label distribution, mean over Aug/Sep/Oct, same folds and early stopping",
+    "families": [
+     "GRU",
+     "TCN",
+     "Transformer",
+     "MLP"
+    ],
+    "budget": "first grant: 200 trials (30 random, then TPE); later grants expected (user 2026-12-09)",
+    "searched": "architecture + learning rate, batch, dropout, weight decay; checkpoint grid and patience 3 fixed as in the meta-study",
+    "checkpoints": "unchanged from the meta-study (1..8/32, 1/2, 3/4, 1 of epoch 1, then every epoch, patience 3 checkpoints, max 15 epochs); fractions of an epoch, so steps between checkpoints depend on the searched batch",
+    "dropout": "user: a separate parameter for every place where dropout is used (per family), plus the head",
+    "activation": "user: a separate parameter for every place where an activation is used, in every family (not only encoder vs head)",
+    "tcn_kernel": "user: search 2 / 3 / 5 (code change + exactness test of the last-step lattice vs the full computation)",
+    "mlp_window": "user: MLP gets the searched window too (W x 155 flattened), the old W=1 was a legacy of earlier protocols",
+    "place_parameters": "one parameter per kind of place, shared by the repeated blocks (assistant simplification, accepted by the user because it lowers the time budget; the user wanted per place)",
+    "space_approved": "2026-12-09"
+   },
+   "open": {
+    "ranges_per_family": null,
+    "sampler_seed": null,
+    "failed_trial_rule": "decided 2026-12-09: (a) FAIL to Optuna, study continues (configs/netsearch5_v1.json)"
+   },
+   "implementation": {
+    "config": "configs/netsearch5_v1.json",
+    "driver": "trilevel_v1.extopt.netsearch5",
+    "nets": "trilevel_v1.extopt.netsearch_nets (ns5-nets-1.0)",
+    "launcher": "scripts/run_netsearch5.ps1",
+    "run_dir": "data/results/trilevel/netsearch5_v1",
+    "parity": "2026-12-09: GRU W16 L recipe through the stage-2 path reproduces the t77 source Student bit-for-bit (Y 0.161080)"
+   }
+  }
+ },
+ "feature_space": {
+  "excluded_ma_kinds": [
+   "VIDYA"
+  ],
+  "excluded_reason": "user 2026-12-07: VIDYA at long periods needs 210-322 days of warm-up (adaptive smoothing); removed from every MA kind list of the search space",
+  "base_domains": "configs/feature_generators.json domains minus excluded_ma_kinds; other domains per configs/trilevel_next_search_space.json until changed"
+ },
+ "open": {
+  "meta_study_budget": null,
+  "student_model": null,
+  "network_search_space": "configs/netsearch5_v1.json (approved 2026-12-09)",
+  "ppo_search_space": null,
+  "account_size_usd": null
+ },
+ "future_work": [
+  {
+   "recorded": "2026-12-09",
+   "topic": "selector metric of the feature selection (v5)",
+   "item": "replace the correction model of 8 shallow trees (depth 3, 32 bins, min 2000 rows per leaf) with something stronger; variants are to be prepared for the user to choose",
+   "evidence": "second pass of 2 x 10240 on t77 added 69 columns with selector gains 0.0003-0.0036 while the Student lost 0.013 Y in all three months (meta5_leader_fit_v1 vs meta5_one_pass_test_v1)",
+   "status": "postponed by the user; not started"
+  }
+ ]
+}

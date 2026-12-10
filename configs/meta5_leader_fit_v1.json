@@ -1,0 +1,28 @@
+{
+ "protocol_version": "meta5_leader_fit_v1",
+ "decision": "user 2026-12-08 after the meta-study trilevel_meta_v5 window to 18:00 CET: take the study leader (highest Y once the last admitted trial is told) and run a richer feature fit on its Oracle, 2 passes of 10240 configurations each, budget split = study split x10, selector sample 4x the study sample, then the same Student on the 3 folds",
+ "source_study": "data/results/trilevel/trilevel_meta_v5",
+ "leader_rule": "highest Y among COMPLETE trials of the study ledger, ties to the earlier trial (meta5.ranked)",
+ "feature_generations": 2,
+ "feature_budget_per_pass": 10240,
+ "feature_budget_per_generator": {
+  "RP": 210,
+  "VP": 390,
+  "ADX": 760,
+  "MACD": 1210,
+  "CHAIKIN": 1430,
+  "KC": 1460,
+  "BB": 1450,
+  "STOCH": 1560,
+  "MA": 1770
+ },
+ "selector_sample": {
+  "train": 98304,
+  "val": 16384,
+  "seed": 37,
+  "sequence_minutes": 128,
+  "note": "4x the study sample (24576 / 4096 per fold), same sequence length and seed"
+ },
+ "student": "unchanged recipe and dense checkpoints of the study (pipeline_redesign_v1 stages.1_meta_study_details.student_checkpoints)",
+ "unchanged": "Oracle path (reused from the study's shared references), label engine, calendar and 3 folds, generator domains and order, v5 metric"
+}

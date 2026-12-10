@@ -1,0 +1,72 @@
+{
+ "name": "base_features",
+ "schema_version": "base-2.3-mc",
+ "frozen_at": "2026-12-07",
+ "instruction": "user decisions 2026-12-07: data updated to 2026-11-30; the same 25 columns and formulas on the range-extended repair market_feature_repair_mc_v2_20261201",
+ "doc": "docs/market_feature_repair_mc_contract.md",
+ "parent": {
+  "schema_version": "base-2.2-mc",
+  "config": "configs/base_features_v2_2_mc.json",
+  "relation": "identical feature list, order, formulas and adapter (base25mc.frame_mc); only the repair input (range extension to 2026-12-01) and the range differ; base-2.2-mc data and code are unchanged"
+ },
+ "input": {
+  "repair_config": "configs/market_feature_repair_mc_v2_20261201.json",
+  "default_seed": 37,
+  "adapter": "candle = (origin observed & status trades & quality valid) | (origin synthetic & status synthetic_mc & quality repaired_mc_v2)"
+ },
+ "range": {
+  "start": "2025-03-22T10:48:00Z",
+  "end": "2026-12-01T00:00:00Z",
+  "expected_minutes": 890712,
+  "note": "whole data range incl. the holdout month 2026-11 (features are causal; studies read only rows before 2026-11-01, configs/pipeline_redesign_v1.json)"
+ },
+ "feature_columns": [
+  "log_return_1m",
+  "candle_body_log_return",
+  "candle_range_relative",
+  "candle_body_pressure",
+  "candle_close_location",
+  "log_volume_btc",
+  "log_volume_change_1m",
+  "signed_candle_streak",
+  "time_of_day_sin",
+  "time_of_day_cos",
+  "day_of_week",
+  "log_trade_count_1m",
+  "taker_imbalance_1m",
+  "last_known_funding_rate",
+  "time_to_next_funding_seconds",
+  "htf_body_log_return_5m",
+  "htf_range_log_5m",
+  "htf_body_log_return_15m",
+  "htf_range_log_15m",
+  "htf_body_log_return_1h",
+  "htf_range_log_1h",
+  "htf_body_log_return_4h",
+  "htf_range_log_4h",
+  "htf_body_log_return_1d",
+  "htf_range_log_1d"
+ ],
+ "technical_columns": [
+  "input_state",
+  "htf_status_5m",
+  "htf_status_15m",
+  "htf_status_1h",
+  "htf_status_4h",
+  "htf_status_1d",
+  "synthetic",
+  "row_available_at",
+  "features_available"
+ ],
+ "availability": "features_available = decision_time >= row_available_at; with repair v2 row_available_at = decision_time on every row (no wait for the right anchor); repaired values may depend on later real candles through the global calibration (not causal for the repaired minutes)",
+ "comparison_tolerance": {
+  "atol": 1e-12,
+  "rtol": 1e-10,
+  "fixed_before_comparison": true
+ },
+ "output": {
+  "root": "data/results/base/base-2.3-mc",
+  "file": "seed=<seed>/base25.parquet",
+  "compression": "zstd"
+ }
+}

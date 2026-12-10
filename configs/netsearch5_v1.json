@@ -1,0 +1,204 @@
+{
+ "protocol_version": "netsearch5_v1",
+ "stage": "2_network_search (configs/pipeline_redesign_v1.json stages.2_network_search_details)",
+ "recorded_at": "2026-12-09",
+ "source": {
+  "leader_config": "configs/meta5_leader_fit_v1.json",
+  "trial": "t77",
+  "note": "user 2026-12-09: the generator configurations of the richer fit 2 x 10240 on t77 (155 columns), its Oracle path and soft labels; nothing of the source run is recomputed or changed"
+ },
+ "objective": "relative CE drop of the network vs the constant label distribution of the fold's training rows, mean over the 3 validation months (Aug, Sep, Oct 2026); same folds, early-stopping weeks and checkpoint rule as the meta-study",
+ "side_metrics": [
+  "log return after costs of the network's own account per validation month (as in the meta-study)"
+ ],
+ "leader_rule": "highest Y; ties keep the earlier trial",
+ "first_grant": 200,
+ "sampler": {
+  "kind": "Optuna TPESampler, class defaults except seed and n_startup_trials",
+  "seed": 37,
+  "n_startup_trials": 30,
+  "seed_per_trial": "SeedSequence([seed, 9501, trial number]) -> the sampler of one proposal; a resumed study proposes exactly what an uninterrupted one would"
+ },
+ "training": {
+  "base": "training block of the expanding config (GRU W16 L recipe: AdamW betas 0.9/0.999, eps 1e-8, clip 1.0, bf16, warm-up 5 % of the 15-epoch LR horizon, cosine), seed 37",
+  "searched": [
+   "lr",
+   "batch",
+   "weight_decay"
+  ],
+  "lr_min_ratio": 0.01,
+  "lr_min_note": "lr_min = 1 % of the searched lr (the recipe ratio 3e-6 / 3e-4); technical choice of the implementation",
+  "microbatch_start": "= batch (out-of-memory halves the micro-batch; the effective batch and the result stay the same)"
+ },
+ "space": {
+  "family": [
+   "GRU",
+   "TCN",
+   "TRANSFORMER",
+   "MLP"
+  ],
+  "common": {
+   "lr": {
+    "low": 3e-05,
+    "high": 0.001,
+    "log": true
+   },
+   "batch": [
+    128,
+    256,
+    512,
+    1024
+   ],
+   "weight_decay": {
+    "low": 1e-06,
+    "high": 0.01,
+    "log": true
+   },
+   "head_act": [
+    "GELU",
+    "SiLU",
+    "ReLU"
+   ],
+   "head_dropout": {
+    "low": 0.0,
+    "high": 0.3
+   }
+  },
+  "GRU": {
+   "window": {
+    "low": 2,
+    "high": 64,
+    "log": true
+   },
+   "width": {
+    "low": 32,
+    "high": 512,
+    "log": true
+   },
+   "layers": {
+    "low": 1,
+    "high": 3
+   },
+   "dropout_between": {
+    "low": 0.0,
+    "high": 0.3,
+    "only_if": "layers > 1"
+   },
+   "dropout_out": {
+    "low": 0.0,
+    "high": 0.3
+   }
+  },
+  "TCN": {
+   "window": {
+    "low": 2,
+    "high": 64,
+    "log": true
+   },
+   "channels": {
+    "low": 32,
+    "high": 256,
+    "log": true
+   },
+   "kernel": [
+    2,
+    3,
+    5
+   ],
+   "act1": [
+    "GELU",
+    "SiLU",
+    "ReLU"
+   ],
+   "act2": [
+    "GELU",
+    "SiLU",
+    "ReLU"
+   ],
+   "dropout1": {
+    "low": 0.0,
+    "high": 0.3
+   },
+   "dropout2": {
+    "low": 0.0,
+    "high": 0.3
+   }
+  },
+  "TRANSFORMER": {
+   "window": {
+    "low": 2,
+    "high": 64,
+    "log": true
+   },
+   "dim": {
+    "low": 32,
+    "high": 256,
+    "step": 8
+   },
+   "heads": [
+    2,
+    4,
+    8
+   ],
+   "layers": {
+    "low": 1,
+    "high": 4
+   },
+   "ff_mult": [
+    2,
+    4
+   ],
+   "act": [
+    "GELU",
+    "SiLU",
+    "ReLU"
+   ],
+   "dropout_attn": {
+    "low": 0.0,
+    "high": 0.3
+   },
+   "dropout_ff": {
+    "low": 0.0,
+    "high": 0.3
+   },
+   "dropout_res": {
+    "low": 0.0,
+    "high": 0.3
+   }
+  },
+  "MLP": {
+   "window": {
+    "low": 1,
+    "high": 64,
+    "log": true
+   },
+   "width": {
+    "low": 64,
+    "high": 1024,
+    "log": true
+   },
+   "blocks": {
+    "low": 1,
+    "high": 4
+   },
+   "act": [
+    "GELU",
+    "SiLU",
+    "ReLU"
+   ],
+   "dropout_res": {
+    "low": 0.0,
+    "high": 0.3
+   }
+  },
+  "place_parameters": "one parameter per kind of place, shared by the repeated blocks (accepted by the user 2026-12-09)"
+ },
+ "failed_trial_rule": {
+  "decision": "user 2026-12-09: option (a)",
+  "rule": "a trial whose training gives a non-finite early-stopping CE / loss is marked FAILED_NONFINITE, told to Optuna as FAIL (TPE ignores it) and the study continues; the proposal counts toward the granted budget"
+ },
+ "execution": {
+  "python_gpu": "TrilevelOptTrader/.venv-nn (main checkout)",
+  "python_coordinator": "TrilevelOptTrader/.venv (main checkout)"
+ }
+}

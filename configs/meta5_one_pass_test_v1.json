@@ -1,0 +1,31 @@
+{
+ "protocol_version": "meta5_one_pass_test_v1",
+ "decision": "user 2026-12-09 after the richer fit of t77 (2 x 10240, 4x sample: Y 0.1611, below every seed of the cheap selection): check whether the second pass is what hurts; one generation of 10240 configurations, everything else as the richer fit (4x selector sample, seeds 37, same budget split); on t77 (leader of meta5_seed_avg_v1); Student on the 3 folds",
+ "source_study": "data/results/trilevel/trilevel_meta_v5",
+ "leader_rule": "trial named explicitly (t77)",
+ "feature_generations": 1,
+ "feature_budget_per_pass": 10240,
+ "feature_budget_per_generator": {
+  "RP": 210,
+  "VP": 390,
+  "ADX": 760,
+  "MACD": 1210,
+  "CHAIKIN": 1430,
+  "KC": 1460,
+  "BB": 1450,
+  "STOCH": 1560,
+  "MA": 1770
+ },
+ "selector_sample": {
+  "train": 98304,
+  "val": 16384,
+  "seed": 37,
+  "sequence_minutes": 128,
+  "note": "4x the study sample (24576 / 4096 per fold), same sequence length and seed"
+ },
+ "student": "unchanged recipe and dense checkpoints of the study (pipeline_redesign_v1 stages.1_meta_study_details.student_checkpoints)",
+ "unchanged": "Oracle path (reused from the study's shared references), label engine, calendar and 3 folds, generator domains and order, v5 metric",
+ "trials": [
+  "t77"
+ ]
+}

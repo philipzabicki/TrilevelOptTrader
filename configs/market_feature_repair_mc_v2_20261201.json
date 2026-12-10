@@ -1,0 +1,167 @@
+{
+ "name": "market_feature_repair_mc_v2_20261201",
+ "version": "2.0-range20261201",
+ "frozen_at": "2026-12-07",
+ "frozen_before_results": true,
+ "instruction": "user decision 2026-12-07: data updated to 2026-11-30; repair rebuilt on the extended range with the unchanged v2 method (global calibration over every real candle of the processed range, rule of 2026-11-24)",
+ "doc": "docs/market_feature_repair_mc_contract.md (section v2); range extension only",
+ "report": null,
+ "provenance": {
+  "user_decision": "fill the real source gaps (also in the additional fields consumed by BASE and the generators) with the modified Monte Carlo method of philipzabicki/5min_up_down_pred; build a new BASE25 and generator values on the repaired input (instruction 2026-11-14, section 1-2)",
+  "correction": "the rule 'a whole 1D candle is null after one missing minute' (base-2.0) was written into the previous instruction by the assistant, it was NOT a user decision",
+  "source_method": {
+   "repo": "philipzabicki/5min_up_down_pred",
+   "commit": "3d95f641288f57e5f7d4c9ed77c621b5f678daaf",
+   "files": [
+    "data/raw_ohlcv_repair.py",
+    "configs/datasets.json"
+   ],
+   "btc_profile": {
+    "histogram_bins": 256,
+    "volume_range_bins": 256,
+    "random_seed": 37,
+    "bridge_weight_power": 1.5,
+    "clip_lower_q": 0.001,
+    "clip_upper_q": 0.999,
+    "clip_note": "datasets.json does not set the clip quantiles: the module defaults 0.001 / 0.999 apply"
+   },
+   "kept": "empirical histograms (256 bins) of ln(C/O) and of the relative upper / lower wicks, wicks separately for bullish (C >= O) and bearish candles, tail clipping of the fitted values at the 0.001 / 0.999 quantiles before the histogram, uniform draw inside the drawn bin, bridge correction of the summed log changes with weights (1..n)^1.5 normalised + exact residual on the last candle, first synthetic O = previous real C, volume = mean real volume of the (H-L)/C bin (256 bins over the clipped real ranges, nearest populated bin as fallback), rounding to the source precision then H >= max(O,C), L <= min(O,C)",
+   "not_kept": "gap detection by runs of >= 3 identical candles (here missing minutes are flagged explicitly, runs of length 1 and 2 are repaired too); pandas; one global RNG stream and one global calibration over the whole file; forward fill of placeholder prices"
+  },
+  "experiment_design_default_20261114": "calibration window 30 days (43 200 minutes) before the gap, minimum prefix 1 440 real minutes before the one-off initial calibration set, donor grid 16 x 16 quantile bins of ln((H-L)/C) x ln(volume) with >= 32 donors (Chebyshev ring expansion), hidden-candle check 20 fragments x lengths 1/2/5/15/42 at >= 60 minutes from any gap / other fragment, seeds 37 (main) and 38 / 39 (repair-seed robustness): execution values of this experiment, not earlier user decisions and not an optimum",
+  "user_decision_20261124": "histograms fitted once on all real candles of the whole frozen history, holdout included; synthetic-candle flags kept; no right-anchor wait for the repaired minutes in the historical feature path",
+  "holdout_use": "the real candles of the whole processed range, including the holdout month 2026-11, enter the calibration statistics (rule of 2026-11-24 kept); repaired values may depend on later data and are not causal"
+ },
+ "source": {
+  "bar_version": "market-2_parser2.0_cls2.1",
+  "range": [
+   "2025-03-22T10:48:00Z",
+   "2026-12-01T00:00:00Z"
+  ],
+  "expected_minutes": 890712,
+  "development_end": "2026-11-01T00:00:00Z",
+  "observed_candle": "status trades & quality valid (the base-1.0 rule, unchanged; the old validation of the source is not relaxed)",
+  "gap_minute": "every other minute of the grid (status source_gap: no_source_data / degraded_source / blocks_without_fills)",
+  "flat_candles": "the 88 valid H = L candles are observed candles, never gaps; the cancelled flat-candle repair is not restored",
+  "development_end_note": "holdout = last month of data (user decision 2026-12-07): 2026-11-01 -> 2026-12-01"
+ },
+ "fields": {
+  "repaired": [
+   "open",
+   "high",
+   "low",
+   "close",
+   "volume_btc",
+   "volume_quote",
+   "taker_buy_volume_btc",
+   "trade_count",
+   "open_e8",
+   "high_e8",
+   "low_e8",
+   "close_e8",
+   "volume_btc_e8",
+   "taker_buy_volume_btc_e8"
+  ],
+  "consumers": {
+   "BASE25 (base_features._candle_kernel, base25._htf_kernel, base_features.ext_frame)": [
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume_btc",
+    "status",
+    "quality",
+    "trade_count",
+    "volume_btc_e8",
+    "taker_buy_volume_btc_e8"
+   ],
+   "generators (featgen.data.load_ohlcv -> MA / MACD / BB / KC / ADX / STOCH / CHAIKIN / VP / RP)": [
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume_btc"
+   ]
+  },
+  "not_repaired": "funding records / calendar / funding schedule keep their own deterministic rules; no synthetic trade ids, source documents, liquidations or provenance fields (source_activity, n_liq_book, ... stay null on synthetic minutes and are not predictors)",
+  "precision": {
+   "price": "integer USD (every observed price of the range is an integer; e8 = price * 1e8)",
+   "volume": "1e-5 BTC (szDecimals 5; e8 multiple of 1000), minimum 1e-5",
+   "volume_quote": "vwap * volume_btc in float64 (the observed field is a float sum)"
+  }
+ },
+ "calibration": {
+  "mode": "global_frozen_history",
+  "window_minutes": null,
+  "rule": "every real observed minute (status trades & quality valid; never a synthetic minute, never a masked minute of a hidden check) of the whole frozen source range [2025-03-22T10:48Z, 2026-12-01T00:00Z), holdout included; one Calib (return / wick histograms, volume-range map, donor grid of the extra fields) fitted once and used for every gap",
+  "min_prefix_real_minutes": null,
+  "initial_set": null,
+  "no_targets": "never q, Oracle, selected configurations or metric results"
+ },
+ "prices": {
+  "histogram_bins": 256,
+  "bridge_weight_power": 1.5,
+  "clip_lower_q": 0.001,
+  "clip_upper_q": 0.999,
+  "internal_gap": "first O = previous real C, O_k = C_(k-1), adjusted log changes sum to ln(O_right / C_left): last synthetic C = O of the first real candle after the gap (exact after rounding)",
+  "initial_gap": "no left anchor: backward path from the first real open (C_last = O_right, O_k = C_k / exp(r_k), C_(k-1) = O_k), no bridge (anchor_kind right_only_backward)",
+  "trailing_gap": "no right anchor: forward path from the last real close without bridge (anchor_kind left_only_forward); available only at the end of the processed range",
+  "wicks": "high = max(O,C) * (1 + w_up), low = min(O,C) / (1 + w_down), w drawn from the histogram of the candle direction (C >= O bullish), rounded to integer USD, then H >= max(O,C), L <= min(O,C)"
+ },
+ "volume": {
+  "volume_range_bins": 256,
+  "rule": "mean real volume_btc of the (H-L)/C bin of the synthetic candle (source VolumeRangeMeanMap: bins over the clipped calibration ranges, nearest populated bin as fallback, counted); rounded to 1e-5 BTC, minimum 1e-5"
+ },
+ "extra_fields": {
+  "method": "one joint donor draw per synthetic minute from real calibration minutes with a similar relative range and volume: (average trade size = volume / trade_count, taker-buy share = taker_buy / volume, VWAP location = (vwap - L) / (H - L)) taken together",
+  "donor_grid": {
+   "range_bins": 16,
+   "volume_bins": 16,
+   "edges": "quantiles of ln((H-L)/C) and ln(volume_btc) of the calibration minutes (flat donors: range below every positive value -> first range bin)",
+   "min_donors": 32,
+   "expansion": "Chebyshev rings r = 0, 1, 2, ... around the (range, volume) cell of the synthetic candle until >= 32 donors (deterministic, recorded and reported)"
+  },
+  "derived": "trade_count = max(1, round(volume / size)); taker_buy_e8 = clip(round(share * volume_e8 / 1000) * 1000, 0, volume_e8); vwap = L + location * (H - L) (flat donor -> location 0.5); volume_quote = vwap * volume_btc (float64, nudged inside [L, H] by at most a few ulps)"
+ },
+ "rng": {
+  "base_seed": 37,
+  "robustness_seeds": [
+   38,
+   39
+  ],
+  "rule": "numpy default_rng(SeedSequence([seed, gap start epoch minute low 32 bits, high 32 bits])): the durable gap identifier, never the worker, file order or number of gaps; fixed draw order per gap: n returns, n x 4 wicks (up bull, up bear, down bull, down bear), n donor uniforms"
+ },
+ "availability": {
+  "mode": "historical_immediate",
+  "rule": "historical feature path: a repaired minute is available at its own decision time (bar end + history lag), like an observed minute; row_available_at = decision_time on every row, features_available true wherever the kernel has a candle. No wait for the right anchor or for a calibration set.",
+  "htf": "an HTF bucket with repaired minutes is a normal complete bucket available at its close",
+  "live": "not part of v2: a live stream cannot bridge a gap before its right anchor arrives; the step-by-step RepairStream of v1 stays the v1 live reference and is not re-specified here"
+ },
+ "hidden_check": {
+  "lengths": [
+   1,
+   2,
+   5,
+   15,
+   42
+  ],
+  "per_length": 20,
+  "range": "development [grid start + 30 d, 2026-08-01): full 30-day calibration prefix, real anchors on both sides",
+  "min_distance_minutes": 60,
+  "selection_seed": 37,
+  "rule": "drawn before any result, uniform over admissible starts; masked fragments are removed from the calibration / donor sets of every repair of the hidden run; seed never chosen by the agreement with the masked path",
+  "baselines": "constant price (O = H = L = C = left real close, calibration median volume / count, imbalance 0) and linear bridge (geometric interpolation of C from the left close to the right open, H = max(O,C), L = min(O,C), volume from the same range map): diagnostics only, not production variants",
+  "status_v2": "not run for this range extension"
+ },
+ "output": {
+  "root": "data/results/repair/market_feature_repair_mc_v2_20261201",
+  "view": "seed=<seed>/view.parquet",
+  "status_synthetic": "synthetic_mc",
+  "quality_synthetic": "repaired_mc_v2"
+ },
+ "parent": {
+  "name": "market_feature_repair_mc_v2",
+  "config": "configs/market_feature_repair_mc_v2.json",
+  "relation": "identical method, fields, precision, RNG rule, anchors, calibration mode and availability; changed only the source range end (2026-11-03 -> 2026-12-01), expected minutes and development_end (2026-11-01). v2 code, config and views stay unchanged."
+ }
+}

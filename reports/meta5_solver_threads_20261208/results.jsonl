@@ -1,0 +1,2 @@
+{"threads": 14, "wall_s": 307.1903239999956, "n_trades": 4824, "status": "EXACT", "forward_s": 140.60657830000855, "reconstruct_s": 165.37844549998408, "files": {"ref_eval_K4824_h75.parquet": "53617a8ba5a31659", "ref_eval_K4824_h75_equity.parquet": "aa010eebfd0dc4d4"}}
+{"threads": 4, "wall_s": 547.1505781000014, "n_trades": 4824, "status": "EXACT", "forward_s": 282.9230991000077, "reconstruct_s": 263.08520829997724, "files": {"ref_eval_K4824_h75.parquet": "53617a8ba5a31659", "ref_eval_K4824_h75_equity.parquet": "aa010eebfd0dc4d4"}}

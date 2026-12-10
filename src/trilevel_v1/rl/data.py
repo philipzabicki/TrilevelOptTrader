@@ -37,6 +37,11 @@ SCHEMA = "rl-market-1.0"
 WT_ROOT = Path(__file__).resolve().parents[3]
 MARKET_ROOT = Path(os.environ.get("HLHIST_DATA", WT_ROOT / "data" / "hyperliquid"))
 RL_ROOT = Path(os.environ.get("TRILEVEL_RL_DATA", WT_ROOT / "data" / "rl"))
+# complete minute series of mark / oracle / ctx funding with modelled gaps (rl/ctx_model.py, 2026-12-07)
+# TRILEVEL_CTX_TABLE="" restores the archive-only behaviour of the studies before 2026-12-07 (bit-identical replays)
+_CTX_ENV = os.environ.get("TRILEVEL_CTX_TABLE")
+CTX_MODEL_TABLE = (None if _CTX_ENV == "" else
+                   Path(_CTX_ENV or WT_ROOT / "data" / "results" / "ctx_model" / "ctx_model_v2" / "ctx_minutes.parquet"))
 
 
 def _utc(s: str) -> dt.datetime:
@@ -201,6 +206,14 @@ def load_ctx(start: dt.datetime, end: dt.datetime, coin: str = "BTC",
     ctx = (pl.scan_parquet(files).select("time", "mark_px", "oracle_px", "funding")
            .with_columns(pl.col("time").dt.epoch("ns").alias("t"))
            .sort("t").collect())
+    if CTX_MODEL_TABLE is not None and CTX_MODEL_TABLE.exists():
+        # user rule 2026-12-06: gaps are modelled, never dropped. Archive snapshots stay bit-identical; every minute
+        # without one gets the ctx_model_v2 prediction (rl/ctx_model.py) at hh:mm:00.
+        mod = (pl.scan_parquet(CTX_MODEL_TABLE).filter(pl.col("modelled"))
+               .select(pl.col("t").dt.epoch("ns").alias("t"), "mark_px", "oracle_px", "funding")
+               .filter((pl.col("t") >= lo - 86400 * NS) & (pl.col("t") <= hi)).collect())
+        ctx = (pl.concat([ctx.select("t", "mark_px", "oracle_px", "funding"), mod], how="vertical_relaxed")
+               .unique("t", keep="first").sort("t"))
     # the last snapshot at or before the range start seeds the initial mark
     first = ctx.filter(pl.col("t") <= lo).tail(1)
     inside = ctx.filter((pl.col("t") > lo) & (pl.col("t") < hi))

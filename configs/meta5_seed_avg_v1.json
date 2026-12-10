@@ -1,0 +1,32 @@
+{
+ "protocol_version": "meta5_seed_avg_v1",
+ "decision": "user 2026-12-09 after the selector-sample test (meta5_sample_test_v1: Y moved by about +-0.008 with the sample alone, as much as the gaps among the study leaders): find the leader by averaging the study top 5 over 5 seeds; study settings (1 pass, study budget split, 1024 configurations) with the selector sample 2x; each seed replaces every seed of the evaluation (selector sample, v5 TPE, v5 validation shifts, Student training); leader = highest mean Y over the 5 seeds",
+ "source_study": "data/results/trilevel/trilevel_meta_v5",
+ "trials": ["t78", "t62", "t77", "t52", "t68"],
+ "seeds": [37, 38, 39, 40, 41],
+ "leader_rule": "highest mean Y over the 5 seeds of this protocol (study Y and the other protocols are not mixed in)",
+ "feature_generations": 1,
+ "feature_budget_per_pass": 1024,
+ "feature_budget_per_generator": {
+  "RP": 21,
+  "VP": 39,
+  "ADX": 76,
+  "MACD": 121,
+  "CHAIKIN": 143,
+  "KC": 146,
+  "BB": 145,
+  "STOCH": 156,
+  "MA": 177
+ },
+ "selector_sample": {
+  "train": 49152,
+  "val": 8192,
+  "seed": 37,
+  "sequence_minutes": 128,
+  "note": "2x the study sample (24576 / 4096 per fold), same sequence length; seed replaced by the run's seed"
+ },
+ "selector_threads": 12,
+ "selector_threads_note": "as in the study (thread count does not change decisions, measured 2026-12-08)",
+ "student": "unchanged recipe and dense checkpoints of the study (pipeline_redesign_v1 stages.1_meta_study_details.student_checkpoints); training seed replaced by the run's seed",
+ "unchanged": "Oracle path (reused from the study's shared references), label engine, calendar and 3 folds, generator domains and order, v5 metric"
+}

@@ -1468,3 +1468,18 @@ Szczegóły, tabele i komendy: [rl_hyperliquid_env.md](rl_hyperliquid_env.md) §
   po zamianie na pożyczkę wyniki bitowo identyczne (przejścia + ślady), skalowanie z ~0,75× do 8×.
 - Pełna iteracja PPO (batch 1 024 × 60): ~100 tys. kroków/s (14 wątków) wobec ~47 tys. (1 wątek); RSS 1,7 GB,
   VRAM ≤ 0,8 GB. Symulator ~20% iteracji → C++/CUDA nieuzasadnione na tym etapie.
+## Meta-study v5: selekcja cech — wątki i równoległe próby (2026-12-08)
+
+- Obciążenie: jedna selekcja v5 próby t00 (1 przejście × 1024 konfiguracje, 3 foldy CV), i7-13650HX 14 rdzeni / 20 wątków,
+  64 GB, env launchera (Numba 4, OMP 4, Polars 2), skrypt i wyniki `reports/meta5_selector_bench_20261208/`.
+- 1 proces × 12 wątków: 282 s, średnio 3,4 rdzenia (partie TPE po 8 + kod pod GIL). 20 wątków: 266 s (−6%).
+- 3 selekcje naraz: 389 s (27,8 selekcji/h); 5 naraz: 511 s (35,2/h, ~15 wątków zajętych, RSS ≤ 5 GB każda) wobec 12,8/h.
+- Decyzje i score'y wszystkich kroków identyczne we wszystkich wariantach (t00: w12 = w20 = p3 = p5; t02, t03: p3 = p5).
+- Wdrożone: `TRILEVEL_META5_PARALLEL_TRIALS=5`, `TRILEVEL_META5_SELECTOR_THREADS=12` (launcher; poza planem). Równolegle
+  liczą się tylko ścieżki Oracle'a / etykiety / selekcje prób startowych (`--prepare`); Student i wynik sekwencyjnie,
+  TPE bez zmian (jedna propozycja po każdym wyniku).
+- Dokładna ścieżka Oracle'a (t29, K 4824, h_min 75, siatka meta5): 4 wątki 547 s (przód 283 s, odtworzenie 263 s),
+  14 wątków 307 s (141 + 165 s), pliki transakcji i kapitału bitowo identyczne (także z plikiem study). Wdrożone jako
+  osobny proces z własną pulą Numby (`TRILEVEL_META5_SOLVER_THREADS=14`, `meta5 --solve`), bo podniesienie
+  `NUMBA_NUM_THREADS` całego koordynatora zmieniłoby pulę równoległych jąder selekcji. Poprawka planu:
+  `data/results/trilevel/trilevel_meta_v5/plan_amendments.json`. Wyniki: `reports/meta5_solver_threads_20261208/`.
