@@ -1,0 +1,141 @@
+{
+ "grid": {
+  "rows": 715032,
+  "first": "2025-03-22 10:48",
+  "last": "2026-07-31 23:59",
+  "all_steps_60s": true,
+  "duplicates": 0,
+  "gaps": 0,
+  "non_increasing": 0,
+  "avail_equals_minute_end": true
+ },
+ "ohlcv": {
+  "rows": 715032,
+  "valid_observed": 714699,
+  "synthetic": 333,
+  "neither_valid_nor_synthetic": 0,
+  "neither_rows_utc": []
+ },
+ "formula_checks": {
+  "log_return_1m": {
+   "rows_compared": 715031,
+   "max_abs_diff": 0.0,
+   "share_equal_1e12": 1.0,
+   "table_finite_ref_missing": 0,
+   "table_missing_ref_finite": 0,
+   "share_equal_if_next_minute": 0.00924017174104583
+  },
+  "candle_body_log_return": {
+   "rows_compared": 715032,
+   "max_abs_diff": 0.0,
+   "share_equal_1e12": 1.0,
+   "table_finite_ref_missing": 0,
+   "table_missing_ref_finite": 0,
+   "share_equal_if_next_minute": 0.010914212111083295
+  },
+  "candle_range_relative": {
+   "rows_compared": 715032,
+   "max_abs_diff": 0.0,
+   "share_equal_1e12": 1.0,
+   "table_finite_ref_missing": 0,
+   "table_missing_ref_finite": 0
+  },
+  "log_volume_btc": {
+   "rows_compared": 715032,
+   "max_abs_diff": 0.0,
+   "share_equal_1e12": 1.0,
+   "table_finite_ref_missing": 0,
+   "table_missing_ref_finite": 0
+  },
+  "htf_body_log_return_5m": {
+   "rows_compared": 715026,
+   "max_abs_diff": 1.8489983849567793e-15,
+   "share_equal_1e12": 1.0,
+   "table_finite_ref_missing": 0,
+   "table_missing_ref_finite": 0,
+   "share_equal_if_next_minute": 0.8000716057877616,
+   "first_complete_bucket_start_utc": "2025-03-22 10:50"
+  },
+  "htf_range_log_5m": {
+   "rows_compared": 715026,
+   "max_abs_diff": 1.852467831908733e-15,
+   "share_equal_1e12": 1.0,
+   "table_finite_ref_missing": 0,
+   "table_missing_ref_finite": 0
+  },
+  "htf_body_log_return_15m": {
+   "rows_compared": 715006,
+   "max_abs_diff": 1.83100062889352e-15,
+   "share_equal_1e12": 1.0,
+   "table_finite_ref_missing": 0,
+   "table_missing_ref_finite": 0,
+   "share_equal_if_next_minute": 0.9333348251623064,
+   "first_complete_bucket_start_utc": "2025-03-22 11:00"
+  },
+  "htf_range_log_15m": {
+   "rows_compared": 715006,
+   "max_abs_diff": 1.8665624601510444e-15,
+   "share_equal_1e12": 1.0,
+   "table_finite_ref_missing": 0,
+   "table_missing_ref_finite": 0
+  },
+  "htf_body_log_return_1h": {
+   "rows_compared": 714961,
+   "max_abs_diff": 1.8620088110266053e-15,
+   "share_equal_1e12": 1.0,
+   "table_finite_ref_missing": 0,
+   "table_missing_ref_finite": 0,
+   "share_equal_if_next_minute": 0.9833333566446282,
+   "first_complete_bucket_start_utc": "2025-03-22 11:00"
+  },
+  "htf_range_log_1h": {
+   "rows_compared": 714961,
+   "max_abs_diff": 1.8448784167013343e-15,
+   "share_equal_1e12": 1.0,
+   "table_finite_ref_missing": 0,
+   "table_missing_ref_finite": 0
+  },
+  "htf_body_log_return_4h": {
+   "rows_compared": 714721,
+   "max_abs_diff": 1.8392405654044097e-15,
+   "share_equal_1e12": 1.0,
+   "table_finite_ref_missing": 0,
+   "table_missing_ref_finite": 0,
+   "share_equal_if_next_minute": 0.995833339163114,
+   "first_complete_bucket_start_utc": "2025-03-22 12:00"
+  },
+  "htf_range_log_4h": {
+   "rows_compared": 714721,
+   "max_abs_diff": 1.7937040741600185e-15,
+   "share_equal_1e12": 1.0,
+   "table_finite_ref_missing": 0,
+   "table_missing_ref_finite": 0
+  },
+  "htf_body_log_return_1d": {
+   "rows_compared": 712801,
+   "max_abs_diff": 1.7507696681295926e-15,
+   "share_equal_1e12": 1.0,
+   "table_finite_ref_missing": 0,
+   "table_missing_ref_finite": 0,
+   "share_equal_if_next_minute": 0.9993055565298028,
+   "first_complete_bucket_start_utc": "2025-03-23 00:00"
+  },
+  "htf_range_log_1d": {
+   "rows_compared": 712801,
+   "max_abs_diff": 1.7139067942650854e-15,
+   "share_equal_1e12": 1.0,
+   "table_finite_ref_missing": 0,
+   "table_missing_ref_finite": 0
+  }
+ },
+ "target_alignment": {
+  "rule": "decision row t uses candle t (closed at minute_start_t + 1 min); target = q of label minute t + 1",
+  "train_last_decision_utc": "2026-06-30 23:58",
+  "train_last_label_utc": "2026-06-30 23:59",
+  "july_first_decision_utc": "2026-06-30 23:59",
+  "july_first_label_utc": "2026-07-01 00:00",
+  "scaler_last_row_utc": "2026-06-30 23:58",
+  "tcn_window_max": 360,
+  "july_first_window_start_utc": "2026-06-30 18:00"
+ }
+}

@@ -423,6 +423,32 @@ mod py {
             self.pack(py, true)
         }
 
+        /// Branch the account: episode `dst` becomes an exact copy of episode `src` (book replay position,
+        /// account, orders, SL / TP, flow counters, last step record) together with its last observation and
+        /// mask. Used for paired counterfactual replays; the stepping of the other episodes is unchanged.
+        fn copy_env(&mut self, src: usize, dst: usize) -> PyResult<()> {
+            let b = self.eps.len();
+            if src >= b || dst >= b {
+                return Err(PyValueError::new_err("env index"));
+            }
+            if src == dst {
+                return Ok(());
+            }
+            self.eps[dst] = self.eps[src].clone();
+            let (d, a) = (self.obs_dim, self.mask_w());
+            self.obs.copy_within(src * d..(src + 1) * d, dst * d);
+            self.mask.copy_within(src * a..(src + 1) * a, dst * a);
+            Ok(())
+        }
+
+        /// Diagnostic switch per episode (kept by reset and copied by copy_env): the SL element may not move an
+        /// existing stop loss away from the mark nor cancel it (Episode::sl_tighten_only).
+        fn set_sl_tighten_only(&mut self, env: usize, on: bool) -> PyResult<()> {
+            let e = self.eps.get_mut(env).ok_or_else(|| PyValueError::new_err("env index"))?;
+            e.sl_tighten_only = on;
+            Ok(())
+        }
+
         fn trace<'py>(&self, py: Python<'py>, env: usize) -> PyResult<Bound<'py, PyDict>> {
             let e = self.eps.get(env).ok_or_else(|| PyValueError::new_err("env index"))?;
             let tr = e.trace.as_ref().ok_or_else(|| PyValueError::new_err("trace not enabled for this env"))?;
@@ -604,6 +630,12 @@ mod py {
             put!(fees_liq);
             put!(turnover_liq);
             put!(lev_after);
+            put!(pos_act_before);
+            put!(pos_act_after);
+            put!(sl_px_pre);
+            put!(sl_px_post);
+            put!(sl_px_end);
+            put!(sl_block);
             Ok(d)
         }
     }

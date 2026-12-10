@@ -655,6 +655,17 @@ pub struct StepOut {
     pub fees_liq: f64,
     pub turnover_liq: f64,
     pub lev_after: u32,
+    /// position (lots) just before and just after the order element executed (after the action latency; SL / TP
+    /// triggers between the decision and the arrival are already in `pos_act_before`)
+    pub pos_act_before: i64,
+    pub pos_act_after: i64,
+    /// stop-loss trigger price (USD, 0 = none) just before and just after the SL element was applied at arrival,
+    /// and at the end of the step; `sl_block`: 0, or the SL element was refused under `sl_tighten_only`
+    /// (1 = a set that would move the stop away from the mark, 2 = a cancel)
+    pub sl_px_pre: f64,
+    pub sl_px_post: f64,
+    pub sl_px_end: f64,
+    pub sl_block: i32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -730,6 +741,10 @@ pub struct Episode {
     pub tp: Option<Trigger>,
     /// triggers fired since the last observation (SL, TP)
     pub fired_since_obs: [u32; 2],
+    /// diagnostic switch (default off, kept by reset / seek): an existing stop loss may not be moved away from the
+    /// mark nor cancelled by the SL element (long: the trigger may only rise, short: only fall); a set without an
+    /// existing stop and the TP element work as usual
+    pub sl_tighten_only: bool,
     /// a trigger's reduce-only IOC is being executed (fees / turnover attributed to SL / TP)
     pub in_trigger: bool,
     pub mark: f64,
@@ -787,6 +802,7 @@ impl Episode {
             sl: None,
             tp: None,
             fired_since_obs: [0, 0],
+            sl_tighten_only: false,
             in_trigger: false,
             mark: 0.0,
             oracle: 0.0,
@@ -1545,6 +1561,10 @@ impl Episode {
             tpsl_opt::KEEP => {}
             tpsl_opt::CANCEL => {
                 let had = if kind == 0 { self.sl.is_some() } else { self.tp.is_some() };
+                if had && kind == 0 && self.sl_tighten_only {
+                    self.out.sl_block = 2;
+                    return;
+                }
                 if had {
                     self.drop_trigger(kind, tpsl_cancel::AGENT);
                     if kind == 0 { self.out.sl_cancel = true } else { self.out.tp_cancel = true }
@@ -1563,6 +1583,14 @@ impl Episode {
                 let dir: i8 = if (kind == 0) == (s > 0) { -1 } else { 1 };
                 let raw = self.mark * (1.0 + dir as f64 * d * 1e-4) * PX_SCALE;
                 let px = round_px_against(raw, dir); // away from the mark: never closer than asked
+                if kind == 0 && self.sl_tighten_only {
+                    if let Some(old) = self.sl {
+                        if old.side == s && ((s > 0 && px < old.px) || (s < 0 && px > old.px)) {
+                            self.out.sl_block = 1;
+                            return;
+                        }
+                    }
+                }
                 let g = Trigger { px, side: s, set_t: self.t };
                 if kind == 0 {
                     self.sl = Some(g);
@@ -2007,7 +2035,9 @@ impl Episode {
     fn execute_action(&mut self, idx: usize, lev_idx: usize, sl: usize, tp: usize) {
         self.execute_order(idx, lev_idx);
         if self.cfg.action_set.is_taker() {
+            self.out.sl_px_pre = self.sl.map_or(0.0, |g| usd(g.px));
             self.apply_tpsl(0, sl);
+            self.out.sl_px_post = self.sl.map_or(0.0, |g| usd(g.px));
             self.apply_tpsl(1, tp);
         }
     }
@@ -2119,7 +2149,9 @@ impl Episode {
         self.record_book(frame::DECISION);
         let t_arrive = self.t_decision + c.action_latency_ns;
         self.process_until(t_arrive);
+        self.out.pos_act_before = self.acct.pos;
         self.execute_action(action, lev_idx, sl, tp);
+        self.out.pos_act_after = self.acct.pos;
         self.record_book(frame::ACTION);
         let t_next = self.t_decision + c.decision_interval_ns;
         let t_obs = t_next - c.obs_delay_ns;
@@ -2142,6 +2174,7 @@ impl Episode {
         o.snapshot_age_s = (t_next - self.last_snap_t) as f64 * 1e-9;
         o.sl_active = self.sl.is_some();
         o.tp_active = self.tp.is_some();
+        o.sl_px_end = self.sl.map_or(0.0, |g| usd(g.px));
         o.lev_after = self.acct.lev;
         o.terminated = o.equity_after < c.min_equity_terminate;
         o.truncated = !o.terminated && (t_next >= self.t_end || (o.data_limited && !c.data_limit_continue));

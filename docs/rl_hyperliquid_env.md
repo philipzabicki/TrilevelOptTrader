@@ -108,6 +108,13 @@ Jednostki: tick 0,1 USD, lot 1e-5 BTC, czas ns, pieniądze USD (f64).
   Metody: `reset(seeds)`, `reset_masked(seeds, which)`, `reset_at(t0)` (start w zadanej chwili, ta sama
   siatka decyzji w różnych fragmentach), `step(actions[B, 2]) → dict tablic [B]`, `catalog()`, `leverages`,
   `trace(i)`. Rayon po epizodach, GIL zwolniony, tablice na granicy (bez callbacków per zdarzenie).
+- `copy_env(src, dst)` (2026-11-25): epizod `dst` staje się dokładną kopią `src` (konto, zlecenia, SL / TP, pozycja w
+  danych, ostatnia obserwacja i maska) do sparowanych replayów kontrfaktycznych; pola kroku `pos_act_before` /
+  `pos_act_after` to pozycja tuż przed i po elemencie zlecenia (raport `reports/rl_b_eval_diag_v1.md`).
+- `set_sl_tighten_only(env, on)` (2026-11-25, diagnostyka, domyślnie wyłączony, kopiowany przez `copy_env`): element SL
+  nie może odsunąć istniejącego stopa od ceny ani go anulować; pola kroku `sl_px_pre` / `sl_px_post` / `sl_px_end`
+  (poziom SL w USD, 0 = brak) i `sl_block` (1 = zablokowane odsunięcie, 2 = anulowanie); raport
+  `reports/rl_b_exit_diag_v1.md`.
 - **Akcja = (element zlecenia, element dźwigni)**, `int64 [B, 2]`:
   - **element zlecenia:** indeks katalogu: NOOP, CANCEL_ALL, CLOSE oraz {GTC, ALO, IOC} × strona × `price_steps`
     × `size_fracs`;

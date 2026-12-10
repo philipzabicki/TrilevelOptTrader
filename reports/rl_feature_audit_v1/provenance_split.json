@@ -1,0 +1,385 @@
+{
+ "provenance": {
+  "features_npz": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-rl\\data\\rl\\features2\\features.npz",
+  "features_npz_sha256": "1147e674ac7dd3ba88e18ca94ba42c43aab5b0000fce219bce03fd4889467143",
+  "meta_sha256_field": "1147e674ac7dd3ba88e18ca94ba42c43aab5b0000fce219bce03fd4889467143",
+  "meta_json_sha256": "2b1beae0c0cfb7e95f3b13792d7c1f499edd2e4f260362b4007b1f5a8bd7789c",
+  "x_sha256_field": "3bce1fc64d06e249c9c21e6b3058dba16c12729b82e3ddd47e431cb8a837e59b",
+  "schema": "rl-features-2.0",
+  "n_columns": 354,
+  "dev_rows": 715032,
+  "built_utc": "2026-11-24T18:04:13.052303+00:00",
+  "data_version": {
+   "repair_version": "market_feature_repair_mc_v2",
+   "repair_view_key": "68bc6c84d21affdd",
+   "repair_view_sha256": "9664a2ecf29055bcdc982ab29eeedfba920eb7398bbf1abf80b1b2f6c9998a6f",
+   "repair_code_id": "488a092ab6a75e72",
+   "base_code_id": "1f92b342fc3c8824+488a092ab6a75e72",
+   "base_schema": "base-2.2-mc",
+   "base_dev_sha256": "3bb8bcfc016c222a6456374def93d8210b9ac06c3492fdceb6088ac0162581e6",
+   "base_dev_key": "8e255f9eb9f975ea"
+  },
+  "trials": [
+   {
+    "rank": 1,
+    "trial": "t221",
+    "teacher_id": "xo_c4446075a637f0be",
+    "student_Y": -0.07486144789845296,
+    "oracle_july_X": 0.6476068659325436
+   },
+   {
+    "rank": 2,
+    "trial": "t68",
+    "teacher_id": "xo_70c903222137085f",
+    "student_Y": -0.08962240366072093,
+    "oracle_july_X": 0.5917458882303939
+   }
+  ],
+  "studies": {
+   "tcn_oracle_v2": {
+    "scaler_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-mlp6\\data\\rl\\runs\\tcn_oracle_v2\\scalers\\train_before_july.json",
+    "scaler_file_sha256": "fbacfbb31955f1b5fd32746e26d2746d05449e8e4b06fe26579733a0dfb6e8dc",
+    "scaler_sha": "917c7021bf5d06e9",
+    "scaler_n_rows": 627191,
+    "scaler_columns_equal_meta_order": true,
+    "plan_features_sha256": "1147e674ac7dd3ba88e18ca94ba42c43aab5b0000fce219bce03fd4889467143",
+    "plan_features_sha256_equal": true,
+    "plan_target_t68_content_sha256": "594fa8f81e314c79d8d1ae34757cc096e66099f313e7768d0cd0aba0da3a2a44",
+    "plan_config_sha256": "5223890e879b4ff54b4572ffffb6ab0cfa7b4d17382524ef50e6c3ab574fe99e",
+    "data_counts": {
+     "training_rows": 627191,
+     "training_rows_range": [
+      43200,
+      670390
+     ],
+     "valid_rows": 44640,
+     "valid_rows_range": [
+      670391,
+      715030
+     ],
+     "scaler_sha256": "fbacfbb31955f1b5fd32746e26d2746d05449e8e4b06fe26579733a0dfb6e8dc",
+     "scaler_n_rows": 627191
+    },
+    "data_counts_feature_path": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-rl\\data\\rl\\features2",
+    "data_counts_feature_sha256": "1147e674ac7dd3ba88e18ca94ba42c43aab5b0000fce219bce03fd4889467143",
+    "train_json_files": 630,
+    "train_json_scaler_values": [
+     [
+      "fbacfbb31955f1b5fd32746e26d2746d05449e8e4b06fe26579733a0dfb6e8dc",
+      "917c7021bf5d06e9"
+     ]
+    ],
+    "config_sha256_now": "5223890e879b4ff54b4572ffffb6ab0cfa7b4d17382524ef50e6c3ab574fe99e",
+    "config_sha256_equal_plan": true
+   },
+   "mlp_oracle_v6": {
+    "scaler_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-mlp6\\data\\rl\\runs\\mlp_oracle_v6\\scalers\\train_before_july.json",
+    "scaler_file_sha256": "fbacfbb31955f1b5fd32746e26d2746d05449e8e4b06fe26579733a0dfb6e8dc",
+    "scaler_sha": "917c7021bf5d06e9",
+    "scaler_n_rows": 627191,
+    "scaler_columns_equal_meta_order": true,
+    "plan_features_sha256": "1147e674ac7dd3ba88e18ca94ba42c43aab5b0000fce219bce03fd4889467143",
+    "plan_features_sha256_equal": true,
+    "plan_target_t68_content_sha256": "594fa8f81e314c79d8d1ae34757cc096e66099f313e7768d0cd0aba0da3a2a44",
+    "plan_config_sha256": "fd045f6af5e92ebeea34a87c155aca2909ebf7d5bac8566134a9368c5707a64c",
+    "data_counts": {
+     "training_rows": 627191,
+     "training_rows_range": [
+      43200,
+      670390
+     ],
+     "valid_rows": 44640,
+     "valid_rows_range": [
+      670391,
+      715030
+     ],
+     "scaler_sha256": "fbacfbb31955f1b5fd32746e26d2746d05449e8e4b06fe26579733a0dfb6e8dc",
+     "scaler_n_rows": 627191
+    },
+    "data_counts_feature_path": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-rl\\data\\rl\\features2",
+    "data_counts_feature_sha256": "1147e674ac7dd3ba88e18ca94ba42c43aab5b0000fce219bce03fd4889467143",
+    "train_json_files": 1054,
+    "train_json_scaler_values": [
+     [
+      "fbacfbb31955f1b5fd32746e26d2746d05449e8e4b06fe26579733a0dfb6e8dc",
+      "917c7021bf5d06e9"
+     ]
+    ],
+    "config_sha256_now": "fd045f6af5e92ebeea34a87c155aca2909ebf7d5bac8566134a9368c5707a64c",
+    "config_sha256_equal_plan": true
+   },
+   "tcn_oracle_v1": {
+    "scaler_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-mlp6\\data\\rl\\runs\\tcn_oracle_v1\\scalers\\train_before_july.json",
+    "scaler_file_sha256": "fbacfbb31955f1b5fd32746e26d2746d05449e8e4b06fe26579733a0dfb6e8dc",
+    "scaler_sha": "917c7021bf5d06e9",
+    "scaler_n_rows": 627191,
+    "scaler_columns_equal_meta_order": true,
+    "plan_features_sha256": "1147e674ac7dd3ba88e18ca94ba42c43aab5b0000fce219bce03fd4889467143",
+    "plan_features_sha256_equal": true,
+    "plan_target_t68_content_sha256": "594fa8f81e314c79d8d1ae34757cc096e66099f313e7768d0cd0aba0da3a2a44",
+    "plan_config_sha256": "c5aae4f0b44d3b5e190c34e4d48b7d49f898b7c320e7ad4e907539de0714a42e",
+    "data_counts": {
+     "training_rows": 627191,
+     "training_rows_range": [
+      43200,
+      670390
+     ],
+     "valid_rows": 44640,
+     "valid_rows_range": [
+      670391,
+      715030
+     ],
+     "scaler_sha256": "fbacfbb31955f1b5fd32746e26d2746d05449e8e4b06fe26579733a0dfb6e8dc",
+     "scaler_n_rows": 627191
+    },
+    "data_counts_feature_path": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-rl\\data\\rl\\features2",
+    "data_counts_feature_sha256": "1147e674ac7dd3ba88e18ca94ba42c43aab5b0000fce219bce03fd4889467143",
+    "train_json_files": 16,
+    "train_json_scaler_values": [
+     [
+      "fbacfbb31955f1b5fd32746e26d2746d05449e8e4b06fe26579733a0dfb6e8dc",
+      "917c7021bf5d06e9"
+     ]
+    ]
+   },
+   "mlp_oracle_v6_tcn": {
+    "scaler_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-mlp6\\data\\rl\\runs\\mlp_oracle_v6_tcn\\scalers\\train_before_july.json",
+    "scaler_file_sha256": "fbacfbb31955f1b5fd32746e26d2746d05449e8e4b06fe26579733a0dfb6e8dc",
+    "scaler_sha": "917c7021bf5d06e9",
+    "scaler_n_rows": 627191,
+    "scaler_columns_equal_meta_order": true,
+    "plan_features_sha256": null,
+    "plan_features_sha256_equal": false,
+    "plan_target_t68_content_sha256": null,
+    "plan_config_sha256": "b2f219ed1ec39704479aaedfbcbc6f9e7acfe905b2ee1d86d0b97542d0fcfc49",
+    "train_json_files": 6,
+    "train_json_scaler_values": [
+     [
+      "fbacfbb31955f1b5fd32746e26d2746d05449e8e4b06fe26579733a0dfb6e8dc",
+      "917c7021bf5d06e9"
+     ]
+    ]
+   }
+  },
+  "features_npz_sha256_matches_meta": true
+ },
+ "split": {
+  "train_rows": 627191,
+  "train_range": [
+   43200,
+   670390
+  ],
+  "july_rows": 44640,
+  "july_range": [
+   670391,
+   715030
+  ],
+  "july_start_row": 670392,
+  "july_start_minute": "2026-07-01 00:00",
+  "train_first_decision_minute": "2025-04-21 10:48",
+  "train_last_decision_minute": "2026-06-30 23:58",
+  "train_last_label_minute": "2026-06-30 23:59",
+  "july_first_decision_minute": "2026-06-30 23:59",
+  "july_first_label_minute": "2026-07-01 00:00",
+  "july_last_label_minute": "2026-07-31 23:59",
+  "periods": {
+   "warmup": {
+    "rows": [
+     0,
+     43200
+    ],
+    "n": 43200,
+    "first_decision": "2025-03-22 10:48",
+    "last_decision": "2025-04-21 10:47"
+   },
+   "train": {
+    "rows": [
+     43200,
+     670391
+    ],
+    "n": 627191,
+    "first_decision": "2025-04-21 10:48",
+    "last_decision": "2026-06-30 23:58"
+   },
+   "july": {
+    "rows": [
+     670391,
+     715031
+    ],
+    "n": 44640,
+    "first_decision": "2026-06-30 23:59",
+    "last_decision": "2026-07-31 23:58"
+   },
+   "train_2025-04": {
+    "rows": [
+     43200,
+     56951
+    ],
+    "n": 13751,
+    "first_decision": "2025-04-21 10:48",
+    "last_decision": "2025-04-30 23:58"
+   },
+   "train_2025-05": {
+    "rows": [
+     56951,
+     101591
+    ],
+    "n": 44640,
+    "first_decision": "2025-04-30 23:59",
+    "last_decision": "2025-05-31 23:58"
+   },
+   "train_2025-06": {
+    "rows": [
+     101591,
+     144791
+    ],
+    "n": 43200,
+    "first_decision": "2025-05-31 23:59",
+    "last_decision": "2025-06-30 23:58"
+   },
+   "train_2025-07": {
+    "rows": [
+     144791,
+     189431
+    ],
+    "n": 44640,
+    "first_decision": "2025-06-30 23:59",
+    "last_decision": "2025-07-31 23:58"
+   },
+   "train_2025-08": {
+    "rows": [
+     189431,
+     234071
+    ],
+    "n": 44640,
+    "first_decision": "2025-07-31 23:59",
+    "last_decision": "2025-08-31 23:58"
+   },
+   "train_2025-09": {
+    "rows": [
+     234071,
+     277271
+    ],
+    "n": 43200,
+    "first_decision": "2025-08-31 23:59",
+    "last_decision": "2025-09-30 23:58"
+   },
+   "train_2025-10": {
+    "rows": [
+     277271,
+     321911
+    ],
+    "n": 44640,
+    "first_decision": "2025-09-30 23:59",
+    "last_decision": "2025-10-31 23:58"
+   },
+   "train_2025-11": {
+    "rows": [
+     321911,
+     365111
+    ],
+    "n": 43200,
+    "first_decision": "2025-10-31 23:59",
+    "last_decision": "2025-11-30 23:58"
+   },
+   "train_2025-12": {
+    "rows": [
+     365111,
+     409751
+    ],
+    "n": 44640,
+    "first_decision": "2025-11-30 23:59",
+    "last_decision": "2025-12-31 23:58"
+   },
+   "train_2026-01": {
+    "rows": [
+     409751,
+     454391
+    ],
+    "n": 44640,
+    "first_decision": "2025-12-31 23:59",
+    "last_decision": "2026-01-31 23:58"
+   },
+   "train_2026-02": {
+    "rows": [
+     454391,
+     494711
+    ],
+    "n": 40320,
+    "first_decision": "2026-01-31 23:59",
+    "last_decision": "2026-02-28 23:58"
+   },
+   "train_2026-03": {
+    "rows": [
+     494711,
+     539351
+    ],
+    "n": 44640,
+    "first_decision": "2026-02-28 23:59",
+    "last_decision": "2026-03-31 23:58"
+   },
+   "train_2026-04": {
+    "rows": [
+     539351,
+     582551
+    ],
+    "n": 43200,
+    "first_decision": "2026-03-31 23:59",
+    "last_decision": "2026-04-30 23:58"
+   },
+   "train_2026-05": {
+    "rows": [
+     582551,
+     627191
+    ],
+    "n": 44640,
+    "first_decision": "2026-04-30 23:59",
+    "last_decision": "2026-05-31 23:58"
+   },
+   "train_2026-06": {
+    "rows": [
+     627191,
+     670391
+    ],
+    "n": 43200,
+    "first_decision": "2026-05-31 23:59",
+    "last_decision": "2026-06-30 23:58"
+   }
+  },
+  "equal_launcher_counts": true,
+  "scaler_refit": {
+   "sha": "917c7021bf5d06e9",
+   "stored_sha": "917c7021bf5d06e9",
+   "n_rows": 627191,
+   "median_equal": true,
+   "mean_equal": true,
+   "scale_equal": true,
+   "constant": [],
+   "all_missing": []
+  },
+  "z_col_equals_prep_apply": true
+ },
+ "thresholds": {
+  "missing_material": 0.001,
+  "near_constant_top_share": 0.99,
+  "near_constant_unique": 10,
+  "z_extreme": [
+   5.0,
+   10.0
+  ],
+  "z_extreme_feature": 0.0001,
+  "spike_tail_share": 0.5,
+  "spike_sd_ratio": 3.0,
+  "drift_median_iqr": 0.5,
+  "drift_iqr_ratio": [
+   0.5,
+   2.0
+  ],
+  "drift_ks": 0.2,
+  "freeze_change_ratio": 0.25,
+  "redundant_r": 0.95,
+  "redundant_r_strict": 0.99,
+  "corr_min_common": 10000,
+  "corr_sample_rows": 200000
+ }
+}

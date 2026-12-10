@@ -1,0 +1,904 @@
+{
+ "cuts": [
+  {
+   "utc": "2025-12-01T13:37:00Z",
+   "row": 365929
+  },
+  {
+   "utc": "2026-07-01T00:00:00Z",
+   "row": 670392
+  },
+  {
+   "utc": "2026-07-15T12:34:00Z",
+   "row": 691306
+  }
+ ],
+ "generators": [
+  {
+   "family": "RP",
+   "key": "c39589c79ba53959",
+   "n_columns": 28,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 28.4
+  },
+  {
+   "family": "VP",
+   "key": "16f07dd6b28f7446",
+   "n_columns": 28,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 2.9
+  },
+  {
+   "family": "ADX",
+   "key": "8e9908cd60f46607",
+   "n_columns": 5,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 7.1
+  },
+  {
+   "family": "MACD",
+   "key": "0eec9262213f1fdd",
+   "n_columns": 2,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.4
+  },
+  {
+   "family": "CHAIKIN",
+   "key": "d4d5fd81efe8d45d",
+   "n_columns": 2,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.3
+  },
+  {
+   "family": "KC",
+   "key": "1e87a9d27e1abb16",
+   "n_columns": 1,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 1.1
+  },
+  {
+   "family": "BB",
+   "key": "3621d0314587cb6e",
+   "n_columns": 1,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.2
+  },
+  {
+   "family": "STOCH",
+   "key": "4e1be0e2dc91a262",
+   "n_columns": 1,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.6
+  },
+  {
+   "family": "MA",
+   "key": "1095ca1c0b5ba84b",
+   "n_columns": 1,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.1
+  },
+  {
+   "family": "RP",
+   "key": "2fe2893665903f2c",
+   "n_columns": 28,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 26.3
+  },
+  {
+   "family": "VP",
+   "key": "8bb993ab515acdea",
+   "n_columns": 28,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 2.4
+  },
+  {
+   "family": "ADX",
+   "key": "9adb17f5e72c56e1",
+   "n_columns": 5,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.7
+  },
+  {
+   "family": "MACD",
+   "key": "f920f61d804d2e3e",
+   "n_columns": 2,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.7
+  },
+  {
+   "family": "CHAIKIN",
+   "key": "e39e863d505b6854",
+   "n_columns": 2,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.6
+  },
+  {
+   "family": "BB",
+   "key": "811c9ebe15dd6f14",
+   "n_columns": 1,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 4.4
+  },
+  {
+   "family": "STOCH",
+   "key": "ced363d2a006dba9",
+   "n_columns": 1,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.3
+  },
+  {
+   "family": "MA",
+   "key": "de2aa47fb460ca7c",
+   "n_columns": 1,
+   "trials": [
+    "t221"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.1
+  },
+  {
+   "family": "RP",
+   "key": "8f03d00b50218ed0",
+   "n_columns": 28,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 30.0
+  },
+  {
+   "family": "VP",
+   "key": "907cdc89d5e32f5a",
+   "n_columns": 76,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 4.1
+  },
+  {
+   "family": "ADX",
+   "key": "714f8e23c1e0f8e0",
+   "n_columns": 5,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 2.9
+  },
+  {
+   "family": "MACD",
+   "key": "9579e135c9fb4313",
+   "n_columns": 2,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 1.5
+  },
+  {
+   "family": "CHAIKIN",
+   "key": "132cce1d5776e49e",
+   "n_columns": 2,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 2.9
+  },
+  {
+   "family": "BB",
+   "key": "f21534c4b9711588",
+   "n_columns": 1,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.4
+  },
+  {
+   "family": "STOCH",
+   "key": "cfc9205b349ccd21",
+   "n_columns": 1,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.4
+  },
+  {
+   "family": "MA",
+   "key": "51e2f85c2721dd75",
+   "n_columns": 1,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.1
+  },
+  {
+   "family": "RP",
+   "key": "abacf59cf9a68ab8",
+   "n_columns": 28,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 25.3
+  },
+  {
+   "family": "VP",
+   "key": "5a194d2febd823d8",
+   "n_columns": 36,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 2.0
+  },
+  {
+   "family": "ADX",
+   "key": "859d7cd6b53bd8cc",
+   "n_columns": 5,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 1.9
+  },
+  {
+   "family": "MACD",
+   "key": "5fefa2e41bf1575e",
+   "n_columns": 2,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.4
+  },
+  {
+   "family": "CHAIKIN",
+   "key": "6e76e1e57de21647",
+   "n_columns": 2,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.2
+  },
+  {
+   "family": "KC",
+   "key": "3478e21983fd79cc",
+   "n_columns": 1,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.6
+  },
+  {
+   "family": "BB",
+   "key": "bcc8e9fae69c87fc",
+   "n_columns": 1,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.1
+  },
+  {
+   "family": "MA",
+   "key": "521cecc0b64cca63",
+   "n_columns": 1,
+   "trials": [
+    "t68"
+   ],
+   "full_dev_equals_stored": true,
+   "cuts": [
+    {
+     "row": 365929,
+     "prefix_equal": true
+    },
+    {
+     "row": 670392,
+     "prefix_equal": true
+    },
+    {
+     "row": 691306,
+     "prefix_equal": true
+    }
+   ],
+   "s": 0.2
+  }
+ ],
+ "base25": [
+  {
+   "cut": "2025-12-01T13:37:00Z",
+   "row": 365929,
+   "rows": 365929,
+   "all_equal": true,
+   "unequal_columns": [],
+   "s": 0.2
+  },
+  {
+   "cut": "2026-07-01T00:00:00Z",
+   "row": 670392,
+   "rows": 670392,
+   "all_equal": true,
+   "unequal_columns": [],
+   "s": 0.2
+  },
+  {
+   "cut": "2026-07-15T12:34:00Z",
+   "row": 691306,
+   "rows": 691306,
+   "all_equal": true,
+   "unequal_columns": [],
+   "s": 0.2
+  }
+ ],
+ "parameter_provenance": [
+  {
+   "trial": "t221",
+   "teacher_id": "xo_c4446075a637f0be",
+   "selection_train_utc": [
+    "2025-03-22T10:48:00Z",
+    "2026-06-02T00:00:00Z"
+   ],
+   "generation_rows": 628631,
+   "inner_folds": [
+    [
+     499032,
+     542232
+    ],
+    [
+     542232,
+     585432
+    ],
+    [
+     585432,
+     628631
+    ]
+   ],
+   "metric": "soft-ce-cv-shift5-1.0",
+   "mode": "full_development_teacher_v5",
+   "base": {
+    "schema_version": "base-2.1-mc",
+    "repair_seed": 37,
+    "loader": "trilevel_v1.base25mc.load / load_ohlcv_mc"
+   },
+   "labels_key": "c8e76b3eea454a55",
+   "accepted": 17,
+   "ranking_basis": "Student Y of the July replay 2026-07-02..2026-08-01 (features2.rank)"
+  },
+  {
+   "trial": "t68",
+   "teacher_id": "xo_70c903222137085f",
+   "selection_train_utc": [
+    "2025-03-22T10:48:00Z",
+    "2026-06-02T00:00:00Z"
+   ],
+   "generation_rows": 628631,
+   "inner_folds": [
+    [
+     499032,
+     542232
+    ],
+    [
+     542232,
+     585432
+    ],
+    [
+     585432,
+     628631
+    ]
+   ],
+   "metric": "soft-ce-cv-shift5-1.0",
+   "mode": "full_development_teacher_v5",
+   "base": {
+    "schema_version": "base-2.1-mc",
+    "repair_seed": 37,
+    "loader": "trilevel_v1.base25mc.load / load_ohlcv_mc"
+   },
+   "labels_key": "86c6fc8fe8c2b6e6",
+   "accepted": 16,
+   "ranking_basis": "Student Y of the July replay 2026-07-02..2026-08-01 (features2.rank)"
+  }
+ ]
+}

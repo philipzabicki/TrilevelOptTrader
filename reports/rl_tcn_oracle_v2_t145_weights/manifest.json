@@ -1,0 +1,444 @@
+{
+ "study": "rl_tcn_oracle_v2",
+ "trial": 145,
+ "cfg_id": "1a3a5b95584bd6f8",
+ "params": {
+  "d_model": 96,
+  "n_blocks": 4,
+  "blocks": [
+   {
+    "kernel": 5,
+    "dilation": 1
+   },
+   {
+    "kernel": 8,
+    "dilation": 1
+   },
+   {
+    "kernel": 13,
+    "dilation": 2
+   },
+   {
+    "kernel": 4,
+    "dilation": 3
+   }
+  ],
+  "receptive_field": 45,
+  "window": 42,
+  "act": "relu",
+  "dropout": 0.2263190463079744,
+  "layer_norm": false,
+  "direct_skip": false,
+  "head_layers": 1,
+  "head_widths": [
+   90
+  ],
+  "head_act": "silu",
+  "head_dropout": 0.1383197773857411,
+  "lr": 0.00021285076804042672,
+  "weight_decay": 0.0008834624506184562,
+  "clip": {
+   "mode": "adaptive",
+   "tail": 0.0059950281181671995
+  }
+ },
+ "selection_rule": "best objective 0.5 mean(9) + 0.5 mean(3 lowest) among COMPLETE trials (ties -> earlier); no admissible trial -> no winner",
+ "objective_usdc": -7226.662636442004,
+ "classes": [
+  "FLAT",
+  "LONG",
+  "SHORT"
+ ],
+ "side_of_class": {
+  "FLAT": 0,
+  "LONG": 1,
+  "SHORT": -1
+ },
+ "input": {
+  "features": 354,
+  "window_minutes": 42,
+  "features_meta_sha256": null,
+  "scaler_file": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-mlp6\\data\\rl\\runs\\tcn_oracle_v2\\scalers\\train_before_july.json",
+  "scaler_file_sha256": "fbacfbb31955f1b5fd32746e26d2746d05449e8e4b06fe26579733a0dfb6e8dc"
+ },
+ "seeds": {
+  "37": {
+   "checkpoint": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-mlp6\\data\\rl\\runs\\tcn_oracle_v2\\runs\\1a3a5b95584bd6f8\\s37\\ckpt.pt",
+   "checkpoint_sha256": "f2368c383daab3ce41278411d181335433554822eb3e844f60b0954d8f256af0",
+   "best_epoch": 1,
+   "best_july_ce_5050": 0.9179565575215674,
+   "epochs_run": 4,
+   "n_params": 83595,
+   "training_rows": [
+    43200,
+    670390
+   ],
+   "replay": {
+    "2026-08": {
+     "pnl_usdc": -6032.538129828358,
+     "fees": 6997.2593161455,
+     "openings": 1192,
+     "closed_score_usdc": -6040.465059828391
+    },
+    "2026-09": {
+     "pnl_usdc": -5974.6448349587845,
+     "fees": 6388.9708119345,
+     "openings": 1080,
+     "closed_score_usdc": -5981.430928241286
+    },
+    "2026-10": {
+     "pnl_usdc": -8225.80686406956,
+     "fees": 8298.4488220035,
+     "openings": 1941,
+     "closed_score_usdc": -8227.792361488198
+    }
+   },
+   "forward_check": {
+    "rows": 1206,
+    "max_abs_logit_diff": 1.8693197230135183e-06,
+    "side_equal": true,
+    "ok": true,
+    "tolerance": 0.001
+   },
+   "tensors": {
+    "proj.weight": [
+     96,
+     354
+    ],
+    "proj.bias": [
+     96
+    ],
+    "blocks.0.dw.weight": [
+     96,
+     1,
+     5
+    ],
+    "blocks.0.dw.bias": [
+     96
+    ],
+    "blocks.0.pw.weight": [
+     96,
+     96,
+     1
+    ],
+    "blocks.0.pw.bias": [
+     96
+    ],
+    "blocks.1.dw.weight": [
+     96,
+     1,
+     8
+    ],
+    "blocks.1.dw.bias": [
+     96
+    ],
+    "blocks.1.pw.weight": [
+     96,
+     96,
+     1
+    ],
+    "blocks.1.pw.bias": [
+     96
+    ],
+    "blocks.2.dw.weight": [
+     96,
+     1,
+     13
+    ],
+    "blocks.2.dw.bias": [
+     96
+    ],
+    "blocks.2.pw.weight": [
+     96,
+     96,
+     1
+    ],
+    "blocks.2.pw.bias": [
+     96
+    ],
+    "blocks.3.dw.weight": [
+     96,
+     1,
+     4
+    ],
+    "blocks.3.dw.bias": [
+     96
+    ],
+    "blocks.3.pw.weight": [
+     96,
+     96,
+     1
+    ],
+    "blocks.3.pw.bias": [
+     96
+    ],
+    "head.0.weight": [
+     90,
+     96
+    ],
+    "head.0.bias": [
+     90
+    ],
+    "head.3.weight": [
+     3,
+     90
+    ],
+    "head.3.bias": [
+     3
+    ]
+   }
+  },
+  "38": {
+   "checkpoint": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-mlp6\\data\\rl\\runs\\tcn_oracle_v2\\runs\\1a3a5b95584bd6f8\\s38\\ckpt.pt",
+   "checkpoint_sha256": "e5802ad3506bd118c4f4577c4f38c03ccdf5cd92327d66b97fe6c7c8b8179d6e",
+   "best_epoch": 1,
+   "best_july_ce_5050": 0.9898443038047235,
+   "epochs_run": 4,
+   "n_params": 83595,
+   "training_rows": [
+    43200,
+    670390
+   ],
+   "replay": {
+    "2026-08": {
+     "pnl_usdc": -5869.46598986898,
+     "fees": 6397.6947364709995,
+     "openings": 1052,
+     "closed_score_usdc": -5876.719269868989
+    },
+    "2026-09": {
+     "pnl_usdc": -6186.924623034649,
+     "fees": 6500.684233971,
+     "openings": 1121,
+     "closed_score_usdc": -6219.266593310885
+    },
+    "2026-10": {
+     "pnl_usdc": -7228.612636000498,
+     "fees": 7412.0417612955,
+     "openings": 1472,
+     "closed_score_usdc": -7230.649816000475
+    }
+   },
+   "forward_check": {
+    "rows": 1205,
+    "max_abs_logit_diff": 2.3052377144949787e-06,
+    "side_equal": true,
+    "ok": true,
+    "tolerance": 0.001
+   },
+   "tensors": {
+    "proj.weight": [
+     96,
+     354
+    ],
+    "proj.bias": [
+     96
+    ],
+    "blocks.0.dw.weight": [
+     96,
+     1,
+     5
+    ],
+    "blocks.0.dw.bias": [
+     96
+    ],
+    "blocks.0.pw.weight": [
+     96,
+     96,
+     1
+    ],
+    "blocks.0.pw.bias": [
+     96
+    ],
+    "blocks.1.dw.weight": [
+     96,
+     1,
+     8
+    ],
+    "blocks.1.dw.bias": [
+     96
+    ],
+    "blocks.1.pw.weight": [
+     96,
+     96,
+     1
+    ],
+    "blocks.1.pw.bias": [
+     96
+    ],
+    "blocks.2.dw.weight": [
+     96,
+     1,
+     13
+    ],
+    "blocks.2.dw.bias": [
+     96
+    ],
+    "blocks.2.pw.weight": [
+     96,
+     96,
+     1
+    ],
+    "blocks.2.pw.bias": [
+     96
+    ],
+    "blocks.3.dw.weight": [
+     96,
+     1,
+     4
+    ],
+    "blocks.3.dw.bias": [
+     96
+    ],
+    "blocks.3.pw.weight": [
+     96,
+     96,
+     1
+    ],
+    "blocks.3.pw.bias": [
+     96
+    ],
+    "head.0.weight": [
+     90,
+     96
+    ],
+    "head.0.bias": [
+     90
+    ],
+    "head.3.weight": [
+     3,
+     90
+    ],
+    "head.3.bias": [
+     3
+    ]
+   }
+  },
+  "39": {
+   "checkpoint": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-mlp6\\data\\rl\\runs\\tcn_oracle_v2\\runs\\1a3a5b95584bd6f8\\s39\\ckpt.pt",
+   "checkpoint_sha256": "9d528c1c3f3b67ab25ba593c76a9ee81ba183ae20bccaa5d1e006097f6367700",
+   "best_epoch": 1,
+   "best_july_ce_5050": 0.9369411081044565,
+   "epochs_run": 4,
+   "n_params": 83595,
+   "training_rows": [
+    43200,
+    670390
+   ],
+   "replay": {
+    "2026-08": {
+     "pnl_usdc": -6092.00095543159,
+     "fees": 7270.7173342785,
+     "openings": 1238,
+     "closed_score_usdc": -6097.07341543158
+    },
+    "2026-09": {
+     "pnl_usdc": -6277.544196475441,
+     "fees": 6914.9875342635,
+     "openings": 1214,
+     "closed_score_usdc": -6313.02579853792
+    },
+    "2026-10": {
+     "pnl_usdc": -7930.880420195601,
+     "fees": 8121.410438584499,
+     "openings": 1779,
+     "closed_score_usdc": -7929.544420195586
+    }
+   },
+   "forward_check": {
+    "rows": 1206,
+    "max_abs_logit_diff": 3.1252898171629795e-06,
+    "side_equal": true,
+    "ok": true,
+    "tolerance": 0.001
+   },
+   "tensors": {
+    "proj.weight": [
+     96,
+     354
+    ],
+    "proj.bias": [
+     96
+    ],
+    "blocks.0.dw.weight": [
+     96,
+     1,
+     5
+    ],
+    "blocks.0.dw.bias": [
+     96
+    ],
+    "blocks.0.pw.weight": [
+     96,
+     96,
+     1
+    ],
+    "blocks.0.pw.bias": [
+     96
+    ],
+    "blocks.1.dw.weight": [
+     96,
+     1,
+     8
+    ],
+    "blocks.1.dw.bias": [
+     96
+    ],
+    "blocks.1.pw.weight": [
+     96,
+     96,
+     1
+    ],
+    "blocks.1.pw.bias": [
+     96
+    ],
+    "blocks.2.dw.weight": [
+     96,
+     1,
+     13
+    ],
+    "blocks.2.dw.bias": [
+     96
+    ],
+    "blocks.2.pw.weight": [
+     96,
+     96,
+     1
+    ],
+    "blocks.2.pw.bias": [
+     96
+    ],
+    "blocks.3.dw.weight": [
+     96,
+     1,
+     4
+    ],
+    "blocks.3.dw.bias": [
+     96
+    ],
+    "blocks.3.pw.weight": [
+     96,
+     96,
+     1
+    ],
+    "blocks.3.pw.bias": [
+     96
+    ],
+    "head.0.weight": [
+     90,
+     96
+    ],
+    "head.0.bias": [
+     90
+    ],
+    "head.3.weight": [
+     3,
+     90
+    ],
+    "head.3.bias": [
+     3
+    ]
+   }
+  }
+ }
+}

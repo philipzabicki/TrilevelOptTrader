@@ -1235,3 +1235,94 @@ fn target_mask_hides_targets_that_do_not_move_the_position() {
     // long 0.5 is a reduction (offered), close offered, KEEP offered
     assert!(mask[0] && mask[1] && mask[2]);
 }
+
+/// Branching for paired counterfactual replays (HlEnv.copy_env clones the episode): a clone stepped with the same
+/// actions as its source stays bit-identical (account, triggers, step records, observation); `pos_act_before` /
+/// `pos_act_after` bracket the order element.
+#[test]
+fn cloned_episode_steps_identically_and_pos_act_brackets_the_order() {
+    let mut mb = MB::new().deep_snap(0);
+    for k in 1..700 {
+        if k % 60 == 30 {
+            mb = mb.deep_snap(k * S);
+        }
+        mb = mb.trade(k * S, if k % 2 == 0 { 50_001 } else { 49_999 }, 300, if k % 2 == 0 { 1 } else { -1 })
+               .mark(k * S, 50_000.0 + (k % 7) as f64 * 3.0);
+    }
+    let mb = mb.end(1000 * S);
+    let mut e = ep_cfg(mb, taker_cfg(), 60 * S);
+    let n = Episode::obs_dim(&e.cfg);
+    let w = e.catalog.len() + 2 + 4 + 4;
+    let (mut o1, mut m1, mut o2, mut m2) = (vec![0f32; n], vec![false; w], vec![0f32; n], vec![false; w]);
+    e.step(2, 1, SET50, SET50, &mut o1, &mut m1);
+    assert_eq!((e.out.pos_act_before, e.out.pos_act_after > 0), (0, true));
+    let mut c = e.clone();
+    for (k, &a) in [0usize, 4, 0, 5, 1, 3, 0].iter().enumerate() {
+        let sl = if k % 2 == 0 { SET10 } else { KEEP };
+        e.step(a, 1, sl, KEEP, &mut o1, &mut m1);
+        c.step(a, 1, sl, KEEP, &mut o2, &mut m2);
+        assert_eq!(e.acct.pos, c.acct.pos);
+        assert_eq!(e.acct.balance.to_bits(), c.acct.balance.to_bits());
+        assert_eq!(e.out.equity_after.to_bits(), c.out.equity_after.to_bits());
+        assert_eq!(e.out.fees.to_bits(), c.out.fees.to_bits());
+        assert_eq!((e.out.pos_act_before, e.out.pos_act_after), (c.out.pos_act_before, c.out.pos_act_after));
+        assert_eq!(e.sl, c.sl);
+        assert_eq!(o1, o2);
+        assert_eq!(m1, m2);
+        if e.out.act_fill_lots == 0 {
+            assert_eq!(e.out.pos_act_before, e.out.pos_act_after);
+        } else {
+            assert_ne!(e.out.pos_act_before, e.out.pos_act_after);
+        }
+    }
+}
+
+#[test]
+fn sl_tighten_only_blocks_loosening_and_cancel_and_leaves_a_clone_untouched() {
+    let mut mb = MB::new().deep_snap(0);
+    for k in 1..700 {
+        if k % 60 == 30 {
+            mb = mb.deep_snap(k * S);
+        }
+        mb = mb.trade(k * S, if k % 2 == 0 { 50_001 } else { 49_999 }, 300, if k % 2 == 0 { 1 } else { -1 })
+               .mark(k * S, 50_000.0 + (k % 7) as f64 * 3.0);
+    }
+    let mb = mb.end(1000 * S);
+    let mut e = ep_cfg(mb, taker_cfg(), 60 * S);
+    let n = Episode::obs_dim(&e.cfg);
+    let w = e.catalog.len() + 2 + 4 + 4;
+    let (mut o1, mut m1, mut o2, mut m2, mut o3, mut m3) =
+        (vec![0f32; n], vec![false; w], vec![0f32; n], vec![false; w], vec![0f32; n], vec![false; w]);
+    e.step(2, 1, SET10, KEEP, &mut o1, &mut m1); // long with a tight stop
+    let px0 = e.sl.unwrap().px;
+    assert_eq!(e.out.sl_px_end, usd(px0));
+    let mut a = e.clone(); // identical actions: must stay identical to e
+    let mut t = e.clone(); // tighten-only: a wider set and a cancel are refused
+    t.sl_tighten_only = true;
+    t.step(0, 1, SET50, KEEP, &mut o3, &mut m3);
+    assert_eq!(t.out.sl_block, 1);
+    assert_eq!(t.sl.unwrap().px, px0);
+    assert_eq!((t.out.sl_px_pre, t.out.sl_px_post), (usd(px0), usd(px0)));
+    for (k, &sl) in [SET50, tpsl_opt::CANCEL, SET10, KEEP].iter().enumerate() {
+        e.step(0, 1, sl, KEEP, &mut o1, &mut m1);
+        a.step(0, 1, sl, KEEP, &mut o2, &mut m2);
+        if k == 1 {
+            t.step(0, 1, tpsl_opt::CANCEL, KEEP, &mut o3, &mut m3);
+            assert_eq!(t.out.sl_block, 2);
+            assert!(t.sl.is_some());
+        }
+        assert_eq!(e.sl, a.sl);
+        assert_eq!(e.out.equity_after.to_bits(), a.out.equity_after.to_bits());
+        assert_eq!((e.out.sl_px_pre.to_bits(), e.out.sl_px_post.to_bits(), e.out.sl_block),
+                   (a.out.sl_px_pre.to_bits(), a.out.sl_px_post.to_bits(), a.out.sl_block));
+        assert_eq!(o1, o2);
+        assert_eq!(m1, m2);
+    }
+    assert!(e.sl.is_some() && !e.sl_tighten_only && !a.sl_tighten_only);
+    // a tighter set (stop moved up for the long) is accepted under tighten-only
+    let mut u = t.clone();
+    let before = u.sl.unwrap().px;
+    u.step(0, 1, SET10, KEEP, &mut o3, &mut m3);
+    assert!(u.out.sl_block == 0 || u.sl.unwrap().px >= before);
+    assert!(u.sl.unwrap().px >= before);
+}

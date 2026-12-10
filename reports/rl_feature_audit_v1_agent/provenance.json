@@ -1,0 +1,2365 @@
+{
+ "built_utc": "2026-11-30 18:23:29 UTC",
+ "source": {
+  "features_npz": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-rl\\data\\rl\\features2\\features.npz",
+  "meta": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-rl\\data\\rl\\features2\\meta.json",
+  "scaler": {
+   "tcn_oracle_v2": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-mlp6\\data\\rl\\runs\\tcn_oracle_v2\\scalers\\train_before_july.json",
+   "mlp_oracle_v6": "D:\\Cloud\\filips19\\github\\TrilevelOptTrader-mlp6\\data\\rl\\runs\\mlp_oracle_v6\\scalers\\train_before_july.json"
+  },
+  "audit": "reports/rl_feature_audit_v1.md",
+  "audit_tables": "reports/rl_feature_audit_v1/"
+ },
+ "checks": {
+  "features_npz_sha256": "1147e674ac7dd3ba88e18ca94ba42c43aab5b0000fce219bce03fd4889467143",
+  "meta_sha256": "1147e674ac7dd3ba88e18ca94ba42c43aab5b0000fce219bce03fd4889467143",
+  "features_npz_sha256_equal_meta": true,
+  "x_sha256": "3bce1fc64d06e249c9c21e6b3058dba16c12729b82e3ddd47e431cb8a837e59b",
+  "x_sha256_equal_meta": true,
+  "meta_json_sha256": "2b1beae0c0cfb7e95f3b13792d7c1f499edd2e4f260362b4007b1f5a8bd7789c",
+  "rows": 850392,
+  "rows_equal_meta": true,
+  "columns_354": true,
+  "plan_features_sha256_equal": {
+   "tcn_oracle_v2": true,
+   "mlp_oracle_v6": true
+  },
+  "data_counts_feature_sha256_equal": {
+   "tcn_oracle_v2": true,
+   "mlp_oracle_v6": true
+  },
+  "scaler_file_sha256": {
+   "tcn_oracle_v2": "fbacfbb31955f1b5fd32746e26d2746d05449e8e4b06fe26579733a0dfb6e8dc",
+   "mlp_oracle_v6": "fbacfbb31955f1b5fd32746e26d2746d05449e8e4b06fe26579733a0dfb6e8dc"
+  },
+  "scaler_files_identical": true,
+  "scaler_columns_equal_meta_order": {
+   "tcn_oracle_v2": true,
+   "mlp_oracle_v6": true
+  },
+  "scaler_sha_stored": "917c7021bf5d06e9",
+  "scaler_sha_recomputed": "917c7021bf5d06e9",
+  "scaler_n_rows": 627191,
+  "scaler_refit_equal_audit": {
+   "sha": "917c7021bf5d06e9",
+   "stored_sha": "917c7021bf5d06e9",
+   "n_rows": 627191,
+   "median_equal": true,
+   "mean_equal": true,
+   "scale_equal": true,
+   "constant": [],
+   "all_missing": []
+  },
+  "grid_step_60s_all_rows": true,
+  "avail_equals_minute_plus_60s": true,
+  "first_minute_utc": "2025-03-22 10:48",
+  "last_minute_utc": "2026-11-02 23:59",
+  "range_equal_meta": true,
+  "split_train_rows": [
+   43200,
+   670390,
+   627191
+  ],
+  "split_july_rows": [
+   670391,
+   715030,
+   44640
+  ],
+  "split_equal_launcher": true,
+  "replay_rows_equal_between_studies": true,
+  "synthetic_rows_total": 362,
+  "synthetic_rows_dev": 333,
+  "synthetic_rows_replay_period": 29,
+  "z_col_equals_prep_apply_block": true
+ },
+ "thresholds": {
+  "missing_material": 0.001,
+  "near_constant_top_share": 0.99,
+  "near_constant_unique": 10,
+  "z_extreme": [
+   5.0,
+   10.0
+  ],
+  "z_extreme_feature": 0.0001,
+  "spike_tail_share": 0.5,
+  "spike_sd_ratio": 3.0,
+  "drift_median_iqr": 0.5,
+  "drift_iqr_ratio": [
+   0.5,
+   2.0
+  ],
+  "drift_ks": 0.2,
+  "freeze_change_ratio": 0.25,
+  "redundant_r": 0.95,
+  "redundant_r_strict": 0.99,
+  "corr_min_common": 10000,
+  "corr_sample_rows": 200000
+ },
+ "warm": 43200,
+ "n": 850392,
+ "ndev": 715032,
+ "t0_ms": 1742640480000,
+ "periods": [
+  {
+   "id": "warmup",
+   "label": "Warm-up generatorów",
+   "r0": 0,
+   "r1": 43200,
+   "kind": "warmup"
+  },
+  {
+   "id": "train",
+   "label": "Trening (cel t+1 < 2026-07-01)",
+   "r0": 43200,
+   "r1": 670391,
+   "kind": "train"
+  },
+  {
+   "id": "july",
+   "label": "Walidacja: lipiec (cel t+1 w lipcu)",
+   "r0": 670391,
+   "r1": 715031,
+   "kind": "july"
+  },
+  {
+   "id": "gap_jul",
+   "label": "Ostatnia minuta lipca (cel w sierpniu, poza podziałem)",
+   "r0": 715031,
+   "r1": 715032,
+   "kind": "none"
+  },
+  {
+   "id": "replay_2026-08",
+   "label": "REPLAY 2026-08 (decyzje replayu)",
+   "r0": 715032,
+   "r1": 759671,
+   "kind": "replay"
+  },
+  {
+   "id": "gap_2026-09",
+   "label": "Ostatnia minuta miesiąca (bez decyzji w replayu)",
+   "r0": 759671,
+   "r1": 759672,
+   "kind": "none"
+  },
+  {
+   "id": "replay_2026-09",
+   "label": "REPLAY 2026-09 (decyzje replayu)",
+   "r0": 759672,
+   "r1": 802871,
+   "kind": "replay"
+  },
+  {
+   "id": "gap_2026-10",
+   "label": "Ostatnia minuta miesiąca (bez decyzji w replayu)",
+   "r0": 802871,
+   "r1": 802872,
+   "kind": "none"
+  },
+  {
+   "id": "replay_2026-10",
+   "label": "REPLAY 2026-10 (decyzje replayu)",
+   "r0": 802872,
+   "r1": 847511,
+   "kind": "replay"
+  },
+  {
+   "id": "after",
+   "label": "Po replayach (koniec października + 1-2 listopada)",
+   "r0": 847511,
+   "r1": 850392,
+   "kind": "none"
+  }
+ ],
+ "replay_months": {
+  "2026-08": [
+   715032,
+   759671
+  ],
+  "2026-09": [
+   759672,
+   802871
+  ],
+  "2026-10": [
+   802872,
+   847511
+  ]
+ },
+ "period_meta": {
+  "warmup": {
+   "rows": [
+    0,
+    43200
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train": {
+   "rows": [
+    43200,
+    670391
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "july": {
+   "rows": [
+    670391,
+    715031
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train_2025-04": {
+   "rows": [
+    43200,
+    56951
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train_2025-05": {
+   "rows": [
+    56951,
+    101591
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train_2025-06": {
+   "rows": [
+    101591,
+    144791
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train_2025-07": {
+   "rows": [
+    144791,
+    189431
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train_2025-08": {
+   "rows": [
+    189431,
+    234071
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train_2025-09": {
+   "rows": [
+    234071,
+    277271
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train_2025-10": {
+   "rows": [
+    277271,
+    321911
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train_2025-11": {
+   "rows": [
+    321911,
+    365111
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train_2025-12": {
+   "rows": [
+    365111,
+    409751
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train_2026-01": {
+   "rows": [
+    409751,
+    454391
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train_2026-02": {
+   "rows": [
+    454391,
+    494711
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train_2026-03": {
+   "rows": [
+    494711,
+    539351
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train_2026-04": {
+   "rows": [
+    539351,
+    582551
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train_2026-05": {
+   "rows": [
+    582551,
+    627191
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "train_2026-06": {
+   "rows": [
+    627191,
+    670391
+   ],
+   "source": "audyt (feature_period_stats)"
+  },
+  "replay_2026-08": {
+   "rows": [
+    715032,
+    759671
+   ],
+   "source": "opis replayu (te same funkcje audytu)"
+  },
+  "replay_2026-09": {
+   "rows": [
+    759672,
+    802871
+   ],
+   "source": "opis replayu (te same funkcje audytu)"
+  },
+  "replay_2026-10": {
+   "rows": [
+    802872,
+    847511
+   ],
+   "source": "opis replayu (te same funkcje audytu)"
+  },
+  "replay": {
+   "rows": [
+    715032,
+    847511
+   ],
+   "source": "opis replayu: suma trzech miesięcy (bez ostatnich minut miesięcy)"
+  }
+ },
+ "stat_fields": [
+  "n",
+  "n_finite",
+  "share_nan",
+  "share_zero",
+  "n_unique",
+  "top_value_share",
+  "min",
+  "max",
+  "mean",
+  "std",
+  "p0.1",
+  "p1",
+  "p50",
+  "p99",
+  "p99.9",
+  "iqr",
+  "change_share",
+  "longest_const_run",
+  "longest_missing_run",
+  "longest_missing_run_start",
+  "z_share_imputed",
+  "z_min",
+  "z_max",
+  "z_p0.1",
+  "z_p50",
+  "z_p99.9",
+  "z_n_abs_gt5",
+  "z_n_abs_gt10",
+  "z_share_abs_gt5",
+  "z_share_abs_gt10",
+  "z_argmax_abs"
+ ],
+ "corr_meta": {
+  "rows": 200000,
+  "seed": 37,
+  "min_common": 10000,
+  "period": "losowa próba 200 000 wierszy treningu (cel t+1 < 2026-07-01), seed 37"
+ },
+ "months": [
+  {
+   "key": "2025-03",
+   "r0": 0,
+   "r1": 13752,
+   "first_minute_ns": 1742640480000000000,
+   "first_utc": "2025-03-22 10:48",
+   "last_utc": "2025-03-31 23:59"
+  },
+  {
+   "key": "2025-04",
+   "r0": 13752,
+   "r1": 56952,
+   "first_minute_ns": 1743465600000000000,
+   "first_utc": "2025-04-01 00:00",
+   "last_utc": "2025-04-30 23:59"
+  },
+  {
+   "key": "2025-05",
+   "r0": 56952,
+   "r1": 101592,
+   "first_minute_ns": 1746057600000000000,
+   "first_utc": "2025-05-01 00:00",
+   "last_utc": "2025-05-31 23:59"
+  },
+  {
+   "key": "2025-06",
+   "r0": 101592,
+   "r1": 144792,
+   "first_minute_ns": 1748736000000000000,
+   "first_utc": "2025-06-01 00:00",
+   "last_utc": "2025-06-30 23:59"
+  },
+  {
+   "key": "2025-07",
+   "r0": 144792,
+   "r1": 189432,
+   "first_minute_ns": 1751328000000000000,
+   "first_utc": "2025-07-01 00:00",
+   "last_utc": "2025-07-31 23:59"
+  },
+  {
+   "key": "2025-08",
+   "r0": 189432,
+   "r1": 234072,
+   "first_minute_ns": 1754006400000000000,
+   "first_utc": "2025-08-01 00:00",
+   "last_utc": "2025-08-31 23:59"
+  },
+  {
+   "key": "2025-09",
+   "r0": 234072,
+   "r1": 277272,
+   "first_minute_ns": 1756684800000000000,
+   "first_utc": "2025-09-01 00:00",
+   "last_utc": "2025-09-30 23:59"
+  },
+  {
+   "key": "2025-10",
+   "r0": 277272,
+   "r1": 321912,
+   "first_minute_ns": 1759276800000000000,
+   "first_utc": "2025-10-01 00:00",
+   "last_utc": "2025-10-31 23:59"
+  },
+  {
+   "key": "2025-11",
+   "r0": 321912,
+   "r1": 365112,
+   "first_minute_ns": 1761955200000000000,
+   "first_utc": "2025-11-01 00:00",
+   "last_utc": "2025-11-30 23:59"
+  },
+  {
+   "key": "2025-12",
+   "r0": 365112,
+   "r1": 409752,
+   "first_minute_ns": 1764547200000000000,
+   "first_utc": "2025-12-01 00:00",
+   "last_utc": "2025-12-31 23:59"
+  },
+  {
+   "key": "2026-01",
+   "r0": 409752,
+   "r1": 454392,
+   "first_minute_ns": 1767225600000000000,
+   "first_utc": "2026-01-01 00:00",
+   "last_utc": "2026-01-31 23:59"
+  },
+  {
+   "key": "2026-02",
+   "r0": 454392,
+   "r1": 494712,
+   "first_minute_ns": 1769904000000000000,
+   "first_utc": "2026-02-01 00:00",
+   "last_utc": "2026-02-28 23:59"
+  },
+  {
+   "key": "2026-03",
+   "r0": 494712,
+   "r1": 539352,
+   "first_minute_ns": 1772323200000000000,
+   "first_utc": "2026-03-01 00:00",
+   "last_utc": "2026-03-31 23:59"
+  },
+  {
+   "key": "2026-04",
+   "r0": 539352,
+   "r1": 582552,
+   "first_minute_ns": 1775001600000000000,
+   "first_utc": "2026-04-01 00:00",
+   "last_utc": "2026-04-30 23:59"
+  },
+  {
+   "key": "2026-05",
+   "r0": 582552,
+   "r1": 627192,
+   "first_minute_ns": 1777593600000000000,
+   "first_utc": "2026-05-01 00:00",
+   "last_utc": "2026-05-31 23:59"
+  },
+  {
+   "key": "2026-06",
+   "r0": 627192,
+   "r1": 670392,
+   "first_minute_ns": 1780272000000000000,
+   "first_utc": "2026-06-01 00:00",
+   "last_utc": "2026-06-30 23:59"
+  },
+  {
+   "key": "2026-07",
+   "r0": 670392,
+   "r1": 715032,
+   "first_minute_ns": 1782864000000000000,
+   "first_utc": "2026-07-01 00:00",
+   "last_utc": "2026-07-31 23:59"
+  },
+  {
+   "key": "2026-08",
+   "r0": 715032,
+   "r1": 759672,
+   "first_minute_ns": 1785542400000000000,
+   "first_utc": "2026-08-01 00:00",
+   "last_utc": "2026-08-31 23:59"
+  },
+  {
+   "key": "2026-09",
+   "r0": 759672,
+   "r1": 802872,
+   "first_minute_ns": 1788220800000000000,
+   "first_utc": "2026-09-01 00:00",
+   "last_utc": "2026-09-30 23:59"
+  },
+  {
+   "key": "2026-10",
+   "r0": 802872,
+   "r1": 847512,
+   "first_minute_ns": 1790812800000000000,
+   "first_utc": "2026-10-01 00:00",
+   "last_utc": "2026-10-31 23:59"
+  },
+  {
+   "key": "2026-11",
+   "r0": 847512,
+   "r1": 850392,
+   "first_minute_ns": 1793491200000000000,
+   "first_utc": "2026-11-01 00:00",
+   "last_utc": "2026-11-02 23:59"
+  }
+ ],
+ "synthetic_rows": [
+  {
+   "row": 0,
+   "utc": "2025-03-22 10:48",
+   "period": "warmup"
+  },
+  {
+   "row": 1,
+   "utc": "2025-03-22 10:49",
+   "period": "warmup"
+  },
+  {
+   "row": 2917,
+   "utc": "2025-03-24 11:25",
+   "period": "warmup"
+  },
+  {
+   "row": 2918,
+   "utc": "2025-03-24 11:26",
+   "period": "warmup"
+  },
+  {
+   "row": 2919,
+   "utc": "2025-03-24 11:27",
+   "period": "warmup"
+  },
+  {
+   "row": 7484,
+   "utc": "2025-03-27 15:32",
+   "period": "warmup"
+  },
+  {
+   "row": 7485,
+   "utc": "2025-03-27 15:33",
+   "period": "warmup"
+  },
+  {
+   "row": 11769,
+   "utc": "2025-03-30 14:57",
+   "period": "warmup"
+  },
+  {
+   "row": 11770,
+   "utc": "2025-03-30 14:58",
+   "period": "warmup"
+  },
+  {
+   "row": 11771,
+   "utc": "2025-03-30 14:59",
+   "period": "warmup"
+  },
+  {
+   "row": 21824,
+   "utc": "2025-04-06 14:32",
+   "period": "warmup"
+  },
+  {
+   "row": 21825,
+   "utc": "2025-04-06 14:33",
+   "period": "warmup"
+  },
+  {
+   "row": 21826,
+   "utc": "2025-04-06 14:34",
+   "period": "warmup"
+  },
+  {
+   "row": 31899,
+   "utc": "2025-04-13 14:27",
+   "period": "warmup"
+  },
+  {
+   "row": 31900,
+   "utc": "2025-04-13 14:28",
+   "period": "warmup"
+  },
+  {
+   "row": 31901,
+   "utc": "2025-04-13 14:29",
+   "period": "warmup"
+  },
+  {
+   "row": 41761,
+   "utc": "2025-04-20 10:49",
+   "period": "warmup"
+  },
+  {
+   "row": 41762,
+   "utc": "2025-04-20 10:50",
+   "period": "warmup"
+  },
+  {
+   "row": 47430,
+   "utc": "2025-04-24 09:18",
+   "period": "train"
+  },
+  {
+   "row": 47431,
+   "utc": "2025-04-24 09:19",
+   "period": "train"
+  },
+  {
+   "row": 47432,
+   "utc": "2025-04-24 09:20",
+   "period": "train"
+  },
+  {
+   "row": 56141,
+   "utc": "2025-04-30 10:29",
+   "period": "train"
+  },
+  {
+   "row": 56142,
+   "utc": "2025-04-30 10:30",
+   "period": "train"
+  },
+  {
+   "row": 56143,
+   "utc": "2025-04-30 10:31",
+   "period": "train"
+  },
+  {
+   "row": 56144,
+   "utc": "2025-04-30 10:32",
+   "period": "train"
+  },
+  {
+   "row": 56159,
+   "utc": "2025-04-30 10:47",
+   "period": "train"
+  },
+  {
+   "row": 56160,
+   "utc": "2025-04-30 10:48",
+   "period": "train"
+  },
+  {
+   "row": 61829,
+   "utc": "2025-05-04 09:17",
+   "period": "train"
+  },
+  {
+   "row": 61830,
+   "utc": "2025-05-04 09:18",
+   "period": "train"
+  },
+  {
+   "row": 61831,
+   "utc": "2025-05-04 09:19",
+   "period": "train"
+  },
+  {
+   "row": 61832,
+   "utc": "2025-05-04 09:20",
+   "period": "train"
+  },
+  {
+   "row": 72006,
+   "utc": "2025-05-11 10:54",
+   "period": "train"
+  },
+  {
+   "row": 72007,
+   "utc": "2025-05-11 10:55",
+   "period": "train"
+  },
+  {
+   "row": 72009,
+   "utc": "2025-05-11 10:57",
+   "period": "train"
+  },
+  {
+   "row": 82319,
+   "utc": "2025-05-18 14:47",
+   "period": "train"
+  },
+  {
+   "row": 82320,
+   "utc": "2025-05-18 14:48",
+   "period": "train"
+  },
+  {
+   "row": 82321,
+   "utc": "2025-05-18 14:49",
+   "period": "train"
+  },
+  {
+   "row": 82322,
+   "utc": "2025-05-18 14:50",
+   "period": "train"
+  },
+  {
+   "row": 92376,
+   "utc": "2025-05-25 14:24",
+   "period": "train"
+  },
+  {
+   "row": 92377,
+   "utc": "2025-05-25 14:25",
+   "period": "train"
+  },
+  {
+   "row": 92378,
+   "utc": "2025-05-25 14:26",
+   "period": "train"
+  },
+  {
+   "row": 92379,
+   "utc": "2025-05-25 14:27",
+   "period": "train"
+  },
+  {
+   "row": 92380,
+   "utc": "2025-05-25 14:28",
+   "period": "train"
+  },
+  {
+   "row": 92381,
+   "utc": "2025-05-25 14:29",
+   "period": "train"
+  },
+  {
+   "row": 92382,
+   "utc": "2025-05-25 14:30",
+   "period": "train"
+  },
+  {
+   "row": 92383,
+   "utc": "2025-05-25 14:31",
+   "period": "train"
+  },
+  {
+   "row": 92384,
+   "utc": "2025-05-25 14:32",
+   "period": "train"
+  },
+  {
+   "row": 92385,
+   "utc": "2025-05-25 14:33",
+   "period": "train"
+  },
+  {
+   "row": 92386,
+   "utc": "2025-05-25 14:34",
+   "period": "train"
+  },
+  {
+   "row": 102269,
+   "utc": "2025-06-01 11:17",
+   "period": "train"
+  },
+  {
+   "row": 102270,
+   "utc": "2025-06-01 11:18",
+   "period": "train"
+  },
+  {
+   "row": 102271,
+   "utc": "2025-06-01 11:19",
+   "period": "train"
+  },
+  {
+   "row": 102272,
+   "utc": "2025-06-01 11:20",
+   "period": "train"
+  },
+  {
+   "row": 112257,
+   "utc": "2025-06-08 09:45",
+   "period": "train"
+  },
+  {
+   "row": 112258,
+   "utc": "2025-06-08 09:46",
+   "period": "train"
+  },
+  {
+   "row": 112259,
+   "utc": "2025-06-08 09:47",
+   "period": "train"
+  },
+  {
+   "row": 112260,
+   "utc": "2025-06-08 09:48",
+   "period": "train"
+  },
+  {
+   "row": 112261,
+   "utc": "2025-06-08 09:49",
+   "period": "train"
+  },
+  {
+   "row": 112262,
+   "utc": "2025-06-08 09:50",
+   "period": "train"
+  },
+  {
+   "row": 112263,
+   "utc": "2025-06-08 09:51",
+   "period": "train"
+  },
+  {
+   "row": 112264,
+   "utc": "2025-06-08 09:52",
+   "period": "train"
+  },
+  {
+   "row": 112265,
+   "utc": "2025-06-08 09:53",
+   "period": "train"
+  },
+  {
+   "row": 112266,
+   "utc": "2025-06-08 09:54",
+   "period": "train"
+  },
+  {
+   "row": 112267,
+   "utc": "2025-06-08 09:55",
+   "period": "train"
+  },
+  {
+   "row": 112268,
+   "utc": "2025-06-08 09:56",
+   "period": "train"
+  },
+  {
+   "row": 112269,
+   "utc": "2025-06-08 09:57",
+   "period": "train"
+  },
+  {
+   "row": 112270,
+   "utc": "2025-06-08 09:58",
+   "period": "train"
+  },
+  {
+   "row": 112271,
+   "utc": "2025-06-08 09:59",
+   "period": "train"
+  },
+  {
+   "row": 112272,
+   "utc": "2025-06-08 10:00",
+   "period": "train"
+  },
+  {
+   "row": 112273,
+   "utc": "2025-06-08 10:01",
+   "period": "train"
+  },
+  {
+   "row": 112274,
+   "utc": "2025-06-08 10:02",
+   "period": "train"
+  },
+  {
+   "row": 112275,
+   "utc": "2025-06-08 10:03",
+   "period": "train"
+  },
+  {
+   "row": 112276,
+   "utc": "2025-06-08 10:04",
+   "period": "train"
+  },
+  {
+   "row": 112277,
+   "utc": "2025-06-08 10:05",
+   "period": "train"
+  },
+  {
+   "row": 112278,
+   "utc": "2025-06-08 10:06",
+   "period": "train"
+  },
+  {
+   "row": 112279,
+   "utc": "2025-06-08 10:07",
+   "period": "train"
+  },
+  {
+   "row": 112280,
+   "utc": "2025-06-08 10:08",
+   "period": "train"
+  },
+  {
+   "row": 112281,
+   "utc": "2025-06-08 10:09",
+   "period": "train"
+  },
+  {
+   "row": 112282,
+   "utc": "2025-06-08 10:10",
+   "period": "train"
+  },
+  {
+   "row": 112283,
+   "utc": "2025-06-08 10:11",
+   "period": "train"
+  },
+  {
+   "row": 112284,
+   "utc": "2025-06-08 10:12",
+   "period": "train"
+  },
+  {
+   "row": 112285,
+   "utc": "2025-06-08 10:13",
+   "period": "train"
+  },
+  {
+   "row": 112286,
+   "utc": "2025-06-08 10:14",
+   "period": "train"
+  },
+  {
+   "row": 112287,
+   "utc": "2025-06-08 10:15",
+   "period": "train"
+  },
+  {
+   "row": 112288,
+   "utc": "2025-06-08 10:16",
+   "period": "train"
+  },
+  {
+   "row": 112289,
+   "utc": "2025-06-08 10:17",
+   "period": "train"
+  },
+  {
+   "row": 112290,
+   "utc": "2025-06-08 10:18",
+   "period": "train"
+  },
+  {
+   "row": 112291,
+   "utc": "2025-06-08 10:19",
+   "period": "train"
+  },
+  {
+   "row": 112292,
+   "utc": "2025-06-08 10:20",
+   "period": "train"
+  },
+  {
+   "row": 112293,
+   "utc": "2025-06-08 10:21",
+   "period": "train"
+  },
+  {
+   "row": 112294,
+   "utc": "2025-06-08 10:22",
+   "period": "train"
+  },
+  {
+   "row": 112295,
+   "utc": "2025-06-08 10:23",
+   "period": "train"
+  },
+  {
+   "row": 112296,
+   "utc": "2025-06-08 10:24",
+   "period": "train"
+  },
+  {
+   "row": 112297,
+   "utc": "2025-06-08 10:25",
+   "period": "train"
+  },
+  {
+   "row": 112298,
+   "utc": "2025-06-08 10:26",
+   "period": "train"
+  },
+  {
+   "row": 112300,
+   "utc": "2025-06-08 10:28",
+   "period": "train"
+  },
+  {
+   "row": 112301,
+   "utc": "2025-06-08 10:29",
+   "period": "train"
+  },
+  {
+   "row": 112302,
+   "utc": "2025-06-08 10:30",
+   "period": "train"
+  },
+  {
+   "row": 112303,
+   "utc": "2025-06-08 10:31",
+   "period": "train"
+  },
+  {
+   "row": 112304,
+   "utc": "2025-06-08 10:32",
+   "period": "train"
+  },
+  {
+   "row": 112314,
+   "utc": "2025-06-08 10:42",
+   "period": "train"
+  },
+  {
+   "row": 120855,
+   "utc": "2025-06-14 09:03",
+   "period": "train"
+  },
+  {
+   "row": 120856,
+   "utc": "2025-06-14 09:04",
+   "period": "train"
+  },
+  {
+   "row": 120857,
+   "utc": "2025-06-14 09:05",
+   "period": "train"
+  },
+  {
+   "row": 120858,
+   "utc": "2025-06-14 09:06",
+   "period": "train"
+  },
+  {
+   "row": 130950,
+   "utc": "2025-06-21 09:18",
+   "period": "train"
+  },
+  {
+   "row": 130951,
+   "utc": "2025-06-21 09:19",
+   "period": "train"
+  },
+  {
+   "row": 130952,
+   "utc": "2025-06-21 09:20",
+   "period": "train"
+  },
+  {
+   "row": 130953,
+   "utc": "2025-06-21 09:21",
+   "period": "train"
+  },
+  {
+   "row": 130954,
+   "utc": "2025-06-21 09:22",
+   "period": "train"
+  },
+  {
+   "row": 130955,
+   "utc": "2025-06-21 09:23",
+   "period": "train"
+  },
+  {
+   "row": 130956,
+   "utc": "2025-06-21 09:24",
+   "period": "train"
+  },
+  {
+   "row": 130957,
+   "utc": "2025-06-21 09:25",
+   "period": "train"
+  },
+  {
+   "row": 130958,
+   "utc": "2025-06-21 09:26",
+   "period": "train"
+  },
+  {
+   "row": 130959,
+   "utc": "2025-06-21 09:27",
+   "period": "train"
+  },
+  {
+   "row": 130960,
+   "utc": "2025-06-21 09:28",
+   "period": "train"
+  },
+  {
+   "row": 130961,
+   "utc": "2025-06-21 09:29",
+   "period": "train"
+  },
+  {
+   "row": 130962,
+   "utc": "2025-06-21 09:30",
+   "period": "train"
+  },
+  {
+   "row": 131289,
+   "utc": "2025-06-21 14:57",
+   "period": "train"
+  },
+  {
+   "row": 131290,
+   "utc": "2025-06-21 14:58",
+   "period": "train"
+  },
+  {
+   "row": 140691,
+   "utc": "2025-06-28 03:39",
+   "period": "train"
+  },
+  {
+   "row": 140692,
+   "utc": "2025-06-28 03:40",
+   "period": "train"
+  },
+  {
+   "row": 140693,
+   "utc": "2025-06-28 03:41",
+   "period": "train"
+  },
+  {
+   "row": 140694,
+   "utc": "2025-06-28 03:42",
+   "period": "train"
+  },
+  {
+   "row": 140695,
+   "utc": "2025-06-28 03:43",
+   "period": "train"
+  },
+  {
+   "row": 140968,
+   "utc": "2025-06-28 08:16",
+   "period": "train"
+  },
+  {
+   "row": 140969,
+   "utc": "2025-06-28 08:17",
+   "period": "train"
+  },
+  {
+   "row": 140970,
+   "utc": "2025-06-28 08:18",
+   "period": "train"
+  },
+  {
+   "row": 140971,
+   "utc": "2025-06-28 08:19",
+   "period": "train"
+  },
+  {
+   "row": 140972,
+   "utc": "2025-06-28 08:20",
+   "period": "train"
+  },
+  {
+   "row": 140973,
+   "utc": "2025-06-28 08:21",
+   "period": "train"
+  },
+  {
+   "row": 140974,
+   "utc": "2025-06-28 08:22",
+   "period": "train"
+  },
+  {
+   "row": 140975,
+   "utc": "2025-06-28 08:23",
+   "period": "train"
+  },
+  {
+   "row": 140976,
+   "utc": "2025-06-28 08:24",
+   "period": "train"
+  },
+  {
+   "row": 140977,
+   "utc": "2025-06-28 08:25",
+   "period": "train"
+  },
+  {
+   "row": 140978,
+   "utc": "2025-06-28 08:26",
+   "period": "train"
+  },
+  {
+   "row": 151004,
+   "utc": "2025-07-05 07:32",
+   "period": "train"
+  },
+  {
+   "row": 151005,
+   "utc": "2025-07-05 07:33",
+   "period": "train"
+  },
+  {
+   "row": 155503,
+   "utc": "2025-07-08 10:31",
+   "period": "train"
+  },
+  {
+   "row": 155504,
+   "utc": "2025-07-08 10:32",
+   "period": "train"
+  },
+  {
+   "row": 155505,
+   "utc": "2025-07-08 10:33",
+   "period": "train"
+  },
+  {
+   "row": 155506,
+   "utc": "2025-07-08 10:34",
+   "period": "train"
+  },
+  {
+   "row": 161160,
+   "utc": "2025-07-12 08:48",
+   "period": "train"
+  },
+  {
+   "row": 161161,
+   "utc": "2025-07-12 08:49",
+   "period": "train"
+  },
+  {
+   "row": 161162,
+   "utc": "2025-07-12 08:50",
+   "period": "train"
+  },
+  {
+   "row": 161163,
+   "utc": "2025-07-12 08:51",
+   "period": "train"
+  },
+  {
+   "row": 161164,
+   "utc": "2025-07-12 08:52",
+   "period": "train"
+  },
+  {
+   "row": 161165,
+   "utc": "2025-07-12 08:53",
+   "period": "train"
+  },
+  {
+   "row": 171306,
+   "utc": "2025-07-19 09:54",
+   "period": "train"
+  },
+  {
+   "row": 171307,
+   "utc": "2025-07-19 09:55",
+   "period": "train"
+  },
+  {
+   "row": 171308,
+   "utc": "2025-07-19 09:56",
+   "period": "train"
+  },
+  {
+   "row": 171309,
+   "utc": "2025-07-19 09:57",
+   "period": "train"
+  },
+  {
+   "row": 171310,
+   "utc": "2025-07-19 09:58",
+   "period": "train"
+  },
+  {
+   "row": 171311,
+   "utc": "2025-07-19 09:59",
+   "period": "train"
+  },
+  {
+   "row": 171312,
+   "utc": "2025-07-19 10:00",
+   "period": "train"
+  },
+  {
+   "row": 171313,
+   "utc": "2025-07-19 10:01",
+   "period": "train"
+  },
+  {
+   "row": 171314,
+   "utc": "2025-07-19 10:02",
+   "period": "train"
+  },
+  {
+   "row": 171315,
+   "utc": "2025-07-19 10:03",
+   "period": "train"
+  },
+  {
+   "row": 171316,
+   "utc": "2025-07-19 10:04",
+   "period": "train"
+  },
+  {
+   "row": 171317,
+   "utc": "2025-07-19 10:05",
+   "period": "train"
+  },
+  {
+   "row": 171318,
+   "utc": "2025-07-19 10:06",
+   "period": "train"
+  },
+  {
+   "row": 171319,
+   "utc": "2025-07-19 10:07",
+   "period": "train"
+  },
+  {
+   "row": 171320,
+   "utc": "2025-07-19 10:08",
+   "period": "train"
+  },
+  {
+   "row": 171321,
+   "utc": "2025-07-19 10:09",
+   "period": "train"
+  },
+  {
+   "row": 171322,
+   "utc": "2025-07-19 10:10",
+   "period": "train"
+  },
+  {
+   "row": 171323,
+   "utc": "2025-07-19 10:11",
+   "period": "train"
+  },
+  {
+   "row": 171324,
+   "utc": "2025-07-19 10:12",
+   "period": "train"
+  },
+  {
+   "row": 171325,
+   "utc": "2025-07-19 10:13",
+   "period": "train"
+  },
+  {
+   "row": 171326,
+   "utc": "2025-07-19 10:14",
+   "period": "train"
+  },
+  {
+   "row": 171327,
+   "utc": "2025-07-19 10:15",
+   "period": "train"
+  },
+  {
+   "row": 171337,
+   "utc": "2025-07-19 10:25",
+   "period": "train"
+  },
+  {
+   "row": 182758,
+   "utc": "2025-07-27 08:46",
+   "period": "train"
+  },
+  {
+   "row": 182759,
+   "utc": "2025-07-27 08:47",
+   "period": "train"
+  },
+  {
+   "row": 182760,
+   "utc": "2025-07-27 08:48",
+   "period": "train"
+  },
+  {
+   "row": 182761,
+   "utc": "2025-07-27 08:49",
+   "period": "train"
+  },
+  {
+   "row": 182763,
+   "utc": "2025-07-27 08:51",
+   "period": "train"
+  },
+  {
+   "row": 182766,
+   "utc": "2025-07-27 08:54",
+   "period": "train"
+  },
+  {
+   "row": 182769,
+   "utc": "2025-07-27 08:57",
+   "period": "train"
+  },
+  {
+   "row": 182770,
+   "utc": "2025-07-27 08:58",
+   "period": "train"
+  },
+  {
+   "row": 182786,
+   "utc": "2025-07-27 09:14",
+   "period": "train"
+  },
+  {
+   "row": 182787,
+   "utc": "2025-07-27 09:15",
+   "period": "train"
+  },
+  {
+   "row": 182803,
+   "utc": "2025-07-27 09:31",
+   "period": "train"
+  },
+  {
+   "row": 182820,
+   "utc": "2025-07-27 09:48",
+   "period": "train"
+  },
+  {
+   "row": 182821,
+   "utc": "2025-07-27 09:49",
+   "period": "train"
+  },
+  {
+   "row": 182837,
+   "utc": "2025-07-27 10:05",
+   "period": "train"
+  },
+  {
+   "row": 182838,
+   "utc": "2025-07-27 10:06",
+   "period": "train"
+  },
+  {
+   "row": 182853,
+   "utc": "2025-07-27 10:21",
+   "period": "train"
+  },
+  {
+   "row": 182854,
+   "utc": "2025-07-27 10:22",
+   "period": "train"
+  },
+  {
+   "row": 182871,
+   "utc": "2025-07-27 10:39",
+   "period": "train"
+  },
+  {
+   "row": 182872,
+   "utc": "2025-07-27 10:40",
+   "period": "train"
+  },
+  {
+   "row": 182887,
+   "utc": "2025-07-27 10:55",
+   "period": "train"
+  },
+  {
+   "row": 182888,
+   "utc": "2025-07-27 10:56",
+   "period": "train"
+  },
+  {
+   "row": 182891,
+   "utc": "2025-07-27 10:59",
+   "period": "train"
+  },
+  {
+   "row": 182894,
+   "utc": "2025-07-27 11:02",
+   "period": "train"
+  },
+  {
+   "row": 182895,
+   "utc": "2025-07-27 11:03",
+   "period": "train"
+  },
+  {
+   "row": 182897,
+   "utc": "2025-07-27 11:05",
+   "period": "train"
+  },
+  {
+   "row": 182898,
+   "utc": "2025-07-27 11:06",
+   "period": "train"
+  },
+  {
+   "row": 182901,
+   "utc": "2025-07-27 11:09",
+   "period": "train"
+  },
+  {
+   "row": 182904,
+   "utc": "2025-07-27 11:12",
+   "period": "train"
+  },
+  {
+   "row": 182905,
+   "utc": "2025-07-27 11:13",
+   "period": "train"
+  },
+  {
+   "row": 182921,
+   "utc": "2025-07-27 11:29",
+   "period": "train"
+  },
+  {
+   "row": 182922,
+   "utc": "2025-07-27 11:30",
+   "period": "train"
+  },
+  {
+   "row": 182938,
+   "utc": "2025-07-27 11:46",
+   "period": "train"
+  },
+  {
+   "row": 182946,
+   "utc": "2025-07-27 11:54",
+   "period": "train"
+  },
+  {
+   "row": 182947,
+   "utc": "2025-07-27 11:55",
+   "period": "train"
+  },
+  {
+   "row": 182948,
+   "utc": "2025-07-27 11:56",
+   "period": "train"
+  },
+  {
+   "row": 182949,
+   "utc": "2025-07-27 11:57",
+   "period": "train"
+  },
+  {
+   "row": 182950,
+   "utc": "2025-07-27 11:58",
+   "period": "train"
+  },
+  {
+   "row": 182951,
+   "utc": "2025-07-27 11:59",
+   "period": "train"
+  },
+  {
+   "row": 182952,
+   "utc": "2025-07-27 12:00",
+   "period": "train"
+  },
+  {
+   "row": 182953,
+   "utc": "2025-07-27 12:01",
+   "period": "train"
+  },
+  {
+   "row": 182954,
+   "utc": "2025-07-27 12:02",
+   "period": "train"
+  },
+  {
+   "row": 191428,
+   "utc": "2025-08-02 09:16",
+   "period": "train"
+  },
+  {
+   "row": 191429,
+   "utc": "2025-08-02 09:17",
+   "period": "train"
+  },
+  {
+   "row": 191430,
+   "utc": "2025-08-02 09:18",
+   "period": "train"
+  },
+  {
+   "row": 191431,
+   "utc": "2025-08-02 09:19",
+   "period": "train"
+  },
+  {
+   "row": 191432,
+   "utc": "2025-08-02 09:20",
+   "period": "train"
+  },
+  {
+   "row": 201448,
+   "utc": "2025-08-09 08:16",
+   "period": "train"
+  },
+  {
+   "row": 201449,
+   "utc": "2025-08-09 08:17",
+   "period": "train"
+  },
+  {
+   "row": 211533,
+   "utc": "2025-08-16 08:21",
+   "period": "train"
+  },
+  {
+   "row": 211534,
+   "utc": "2025-08-16 08:22",
+   "period": "train"
+  },
+  {
+   "row": 221640,
+   "utc": "2025-08-23 08:48",
+   "period": "train"
+  },
+  {
+   "row": 221641,
+   "utc": "2025-08-23 08:49",
+   "period": "train"
+  },
+  {
+   "row": 221642,
+   "utc": "2025-08-23 08:50",
+   "period": "train"
+  },
+  {
+   "row": 221643,
+   "utc": "2025-08-23 08:51",
+   "period": "train"
+  },
+  {
+   "row": 221644,
+   "utc": "2025-08-23 08:52",
+   "period": "train"
+  },
+  {
+   "row": 221645,
+   "utc": "2025-08-23 08:53",
+   "period": "train"
+  },
+  {
+   "row": 221646,
+   "utc": "2025-08-23 08:54",
+   "period": "train"
+  },
+  {
+   "row": 221647,
+   "utc": "2025-08-23 08:55",
+   "period": "train"
+  },
+  {
+   "row": 221648,
+   "utc": "2025-08-23 08:56",
+   "period": "train"
+  },
+  {
+   "row": 221649,
+   "utc": "2025-08-23 08:57",
+   "period": "train"
+  },
+  {
+   "row": 231692,
+   "utc": "2025-08-30 08:20",
+   "period": "train"
+  },
+  {
+   "row": 231693,
+   "utc": "2025-08-30 08:21",
+   "period": "train"
+  },
+  {
+   "row": 241783,
+   "utc": "2025-09-06 08:31",
+   "period": "train"
+  },
+  {
+   "row": 241784,
+   "utc": "2025-09-06 08:32",
+   "period": "train"
+  },
+  {
+   "row": 241785,
+   "utc": "2025-09-06 08:33",
+   "period": "train"
+  },
+  {
+   "row": 251909,
+   "utc": "2025-09-13 09:17",
+   "period": "train"
+  },
+  {
+   "row": 251911,
+   "utc": "2025-09-13 09:19",
+   "period": "train"
+  },
+  {
+   "row": 263266,
+   "utc": "2025-09-21 06:34",
+   "period": "train"
+  },
+  {
+   "row": 272080,
+   "utc": "2025-09-27 09:28",
+   "period": "train"
+  },
+  {
+   "row": 272081,
+   "utc": "2025-09-27 09:29",
+   "period": "train"
+  },
+  {
+   "row": 293594,
+   "utc": "2025-10-12 08:02",
+   "period": "train"
+  },
+  {
+   "row": 293595,
+   "utc": "2025-10-12 08:03",
+   "period": "train"
+  },
+  {
+   "row": 295155,
+   "utc": "2025-10-13 10:03",
+   "period": "train"
+  },
+  {
+   "row": 295156,
+   "utc": "2025-10-13 10:04",
+   "period": "train"
+  },
+  {
+   "row": 299474,
+   "utc": "2025-10-16 10:02",
+   "period": "train"
+  },
+  {
+   "row": 299475,
+   "utc": "2025-10-16 10:03",
+   "period": "train"
+  },
+  {
+   "row": 299476,
+   "utc": "2025-10-16 10:04",
+   "period": "train"
+  },
+  {
+   "row": 299477,
+   "utc": "2025-10-16 10:05",
+   "period": "train"
+  },
+  {
+   "row": 299478,
+   "utc": "2025-10-16 10:06",
+   "period": "train"
+  },
+  {
+   "row": 299479,
+   "utc": "2025-10-16 10:07",
+   "period": "train"
+  },
+  {
+   "row": 302263,
+   "utc": "2025-10-18 08:31",
+   "period": "train"
+  },
+  {
+   "row": 302264,
+   "utc": "2025-10-18 08:32",
+   "period": "train"
+  },
+  {
+   "row": 312315,
+   "utc": "2025-10-25 08:03",
+   "period": "train"
+  },
+  {
+   "row": 312316,
+   "utc": "2025-10-25 08:04",
+   "period": "train"
+  },
+  {
+   "row": 322365,
+   "utc": "2025-11-01 07:33",
+   "period": "train"
+  },
+  {
+   "row": 322366,
+   "utc": "2025-11-01 07:34",
+   "period": "train"
+  },
+  {
+   "row": 332484,
+   "utc": "2025-11-08 08:12",
+   "period": "train"
+  },
+  {
+   "row": 332485,
+   "utc": "2025-11-08 08:13",
+   "period": "train"
+  },
+  {
+   "row": 342558,
+   "utc": "2025-11-15 08:06",
+   "period": "train"
+  },
+  {
+   "row": 342559,
+   "utc": "2025-11-15 08:07",
+   "period": "train"
+  },
+  {
+   "row": 352714,
+   "utc": "2025-11-22 09:22",
+   "period": "train"
+  },
+  {
+   "row": 352715,
+   "utc": "2025-11-22 09:23",
+   "period": "train"
+  },
+  {
+   "row": 362760,
+   "utc": "2025-11-29 08:48",
+   "period": "train"
+  },
+  {
+   "row": 362761,
+   "utc": "2025-11-29 08:49",
+   "period": "train"
+  },
+  {
+   "row": 372800,
+   "utc": "2025-12-06 08:08",
+   "period": "train"
+  },
+  {
+   "row": 372801,
+   "utc": "2025-12-06 08:09",
+   "period": "train"
+  },
+  {
+   "row": 392939,
+   "utc": "2025-12-20 07:47",
+   "period": "train"
+  },
+  {
+   "row": 392940,
+   "utc": "2025-12-20 07:48",
+   "period": "train"
+  },
+  {
+   "row": 392941,
+   "utc": "2025-12-20 07:49",
+   "period": "train"
+  },
+  {
+   "row": 413057,
+   "utc": "2026-01-03 07:05",
+   "period": "train"
+  },
+  {
+   "row": 413058,
+   "utc": "2026-01-03 07:06",
+   "period": "train"
+  },
+  {
+   "row": 413059,
+   "utc": "2026-01-03 07:07",
+   "period": "train"
+  },
+  {
+   "row": 433217,
+   "utc": "2026-01-17 07:05",
+   "period": "train"
+  },
+  {
+   "row": 433218,
+   "utc": "2026-01-17 07:06",
+   "period": "train"
+  },
+  {
+   "row": 433219,
+   "utc": "2026-01-17 07:07",
+   "period": "train"
+  },
+  {
+   "row": 443354,
+   "utc": "2026-01-24 08:02",
+   "period": "train"
+  },
+  {
+   "row": 443355,
+   "utc": "2026-01-24 08:03",
+   "period": "train"
+  },
+  {
+   "row": 443356,
+   "utc": "2026-01-24 08:04",
+   "period": "train"
+  },
+  {
+   "row": 453436,
+   "utc": "2026-01-31 08:04",
+   "period": "train"
+  },
+  {
+   "row": 453437,
+   "utc": "2026-01-31 08:05",
+   "period": "train"
+  },
+  {
+   "row": 453438,
+   "utc": "2026-01-31 08:06",
+   "period": "train"
+  },
+  {
+   "row": 463456,
+   "utc": "2026-02-07 07:04",
+   "period": "train"
+  },
+  {
+   "row": 476734,
+   "utc": "2026-02-16 12:22",
+   "period": "train"
+  },
+  {
+   "row": 476735,
+   "utc": "2026-02-16 12:23",
+   "period": "train"
+  },
+  {
+   "row": 483646,
+   "utc": "2026-02-21 07:34",
+   "period": "train"
+  },
+  {
+   "row": 483647,
+   "utc": "2026-02-21 07:35",
+   "period": "train"
+  },
+  {
+   "row": 483648,
+   "utc": "2026-02-21 07:36",
+   "period": "train"
+  },
+  {
+   "row": 495139,
+   "utc": "2026-03-01 07:07",
+   "period": "train"
+  },
+  {
+   "row": 495140,
+   "utc": "2026-03-01 07:08",
+   "period": "train"
+  },
+  {
+   "row": 513858,
+   "utc": "2026-03-14 07:06",
+   "period": "train"
+  },
+  {
+   "row": 513859,
+   "utc": "2026-03-14 07:07",
+   "period": "train"
+  },
+  {
+   "row": 524085,
+   "utc": "2026-03-21 09:33",
+   "period": "train"
+  },
+  {
+   "row": 524086,
+   "utc": "2026-03-21 09:34",
+   "period": "train"
+  },
+  {
+   "row": 524087,
+   "utc": "2026-03-21 09:35",
+   "period": "train"
+  },
+  {
+   "row": 544127,
+   "utc": "2026-04-04 07:35",
+   "period": "train"
+  },
+  {
+   "row": 544128,
+   "utc": "2026-04-04 07:36",
+   "period": "train"
+  },
+  {
+   "row": 544129,
+   "utc": "2026-04-04 07:37",
+   "period": "train"
+  },
+  {
+   "row": 557153,
+   "utc": "2026-04-13 08:41",
+   "period": "train"
+  },
+  {
+   "row": 557154,
+   "utc": "2026-04-13 08:42",
+   "period": "train"
+  },
+  {
+   "row": 564288,
+   "utc": "2026-04-18 07:36",
+   "period": "train"
+  },
+  {
+   "row": 564289,
+   "utc": "2026-04-18 07:37",
+   "period": "train"
+  },
+  {
+   "row": 574365,
+   "utc": "2026-04-25 07:33",
+   "period": "train"
+  },
+  {
+   "row": 574366,
+   "utc": "2026-04-25 07:34",
+   "period": "train"
+  },
+  {
+   "row": 584449,
+   "utc": "2026-05-02 07:37",
+   "period": "train"
+  },
+  {
+   "row": 584450,
+   "utc": "2026-05-02 07:38",
+   "period": "train"
+  },
+  {
+   "row": 584451,
+   "utc": "2026-05-02 07:39",
+   "period": "train"
+  },
+  {
+   "row": 591778,
+   "utc": "2026-05-07 09:46",
+   "period": "train"
+  },
+  {
+   "row": 591779,
+   "utc": "2026-05-07 09:47",
+   "period": "train"
+  },
+  {
+   "row": 614736,
+   "utc": "2026-05-23 08:24",
+   "period": "train"
+  },
+  {
+   "row": 614737,
+   "utc": "2026-05-23 08:25",
+   "period": "train"
+  },
+  {
+   "row": 624827,
+   "utc": "2026-05-30 08:35",
+   "period": "train"
+  },
+  {
+   "row": 624828,
+   "utc": "2026-05-30 08:36",
+   "period": "train"
+  },
+  {
+   "row": 624829,
+   "utc": "2026-05-30 08:37",
+   "period": "train"
+  },
+  {
+   "row": 634937,
+   "utc": "2026-06-06 09:05",
+   "period": "train"
+  },
+  {
+   "row": 634939,
+   "utc": "2026-06-06 09:07",
+   "period": "train"
+  },
+  {
+   "row": 645013,
+   "utc": "2026-06-13 09:01",
+   "period": "train"
+  },
+  {
+   "row": 645014,
+   "utc": "2026-06-13 09:02",
+   "period": "train"
+  },
+  {
+   "row": 645015,
+   "utc": "2026-06-13 09:03",
+   "period": "train"
+  },
+  {
+   "row": 655096,
+   "utc": "2026-06-20 09:04",
+   "period": "train"
+  },
+  {
+   "row": 655097,
+   "utc": "2026-06-20 09:05",
+   "period": "train"
+  },
+  {
+   "row": 665146,
+   "utc": "2026-06-27 08:34",
+   "period": "train"
+  },
+  {
+   "row": 665147,
+   "utc": "2026-06-27 08:35",
+   "period": "train"
+  },
+  {
+   "row": 675210,
+   "utc": "2026-07-04 08:18",
+   "period": "july"
+  },
+  {
+   "row": 675211,
+   "utc": "2026-07-04 08:19",
+   "period": "july"
+  },
+  {
+   "row": 685232,
+   "utc": "2026-07-11 07:20",
+   "period": "july"
+  },
+  {
+   "row": 685233,
+   "utc": "2026-07-11 07:21",
+   "period": "july"
+  },
+  {
+   "row": 685234,
+   "utc": "2026-07-11 07:22",
+   "period": "july"
+  },
+  {
+   "row": 695310,
+   "utc": "2026-07-18 07:18",
+   "period": "july"
+  },
+  {
+   "row": 695311,
+   "utc": "2026-07-18 07:19",
+   "period": "july"
+  },
+  {
+   "row": 705407,
+   "utc": "2026-07-25 07:35",
+   "period": "july"
+  },
+  {
+   "row": 705408,
+   "utc": "2026-07-25 07:36",
+   "period": "july"
+  },
+  {
+   "row": 705409,
+   "utc": "2026-07-25 07:37",
+   "period": "july"
+  },
+  {
+   "row": 715577,
+   "utc": "2026-08-01 09:05",
+   "period": "replay_2026-08"
+  },
+  {
+   "row": 715578,
+   "utc": "2026-08-01 09:06",
+   "period": "replay_2026-08"
+  },
+  {
+   "row": 715579,
+   "utc": "2026-08-01 09:07",
+   "period": "replay_2026-08"
+  },
+  {
+   "row": 725627,
+   "utc": "2026-08-08 08:35",
+   "period": "replay_2026-08"
+  },
+  {
+   "row": 725628,
+   "utc": "2026-08-08 08:36",
+   "period": "replay_2026-08"
+  },
+  {
+   "row": 725629,
+   "utc": "2026-08-08 08:37",
+   "period": "replay_2026-08"
+  },
+  {
+   "row": 735677,
+   "utc": "2026-08-15 08:05",
+   "period": "replay_2026-08"
+  },
+  {
+   "row": 735678,
+   "utc": "2026-08-15 08:06",
+   "period": "replay_2026-08"
+  },
+  {
+   "row": 735679,
+   "utc": "2026-08-15 08:07",
+   "period": "replay_2026-08"
+  },
+  {
+   "row": 747211,
+   "utc": "2026-08-23 08:19",
+   "period": "replay_2026-08"
+  },
+  {
+   "row": 755865,
+   "utc": "2026-08-29 08:33",
+   "period": "replay_2026-08"
+  },
+  {
+   "row": 755866,
+   "utc": "2026-08-29 08:34",
+   "period": "replay_2026-08"
+  },
+  {
+   "row": 766001,
+   "utc": "2026-09-05 09:29",
+   "period": "replay_2026-09"
+  },
+  {
+   "row": 766002,
+   "utc": "2026-09-05 09:30",
+   "period": "replay_2026-09"
+  },
+  {
+   "row": 766003,
+   "utc": "2026-09-05 09:31",
+   "period": "replay_2026-09"
+  },
+  {
+   "row": 777469,
+   "utc": "2026-09-13 08:37",
+   "period": "replay_2026-09"
+  },
+  {
+   "row": 786106,
+   "utc": "2026-09-19 08:34",
+   "period": "replay_2026-09"
+  },
+  {
+   "row": 786108,
+   "utc": "2026-09-19 08:36",
+   "period": "replay_2026-09"
+  },
+  {
+   "row": 796184,
+   "utc": "2026-09-26 08:32",
+   "period": "replay_2026-09"
+  },
+  {
+   "row": 796186,
+   "utc": "2026-09-26 08:34",
+   "period": "replay_2026-09"
+  },
+  {
+   "row": 806303,
+   "utc": "2026-10-03 09:11",
+   "period": "replay_2026-10"
+  },
+  {
+   "row": 806304,
+   "utc": "2026-10-03 09:12",
+   "period": "replay_2026-10"
+  },
+  {
+   "row": 816330,
+   "utc": "2026-10-10 08:18",
+   "period": "replay_2026-10"
+  },
+  {
+   "row": 816331,
+   "utc": "2026-10-10 08:19",
+   "period": "replay_2026-10"
+  },
+  {
+   "row": 838005,
+   "utc": "2026-10-25 09:33",
+   "period": "replay_2026-10"
+  },
+  {
+   "row": 838006,
+   "utc": "2026-10-25 09:34",
+   "period": "replay_2026-10"
+  },
+  {
+   "row": 846645,
+   "utc": "2026-10-31 09:33",
+   "period": "replay_2026-10"
+  },
+  {
+   "row": 846646,
+   "utc": "2026-10-31 09:34",
+   "period": "replay_2026-10"
+  },
+  {
+   "row": 846647,
+   "utc": "2026-10-31 09:35",
+   "period": "replay_2026-10"
+  }
+ ]
+}
