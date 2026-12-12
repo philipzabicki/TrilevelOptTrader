@@ -1512,3 +1512,25 @@ W eager koszt jednego ziarna rośnie z E (aktywacje E = 1 mieszczą się w 32 MB
 łamie graf `torch.compile`, więc przy E = 1 eager jest szybszy. Zgodność compile z eager: `python -m
 trilevel_v1.nets2.check_compile` (tolerancja z góry 1e-4 + 1e-3·max|eager|, float32, TF32 wyłączone).
 Pamięć podręczna kompilacji: `TORCHINDUCTOR_CACHE_DIR` i `TRITON_CACHE_DIR` na D: (`tmp\` kopii roboczej), nie na C:.
+
+### PPO nets2 na kilku ziarnach naraz i replay wsadowy (2026-12-12)
+
+Sprzęt: i7-13650HX (20 wątków), RTX 4060 Laptop 8 GB, torch + triton-windows 3.9, kompilacja `dynamic=False`. Dane: fold 1
+etapu 3 (`rl.ppo_n155`: wejścia netsearch5, fragmenty treningowe, env), PPO z `configs/rl_ppo_n155_pilot_v1.json`
+(B 1024, H 60, 4 epoki, minibatch 4096). Komenda: `python -m trilevel_v1.nets2.ppo_bench [--small] --ens 1 4 8`.
+Decyzje / s na ziarno × liczba ziaren, mediana rozgrzanych rolloutów (pierwszy z kompilacją osobno, 20–80 s):
+
+| Sieć | stary trening, 1 ziarno | E=1 | E=4 | E=8 |
+| --- | --- | --- | --- | --- |
+| mała (kształt n155: W4, d40, 3 bloki attn) | 17 395 (n155) | 22 170 | 36 392 | 37 025 |
+| duża (W32, d128, attn + Mamba-2) | — | 5 608 | 5 177 | 4 087 |
+
+Mała sieć: zysk z wielu ziaren ~2× (ogranicza CPU symulatora). Duża: GPU nasycone już przy jednym ziarnie, wiele ziaren
+nie przyspiesza. Pułapki znalezione po drodze (naprawione): rozlewanie VRAM do pamięci współdzielonej (limit z wolnej
+pamięci), kernele Triton dla dynamicznych kształtów (misaligned address), cichy powrót do trybu eager po 8 rekompilacjach
+jednej funkcji (`recompile_limit` 64 w `nets2/__init__.py`). Kroki silnika ziaren równolegle w wątkach — wynik bitowo
+identyczny z krokami po kolei (sprawdzone, 2 rollouty z aktualizacją).
+
+Replay (`nets2.ppo.replay`): wszystkie ziarna × punkty kontrolne w jednym silniku, jeden forward i krok na minutę. Zapisy
+bitowo równe pętli referencyjnej (`replay_reference`, struktura `rl.ppo_eval.replay`); 18 polityk × 2 doby: 9,4 s
+(0,18 ms na politykę-minutę wobec 1,5 ms w pętli referencyjnej i ~4,6 ms w `ppo_eval` pilota n155).

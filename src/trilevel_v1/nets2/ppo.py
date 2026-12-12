@@ -21,6 +21,7 @@ ensemble per minute for all members x segments).
 """
 from __future__ import annotations
 
+import concurrent.futures as cf
 import json
 import time
 from pathlib import Path
@@ -143,6 +144,14 @@ def reward(kind: str, out: dict, stats: dict) -> np.ndarray:
     raise ValueError(f"reward {kind!r}")
 
 
+def pad(x: torch.Tensor, n: int) -> torch.Tensor:
+    """x (E, k, ...) -> (E, n, ...), k <= n, padded by repeating the first sample (a valid input; masked out)."""
+    k = x.shape[1]
+    if k == n:
+        return x
+    return torch.cat([x, x[:, :1].expand(-1, n - k, *x.shape[2:])], 1)
+
+
 def standardize(x: torch.Tensor, dims, eps: float) -> torch.Tensor:
     m = x.mean(dim=dims, keepdim=True)
     s = x.std(dim=dims, keepdim=True)
@@ -153,8 +162,8 @@ class EnsTrainer:
     """E members of one PPO configuration P (ppo keys as rl.ppo_train.Trainer)."""
 
     def __init__(self, P: dict, seeds, X: torch.Tensor, fs, env_cfg: dict, frags, threads: int, device,
-                 log=print, n_dev: int | None = None, compile_: bool = True, micro: int = 1024,
-                 vram_cap: float | None = 0.92):
+                 log=print, n_dev: int | None = None, compile_: bool = True, micro: int | None = None,
+                 vram_margin_gb: float | None = 0.6, step_threads: int | None = None):
         self.P, self.pp = P, P["ppo"]
         self.seeds = [int(s) for s in seeds]
         self.E = len(self.seeds)
@@ -165,6 +174,8 @@ class EnsTrainer:
         self.obs = HT.Obs(env_cfg, fs, device)
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
+        # action sampling and minibatch permutations: one torch stream for the member set (see the module docstring)
+        torch.manual_seed(int(np.random.SeedSequence(self.seeds).generate_state(1, np.uint64)[0] % (2 ** 63)))
         self.actor, self.critic = build(P, int(X.shape[1]), self.seeds, self.sp, device)
         self.Wa, self.Wc = self.actor.L, self.critic.L
         self.Wmax = max(self.Wa, self.Wc)
@@ -176,19 +187,54 @@ class EnsTrainer:
                                betas=(float(pp["beta1"]), float(pp["beta2"])), eps=float(pp["adam_eps"]),
                                weight_decay=float(pp["weight_decay"]), clip=pp["grad_clip"],
                                decoupled=pp["optimizer"] == "adamw")
-        self.fa = torch.compile(self.actor, dynamic=True) if compile_ else self.actor
-        self.fc = torch.compile(self.critic, dynamic=True) if compile_ else self.critic
+        # static shapes: every call has one of a few fixed sizes (B accounts, the chunk, 4 x the chunk; partial chunks
+        # are padded). Dynamic-shape kernels of the installed Triton build fail with misaligned addresses at some sizes
+        # and were slower where they ran.
+        self.fa = torch.compile(self.actor, dynamic=False) if compile_ else self.actor
+        self.fc = torch.compile(self.critic, dynamic=False) if compile_ else self.critic
         self.markets: dict = {}
         self.envs = [MemberEnv(s, self.B, frags, env_cfg, threads, self.markets) for s in self.seeds]
+        self.pool = cf.ThreadPoolExecutor(max_workers=self.E if step_threads is None else int(step_threads))
+        self._bg = cf.ThreadPoolExecutor(max_workers=1)
+        self._pre = None
         self.g, self.decisions, self.updates = 0, 0, 0
         self.cur, self.cur_out = None, None
         self.metrics: list[dict] = []
         self.timing = {"collect_s": 0.0, "update_s": 0.0}
-        self.micro = int(micro)
-        if device.type == "cuda" and vram_cap is not None:
-            # an allocation past the cap raises out-of-memory (the micro-batch is halved) instead of spilling into
-            # shared system memory, which the Windows driver does silently and at a fraction of the speed
-            torch.cuda.set_per_process_memory_fraction(float(vram_cap), device.index or 0)
+        # samples per member in one chunk: the whole minibatch unless given, halved on CUDA out-of-memory (memory, not
+        # a fixed size, sets it: a small net runs its minibatch in one pass, a large one in several)
+        self.micro = int(micro) if micro else int(self.pp["minibatch"])
+        if device.type == "cuda" and vram_margin_gb is not None:
+            # an allocation past the cap raises out-of-memory (the chunk is halved) instead of spilling into shared
+            # system memory, which the Windows driver does silently and at a fraction of the speed. The cap is the
+            # memory free at start (other processes, the desktop) minus a margin, not a share of the card.
+            free, total = torch.cuda.mem_get_info(device.index or 0)
+            cap = (free + torch.cuda.memory_reserved(device.index or 0) - vram_margin_gb * 2 ** 30) / total
+            torch.cuda.set_per_process_memory_fraction(max(0.1, min(0.95, cap)), device.index or 0)
+
+    # ------------------------------------------------------------------------------------------ markets
+    def _load_markets(self, r: int) -> None:
+        """Markets of round r for every member loaded (in parallel); markets no member needs in rounds r, r + 1
+        dropped."""
+        if self._pre is not None:
+            self._pre.result()
+            self._pre = None
+        need = set().union(*(e.names(r) | e.names(r + 1) for e in self.envs))
+        for n in list(self.markets):
+            if n not in need:
+                del self.markets[n]
+        miss = sorted(set().union(*(e.names(r) for e in self.envs)) - set(self.markets))
+        for n, m in zip(miss, self.pool.map(lambda n: ENV.make_market(n)[0], miss)):
+            self.markets[n] = m
+
+    def _prefetch(self, r: int) -> None:
+        """Load the markets of round r in the background while round r - 1 runs."""
+        miss = sorted(set().union(*(e.names(r) for e in self.envs)) - set(self.markets))
+        if miss:
+            def go():
+                for n, m in zip(miss, map(lambda n: ENV.make_market(n)[0], miss)):
+                    self.markets.setdefault(n, m)
+            self._pre = self._bg.submit(go)
 
     # ------------------------------------------------------------------------------------------ observations
     def _td(self, outs: list[dict]) -> dict:
@@ -222,11 +268,9 @@ class EnsTrainer:
         for _ in range(h):
             r = self.g // EP
             if self.g % EP == 0:
-                need = set().union(*(e.names(r) | e.names(r + 1) for e in self.envs))
-                for n in list(self.markets):
-                    if n not in need:
-                        del self.markets[n]
-                self.cur_out = [e.start_round(r) for e in self.envs]
+                self._load_markets(r)
+                self.cur_out = list(self.pool.map(lambda e: e.start_round(r), self.envs))
+                self._prefetch(r + 1)
                 self.cur = self._td(self.cur_out)
             cur = self.cur
             with torch.no_grad():
@@ -237,8 +281,17 @@ class EnsTrainer:
             act = a.float().cpu().numpy()
             round_end = self.g % EP == EP - 1
             outs, nxt_outs, rews, dones, terms = [], [], [], [], []
+            # the engines release the GIL: members step in parallel threads (independent accounts, same results)
+            stepped = list(self.pool.map(lambda e: self.envs[e].step(act[e]), range(E)))
+            resets = {}
+            if not round_end:
+                ended = [e for e, o in enumerate(stepped)
+                         if (np.asarray(o["terminated"], bool) | np.asarray(o["truncated"], bool)).any()]
+                resets = dict(zip(ended, self.pool.map(
+                    lambda e: self.envs[e].reset_done(r, np.asarray(stepped[e]["terminated"], bool)
+                                                      | np.asarray(stepped[e]["truncated"], bool)), ended)))
             for e, env in enumerate(self.envs):
-                o = env.step(act[e])
+                o = stepped[e]
                 term = np.asarray(o["terminated"], bool)
                 trunc = np.asarray(o["truncated"], bool)
                 done = term | trunc | round_end
@@ -253,8 +306,8 @@ class EnsTrainer:
                 nxt_outs.append(o)
                 if round_end:
                     outs.append(None)
-                elif (term | trunc).any():
-                    outs.append(env.reset_done(r, term | trunc))
+                elif e in resets:
+                    outs.append(resets[e])
                 else:
                     outs.append(o)
             self.g += 1
@@ -281,14 +334,29 @@ class EnsTrainer:
         nv[:, :, :-1] = b["value"][:, :, 1:]
         need = b["done"].clone()
         need[:, :, -1] = True
-        with torch.no_grad():
-            fi, ac = b["next_feat_idx"].reshape(E, -1), b["next_account"].reshape(E, -1, ACCOUNT_DIM)
-            c = 4 * self.micro                                     # no activations kept: 4x the training chunk
-            vb = torch.cat([self._value(fi[:, s:s + c], ac[:, s:s + c]) for s in range(0, fi.shape[1], c)], 1)
+        vb = self._values(b["next_feat_idx"].reshape(E, -1), b["next_account"].reshape(E, -1, ACCOUNT_DIM))
         nv = torch.where(need, vb.view_as(nv), nv)
         b["next_value"] = nv
         self._last_stats = stats
         return b
+
+    @torch.no_grad()
+    def _values(self, fi: torch.Tensor, ac: torch.Tensor) -> torch.Tensor:
+        """Critic values of (E, n) states in chunks of 4 x micro per member (no activations kept)."""
+        while True:
+            try:
+                c, n = 4 * self.micro, fi.shape[1]
+                out = []
+                for s in range(0, n, c):
+                    k = min(c, n - s)
+                    out.append(self._value(pad(fi[:, s:s + k], c), pad(ac[:, s:s + k], c))[:, :k])
+                return torch.cat(out, 1)
+            except torch.OutOfMemoryError:
+                torch.cuda.empty_cache()
+                if self.micro <= 32:
+                    raise
+                self.micro //= 2
+                self.log(json.dumps({"micro_batch_reduced_to": self.micro, "where": "value bootstrap"}))
 
     def _gae(self, b: dict):
         g, lam = float(self.pp["gamma"]), float(self.pp["gae_lambda"])
@@ -367,9 +435,12 @@ class EnsTrainer:
             try:
                 self.opt.zero_grad()
                 tot = torch.zeros(self.E, device=self.device)
-                for u in range(0, k, self.micro):
-                    part = {key: x[:, u:u + self.micro] for key, x in m.items()}
-                    s = self._terms(part).sum(1) / k
+                c = self.micro
+                for u in range(0, k, c):
+                    j = min(c, k - u)
+                    part = {key: pad(x[:, u:u + j], c) for key, x in m.items()}
+                    w = (torch.arange(c, device=self.device) < j).float()            # padded samples weigh 0
+                    s = (self._terms(part) * w).sum(1) / k
                     s.sum().backward()
                     tot += s.detach()
                 return tot
@@ -424,11 +495,10 @@ class EnsTrainer:
 
 # ---------------------------------------------------------------------------------------------- evaluation
 @torch.no_grad()
-def replay(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: dict, fs, device,
-           threads: int = 4) -> list[list[dict]]:
-    """rl.ppo_eval.replay of every member of the ensemble actor in lockstep (one engine per member x segment, one
-    forward of the ensemble per minute); action = mode of every element (masked argmax / Beta mode). Returns
-    [member][segment] summaries (ppo_eval.summarise)."""
+def replay_reference(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: dict, fs, device,
+                     threads: int = 4) -> list[list[dict]]:
+    """Reference for replay(): the loop of rl.ppo_eval.replay (one single-account engine per member x segment, one
+    engine step and one scalar copy per field per account-minute). Used by the tests only."""
     E = actor.E
     was = actor.training
     actor.eval()
@@ -466,5 +536,80 @@ def replay(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: d
                     done[e, i] = True
                     last[e, i] = k + 1
     actor.train(was)
-    return [[EV.summarise({f: v[:last[e, i]] for f, v in rec[e][i].items()}, envs[i], segments[i])
-             for i in range(S)] for e in range(E)]
+    out = []
+    for e in range(E):
+        row = []
+        for i in range(S):
+            r = {f: v[:last[e, i]] for f, v in rec[e][i].items()}
+            row.append({**EV.summarise(r, envs[i], segments[i]), "records": r})
+        out.append(row)
+    return out
+
+
+@torch.no_grad()
+def replay(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: dict, fs, device,
+           threads: int = 4, records: bool = False) -> list[list[dict]]:
+    """Deterministic replay (the rules of rl.ppo_eval.replay: one account from equity0 per policy and segment, the
+    whole segment, data_limit_continue, mtm_v2 end, action = mode of every element) of all E members of the ensemble
+    actor (members = seeds and / or checkpoints) at once: per segment one engine holding E accounts, per minute one
+    observation pack, one forward of the ensemble, one batched engine step and one vector copy per field. An account
+    that terminates is stepped with the FLAT action afterwards (accounts are independent) and its records end at its
+    termination, as in the reference. Returns [member][segment] summaries (ppo_eval.summarise)."""
+    E = actor.E
+    was = actor.training
+    actor.eval()
+    tf32 = torch.backends.cuda.matmul.allow_tf32, torch.backends.cudnn.allow_tf32
+    torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = False
+    envs = [EV.seg_env(env_cfg, s) for s in segments]
+    S = len(segments)
+    cores = [hlsim.HlEnv(ENV.make_market(s["name"])[0], en, E, threads) for s, en in zip(segments, envs)]
+    obs = HT.Obs(envs[0], fs, device)
+    sp = CA.spec(envs[0])
+    n_steps = [int(round(en["episode_len_ms"] / en["decision_interval_ms"])) for en in envs]
+    outs = [cores[i].reset_at([int(EV.HD.utc(s["start"]).timestamp()) * EV.HD.NS] * E)
+            for i, s in enumerate(segments)]
+    rec = [{f: np.zeros((n, E), np.float64) for f in EV.FIELDS} for n in n_steps]
+    done = np.zeros((S, E), bool)
+    last = np.tile(np.asarray(n_steps)[:, None], (1, E))
+    flat = CA.flat_action(E)
+    for k in range(max(n_steps)):
+        live = [i for i in range(S) if k < n_steps[i] and not done[i].all()]
+        if not live:
+            break
+        tds = [obs.td(outs[i]) for i in live]
+        idx = torch.stack([t["feat_idx"] for t in tds], 1)                # (E, live)
+        acc = torch.stack([t["account"] for t in tds], 1)
+        mk = {m: torch.stack([t[m] for t in tds], 1) for m in MASK_KEYS}
+        a = dist(actor(windows(X, idx, actor.L), acc), mk, sp).mode.float().cpu().numpy()   # (E, live, 7)
+        for j, i in enumerate(live):
+            act = np.where(done[i][:, None], flat, a[:, j])
+            o = CA.step(cores[i], np.ascontiguousarray(act, np.float32), sp)
+            outs[i] = o
+            for f in EV.FIELDS:
+                rec[i][f][k] = np.asarray(o[f])
+            ended = (np.asarray(o["terminated"], bool) | np.asarray(o["truncated"], bool)) & ~done[i]
+            last[i][ended] = k + 1
+            done[i] |= ended
+    actor.train(was)
+    torch.backends.cuda.matmul.allow_tf32, torch.backends.cudnn.allow_tf32 = tf32
+    res = []
+    for e in range(E):
+        row = []
+        for i in range(S):
+            r = {f: v[:last[i, e], e].copy() for f, v in rec[i].items()}
+            x = EV.summarise(r, envs[i], segments[i])
+            if records:
+                x["records"] = r
+            row.append(x)
+        res.append(row)
+    return res
+
+
+def stack_members(states: list[dict], P_actor: dict, F_: int, sp: dict, device) -> M.PolicyNet:
+    """Ensemble actor whose member j holds states[j] (ens.member_state of any trained ensemble): all checkpoints of
+    all seeds replayed in one pass."""
+    net = M.build_policy(P_actor["genome"], F_, list(range(len(states))), ACCOUNT_DIM, int(P_actor["head_hidden"]),
+                         sum(CA.sizes(sp)), P_actor["head_act"], device)
+    for j, st in enumerate(states):
+        EN.load_member(net, j, st)
+    return net
