@@ -1542,3 +1542,22 @@ przygotowuje się w tle w trakcie bieżącej (`MarketStore`, `MemberEnv.prepare`
 (mała sieć): 10,3 → 6,8 s (47,7 tys. → 72,7 tys. decyzji / s), wynik bitowo identyczny (2 rollouty z aktualizacją,
 1 wątek kroków = 4 wątki). Śr. obciążenie CPU 43%, więc nadal nie jest to sufit procesora; zostaje sekwencyjna część
 w Pythonie (nagrody, statystyki, składanie obserwacji).
+
+### hlsim: leniwy arkusz zleceń w `process_until` (2026-12-13)
+
+Pomiar silnika (8 ziaren × 1024 konta, akcje FLAT, bez pracy w tle, mediana 40 kroków; `tmp/engine_scaling.py`):
+krok skalował się słabo z wątkami (1 wątek 95 ms, 20 wątków 14,1 ms). Każde konto co minutę wczytywało ~110 migawek
+L2 (20 poziomów × 4 kolumny int64) i ~170 transakcji, czyli ~80 kB na konto na krok (~650 MB na krok); ograniczała
+przepustowość pamięci. Zleceń oczekujących nie ma w ogóle (zestaw taker), ~60% kont ma wpis w rejestrze wyczerpania.
+
+Zmiana: gdy konto nie ma zleceń oczekujących, śladu ani flagi likwidacji, migawka w `process_until` aktualizuje tylko
+rejestr wyczerpania (ta sama reguła, wymaga jedynie pokazanych poziomów strony z wpisem) i jest zapamiętywana; arkusz
+odtwarza się z ostatniej migawki, rejestru z tej chwili i efektów transakcji od niej, przed zdarzeniem ctx / funding i
+na końcu wywołania. Wynik: 1 wątek 95 → 39 ms, 20 wątków 14,1 → 7,2 ms na krok. Zgodność: stara i nowa wersja,
+8 ziaren × 8 rund z aktualizacjami, 4003 wyjścia kroków / resetów / startów rund identyczne co do bitu (sha256 każdego
+pola), te same metryki i wagi; testy Rusta 59/59. W pełnej rundzie PPO zysk mniejszy (~5–10%), bo równolegle w tle
+pracują wczytywanie rynków (zlib, ~1 s CPU na fragment, ~5 fragmentów na rundę) i resety kont.
+
+Znalezisko w danych: fragmenty `s3_202511170200_202511240200` (migawki L2 tylko przez 11 h z 168 h),
+`s3_202607060200_202607130200` (dziura 24 h) i `s3_202607130200_202607180000` (1 migawka) — reset konta odtwarza tam
+arkusz z migawki sprzed wielu godzin / dni przez do 1,6 mln transakcji (13–30 ms na konto).

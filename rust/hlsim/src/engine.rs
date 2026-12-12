@@ -961,6 +961,15 @@ pub struct Episode {
     pub trace: Option<Trace>,
     /// [from, to) ns: book states are recorded only inside this window (default: everything; kept by reset / seek)
     pub trace_book_window: (i64, i64),
+    /// Lazy book inside `process_until` (the same states as loading every snapshot): with no resting order, no
+    /// trace and no liquidation flag the book is needed only at ctx / funding events and at the end of the call,
+    /// so a snapshot only updates the depletion ledger and is remembered; the book is rebuilt from the last such
+    /// snapshot, the ledger as it was right after it, and the book effects of the trades since (index, ledger
+    /// amount `d`). Always empty outside `process_until`.
+    pend_snap: Option<usize>,
+    pend_dep_bid: Vec<(i64, i64)>,
+    pend_dep_ask: Vec<(i64, i64)>,
+    pend_tr: Vec<(usize, i64)>,
 }
 
 fn splitmix(state: &mut u64) -> u64 {
@@ -1025,6 +1034,10 @@ impl Episode {
             out: StepOut::default(),
             trace: if trace { Some(Trace::default()) } else { None },
             trace_book_window: (i64::MIN, i64::MAX),
+            pend_snap: None,
+            pend_dep_bid: Vec::new(),
+            pend_dep_ask: Vec::new(),
+            pend_tr: Vec::new(),
         }
     }
 
@@ -1073,6 +1086,8 @@ impl Episode {
         self.t_end = self.t0 + c.episode_len_ns;
         self.t_decision = self.t0;
         self.step_idx = 0;
+        self.pend_snap = None;
+        self.pend_tr.clear();
         self.orders.clear();
         self.dep_bid.clear();
         self.dep_ask.clear();
@@ -1114,6 +1129,8 @@ impl Episode {
 
     /// Validation helper: book = snapshot k exactly (no ledger, no orders).
     pub fn seek_snapshot(&mut self, k: usize) {
+        self.pend_snap = None;
+        self.pend_tr.clear();
         self.orders.clear();
         self.dep_bid.clear();
         self.dep_ask.clear();
@@ -1125,6 +1142,11 @@ impl Episode {
     pub fn apply_trade_for_validation(&mut self, k: usize) {
         self.on_trade(k);
     }
+    /// Diagnostics: (liquidation check deferred, still below maintenance after an attempt).
+    pub fn liq_flags(&self) -> (bool, bool) {
+        (self.liq_needed, self.liq_pending)
+    }
+
     fn reset_flow(&mut self) {
         self.flow_buy = 0;
         self.flow_sell = 0;
@@ -1268,6 +1290,7 @@ impl Episode {
             }
             self.t = next;
             if tm == next {
+                self.materialize();
                 self.apply_ctx(self.i_mk);
                 self.i_mk += 1;
                 // position-bound triggers on the new mark first, then the liquidation check (ASSUMED order)
@@ -1276,11 +1299,17 @@ impl Episode {
                 }
                 self.check_liquidation();
             } else if tf == next {
+                self.materialize();
                 self.settle_funding(self.i_fund);
                 self.i_fund += 1;
             } else if ts == next {
                 self.in_event = true;
-                self.load_snapshot(self.i_snap);
+                if self.orders.is_empty() && self.trace.is_none() && !self.liq_needed && !self.liq_pending {
+                    self.skip_snapshot(self.i_snap);
+                } else {
+                    self.materialize();
+                    self.load_snapshot(self.i_snap);
+                }
                 self.i_snap += 1;
                 self.in_event = false;
                 self.after_event();
@@ -1292,9 +1321,75 @@ impl Episode {
                 self.after_event();
             }
         }
+        self.materialize();
         if t > self.t {
             self.t = t;
         }
+    }
+
+    /// Snapshot `s` without building the book (see `pend_snap`): the ledger rule of `load_snapshot` (an entry is
+    /// kept where its level is shown, and outside the shown range), which needs only the shown levels.
+    fn skip_snapshot(&mut self, s: usize) {
+        let m = self.market();
+        let l = m.levels;
+        let row = s * l;
+        self.last_snap_t = m.snap_t[s];
+        self.n_tr_snap = 0;
+        if !self.dep_bid.is_empty() {
+            let (px, sz) = (&m.bid_px[row..row + l], &m.bid_sz[row..row + l]);
+            let worst = (0..l).rev().find(|&j| px[j] > 0 && sz[j] > 0).map(|j| px[j]).unwrap_or(i64::MAX);
+            self.dep_bid.retain(|d| (0..l).any(|j| px[j] == d.0 && px[j] > 0 && sz[j] > 0) || d.0 < worst);
+        }
+        if !self.dep_ask.is_empty() {
+            let (px, sz) = (&m.ask_px[row..row + l], &m.ask_sz[row..row + l]);
+            let worst = (0..l).rev().find(|&j| px[j] > 0 && sz[j] > 0).map(|j| px[j]).unwrap_or(i64::MIN);
+            self.dep_ask.retain(|d| (0..l).any(|j| px[j] == d.0 && px[j] > 0 && sz[j] > 0) || d.0 > worst);
+        }
+        self.pend_snap = Some(s);
+        self.pend_dep_bid.clear();
+        self.pend_dep_bid.extend_from_slice(&self.dep_bid);
+        self.pend_dep_ask.clear();
+        self.pend_dep_ask.extend_from_slice(&self.dep_ask);
+        self.pend_tr.clear();
+    }
+
+    /// Build the book of the remembered snapshot (as `load_snapshot` would have, with no resting order) and apply
+    /// the book effects of the trades since.
+    fn materialize(&mut self) {
+        let Some(s) = self.pend_snap.take() else { return };
+        let m = self.market();
+        let l = m.levels;
+        self.bids.clear();
+        self.asks.clear();
+        for j in 0..l {
+            let (bp, bs) = (m.bid_px[s * l + j], m.bid_sz[s * l + j]);
+            if bp > 0 && bs > 0 {
+                self.bids.push((bp, bs));
+            }
+            let (ap, az) = (m.ask_px[s * l + j], m.ask_sz[s * l + j]);
+            if ap > 0 && az > 0 {
+                self.asks.push((ap, az));
+            }
+        }
+        for d in self.pend_dep_bid.iter() {
+            if let Some(lv) = self.bids.iter_mut().find(|x| x.0 == d.0) {
+                let take = d.1.min(lv.1);
+                lv.1 -= take;
+            }
+        }
+        for d in self.pend_dep_ask.iter() {
+            if let Some(lv) = self.asks.iter_mut().find(|x| x.0 == d.0) {
+                let take = d.1.min(lv.1);
+                lv.1 -= take;
+            }
+        }
+        self.bids.retain(|x| x.1 > 0);
+        self.asks.retain(|x| x.1 > 0);
+        for i in 0..self.pend_tr.len() {
+            let (k, d) = self.pend_tr[i];
+            self.book_trade(k, d);
+        }
+        self.pend_tr.clear();
     }
 
     fn dep_get(dep: &[(i64, i64)], px: i64) -> i64 {
@@ -1457,18 +1552,14 @@ impl Episode {
         self.n_tr_snap += 1;
         self.flow_notional += btc(v) * usd(tp);
         // 1) historical book: the aggressor consumed every better level and `v` at tp (net of the ledger)
-        if side > 0 {
+        let d = if side > 0 {
             self.dep_ask.retain(|d| d.0 >= tp);
             let d = Self::dep_get(&self.dep_ask, tp).min(v);
             if d > 0 {
                 Self::dep_add(&mut self.dep_ask, tp, -d);
                 self.dep_ask.retain(|x| x.1 > 0);
             }
-            self.asks.retain(|x| x.0 >= tp);
-            if let Some(lv) = self.asks.iter_mut().find(|x| x.0 == tp) {
-                lv.1 = (lv.1 - (v - d)).max(0);
-            }
-            self.asks.retain(|x| x.1 > 0);
+            d
         } else {
             self.dep_bid.retain(|d| d.0 <= tp);
             let d = Self::dep_get(&self.dep_bid, tp).min(v);
@@ -1476,11 +1567,12 @@ impl Episode {
                 Self::dep_add(&mut self.dep_bid, tp, -d);
                 self.dep_bid.retain(|x| x.1 > 0);
             }
-            self.bids.retain(|x| x.0 <= tp);
-            if let Some(lv) = self.bids.iter_mut().find(|x| x.0 == tp) {
-                lv.1 = (lv.1 - (v - d)).max(0);
-            }
-            self.bids.retain(|x| x.1 > 0);
+            d
+        };
+        if self.pend_snap.is_some() {
+            self.pend_tr.push((k, d));
+        } else {
+            self.book_trade(k, d);
         }
         // 2) agent resting orders on the passive side, best price first, then time priority
         let mut idx: Vec<usize> = (0..self.orders.len())
@@ -1524,6 +1616,26 @@ impl Episode {
             avail -= q;
             let kind = if through { fill_kind::MAKER_TRADE_THROUGH } else { fill_kind::MAKER_QUEUE };
             self.fill_resting(i, q, kind, tid);
+        }
+    }
+
+    /// Book effect of historical trade `k` with ledger amount `d` (part of `apply_trade`).
+    #[inline]
+    fn book_trade(&mut self, k: usize, d: i64) {
+        let m = self.market();
+        let (tp, v, side) = (m.tr_px[k], m.tr_sz[k], m.tr_side[k]);
+        if side > 0 {
+            self.asks.retain(|x| x.0 >= tp);
+            if let Some(lv) = self.asks.iter_mut().find(|x| x.0 == tp) {
+                lv.1 = (lv.1 - (v - d)).max(0);
+            }
+            self.asks.retain(|x| x.1 > 0);
+        } else {
+            self.bids.retain(|x| x.0 <= tp);
+            if let Some(lv) = self.bids.iter_mut().find(|x| x.0 == tp) {
+                lv.1 = (lv.1 - (v - d)).max(0);
+            }
+            self.bids.retain(|x| x.1 > 0);
         }
     }
 
