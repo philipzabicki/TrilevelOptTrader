@@ -68,38 +68,59 @@ def windows(X: torch.Tensor, idx: torch.Tensor, W: int) -> torch.Tensor:
     return X[idx[..., None] + torch.arange(-W + 1, 1, device=idx.device)]
 
 
+class MarketStore:
+    """Markets by fragment name, each loaded once in a thread pool (loading is mostly zlib decompression, which
+    releases the GIL); get() returns a future."""
+
+    def __init__(self, workers: int):
+        self.pool = cf.ThreadPoolExecutor(max_workers=int(workers))
+        self.futs: dict[str, cf.Future] = {}
+
+    def get(self, name: str) -> cf.Future:
+        f = self.futs.get(name)
+        if f is None:
+            f = self.futs[name] = self.pool.submit(lambda: ENV.make_market(name)[0])
+        return f
+
+    def keep(self, names: set) -> None:
+        for n in list(self.futs):
+            if n not in names:
+                del self.futs[n]
+
+
 class MemberEnv:
     """The account / schedule side of rl.ppo_train.Trainer for one member (B accounts, its own Schedule)."""
 
-    def __init__(self, seed: int, B: int, frags, env_cfg: dict, threads: int, markets: dict):
+    def __init__(self, seed: int, B: int, frags, env_cfg: dict, threads: int, store: "MarketStore"):
         self.seed, self.B, self.env_cfg, self.threads = int(seed), int(B), env_cfg, int(threads)
         self.sched = Schedule(frags, seed)
-        self.markets = markets
+        self.store = store
         self.cores, self.core_visits = [], []
         self.ep = np.zeros(self.B, np.int64)
         self.sp = CA.spec(env_cfg)
 
-    def market(self, name):
-        if name not in self.markets:
-            self.markets[name] = ENV.make_market(name)[0]
-        return self.markets[name]
-
     def names(self, r: int) -> set:
         return {self.sched.frag(v) for v, _, _ in Schedule.groups(r, self.B)}
 
-    def start_round(self, r: int) -> dict:
+    def prepare(self, r: int):
+        """Engines of round r with every account reset to its first episode seed. Touches no state of the member,
+        so the next round is prepared in the background while the current one runs (same result)."""
         groups = Schedule.groups(r, self.B)
-        visits = [v for v, _, _ in groups]
-        if visits != self.core_visits:
-            self.cores = [hlsim.HlEnv(self.market(self.sched.frag(v)), self.env_cfg, n, self.threads)
-                          for v, _, n in groups]
-            self.core_visits = visits
-        self.ep[:] = 0
+        cores = [hlsim.HlEnv(self.store.get(self.sched.frag(v)).result(), self.env_cfg, n, self.threads)
+                 for v, _, n in groups]
         parts = []
-        for (v, s0, n), core in zip(groups, self.cores):
+        for (v, s0, n), core in zip(groups, cores):
             base = HT.env_base_seed(self.seed, v)
             parts.append(core.reset_masked([ENV.splitmix(base, s0 + i, 0) for i in range(n)], [True] * n))
-        return merge(parts)
+        return r, [v for v, _, _ in groups], cores, merge(parts)
+
+    def start_round(self, r: int, prepared=None) -> dict:
+        rr, visits, cores, out = prepared if prepared is not None else self.prepare(r)
+        if rr != r:
+            raise RuntimeError("prepared engines belong to another round")
+        self.cores, self.core_visits = cores, visits
+        self.ep[:] = 0
+        return out
 
     def step(self, act: np.ndarray) -> dict:
         parts, j = [], 0
@@ -192,11 +213,11 @@ class EnsTrainer:
         # and were slower where they ran.
         self.fa = torch.compile(self.actor, dynamic=False) if compile_ else self.actor
         self.fc = torch.compile(self.critic, dynamic=False) if compile_ else self.critic
-        self.markets: dict = {}
-        self.envs = [MemberEnv(s, self.B, frags, env_cfg, threads, self.markets) for s in self.seeds]
+        self.store = MarketStore(min(8, 2 * self.E))
+        self.envs = [MemberEnv(s, self.B, frags, env_cfg, threads, self.store) for s in self.seeds]
         self.pool = cf.ThreadPoolExecutor(max_workers=self.E if step_threads is None else int(step_threads))
-        self._bg = cf.ThreadPoolExecutor(max_workers=1)
-        self._pre = None
+        self._prep = cf.ThreadPoolExecutor(max_workers=self.E)
+        self._next = None                                   # (round, futures of MemberEnv.prepare)
         self.g, self.decisions, self.updates = 0, 0, 0
         self.cur, self.cur_out = None, None
         self.metrics: list[dict] = []
@@ -212,30 +233,21 @@ class EnsTrainer:
             cap = (free + torch.cuda.memory_reserved(device.index or 0) - vram_margin_gb * 2 ** 30) / total
             torch.cuda.set_per_process_memory_fraction(max(0.1, min(0.95, cap)), device.index or 0)
 
-    # ------------------------------------------------------------------------------------------ markets
-    def _load_markets(self, r: int) -> None:
-        """Markets of round r for every member loaded (in parallel); markets no member needs in rounds r, r + 1
-        dropped."""
-        if self._pre is not None:
-            self._pre.result()
-            self._pre = None
-        need = set().union(*(e.names(r) | e.names(r + 1) for e in self.envs))
-        for n in list(self.markets):
-            if n not in need:
-                del self.markets[n]
-        miss = sorted(set().union(*(e.names(r) for e in self.envs)) - set(self.markets))
-        for n, m in zip(miss, self.pool.map(lambda n: ENV.make_market(n)[0], miss)):
-            self.markets[n] = m
-
-    def _prefetch(self, r: int) -> None:
-        """Load the markets of round r in the background while round r - 1 runs."""
-        miss = sorted(set().union(*(e.names(r) for e in self.envs)) - set(self.markets))
-        if miss:
-            def go():
-                for n, m in zip(miss, map(lambda n: ENV.make_market(n)[0], miss)):
-                    self.markets.setdefault(n, m)
-            self._pre = self._bg.submit(go)
-
+    # ------------------------------------------------------------------------------------------ rounds
+    def _start_round(self, r: int) -> list[dict]:
+        """Engines of round r (prepared in the background during round r - 1 when possible); then the markets of
+        rounds r, r + 1 are kept, the others dropped, and round r + 1 is prepared in the background."""
+        if self._next is not None and self._next[0] == r:
+            prepared = [f.result() for f in self._next[1]]
+        else:
+            prepared = list(self._prep.map(lambda e: e.prepare(r), self.envs))
+        self._next = None
+        outs = [e.start_round(r, p) for e, p in zip(self.envs, prepared)]
+        self.store.keep(set().union(*(e.names(r) | e.names(r + 1) for e in self.envs)))
+        for n in sorted(set().union(*(e.names(r + 1) for e in self.envs))):
+            self.store.get(n)
+        self._next = (r + 1, [self._prep.submit(e.prepare, r + 1) for e in self.envs])
+        return outs
     # ------------------------------------------------------------------------------------------ observations
     def _td(self, outs: list[dict]) -> dict:
         tds = [self.obs.td(o) for o in outs]
@@ -268,9 +280,7 @@ class EnsTrainer:
         for _ in range(h):
             r = self.g // EP
             if self.g % EP == 0:
-                self._load_markets(r)
-                self.cur_out = list(self.pool.map(lambda e: e.start_round(r), self.envs))
-                self._prefetch(r + 1)
+                self.cur_out = self._start_round(r)
                 self.cur = self._td(self.cur_out)
             cur = self.cur
             with torch.no_grad():

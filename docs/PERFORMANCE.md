@@ -1534,3 +1534,11 @@ identyczny z krokami po kolei (sprawdzone, 2 rollouty z aktualizacją).
 Replay (`nets2.ppo.replay`): wszystkie ziarna × punkty kontrolne w jednym silniku, jeden forward i krok na minutę. Zapisy
 bitowo równe pętli referencyjnej (`replay_reference`, struktura `rl.ppo_eval.replay`); 18 polityk × 2 doby: 9,4 s
 (0,18 ms na politykę-minutę wobec 1,5 ms w pętli referencyjnej i ~4,6 ms w `ppo_eval` pilota n155).
+
+Uzupełnienie (2026-12-12, później): przy 8 ziarnach procesor był zajęty średnio tylko w 58%. Profil zbierania danych
+pokazał, że ponad połowę czasu zajmowało wczytywanie rynków (`make_market`: rozpakowanie ~105 MB `market.npz`
+na fragment, ~1 s, 0,74 GB RAM). Rynki ładują się teraz w puli wątków (zlib zwalnia GIL), a silniki następnej rundy
+przygotowuje się w tle w trakcie bieżącej (`MarketStore`, `MemberEnv.prepare`). Zbieranie 8 × 1024 × 60 decyzji
+(mała sieć): 10,3 → 6,8 s (47,7 tys. → 72,7 tys. decyzji / s), wynik bitowo identyczny (2 rollouty z aktualizacją,
+1 wątek kroków = 4 wątki). Śr. obciążenie CPU 43%, więc nadal nie jest to sufit procesora; zostaje sekwencyjna część
+w Pythonie (nagrody, statystyki, składanie obserwacji).
