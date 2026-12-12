@@ -179,12 +179,25 @@ class EnsAdamW:
             off += n
         self.mid = torch.cat(mid)
         self.decay = torch.cat(dec)
-        self.lr, self.b1, self.b2, self.eps, self.wd = float(lr), float(betas[0]), float(betas[1]), float(eps), \
+        self._lr0, self.b1, self.b2, self.eps, self.wd = float(lr), float(betas[0]), float(betas[1]), float(eps), \
             float(weight_decay)
         self.clip = None if clip is None else float(clip)
         self.M = torch.zeros_like(self.P)
         self.V = torch.zeros_like(self.P)
         self.t = torch.zeros(self.E, device=dev, dtype=torch.float32)
+        self.lr_t = torch.tensor(self._lr0, device=dev, dtype=torch.float32)   # a tensor: a compiled step never
+                                                                              # recompiles when the LR changes
+
+    @property
+    def lr(self) -> float:
+        return float(self.lr_t)
+
+    @lr.setter
+    def lr(self, v: float):
+        if hasattr(self, "lr_t"):
+            self.lr_t.fill_(float(v))
+        else:
+            self._lr0 = float(v)
 
     def zero_grad(self):
         self.G.zero_()
@@ -206,12 +219,12 @@ class EnsAdamW:
         tab = torch.stack([okf,                                             # 0 update gate
                            torch.where(ok, coef, 0.0),                       # 1 gradient scale
                            (1.0 - self.b1) * okf,                            # 2 lerp weight of m
-                           self.lr / (1.0 - self.b1 ** tt) * okf,            # 3 step size
+                           self.lr_t / (1.0 - self.b1 ** tt) * okf,          # 3 step size
                            torch.sqrt(1.0 - self.b2 ** tt)]).to(self.P.dtype)  # 4 bias correction of v
         el = tab[:, self.mid]                                               # (5, N)
         g = torch.where(el[0] > 0, self.G * el[1], 0.0)
         if self.wd:
-            self.P.mul_(1.0 - (self.lr * self.wd) * self.decay * el[0])
+            self.P.mul_(1.0 - (self.lr_t * self.wd) * self.decay * el[0])
         self.M.lerp_(g, el[2])
         self.V.add_(el[0] * ((self.b2 - 1.0) * self.V + (1.0 - self.b2) * g * g))
         denom = (self.V.sqrt() / el[4]).add_(self.eps)

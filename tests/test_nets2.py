@@ -4,6 +4,8 @@ from __future__ import annotations
 import copy
 import math
 
+import numpy as np
+
 import pytest
 
 torch = pytest.importorskip("torch")
@@ -233,3 +235,29 @@ def test_gru_equals_torch_gru():
             ref.weight_ih_l0.copy_(m.w_ih[e]); ref.weight_hh_l0.copy_(m.w_hh[e])
             ref.bias_ih_l0.copy_(m.b_ih[e]); ref.bias_hh_l0.copy_(m.b_hh[e])
         assert torch.allclose(y[e], ref(x[e])[0], atol=1e-6)
+
+def _fold_inputs():
+    from trilevel_v1.nets2 import train as TR
+    g = np.random.default_rng(0)
+    N, Fd = 400, 5
+    X = g.standard_normal((N, Fd)).astype(np.float32)
+    q = g.dirichlet([1, 1, 1], N).astype(np.float32)
+    rows = np.arange(20, 300)
+    rule = {"patience_checkpoints": 2, "max_epochs": 3}
+    tc = {"lr": 3e-3, "lr_min": 3e-5, "weight_decay": 0.01, "betas": (0.9, 0.999), "eps": 1e-8, "clip": 1.0,
+          "batch": 64, "warmup_share": 0.05, "amp": None}
+    spe = -(-len(rows) // 64)
+    steps = [(1, 2, "1/2"), (1, spe, "1/1"), (2, 2 * spe, "epoch 2"), (3, 3 * spe, "epoch 3")]
+    return TR, X, q, rows, np.arange(300, 350), np.arange(350, 400), rule, steps, tc
+
+
+def test_ensemble_fold_member_equals_single_run():
+    TR, X, q, rows, es, va, rule, steps, tc = _fold_inputs()
+    gm = genome([MIX["mamba2"]])
+    a = TR.train_fold(gm, [5, 6], X, rows, q, es, va, rule, steps, tc, "cpu", False, log=lambda *_: None)
+    b = TR.train_fold(gm, [6], X, rows, q, es, va, rule, steps, tc, "cpu", False, log=lambda *_: None)
+    k = len(b["labels"])
+    assert a["labels"][:k] == b["labels"] and a["best_checkpoint"][1] == b["best_checkpoint"][0]
+    assert np.allclose(a["scores"][1, :k], b["scores"][0], atol=1e-5)
+    for kk, v in b["best_state"][0].items():
+        assert torch.allclose(a["best_state"][1][kk], v, atol=1e-5)
