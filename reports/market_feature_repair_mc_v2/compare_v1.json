@@ -1,0 +1,41 @@
+{
+ "seed": 37,
+ "v1_view_key": "9f95c6a59e8cb323",
+ "v2_view_key": "68bc6c84d21affdd",
+ "observed_rows_identical": true,
+ "same_repaired_minutes": true,
+ "repaired_rows": 362,
+ "repaired_rows_development": 333,
+ "value_differences_on_repaired_rows": {
+  "close": {
+   "rows_equal": 126,
+   "rows": 362,
+   "mean_abs_rel_diff": 7.620830641060158e-05
+  },
+  "high": {
+   "rows_equal": 57,
+   "rows": 362,
+   "mean_abs_rel_diff": 0.00010189866224987455
+  },
+  "low": {
+   "rows_equal": 64,
+   "rows": 362,
+   "mean_abs_rel_diff": 9.445927932130834e-05
+  },
+  "volume_btc": {
+   "rows_equal": 0,
+   "rows": 362,
+   "mean_abs_rel_diff": 0.18509475846693174
+  },
+  "trade_count": {
+   "rows_equal": 2,
+   "rows": 362,
+   "mean_abs_rel_diff": 0.48426775905506214
+  }
+ },
+ "v1_rows_with_late_availability": 43543,
+ "v1_rows_with_late_availability_development": 43514,
+ "v1_late_rows_not_synthetic": 43181,
+ "v2_rows_with_late_availability": 0,
+ "v1_max_delay_minutes": 43199.0
+}
