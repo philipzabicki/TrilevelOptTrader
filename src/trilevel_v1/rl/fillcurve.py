@@ -156,13 +156,192 @@ def build_labels(workers: int = 8) -> dict:
     return summary
 
 
+# ------------------------------------------------------------------------------------------------ inputs
+# Inputs available at every minute without the order book: trades with time <= the minute's mark time, the mark, the
+# clock. Computed for the label minutes (training) and, later, for every minute of a fragment (simulation).
+WINDOWS_S = (10, 60, 300, 1800)
+FEAT_OUT = OUT.with_name("features_v1.parquet")
+
+
+@nb.njit(cache=True)
+def _trade_inputs(tr_t, tr_px, tr_sz, tr_side, q_t, wins_ns, out):
+    """out[i] per window w: log1p notional, log1p count, signed share of notional, log sqrt realized var (bps),
+    price change (bps); then log1p seconds since last trade, last side, log1p last notional."""
+    n = tr_t.shape[0]
+    cn = np.zeros(n + 1)
+    cc = np.zeros(n + 1)
+    cs = np.zeros(n + 1)
+    cv = np.zeros(n + 1)
+    for i in range(n):
+        p = tr_px[i] / PX
+        v = p * tr_sz[i] / SZ
+        cn[i + 1] = cn[i] + v
+        cc[i + 1] = cc[i] + 1.0
+        cs[i + 1] = cs[i] + v * tr_side[i]
+        r = 0.0 if i == 0 else np.log(tr_px[i] / tr_px[i - 1]) * 1e4
+        cv[i + 1] = cv[i] + r * r
+    W = wins_ns.shape[0]
+    for i in range(q_t.shape[0]):
+        hi = np.searchsorted(tr_t, q_t[i], side="right")
+        if hi == 0:
+            for c in range(out.shape[1]):
+                out[i, c] = np.nan
+            continue
+        last = tr_px[hi - 1]
+        for w in range(W):
+            lo = np.searchsorted(tr_t, q_t[i] - wins_ns[w], side="right")
+            nt = cn[hi] - cn[lo]
+            out[i, 5 * w] = np.log1p(nt)
+            out[i, 5 * w + 1] = np.log1p(cc[hi] - cc[lo])
+            out[i, 5 * w + 2] = (cs[hi] - cs[lo]) / nt if nt > 0 else 0.0
+            lo2 = lo + 1 if lo + 1 <= hi else hi          # returns inside the window only
+            out[i, 5 * w + 3] = np.log1p(np.sqrt(max(cv[hi] - cv[lo2], 0.0)))
+            ref = tr_px[lo - 1] if lo > 0 else tr_px[0]
+            out[i, 5 * w + 4] = np.log(last / ref) * 1e4
+        k = 5 * W
+        out[i, k] = np.log1p((q_t[i] - tr_t[hi - 1]) * 1e-9)
+        out[i, k + 1] = tr_side[hi - 1]
+        out[i, k + 2] = np.log1p(tr_px[hi - 1] / PX * tr_sz[hi - 1] / SZ)
+
+
+def input_names() -> list[str]:
+    names = []
+    for w in WINDOWS_S:
+        names += [f"lvol_{w}s", f"lcnt_{w}s", f"imb_{w}s", f"lrv_{w}s", f"ret_{w}s"]
+    return names + ["lsince_last", "last_side", "llast_usd"]
+
+
+def minute_inputs(q_t: np.ndarray, mark: np.ndarray, tr: dict) -> dict:
+    """Inputs at times q_t (ns) from the trades `tr` (rl.data.load_trades, covering at least the longest window
+    before q_t[0]) and the mark of each time."""
+    names = input_names()
+    out = np.full((len(q_t), len(names)), np.nan)
+    _trade_inputs(tr["tr_t"], tr["tr_px"], tr["tr_sz"], tr["tr_side"].astype(np.float64), q_t,
+                  np.array(WINDOWS_S, dtype=np.int64) * rldata.NS, out)
+    cols = {nm: out[:, j] for j, nm in enumerate(names)}
+    hi = np.searchsorted(tr["tr_t"], q_t, side="right") - 1
+    last = tr["tr_px"][np.maximum(hi, 0)] / PX
+    cols["mark_vs_last_bps"] = np.where(hi >= 0, (mark / last - 1.0) * 1e4, np.nan)
+    sec = (q_t // rldata.NS) % 86400
+    cols["hour_sin"] = np.sin(2 * np.pi * sec / 86400)
+    cols["hour_cos"] = np.cos(2 * np.pi * sec / 86400)
+    cols["weekday"] = (((q_t // rldata.NS) // 86400 + 3) % 7).astype(np.float64)    # 1970-01-01 was a Thursday
+    return cols
+
+
+def _features_day(day: dt.date, lab: pl.DataFrame) -> pl.DataFrame | None:
+    lo = dt.datetime.combine(day, dt.time(), dt.timezone.utc)
+    hi = min(lo + dt.timedelta(days=1), DEV_END)
+    rldata._guard(lo, hi, boundary=DEV_END)
+    L = lab.filter((pl.col("t") >= lo) & (pl.col("t") < hi))
+    if L.is_empty():
+        return None
+    tr = rldata.load_trades(lo - dt.timedelta(seconds=max(WINDOWS_S) + 3600), hi)
+    q_t = L["t"].dt.epoch("ns").to_numpy()
+    cols = minute_inputs(q_t, L["mark"].to_numpy(), tr)
+    return pl.DataFrame({"t": L["t"], **cols})
+
+
+def build_features(workers: int = 8) -> dict:
+    from hlhist.io import atomic_write_parquet
+    lab = pl.read_parquet(OUT, columns=["t", "mark"])
+    days = sorted(set(lab["t"].dt.date().to_list()))
+    with ThreadPoolExecutor(workers) as ex:
+        parts = [p for p in ex.map(lambda x: _features_day(x, lab), days) if p is not None]
+    df = pl.concat(parts).sort("t")
+    atomic_write_parquet(df, FEAT_OUT)
+    return {"rows": df.height, "inputs": df.width - 1, "path": str(FEAT_OUT)}
+
+
+# ------------------------------------------------------------------------------------------------ model
+# Split (user 2026-12-12: check on September-October 2026): fit before 2026-08-01, early stopping on August 2026,
+# test on 2026-09-01 .. 2026-11-01. One model per side and target (mean = L2, cautious = 90th percentile), the log
+# size is an input; the mean model has a monotone (non-decreasing) constraint on it (LightGBM refuses one for the
+# quantile objective), and the curve on the size grid is made non-decreasing by a running maximum for both. Target: cost vs the last trade (`lcost_*`).
+FIT_END = dt.datetime(2026, 8, 1, tzinfo=dt.timezone.utc)
+TEST_START = dt.datetime(2026, 9, 1, tzinfo=dt.timezone.utc)
+MODEL_DIR = OUT.with_name("models_v1")
+
+
+def _long(df: pl.DataFrame, side: str, names: list[str]) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    X0 = df.select(names).to_numpy()
+    xs, ys, cs, ss = [], [], [], []
+    for q in SIZES_USD:
+        y = df[f"lcost_{side}_{int(q)}"].to_numpy()
+        u = df[f"unfilled_{side}_{int(q)}"].to_numpy()
+        xs.append(np.column_stack([X0, np.full(len(df), np.log10(q))]))
+        ys.append(y)
+        cs.append(u > 0)
+        ss.append(np.full(len(df), q))
+    return np.vstack(xs), np.concatenate(ys), np.concatenate(cs), np.concatenate(ss)
+
+
+def fit(workers: int = 16) -> dict:
+    import lightgbm as lgb
+    lab = pl.read_parquet(OUT)
+    fea = pl.read_parquet(FEAT_OUT)
+    df = lab.join(fea, on="t", how="inner", validate="1:1")
+    names = [c for c in fea.columns if c != "t"]
+    parts = {"fit": df.filter(pl.col("t") < FIT_END),
+             "stop": df.filter((pl.col("t") >= FIT_END) & (pl.col("t") < TEST_START)),
+             "test": df.filter(pl.col("t") >= TEST_START)}
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    report = {"rows": {k: v.height for k, v in parts.items()}, "inputs": names + ["log10_size_usd"], "sides": {}}
+    for side in ("buy", "sell"):
+        data = {k: _long(v, side, names) for k, v in parts.items()}
+        mono = [0] * len(names) + [1]
+        rs = {}
+        preds = {}
+        for target, params in (("mean", {"objective": "regression"}),
+                               ("q90", {"objective": "quantile", "alpha": 0.9})):
+            Xf, yf, _, _ = data["fit"]
+            Xs, ys, _, _ = data["stop"]
+            ok_f, ok_s = np.isfinite(yf), np.isfinite(ys)
+            p = {**params, "learning_rate": 0.05, "num_leaves": 63, "min_data_in_leaf": 200,
+                 **({"monotone_constraints": mono, "monotone_constraints_method": "advanced"}
+                    if target == "mean" else {}),
+                 "feature_fraction": 0.9, "bagging_fraction": 0.5, "bagging_freq": 1, "seed": 37,
+                 "num_threads": workers, "verbose": -1}
+            dtr = lgb.Dataset(Xf[ok_f], yf[ok_f], free_raw_data=False)
+            dst = lgb.Dataset(Xs[ok_s], ys[ok_s], reference=dtr)
+            bst = lgb.train(p, dtr, num_boost_round=3000, valid_sets=[dst],
+                            callbacks=[lgb.early_stopping(100, verbose=False)])
+            bst.save_model(str(MODEL_DIR / f"{side}_{target}.txt"), num_iteration=bst.best_iteration)
+            Xt, yt, ct, st = data["test"]
+            pr = bst.predict(Xt, num_iteration=bst.best_iteration).reshape(len(SIZES_USD), -1)
+            preds[target] = np.maximum.accumulate(pr, axis=0).ravel()      # rows are size-major (_long)
+            rs[target] = {"trees": bst.best_iteration}
+        Xt, yt, ct, st = data["test"]
+        yfit, _, _, sfit = data["fit"][1], None, None, data["fit"][3]
+        const = np.array([np.nanmedian(yfit[sfit == q]) for q in SIZES_USD])
+        base = const[np.searchsorted(SIZES_USD, st)]
+        per = {}
+        for q in SIZES_USD:
+            m = (st == q) & np.isfinite(yt)
+            per[str(int(q))] = {
+                "mae_model": float(np.mean(np.abs(preds["mean"][m] - yt[m]))),
+                "mae_const": float(np.mean(np.abs(base[m] - yt[m]))),
+                "q90_cover": float(np.mean(yt[m] <= preds["q90"][m])),
+                "mean_true": float(np.mean(yt[m])), "mean_pred": float(np.mean(preds["mean"][m])),
+                "censored_share": float(np.mean(ct[m]))}
+        rs["test_by_size_usd"] = per
+        report["sides"][side] = rs
+    (MODEL_DIR / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+    return report
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m trilevel_v1.rl.fillcurve")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("labels")
     p.add_argument("--workers", type=int, default=8)
+    p = sub.add_parser("features")
+    p.add_argument("--workers", type=int, default=8)
+    p = sub.add_parser("fit")
+    p.add_argument("--workers", type=int, default=16)
     a = ap.parse_args(argv)
-    print(json.dumps(build_labels(a.workers), indent=1))
+    fn = {"labels": build_labels, "features": build_features, "fit": fit}[a.cmd]
+    print(json.dumps(fn(a.workers), indent=1))
     return 0
 
 
