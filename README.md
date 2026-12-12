@@ -1,132 +1,166 @@
 # TrilevelOptTrader
 
-Badawczy pipeline strategii na **Hyperliquid BTC-PERP**: od surowej historii giełdy, przez optymalnego
-„Oracle’a” liczonego offline z wiedzą o przyszłości, do agenta PPO handlującego co minutę w symulatorze
-giełdy napisanym w Rust. To repozytorium badawcze. Nie ma tu handlu na żywo.
+A research pipeline for trading **Hyperliquid BTC-PERP**. It goes from raw exchange history, through an
+optimal offline "Oracle" computed with hindsight, to a PPO agent that trades every minute in an exchange
+simulator written in Rust. This is a research repository: there is no live trading here.
 
-> **Aktualny stan, decyzje i otwarte pytania: [docs/STAN_PROJEKTU.md](docs/STAN_PROJEKTU.md).**
-> Zasady pracy dla agentów: [AGENTS.md](AGENTS.md). Jedyna linia rozwoju to gałąź `main`.
-> Porzucone kierunki są w tagach `archive/*`.
+> **Current state, decisions and open questions: [docs/STAN_PROJEKTU.md](docs/STAN_PROJEKTU.md)** (Polish).
+> Working rules for agents: [AGENTS.md](AGENTS.md). `main` is the only development line; abandoned directions
+> are kept under the `archive/*` tags.
 
 ## Pipeline
 
 ```mermaid
 flowchart LR
-    subgraph E0["Etap 0 · Dane"]
-        RAW["Hyperliquid S3 + API<br/>transakcje, funding, asset_ctxs<br/>Binance spot"]
-        GAP["Modelowanie luk<br/>MC repair v2 · ctx_model_v2"]
-        BASE["Cechy bazowe<br/>base-2.3-mc"]
+    subgraph S0["Stage 0 · Data"]
+        RAW["Hyperliquid S3 + API<br/>trades, funding, asset_ctxs<br/>Binance spot"]
+        GAP["Gap modelling<br/>MC repair v2 · ctx_model_v2"]
+        BASE["Base features<br/>BASE25 (base-2.3-mc)"]
         RAW --> GAP --> BASE
     end
-    subgraph E1["Etap 1 · Meta-study Oracle’a"]
-        OPT["Optuna<br/>losowe → TPE"]
-        ORA["Oracle: dokładna ścieżka DP<br/>parametry f, h_min, τ, W"]
-        LAB["Miękkie etykiety"]
-        SEL["Selekcja generatorów cech v5<br/>(CE, płytkie drzewa)"]
-        STU["Student GRU (proxy)<br/>cel: SQN po kosztach"]
+    subgraph S1["Stage 1 · Oracle meta-study"]
+        OPT["Optuna<br/>random → TPE"]
+        ORA["Oracle: exact DP path<br/>params f, h_min, τ, W"]
+        LAB["Soft labels<br/>FLAT / LONG / SHORT"]
+        SEL["Feature-generator<br/>selection v5"]
+        STU["GRU Student (proxy)<br/>objective: SQN after costs"]
         OPT --> ORA --> LAB --> SEL --> STU
-        STU -. wynik próby .-> OPT
+        STU -. trial score .-> OPT
     end
-    subgraph E2["Etap 2 · Sieć sygnałowa"]
-        NET["nets2: Transformer RoPE, Mamba-2,<br/>xLSTM, TCN, TSMixer, PatchTST, GRU<br/>ensemble seedów + ASHA"]
+    subgraph S2["Stage 2 · Signal network"]
+        NET["nets2: Transformer RoPE, Mamba-2,<br/>xLSTM, TCN, TSMixer, PatchTST, GRU<br/>seed ensembles + ASHA"]
     end
-    subgraph E3["Etap 3 · PPO"]
-        SIM["hlsim (Rust)<br/>arkusz L2, taker, SL/TP,<br/>dźwignia 1–40×, likwidacja"]
-        PPO["Aktor + krytyk<br/>nagroda: wzrost logarytmiczny"]
+    subgraph S3["Stage 3 · PPO"]
+        SIM["hlsim (Rust)<br/>L2 book, taker orders, SL/TP,<br/>1–40× leverage, liquidation"]
+        PPO["Actor + critic<br/>reward: log growth"]
         SIM <--> PPO
     end
-    BASE --> E1
-    E1 -- "lider Oracle’a + przepis cech" --> E2
-    E2 -- "przepis sieci" --> E3
+    BASE --> S1
+    S1 -- "leading Oracle + feature recipe" --> S2
+    S2 -- "network recipe" --> S3
 ```
 
-Między etapami przechodzi **przepis** (architektura, hiperparametry, konfiguracja generatorów cech), a nie
-zamrożone wagi. Szczegóły i stan każdego etapu opisuje [STAN_PROJEKTU.md](docs/STAN_PROJEKTU.md), sekcje 1–5.
+Stages hand over a **recipe** (architecture, hyperparameters, feature-generator configurations), not frozen
+weights.
 
-| Etap | Stan (2026-12-12) |
+| Stage | State (2026-12-12) |
 |---|---|
-| 0 · Dane | zakończony: 2025-03-22 → 2026-12-01, każda luka uzupełniona modelem |
-| 1 · Meta-study v5 | 100 prób, cel **SQN**, lider **t70** (f = 59,02, h_min = 6, τ = 6,58e-05, W = 51) |
-| 2 · Sieć sygnałowa | `netsearch5` nie pobił Studenta t70; przebudowa `nets2` gotowa, czeka na budżet |
-| 3 · PPO | przebieg diagnostyczny PPO na t70 przygotowany, nieuruchomiony |
+| 0 · Data | done: 2025-03-22 → 2026-12-01, every gap filled by a model, never dropped |
+| 1 · Meta-study v5 | 100 trials, objective **SQN**, leader **t70** (f = 59.02, h_min = 6, τ = 6.58e-05, W = 51) |
+| 2 · Signal network | `netsearch5` did not beat the t70 Student; the `nets2` rebuild is ready and waits for a budget |
+| 3 · PPO | diagnostic PPO run on t70 prepared, not started |
 
-### Wynik etapu 1
+## Feature generators
 
-![Sprawdzenie seedów czołowych prób meta-study v5](docs/img/etap1_sqn_seedy.png)
+The Student and the later networks see only market data: the **BASE25** columns (15 base features on
+1-minute candles plus body return and range of 5m, 15m, 1h, 4h and 1d candles) and the columns added by
+**feature generators**. A generator is a causal, stateful indicator whose every stage is configurable:
 
-Każdą czołową próbę przeliczono na pięciu seedach Studenta. Tylko t70 ma dodatni średni SQN. Rozrzut między
-seedami jest duży, dlatego nowe wyszukiwania od początku trenują wiele seedów naraz. Dane źródłowe:
-[reports/meta5_pnl_v2/seeds.json](reports/meta5_pnl_v2/seeds.json).
+| Family | Output (scale-free) | Searched parameters |
+|---|---|---|
+| MA | log(close / MA(source)) | MA type (24 kinds: SMA, EMA, KAMA, HMA, ALMA, NW kernels, ...), period, price source |
+| MACD | histogram and line as a fraction of price | three MA types, periods and sources |
+| BB | Bollinger z-score | centre MA and deviation MA (type, period, source) |
+| KC | Keltner z-score in ATR units | centre MA and ATR MA |
+| ADX | ADX, DI spread and their changes | MA type and period of ATR, +DM, −DM and ADX |
+| STOCH | slow K − slow D | %K window, K and D smoothing |
+| CHAIKIN | oscillator relative to volume, and its change | fast and slow MA of the A/D line |
+| VP | volume profile around the price (log ratios, shares) | bin size, half-life, neighbourhood, Gaussian split |
+| RP | support / resistance reaction profile | bin size, half-life, wick and distance powers, threshold |
 
-## Kalendarz danych
+![Feature generators on 1-minute candles](docs/img/feature_generators.png)
+
+*The panels are computed with the project's generators (`trilevel_v1.featgen`) on one illustrative
+configuration per family. The price path is synthetic. Rebuild on real bars with
+`python scripts/readme_figures.py features --start <date> --end <date>`.*
+
+**Selection v5.** For each Oracle, the selector runs one pass over the nine families. For each family it searches
+1024 configurations with TPE. A candidate is scored by how much it lowers the **soft cross-entropy** against the
+Oracle's FLAT/LONG/SHORT targets. The score is the gain of a small correction model (8 trees, depth 3) on top of
+a GBDT already fitted on the current feature set (BASE+), summed over expanding validation folds. Columns that
+help are added to BASE+ before the next family is searched. The chosen recipe for the leader t70 was then refit
+richer (2 passes × 10 240 configurations) and gives 211 columns.
+
+## Stage 1 results
+
+![Stage 1 meta-study results](docs/img/stage1_sqn.png)
+
+Each trial is one Oracle configuration: its labels, its selected features and a Student trained on them. The
+score is the Student's SQN after fees on the August, September and October 2026 validation folds. The best trials
+were then retrained on five Student seeds. Only t70 keeps a positive mean, and the spread between seeds is large.
+That is why new searches train several seeds together from the start. Data:
+[reports/meta5_pnl_v2/](reports/meta5_pnl_v2/).
+
+## Data calendar
 
 ```mermaid
 gantt
     dateFormat YYYY-MM-DD
     axisFormat %Y-%m
-    section Zakres
-    Rozgrzewka cech (1. miesiąc)      :done, 2025-03-22, 2025-04-21
-    Ścieżka Oracle’a i trening        :active, 2025-04-21, 2026-11-01
-    Holdout (zamknięty)               :crit, 2026-11-01, 2026-12-01
-    section Foldy (expanding)
-    F1 walidacja: sierpień            :2026-08-01, 2026-09-01
-    F2 walidacja: wrzesień            :2026-09-01, 2026-10-01
-    F3 walidacja: październik         :2026-10-01, 2026-11-01
+    section Range
+    Feature warm-up (first month)      :done, 2025-03-22, 2025-04-21
+    Oracle path and training           :active, 2025-04-21, 2026-11-01
+    Holdout (closed)                   :crit, 2026-11-01, 2026-12-01
+    section Expanding folds
+    F1 validation: August              :2026-08-01, 2026-09-01
+    F2 validation: September           :2026-09-01, 2026-10-01
+    F3 validation: October             :2026-10-01, 2026-11-01
 ```
 
-Holdout to zawsze **ostatni miesiąc danych** i żaden etap go nie wczytuje. Przed każdą walidacją są 2 tygodnie
-na early stopping. Luk w danych nie wykluczamy, tylko je modelujemy.
+The holdout is always the **last month of data**, and no stage reads it. Each validation month is preceded by
+two weeks used for early stopping.
 
-## Struktura repozytorium
+## Repository layout
 
-| Ścieżka | Zawartość |
+| Path | Contents |
 |---|---|
-| `src/hlhist/` | pobieranie i budowa historii Hyperliquid: świece 1m z transakcji, funding, ceny oracle, opłaty |
-| `src/trilevel_v1/` | cechy, Oracle (solver DP), naprawa luk MC, `extopt/meta5*` (etap 1) |
-| `src/trilevel_v1/nets2/` | etap 2: bloki sieci, ensemble seedów, trening, batch replay |
-| `src/trilevel_v1/rl/` | etap 3: środowisko, PPO, model wykonania, diagnostyki |
-| `rust/hlsim/` | symulator giełdy BTC-PERP (Rust + Rayon + PyO3) |
-| `configs/` | konfiguracje; bieżące decyzje etapów: `pipeline_redesign_v1.json` |
-| `docs/` | stan projektu, kontrakty, środowisko RL, wydajność |
-| `reports/` | raporty z wynikami (małe pliki; dane i modele są poza gitem w `data/`) |
+| `src/hlhist/` | Hyperliquid history: 1-minute candles rebuilt from trades, funding, oracle prices, fee schedules |
+| `src/trilevel_v1/` | features, Oracle DP solver, Monte Carlo gap repair, `extopt/meta5*` (stage 1) |
+| `src/trilevel_v1/featgen/` | feature generators and selection v5 |
+| `src/trilevel_v1/nets2/` | stage 2: network blocks, seed ensembles, training, batched replay |
+| `src/trilevel_v1/rl/` | stage 3: environment, PPO, execution model, diagnostics |
+| `rust/hlsim/` | BTC-PERP exchange simulator (Rust + Rayon + PyO3) |
+| `configs/` | configurations; current stage decisions in `pipeline_redesign_v1.json` |
+| `docs/` | project state, contracts, RL environment, performance notes |
+| `reports/` | small result files; data and models live outside git in `data/` |
 
-## Uruchomienie (Windows PowerShell)
+## Setup (Windows PowerShell)
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt   # + requirements-nn/rl.lock.txt dla sieci i RL
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt   # + requirements-nn/rl.lock.txt for networks and RL
 $env:PYTHONPATH = "$PWD\src"
-.\.venv\Scripts\python.exe -m hlhist diagnose      # tożsamość AWS, dostęp do S3, publiczne API
-.\.venv\Scripts\python.exe -m pytest -q            # testy
+.\.venv\Scripts\python.exe -m hlhist diagnose      # AWS identity, S3 access, public API
+.\.venv\Scripts\python.exe -m pytest -q
 cargo test --no-default-features --manifest-path rust/hlsim/Cargo.toml
 ```
 
-Dostęp do AWS idzie przez lokalny profil `hyperliquid-agent` (można go zmienić przez `HLHIST_AWS_PROFILE`).
-W repozytorium nie ma kluczy. Odczyty S3 są typu **requester pays**, więc pełne pobranie (~390 GB) opłaca konto
-użytkownika. Dane trafiają do `data/`, które jest poza gitem.
+AWS access uses the local profile `hyperliquid-agent` (override with `HLHIST_AWS_PROFILE`). No keys are stored in
+the repository. S3 reads are **requester pays**: the account pays for egress (about 390 GB for a full run).
+Data goes to `data/`, which is ignored by git.
 
-### Budowa historii
+### Building the history
 
-| Krok | Polecenie |
+| Step | Command |
 |---|---|
-| inwentarz źródeł | `python -m hlhist inventory` |
+| source inventory | `python -m hlhist inventory` |
 | funding | `python -m hlhist funding` |
-| transakcje | `python -m hlhist trades --source node_fills_by_block` |
-| ceny oracle | `python -m hlhist oracle` |
-| świece 1m | `python -m hlhist bars --build --workers 8`, potem `bars-promote` |
-| kontrole | `candles-check`, `audit-events`, `readiness`, `tardis-compare`, `overlap` |
+| trades | `python -m hlhist trades --source node_fills_by_block` |
+| oracle prices | `python -m hlhist oracle` |
+| 1-minute candles | `python -m hlhist bars --build --workers 8`, then `bars-promote` |
+| checks | `candles-check`, `audit-events`, `readiness`, `tardis-compare`, `overlap` |
 
-`scripts/run_full.ps1` uruchamia całość. Ponowne uruchomienie wznawia pracę od miejsca przerwania.
+`scripts/run_full.ps1` runs everything and resumes where it stopped.
 
 ```python
 from hlhist.bars import load_bars, grid_view
-b = load_bars("2025-08-01", "2025-09-01")   # Polars DataFrame; OHLC tylko gdy status == "trades"
-g = grid_view(b)                              # jawna polityka uzupełniania, flaga `filled`
+b = load_bars("2025-08-01", "2025-09-01")   # Polars DataFrame; OHLC only where status == "trades"
+g = grid_view(b)                              # explicit fill policy, flagged `filled`
 ```
 
-Status świecy `source_gap` oznacza brak danych źródłowych, a nie spokojny rynek.
+A candle with status `source_gap` means missing source data, not a quiet market.
 
-## Wydajność
+## Performance
 
-Obliczenia tabelaryczne idą przez Polars, ciężkie pętle przez Numba, a symulator przez Rust. Pomiary i decyzje są
-w [docs/PERFORMANCE.md](docs/PERFORMANCE.md), a zasady w [AGENTS.md](AGENTS.md).
+Tabular work uses Polars, heavy loops use Numba, and the simulator is Rust. Measurements and backend choices are
+in [docs/PERFORMANCE.md](docs/PERFORMANCE.md); the rules are in [AGENTS.md](AGENTS.md).
