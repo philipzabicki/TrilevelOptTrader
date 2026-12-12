@@ -1,99 +1,132 @@
-# TrilevelOptTrader – Hyperliquid BTC history
+# TrilevelOptTrader
 
-Reproducible acquisition of Hyperliquid **native BTC perpetual** history for backtests:
+Badawczy pipeline strategii na **Hyperliquid BTC-PERP**: od surowej historii giełdy, przez optymalnego
+„Oracle’a” liczonego offline z wiedzą o przyszłości, do agenta PPO handlującego co minutę w symulatorze
+giełdy napisanym w Rust. To repozytorium badawcze. Nie ma tu handlu na żywo.
 
-- 1-minute OHLCV rebuilt from trade-level S3 archives (`hl-mainnet-node-data`, requester pays)
-- full `fundingHistory` event log (public API)
-- BTC `asset_ctxs` snapshots incl. oracle price (`hyperliquid-archive`)
-- dated fee-schedule history and a resolver for backtest costs
-
-- V1 research layer (`src/trilevel_v1`): single entry -> hold -> exit (no adding, constant BTC quantity),
-  1x sizing of each new entry (no forced drift reduction), fees/funding, gap-aware features, integration
-  harness. Execution liquidity / market impact deliberately ignored. No strategy, no live trading.
-
-OHLCV time profile (activity, candle shape, tick stagnation, daily API history since 2023, charts):
-[`reports/hyperliquid_ohlcv_time_profile.md`](reports/hyperliquid_ohlcv_time_profile.md).
-
-Control backtest FLAT / HOLD_LONG / HOLD_SHORT (perp accounting, fees, funding, independent analytic check):
-[`reports/hyperliquid_control_backtest.md`](reports/hyperliquid_control_backtest.md).
-
-Oracle V1 (offline hindsight target generator, not the Hyperliquid price oracle): contract
-[`docs/oracle_v1_contract.md`](docs/oracle_v1_contract.md), exact O(N log N) DP solver + exhaustive control + replay in
-the stage-4 accounting: [`reports/oracle_v1_solver_audit.md`](reports/oracle_v1_solver_audit.md); family experiment
-(own feature-fit and Student per Oracle, Pareto/knee selection, final test):
-[`reports/oracle_population_oos.md`](reports/oracle_population_oos.md). Reproduce: `scripts/run_oracle_v1.ps1`.
-
-BASE features (11 frozen core features + audited extensions, one formula/state contract for history and live,
-bounded public live test without orders): contract [`docs/base_features_contract.md`](docs/base_features_contract.md),
-report [`reports/base_features_history_live.md`](reports/base_features_history_live.md). Reproduce: `scripts/run_base_features.ps1 [-Live]`.
-
-V1 readiness (event classes, API comparison, 1x definition, cost status, verdict):
-[`reports/hyperliquid_v1_1x_readiness.md`](reports/hyperliquid_v1_1x_readiness.md).
-Coverage, gaps, limitations and the latest run results: [`reports/hyperliquid_btc_history_coverage.md`](reports/hyperliquid_btc_history_coverage.md).
-Source formats and decisions: [`docs/sources.md`](docs/sources.md).
-
-## Setup (Windows PowerShell)
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-$env:PYTHONPATH = "$PWD\src"
-.\.venv\Scripts\python.exe -m hlhist diagnose      # STS identity, S3 list/get per source, public API
-```
-
-AWS access uses the local profile `hyperliquid-agent` (override with `HLHIST_AWS_PROFILE`). No keys are
-stored in the repo. S3 reads are **requester pays**: the account pays egress (~390 GB for a full run).
+> **Aktualny stan, decyzje i otwarte pytania: [docs/STAN_PROJEKTU.md](docs/STAN_PROJEKTU.md).**
+> Zasady pracy dla agentów: [AGENTS.md](AGENTS.md). Jedyna linia rozwoju to gałąź `main`.
+> Porzucone kierunki są w tagach `archive/*`.
 
 ## Pipeline
 
-| step | command | output (under `data/hyperliquid/`, git-ignored) |
-|---|---|---|
-| inventory | `python -m hlhist inventory` | `manifests/inventory_*.parquet`, `inventory_summary.json` |
-| funding | `python -m hlhist funding` | `BTC/funding_events/funding_events.parquet` |
-| trades | `python -m hlhist trades --source node_fills_by_block` | `BTC/trades_v2/<source>/date=YYYY-MM-DD/HH.parquet` + sidecar JSON |
-| oracle | `python -m hlhist oracle` | `BTC/oracle/asset_ctxs_YYYYMMDD.parquet` |
-| bars (full) | `python -m hlhist bars --build --workers 8`, `bars-promote` | `BTC/ohlcv_1m_market/<version>/date=YYYY-MM-DD/part-0.parquet` + `_meta.json`, pointer `BTC/datasets.json` |
-| bars (tail) | `python -m hlhist bars` | rebuilds tail days of the promoted version |
-| checks | `candles-check`, `audit-events`, `readiness`, `tardis-compare`, `overlap` | `manifests/*.json`, `audit/*.parquet` |
-| report | `python -m hlhist report` | `reports/hyperliquid_btc_history_coverage.md` |
-| OHLCV profile | `python -m hlhist ohlcv-profile [--no-fetch]` | `reports/hyperliquid_ohlcv_time_profile.md`, `reports/figures/…`, `reports/tables/…` |
-| control backtest | `python -m hlhist control-backtest [--equity 10000] [--slippage-bps 0]` | `reports/hyperliquid_control_backtest.md`; ledger/paths in `data/results/control_backtest/` |
-| Oracle V1 reference | `python -m hlhist oracle-reference` | `reports/oracle_v1_solver_audit.md`; targets/trades/ledger/equity in `data/results/oracle_v1/reference/` |
-| Oracle population | `python -m hlhist oracle-population --stage validate\|test\|report [--workers 6]` | `reports/oracle_population_oos.md`; task results/checkpoints in `data/results/oracle_v1/population/` |
-| BASE features | `python -m hlhist base-features --stage inputs\|build\|check\|resume\|audit`, `base-live --stage record\|compare`, `base-report` | `reports/base_features_history_live.md`; Parquet/manifest/checkpoint in `data/results/base/base-1.0/`, live recordings in `data/results/base/live/` |
-| BASE25 + soft feature selection v5 | `scripts/run_feature_selection_soft.ps1` (no switch = Tests, Base, Sensitivity, Pilot, Verify, Plan, Report; `-Status`; resumable) | `reports/base25_raw_20261114.md`, `reports/soft_v5_sensitivity_20261114.md`, `reports/soft_v5_pilot_20261114.md`; data `data/results/base/base-2.0/`, `data/results/featgen/soft_v5/` (full 216-teacher campaign only with `-Family -PlanFile <prepared plan>`) |
-| Gap repair + BASE25 on repaired input + EXPERIMENTAL metric comparison | `scripts/run_gap_repair_metric_comparison.ps1` (no switch = Repair, Controls, Features, Compare, Scaling, Report; `-Status`, `-Tests`; resumable) | `reports/market_gap_repair_mc_20261114.md`, `reports/feature_metric_comparison_20261114.md`, small tables / figures `reports/metric_comparison/`; data `data/results/repair/market_feature_repair_mc_v1/`, `data/results/base/base-2.1-mc/`, `data/results/featgen/metric_comparison/`. The new input (`market_feature_repair_mc_v1`, `base-2.1-mc`) is versioned next to `base-2.0`; the compared scores are experimental, not a production metric (the v5 driver is unchanged) |
+```mermaid
+flowchart LR
+    subgraph E0["Etap 0 · Dane"]
+        RAW["Hyperliquid S3 + API<br/>transakcje, funding, asset_ctxs<br/>Binance spot"]
+        GAP["Modelowanie luk<br/>MC repair v2 · ctx_model_v2"]
+        BASE["Cechy bazowe<br/>base-2.3-mc"]
+        RAW --> GAP --> BASE
+    end
+    subgraph E1["Etap 1 · Meta-study Oracle’a"]
+        OPT["Optuna<br/>losowe → TPE"]
+        ORA["Oracle: dokładna ścieżka DP<br/>parametry f, h_min, τ, W"]
+        LAB["Miękkie etykiety"]
+        SEL["Selekcja generatorów cech v5<br/>(CE, płytkie drzewa)"]
+        STU["Student GRU (proxy)<br/>cel: SQN po kosztach"]
+        OPT --> ORA --> LAB --> SEL --> STU
+        STU -. wynik próby .-> OPT
+    end
+    subgraph E2["Etap 2 · Sieć sygnałowa"]
+        NET["nets2: Transformer RoPE, Mamba-2,<br/>xLSTM, TCN, TSMixer, PatchTST, GRU<br/>ensemble seedów + ASHA"]
+    end
+    subgraph E3["Etap 3 · PPO"]
+        SIM["hlsim (Rust)<br/>arkusz L2, taker, SL/TP,<br/>dźwignia 1–40×, likwidacja"]
+        PPO["Aktor + krytyk<br/>nagroda: wzrost logarytmiczny"]
+        SIM <--> PPO
+    end
+    BASE --> E1
+    E1 -- "lider Oracle’a + przepis cech" --> E2
+    E2 -- "przepis sieci" --> E3
+```
 
-`BTC/trades/` and `BTC/ohlcv_1m/` are the v1 audit version (kept read-only, all trades incl. backstops).
+Między etapami przechodzi **przepis** (architektura, hiperparametry, konfiguracja generatorów cech), a nie
+zamrożone wagi. Szczegóły i stan każdego etapu opisuje [STAN_PROJEKTU.md](docs/STAN_PROJEKTU.md), sekcje 1–5.
 
-`scripts/run_full.ps1` runs everything; re-running resumes (committed hour files are skipped by
-sidecar manifest; `-Update` re-lists the live source for the tail; `--reprocess-changed` re-extracts
-source objects whose ETag/size changed).
+| Etap | Stan (2026-12-12) |
+|---|---|
+| 0 · Dane | zakończony: 2025-03-22 → 2026-12-01, każda luka uzupełniona modelem |
+| 1 · Meta-study v5 | 100 prób, cel **SQN**, lider **t70** (f = 59,02, h_min = 6, τ = 6,58e-05, W = 51) |
+| 2 · Sieć sygnałowa | `netsearch5` nie pobił Studenta t70; przebudowa `nets2` gotowa, czeka na budżet |
+| 3 · PPO | przebieg diagnostyczny PPO na t70 przygotowany, nieuruchomiony |
 
-## Using the data
+### Wynik etapu 1
+
+![Sprawdzenie seedów czołowych prób meta-study v5](docs/img/etap1_sqn_seedy.png)
+
+Każdą czołową próbę przeliczono na pięciu seedach Studenta. Tylko t70 ma dodatni średni SQN. Rozrzut między
+seedami jest duży, dlatego nowe wyszukiwania od początku trenują wiele seedów naraz. Dane źródłowe:
+[reports/meta5_pnl_v2/seeds.json](reports/meta5_pnl_v2/seeds.json).
+
+## Kalendarz danych
+
+```mermaid
+gantt
+    dateFormat YYYY-MM-DD
+    axisFormat %Y-%m
+    section Zakres
+    Rozgrzewka cech (1. miesiąc)      :done, 2025-03-22, 2025-04-21
+    Ścieżka Oracle’a i trening        :active, 2025-04-21, 2026-11-01
+    Holdout (zamknięty)               :crit, 2026-11-01, 2026-12-01
+    section Foldy (expanding)
+    F1 walidacja: sierpień            :2026-08-01, 2026-09-01
+    F2 walidacja: wrzesień            :2026-09-01, 2026-10-01
+    F3 walidacja: październik         :2026-10-01, 2026-11-01
+```
+
+Holdout to zawsze **ostatni miesiąc danych** i żaden etap go nie wczytuje. Przed każdą walidacją są 2 tygodnie
+na early stopping. Luk w danych nie wykluczamy, tylko je modelujemy.
+
+## Struktura repozytorium
+
+| Ścieżka | Zawartość |
+|---|---|
+| `src/hlhist/` | pobieranie i budowa historii Hyperliquid: świece 1m z transakcji, funding, ceny oracle, opłaty |
+| `src/trilevel_v1/` | cechy, Oracle (solver DP), naprawa luk MC, `extopt/meta5*` (etap 1) |
+| `src/trilevel_v1/nets2/` | etap 2: bloki sieci, ensemble seedów, trening, batch replay |
+| `src/trilevel_v1/rl/` | etap 3: środowisko, PPO, model wykonania, diagnostyki |
+| `rust/hlsim/` | symulator giełdy BTC-PERP (Rust + Rayon + PyO3) |
+| `configs/` | konfiguracje; bieżące decyzje etapów: `pipeline_redesign_v1.json` |
+| `docs/` | stan projektu, kontrakty, środowisko RL, wydajność |
+| `reports/` | raporty z wynikami (małe pliki; dane i modele są poza gitem w `data/`) |
+
+## Uruchomienie (Windows PowerShell)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt   # + requirements-nn/rl.lock.txt dla sieci i RL
+$env:PYTHONPATH = "$PWD\src"
+.\.venv\Scripts\python.exe -m hlhist diagnose      # tożsamość AWS, dostęp do S3, publiczne API
+.\.venv\Scripts\python.exe -m pytest -q            # testy
+cargo test --no-default-features --manifest-path rust/hlsim/Cargo.toml
+```
+
+Dostęp do AWS idzie przez lokalny profil `hyperliquid-agent` (można go zmienić przez `HLHIST_AWS_PROFILE`).
+W repozytorium nie ma kluczy. Odczyty S3 są typu **requester pays**, więc pełne pobranie (~390 GB) opłaca konto
+użytkownika. Dane trafiają do `data/`, które jest poza gitem.
+
+### Budowa historii
+
+| Krok | Polecenie |
+|---|---|
+| inwentarz źródeł | `python -m hlhist inventory` |
+| funding | `python -m hlhist funding` |
+| transakcje | `python -m hlhist trades --source node_fills_by_block` |
+| ceny oracle | `python -m hlhist oracle` |
+| świece 1m | `python -m hlhist bars --build --workers 8`, potem `bars-promote` |
+| kontrole | `candles-check`, `audit-events`, `readiness`, `tardis-compare`, `overlap` |
+
+`scripts/run_full.ps1` uruchamia całość. Ponowne uruchomienie wznawia pracę od miejsca przerwania.
 
 ```python
 from hlhist.bars import load_bars, grid_view
-from hlhist.fees import FeeResolver, AccountState
-
-b = load_bars("2025-08-01", "2025-09-01")       # Polars DataFrame of the promoted market bars; OHLC only where status == "trades"
-g = grid_view(b)                                  # explicit fill policy, flagged `filled`
-# modules still on pandas (trilevel_v1, reports): hlhist.pandas_compat.load_bars_pandas(...) gives the legacy dtypes
-fee = FeeResolver().rate("2025-08-01T12:00Z", "taker", AccountState(volume_14d_usd=0)).rate
+b = load_bars("2025-08-01", "2025-09-01")   # Polars DataFrame; OHLC tylko gdy status == "trades"
+g = grid_view(b)                              # jawna polityka uzupełniania, flaga `filled`
 ```
 
-Bar `status`: `trades`, `no_trades_confirmed`, `source_gap` (`gap_kind`: `no_source_data`,
-`blocks_without_fills`, `degraded_source`), `before_first_source`, `after_last_source`. Mask `quality`:
-`valid`, `classification_uncertain`, `no_trades_confirmed`, `source_gap`, ... Never treat `source_gap` as a
-quiet market; use `trilevel_v1.features.window_valid` for rolling features.
+Status świecy `source_gap` oznacza brak danych źródłowych, a nie spokojny rynek.
 
-## Performance
+## Wydajność
 
-Tabular work uses Polars (pandas only in the legacy modules listed in `docs/performance_exceptions.md`). Architecture,
-before/after measurements, backend choices and reproduction commands: `docs/PERFORMANCE.md`; rules: `AGENTS.md`.
-
-## Tests
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-```
+Obliczenia tabelaryczne idą przez Polars, ciężkie pętle przez Numba, a symulator przez Rust. Pomiary i decyzje są
+w [docs/PERFORMANCE.md](docs/PERFORMANCE.md), a zasady w [AGENTS.md](AGENTS.md).
