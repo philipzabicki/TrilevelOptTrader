@@ -1,6 +1,0 @@
-{
- "remaining_folds": 71,
- "hours_pipeline_projection": 1.1323570625777757,
- "hours_serial_projection": 6.2573644423658745,
- "assumptions": "First-fold timings; GRU scales with mean training rows; teacher solve and feature widths can differ greatly across proposals. Pipeline overlap assumes resource availability. These are estimates, not measured completion times."
-}

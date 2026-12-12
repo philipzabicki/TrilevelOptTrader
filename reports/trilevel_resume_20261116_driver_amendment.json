@@ -1,9 +1,0 @@
-{
- "t": "2026-11-16T02:19:45.246642+00:00",
- "protocol": "trilevel_single_selection_v2",
- "original_driver_sha256": "25f171e43ce29ec58f0ec64bce480e998de55b431d06c4fa1d246e682160cbb4",
- "current_driver_sha256": "bdc3a2e67115ff2db7a690c39ea762c2075c9cfbe48cdd0c2a754468fd864148",
- "reason": "User authorised 2026-11-16: resume initial eight trials plus eight sequential TPE evaluations (16 total). Only coordinator budget/resume logic changes; no scientific computations change.",
- "unchanged": "All other frozen plan fields must match exactly. Original plan and completed trials retained.",
- "authorised_total_evaluations": 16
-}

@@ -1,9 +1,0 @@
-{
- "path": "data/rl/runs/meta_reward_v1/reward_net_frozen.pt",
- "sha256": "8bd2266adaf4c3e11f6c4b59add58b874710dbe6fd4348d7c15ad084032023af",
- "meta_rounds": 49,
- "scaler_sha": "a33add7071a4042d",
- "frozen_before_transfer": true,
- "frozen_utc": "2026-11-25T02:11:06.909678+00:00",
- "git_head": "1a3afdde79fed057aba8cb6421364054c9a13259"
-}
