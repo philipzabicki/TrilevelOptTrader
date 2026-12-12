@@ -213,6 +213,30 @@ pub enum PolicyInput {
     Account,
 }
 
+/// Liquidation model (`liquidation_model`).
+/// `MarkV1` (default, `mark_v1`): the old simplified rule - the whole position is closed at the mark with a taker
+/// fee; the loss is booked through the ordinary booking (it can consume the free balance, equity can go below 0).
+/// `TakerBackstopV1` (`taker_backstop_v1`, approximation of Hyperliquid isolated liquidation from local data):
+///  1. trigger: account value of the position (isolated margin + uPnL at the mark) below maintenance
+///     (|pos| * mark * mmr); open orders are cancelled and SL / TP removed;
+///  2. a reduce-only IOC for the whole position goes through the execution model (limit = mark -/+ tpsl_protection);
+///     price, size and taker fee of every simulated fill are booked against the isolated collateral only;
+///  3. after a partial fill: value and maintenance of the rest are recomputed; value < 2/3 maintenance -> the vault
+///     takes the position and its collateral over (`liq_vault`); still below maintenance but above that backstop
+///     threshold -> a new market attempt at the next market event that can change the result (a mark update, an S3
+///     snapshot or a historical trade; never twice at the same event, so the same displayed depth is not consumed
+///     again); back above maintenance -> no further action;
+///  4. negative isolated collateral when the position is gone (gap through zero) is settled by a simplified backstop:
+///     position and isolated collateral vanish, the free balance outside the position stays, the shortfall is recorded
+///     in `bad_debt` (`liq_gap`: approximation of ADL on the agent account's side). Every result enters the account
+///     state once, so equity_after - equity_before contains it exactly once.
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub enum LiqModel {
+    #[default]
+    MarkV1,
+    TakerBackstopV1,
+}
+
 /// Size of the `Account` policy observation (names in trilevel_v1.rl.env.OBS_NAMES_ACCOUNT).
 pub const OBS_ACCOUNT: usize = 19;
 
@@ -275,6 +299,70 @@ pub mod tpsl_opt {
     pub const SET0: usize = 2;
 }
 
+/// How the taker action elements are given (`action_mode`).
+///   * `Discrete` (default): indices into the order catalog, `leverages`, and the SL / TP options (keep, cancel,
+///     set at `sl_bps[k]` / `tp_bps[k]`).
+///   * `Continuous`: order kind (cont_order: noop, close, buy, sell) with a size fraction in [size_frac_min, 1] for
+///     buy / sell, an integer target leverage 1 ..= lev_max, and per SL / TP a kind (keep, cancel, set) with a
+///     distance in bps from the mark for a set ([sl_bps_min, sl_bps_max] / [tp_bps_min, tp_bps_max]). Both modes run
+///     the same execution (`execute_act`); a continuous set is additionally refused (TPSL_PRICE) when the trigger,
+///     rounded to the tick away from the mark, is not a positive valid price strictly on the protective side of
+///     the mark for the position held after the order element.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ActionMode {
+    Discrete,
+    Continuous,
+}
+
+/// Order kinds of the continuous action mode.
+pub mod cont_order {
+    pub const NOOP: usize = 0;
+    pub const CLOSE: usize = 1;
+    pub const BUY: usize = 2;
+    pub const SELL: usize = 3;
+    pub const N: usize = 4;
+}
+
+/// Domain of the continuous action elements (validated per action; inactive values are ignored).
+#[derive(Clone, Debug, Default)]
+pub struct ContSpec {
+    pub lev_max: u32,
+    pub size_frac_min: f64,
+    pub sl_bps_min: f64,
+    pub sl_bps_max: f64,
+    pub tp_bps_min: f64,
+    pub tp_bps_max: f64,
+}
+
+/// Stop-loss / take-profit element of one resolved action.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Tpsl {
+    Keep,
+    Cancel,
+    Set(f64),
+}
+
+/// One resolved action (both modes): order element, target leverage, SL, TP.
+#[derive(Clone, Copy, Debug)]
+pub struct Act {
+    pub order: ActionDef,
+    pub lev: u32,
+    pub sl: Tpsl,
+    pub tp: Tpsl,
+}
+
+/// Raw continuous action as sent by the caller (kinds + values; values of inactive elements are ignored).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ContAction {
+    pub kind: usize,
+    pub frac: f64,
+    pub lev: u32,
+    pub sl_kind: usize,
+    pub sl_bps: f64,
+    pub tp_kind: usize,
+    pub tp_bps: f64,
+}
+
 /// Extra fields of the `Account` observation in `TakerTpsl` (names in trilevel_v1.rl.env.OBS_NAMES_TPSL).
 pub const OBS_TPSL: usize = 6;
 
@@ -291,6 +379,9 @@ pub struct Trigger {
 #[derive(Clone, Debug)]
 pub struct Config {
     pub action_set: ActionSet,
+    pub action_mode: ActionMode,
+    /// (Continuous) domain of the action elements
+    pub cont: ContSpec,
     /// (TakerTpsl) price protection of ordinary aggressive IOCs and of the close action: limit = mark * (1 +/- x)
     pub ioc_protection: f64,
     /// (TakerTpsl) price protection of a triggered Market SL / TP (Hyperliquid docs: 10 % slippage tolerance)
@@ -318,6 +409,8 @@ pub struct Config {
     /// true (continuous evaluation account): the unexecuted part is reported (`data_limited`, reason, lots) and the
     /// account goes on; the caller counts these action-dependent non-executions.
     pub data_limit_continue: bool,
+    /// liquidation model (see `LiqModel`); default the old `MarkV1`
+    pub liquidation: LiqModel,
 }
 
 impl Config {
@@ -331,11 +424,29 @@ impl Config {
         if self.action_latency_ns < 0 || self.action_latency_ns >= self.decision_interval_ns {
             return Err("action_latency must be in [0, decision_interval)".into());
         }
-        if self.leverages.is_empty() || self.leverages.iter().any(|&l| l == 0 || l > m.max_leverage) {
-            return Err(format!("leverages must be in 1..={}", m.max_leverage));
-        }
-        if self.size_fracs.iter().any(|&f| !(f > 0.0 && f <= 1.0)) {
-            return Err("size_fracs must be in (0, 1]".into());
+        if self.action_mode == ActionMode::Continuous {
+            if !self.action_set.is_taker() {
+                return Err("action_mode continuous needs action_set taker_tpsl | taker_target".into());
+            }
+            let c = &self.cont;
+            if c.lev_max == 0 || c.lev_max > m.max_leverage {
+                return Err(format!("lev_max must be in 1..={}", m.max_leverage));
+            }
+            if !(c.size_frac_min > 0.0 && c.size_frac_min <= 1.0) {
+                return Err("size_frac_min must be in (0, 1]".into());
+            }
+            for (lo, hi) in [(c.sl_bps_min, c.sl_bps_max), (c.tp_bps_min, c.tp_bps_max)] {
+                if !(lo > 0.0 && lo <= hi && hi.is_finite()) {
+                    return Err("sl / tp bps range: 0 < min <= max < inf".into());
+                }
+            }
+        } else {
+            if self.leverages.is_empty() || self.leverages.iter().any(|&l| l == 0 || l > m.max_leverage) {
+                return Err(format!("leverages must be in 1..={}", m.max_leverage));
+            }
+            if self.size_fracs.iter().any(|&f| !(f > 0.0 && f <= 1.0)) {
+                return Err("size_fracs must be in (0, 1]".into());
+            }
         }
         if self.obs_levels == 0 || self.obs_levels > m.levels {
             return Err("obs_levels".into());
@@ -363,8 +474,9 @@ impl Config {
                 || !(self.tpsl_protection > 0.0 && self.tpsl_protection < 1.0) {
                 return Err("ioc_protection / tpsl_protection must be in (0, 1)".into());
             }
-            if self.sl_bps.is_empty() || self.tp_bps.is_empty()
-                || self.sl_bps.iter().chain(self.tp_bps.iter()).any(|&d| !(d > 0.0 && d < 5000.0)) {
+            // the (0, 5000) bps grid limit belongs to the discrete mode only (continuous: ContSpec ranges)
+            if self.action_mode == ActionMode::Discrete && (self.sl_bps.is_empty() || self.tp_bps.is_empty()
+                || self.sl_bps.iter().chain(self.tp_bps.iter()).any(|&d| !(d > 0.0 && d < 5000.0))) {
                 return Err("sl_bps / tp_bps: non-empty, each in (0, 5000)".into());
             }
         }
@@ -379,13 +491,54 @@ impl Config {
     /// leverage, applied with Hyperliquid `updateLeverage` semantics before the order; see `update_leverage`).
     /// Size of the stop-loss / take-profit action elements (0 when the action set has none).
     pub fn n_sl(&self) -> usize {
-        if self.action_set.is_taker() { tpsl_opt::SET0 + self.sl_bps.len() } else { 0 }
+        if !self.action_set.is_taker() { 0 } else if self.action_mode == ActionMode::Continuous { tpsl_opt::SET0 + 1 }
+        else { tpsl_opt::SET0 + self.sl_bps.len() }
     }
     pub fn n_tp(&self) -> usize {
-        if self.action_set.is_taker() { tpsl_opt::SET0 + self.tp_bps.len() } else { 0 }
+        if !self.action_set.is_taker() { 0 } else if self.action_mode == ActionMode::Continuous { tpsl_opt::SET0 + 1 }
+        else { tpsl_opt::SET0 + self.tp_bps.len() }
+    }
+    /// Size of the leverage element (discrete: `leverages`; continuous: 1 ..= lev_max).
+    pub fn n_lev(&self) -> usize {
+        if self.action_mode == ActionMode::Continuous { self.cont.lev_max as usize } else { self.leverages.len() }
+    }
+    /// Domain check of one continuous action: kind, leverage, and the values of the active elements only (a size for
+    /// buy / sell, a distance for a set). Values outside the domain are a caller error, not an exchange reject.
+    pub fn check_cont(&self, a: &ContAction) -> Result<(), String> {
+        let c = &self.cont;
+        if a.kind >= cont_order::N || a.sl_kind > tpsl_opt::SET0 || a.tp_kind > tpsl_opt::SET0 {
+            return Err("continuous action kind out of range".into());
+        }
+        if a.lev == 0 || a.lev > c.lev_max {
+            return Err(format!("leverage {} outside 1..={}", a.lev, c.lev_max));
+        }
+        if (a.kind == cont_order::BUY || a.kind == cont_order::SELL) && !(a.frac >= c.size_frac_min && a.frac <= 1.0) {
+            return Err(format!("size fraction {} outside [{}, 1]", a.frac, c.size_frac_min));
+        }
+        if a.sl_kind == tpsl_opt::SET0 && !(a.sl_bps >= c.sl_bps_min && a.sl_bps <= c.sl_bps_max) {
+            return Err(format!("stop-loss distance {} bps outside [{}, {}]", a.sl_bps, c.sl_bps_min, c.sl_bps_max));
+        }
+        if a.tp_kind == tpsl_opt::SET0 && !(a.tp_bps >= c.tp_bps_min && a.tp_bps <= c.tp_bps_max) {
+            return Err(format!("take-profit distance {} bps outside [{}, {}]", a.tp_bps, c.tp_bps_min, c.tp_bps_max));
+        }
+        Ok(())
+    }
+
+    /// Leverage of option `j` of the leverage element; option 0 is the leverage after reset.
+    pub fn lev_of(&self, j: usize) -> u32 {
+        if self.action_mode == ActionMode::Continuous { j as u32 + 1 } else { self.leverages[j] }
     }
 
     pub fn catalog(&self) -> Vec<ActionDef> {
+        if self.action_mode == ActionMode::Continuous {
+            // cont_order kinds; the size fraction of buy / sell comes with each action
+            return vec![
+                ActionDef { op: Op::Noop, side: 0, step: 0, size_frac: 0.0 },
+                ActionDef { op: Op::Close, side: 0, step: 0, size_frac: 0.0 },
+                ActionDef { op: Op::Ioc, side: 1, step: 0, size_frac: 0.0 },
+                ActionDef { op: Op::Ioc, side: -1, step: 0, size_frac: 0.0 },
+            ];
+        }
         if self.action_set.is_taker() {
             let mut v = vec![
                 ActionDef { op: Op::Noop, side: 0, step: 0, size_frac: 0.0 },
@@ -430,6 +583,9 @@ pub mod reject {
     pub const IOC_NO_FILL: i32 = 10;
     /// Leverage decrease with an open position / resting orders needs more margin than the free balance.
     pub const LEVERAGE_MARGIN: i32 = 11;
+    /// (continuous SL / TP set) the trigger rounded to the tick is not a positive valid price strictly on the
+    /// protective side of the mark for the position held after the order element
+    pub const TPSL_PRICE: i32 = 12;
 }
 
 /// Outcome of the order element of one action (StepOut::act_status).
@@ -472,6 +628,22 @@ pub mod ev {
     pub const TPSL_SET: i32 = 9;
     /// SL / TP cancelled: code = 10 * (0 SL / 1 TP) + reason (tpsl_cancel)
     pub const TPSL_CANCEL: i32 = 10;
+    /// (TakerBackstopV1) liquidation outcome without a book fill: code = liq_outcome, px = mark (ticks),
+    /// sz = position lots, fee field = value (vault) / shortfall (gap) in USD
+    pub const LIQ_SETTLE: i32 = 11;
+}
+
+/// (TakerBackstopV1) liquidation outcomes in the trace (`ev::LIQ_SETTLE` code; book fills are FILL events with
+/// fill_kind::LIQUIDATION).
+pub mod liq_outcome {
+    /// liquidation started (market attempt sent), sz = position lots
+    pub const ATTEMPT: i32 = 1;
+    /// vault took the rest of the position and its collateral over
+    pub const VAULT: i32 = 2;
+    /// gap through zero settled by the simplified backstop (ADL approximation on the agent account's side)
+    pub const GAP_ADL_APPROX: i32 = 3;
+    /// position back above maintenance while a retry was pending: liquidation stopped
+    pub const RECOVERED: i32 = 4;
 }
 
 /// Why a stop loss / take profit was removed without firing.
@@ -666,6 +838,26 @@ pub struct StepOut {
     pub sl_px_post: f64,
     pub sl_px_end: f64,
     pub sl_block: i32,
+    /// take-profit trigger price (USD, 0 = none) at the end of the step; SL / TP trigger prices (USD) set by this
+    /// step's elements (0 = no set)
+    pub tp_px_end: f64,
+    pub sl_px_set: f64,
+    pub tp_px_set: f64,
+    /// (TakerBackstopV1) liquidation outcomes in the step: market attempts, simulated book fills of the liquidation
+    /// IOCs (count, lots, notional USD), vault takeovers (count, collateral surrendered = max(0, value) USD, with
+    /// value = isolated margin + uPnL at the takeover) and gap settlements (count; the shortfall is in `bad_debt`;
+    /// approximation of ADL on the agent account's side). `liq_transfer` = equity effect of the vault takeovers
+    /// (= -collateral surrendered); equity_after - equity_before = pnl_move + exec_vs_mark - fees + funding + bad_debt
+    /// + liq_transfer. `liq_pending`: still below maintenance and waiting for a new market event at the end of the step.
+    pub liq_attempts: i32,
+    pub liq_market_fills: i32,
+    pub liq_market_lots: i64,
+    pub liq_market_notional: f64,
+    pub liq_vault: i32,
+    pub liq_vault_collateral: f64,
+    pub liq_gap: i32,
+    pub liq_transfer: f64,
+    pub liq_pending: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -747,6 +939,15 @@ pub struct Episode {
     pub sl_tighten_only: bool,
     /// a trigger's reduce-only IOC is being executed (fees / turnover attributed to SL / TP)
     pub in_trigger: bool,
+    /// (TakerBackstopV1) state: a liquidation IOC is executing; an order walk / historical event is being processed
+    /// (a liquidation check is deferred to its end); a deferred check is due; still below maintenance after an
+    /// attempt; event counters (mark, snapshot, trade) at the last market attempt
+    pub in_liq: bool,
+    in_walk: bool,
+    in_event: bool,
+    liq_needed: bool,
+    pub liq_pending: bool,
+    liq_ev: (usize, usize, usize),
     pub mark: f64,
     pub oracle: f64,
     pub ctx_funding: f64,
@@ -758,6 +959,8 @@ pub struct Episode {
     pub done: bool,
     pub out: StepOut,
     pub trace: Option<Trace>,
+    /// [from, to) ns: book states are recorded only inside this window (default: everything; kept by reset / seek)
+    pub trace_book_window: (i64, i64),
 }
 
 fn splitmix(state: &mut u64) -> u64 {
@@ -804,6 +1007,12 @@ impl Episode {
             fired_since_obs: [0, 0],
             sl_tighten_only: false,
             in_trigger: false,
+            in_liq: false,
+            in_walk: false,
+            in_event: false,
+            liq_needed: false,
+            liq_pending: false,
+            liq_ev: (0, 0, 0),
             mark: 0.0,
             oracle: 0.0,
             ctx_funding: 0.0,
@@ -815,6 +1024,7 @@ impl Episode {
             done: false,
             out: StepOut::default(),
             trace: if trace { Some(Trace::default()) } else { None },
+            trace_book_window: (i64::MIN, i64::MAX),
         }
     }
 
@@ -867,11 +1077,17 @@ impl Episode {
         self.dep_bid.clear();
         self.dep_ask.clear();
         self.next_oid = 1;
-        self.acct = Account { balance: c.equity0, lev: c.leverages[0], ..Default::default() };
+        self.acct = Account { balance: c.equity0, lev: c.lev_of(0), ..Default::default() };
         self.sl = None;
         self.tp = None;
         self.fired_since_obs = [0, 0];
         self.done = false;
+        self.in_liq = false;
+        self.in_walk = false;
+        self.in_event = false;
+        self.liq_needed = false;
+        self.liq_pending = false;
+        self.liq_ev = (0, 0, 0);
         self.out = StepOut::default();
         if let Some(tr) = self.trace.as_mut() {
             *tr = Trace::default();
@@ -1063,11 +1279,17 @@ impl Episode {
                 self.settle_funding(self.i_fund);
                 self.i_fund += 1;
             } else if ts == next {
+                self.in_event = true;
                 self.load_snapshot(self.i_snap);
                 self.i_snap += 1;
+                self.in_event = false;
+                self.after_event();
             } else {
+                self.in_event = true;
                 self.on_trade(self.i_tr);
                 self.i_tr += 1;
+                self.in_event = false;
+                self.after_event();
             }
         }
         if t > self.t {
@@ -1341,9 +1563,20 @@ impl Episode {
             self.out.exec_vs_mark_maker += ex;
             self.out.fees_maker += fee;
         }
-        self.book_position(side as i64 * q, p, lev);
-        self.tpsl_sync(tpsl_cancel::POSITION_GONE);
-        self.charge(fee);
+        if self.in_liq {
+            // liquidation IOC fill: P&L of the closed part and the fee stay in the isolated collateral
+            self.book_liq(side as i64 * q, p);
+            self.acct.margin -= fee;
+            self.out.fees_liq += fee;
+            self.out.turnover_liq += notional;
+            self.out.liq_market_fills += 1;
+            self.out.liq_market_lots += q;
+            self.out.liq_market_notional += notional;
+        } else {
+            self.book_position(side as i64 * q, p, lev);
+            self.tpsl_sync(tpsl_cancel::POSITION_GONE);
+            self.charge(fee);
+        }
         self.out.fees += fee;
         self.out.turnover += notional;
         if self.in_trigger {
@@ -1357,7 +1590,25 @@ impl Episode {
             self.out.n_maker_fills += 1;
         }
         self.trace_event(ev::FILL, oid, side, px, q, queue_ahead, fee, kind, 0, tid);
-        self.check_liquidation();
+        if !self.in_liq {
+            self.check_liquidation();
+        }
+    }
+
+    /// (TakerBackstopV1) reduce-only booking of a liquidation fill: realised P&L of the closed part goes to the
+    /// isolated margin (collateral); the free balance is untouched.
+    fn book_liq(&mut self, dq: i64, p: f64) {
+        let a = &mut self.acct;
+        let q = a.pos;
+        debug_assert!(q != 0 && q.signum() != dq.signum());
+        let c = dq.abs().min(q.abs());
+        let realized = btc(c) * (p - a.entry) * q.signum() as f64;
+        a.margin += realized;
+        a.pos += dq.signum() * c;
+        self.out.realized += realized;
+        if a.pos == 0 {
+            a.entry = 0.0;
+        }
     }
 
     /// One-way isolated position booking. Cash changes only by realised PnL; margin moves between
@@ -1423,6 +1674,10 @@ impl Episode {
     }
 
     fn check_liquidation(&mut self) {
+        if self.config().liquidation == LiqModel::TakerBackstopV1 {
+            self.liq_v1();
+            return;
+        }
         let a = &self.acct;
         if a.pos == 0 {
             return;
@@ -1455,6 +1710,132 @@ impl Episode {
         self.out.n_taker_fills += 1;
         self.out.liquidated = true;
         self.trace_event(ev::LIQUIDATION, -1, (-q.signum()) as i8, px_ticks, q.abs(), 0, fee, fill_kind::LIQUIDATION, 0, -1);
+    }
+
+    /// Deferred liquidation check / pending retry after a historical trade or snapshot (TakerBackstopV1).
+    fn after_event(&mut self) {
+        if self.liq_needed || self.liq_pending {
+            self.liq_needed = false;
+            self.check_liquidation();
+        }
+    }
+
+    fn iso_value(&self) -> (f64, f64) {
+        let a = &self.acct;
+        (a.margin + a.upnl(self.mark), btc(a.pos.abs()) * self.mark * self.m.mmr)
+    }
+
+    /// TakerBackstopV1 liquidation (see `LiqModel`).
+    fn liq_v1(&mut self) {
+        if self.in_liq || self.in_walk || self.in_event {
+            self.liq_needed = true;
+            return;
+        }
+        self.liq_needed = false;
+        if self.acct.pos == 0 {
+            self.liq_pending = false;
+            return;
+        }
+        let (value, maint) = self.iso_value();
+        if value >= maint {
+            if self.liq_pending {
+                self.liq_pending = false;
+                self.trace_event(ev::LIQ_SETTLE, -1, 0, (self.mark * PX_SCALE).round() as i64, self.acct.pos.abs(),
+                                 0, value, 0, liq_outcome::RECOVERED, -1);
+            }
+            return;
+        }
+        let ev_now = (self.i_mk, self.i_snap, self.i_tr);
+        if self.liq_pending && ev_now == self.liq_ev {
+            // no new market event since the last attempt: only the backstop threshold can act
+            if value < maint * (2.0 / 3.0) {
+                self.liq_vault();
+            }
+            return;
+        }
+        // market attempt: reduce-only IOC for the whole position through the execution model
+        if !self.liq_pending {
+            self.cancel_all();
+            self.drop_trigger(0, tpsl_cancel::LIQUIDATION);
+            self.drop_trigger(1, tpsl_cancel::LIQUIDATION);
+        }
+        self.liq_ev = ev_now;
+        self.liq_pending = true;
+        self.out.liq_attempts += 1;
+        let pos = self.acct.pos;
+        let side: i8 = if pos > 0 { -1 } else { 1 };
+        self.trace_event(ev::LIQ_SETTLE, -1, side, (self.mark * PX_SCALE).round() as i64, pos.abs(), 0, value, 0,
+                         liq_outcome::ATTEMPT, -1);
+        let raw = self.mark * (1.0 + side as f64 * self.cfg.tpsl_protection) * PX_SCALE;
+        let px = round_px_toward(raw, side);
+        let o = &self.out;
+        let saved = (o.act_req_lots, o.act_fill_lots, o.act_fill_notional, o.act_status, o.act_reason,
+                     o.act_req_notional, o.act_reversal, o.est_px, o.est_sz, o.est_wide, o.est_source,
+                     o.arrival_snapshot_age_s, o.last_reject, o.n_rejects);
+        let lev = self.acct.lev;
+        self.in_liq = true;
+        self.submit(Op::Ioc, side, px, pos.abs(), lev, true);
+        self.in_liq = false;
+        let o = &mut self.out;
+        (o.act_req_lots, o.act_fill_lots, o.act_fill_notional, o.act_status, o.act_reason, o.act_req_notional,
+         o.act_reversal, o.est_px, o.est_sz, o.est_wide, o.est_source, o.arrival_snapshot_age_s, o.last_reject,
+         o.n_rejects) = saved;
+        if self.acct.pos == 0 {
+            self.liq_settle_closed();
+            return;
+        }
+        let (value, maint) = self.iso_value();
+        if value < maint * (2.0 / 3.0) {
+            self.liq_vault();
+        } else if value >= maint {
+            self.liq_pending = false;
+            self.trace_event(ev::LIQ_SETTLE, -1, 0, (self.mark * PX_SCALE).round() as i64, self.acct.pos.abs(), 0,
+                             value, 0, liq_outcome::RECOVERED, -1);
+        }
+        // otherwise: still pending, retried at the next market event
+    }
+
+    /// Position fully closed by liquidation fills: positive collateral returns to the free balance; a negative one
+    /// (gap through zero) is settled by the simplified backstop (shortfall -> bad_debt, ADL approximation).
+    fn liq_settle_closed(&mut self) {
+        let m = self.acct.margin;
+        self.acct.margin = 0.0;
+        self.acct.entry = 0.0;
+        if m >= 0.0 {
+            self.acct.balance += m;
+        } else {
+            self.out.bad_debt += -m;
+            self.out.liq_gap += 1;
+            self.trace_event(ev::LIQ_SETTLE, -1, 0, (self.mark * PX_SCALE).round() as i64, 0, 0, -m, 0,
+                             liq_outcome::GAP_ADL_APPROX, -1);
+        }
+        self.liq_pending = false;
+        self.out.liquidated = true;
+        self.tpsl_sync(tpsl_cancel::LIQUIDATION);
+    }
+
+    /// Vault takeover of the remaining position and its isolated collateral; the free balance stays.
+    fn liq_vault(&mut self) {
+        let (value, _) = self.iso_value();
+        let lots = self.acct.pos.abs();
+        let a = &mut self.acct;
+        a.pos = 0;
+        a.margin = 0.0;
+        a.entry = 0.0;
+        self.out.liq_vault += 1;
+        self.out.liq_vault_collateral += value.max(0.0);
+        self.out.liq_transfer -= value.max(0.0);
+        self.trace_event(ev::LIQ_SETTLE, -1, 0, (self.mark * PX_SCALE).round() as i64, lots, 0, value, 0,
+                         liq_outcome::VAULT, -1);
+        if value < 0.0 {
+            self.out.bad_debt += -value;
+            self.out.liq_gap += 1;
+            self.trace_event(ev::LIQ_SETTLE, -1, 0, (self.mark * PX_SCALE).round() as i64, 0, 0, -value, 0,
+                             liq_outcome::GAP_ADL_APPROX, -1);
+        }
+        self.liq_pending = false;
+        self.out.liquidated = true;
+        self.tpsl_sync(tpsl_cancel::LIQUIDATION);
     }
 
     // ------------------------------------------------------------------------------------- stop loss / take profit
@@ -1555,11 +1936,10 @@ impl Episode {
     /// SL / TP action element at arrival, after the order element: keep, cancel, or set / replace the trigger at
     /// `bps` from the current mark for the position held now (SL against it, TP with it). Without a position the set
     /// is refused (NO_POSITION); cancel without a trigger does nothing.
-    fn apply_tpsl(&mut self, kind: usize, opt: usize) {
-        let c = self.config();
-        match opt {
-            tpsl_opt::KEEP => {}
-            tpsl_opt::CANCEL => {
+    fn apply_tpsl(&mut self, kind: usize, el: Tpsl) {
+        match el {
+            Tpsl::Keep => {}
+            Tpsl::Cancel => {
                 let had = if kind == 0 { self.sl.is_some() } else { self.tp.is_some() };
                 if had && kind == 0 && self.sl_tighten_only {
                     self.out.sl_block = 2;
@@ -1570,8 +1950,7 @@ impl Episode {
                     if kind == 0 { self.out.sl_cancel = true } else { self.out.tp_cancel = true }
                 }
             }
-            _ => {
-                let d = if kind == 0 { c.sl_bps[opt - tpsl_opt::SET0] } else { c.tp_bps[opt - tpsl_opt::SET0] };
+            Tpsl::Set(d) => {
                 let pos = self.acct.pos;
                 if pos == 0 {
                     if kind == 0 { self.out.sl_reject = reject::NO_POSITION } else { self.out.tp_reject = reject::NO_POSITION }
@@ -1583,6 +1962,14 @@ impl Episode {
                 let dir: i8 = if (kind == 0) == (s > 0) { -1 } else { 1 };
                 let raw = self.mark * (1.0 + dir as f64 * d * 1e-4) * PX_SCALE;
                 let px = round_px_against(raw, dir); // away from the mark: never closer than asked
+                // positive valid price strictly on the protective side of the mark (always true on the discrete grid,
+                // whose distances are in (0, 5000) bps)
+                let side_ok = if dir < 0 { usd(px) < self.mark } else { usd(px) > self.mark };
+                if !(is_valid_price(px) && side_ok) {
+                    if kind == 0 { self.out.sl_reject = reject::TPSL_PRICE } else { self.out.tp_reject = reject::TPSL_PRICE }
+                    self.trace_event(ev::REJECT, -1, s, px, 0, 0, 0.0, 0, reject::TPSL_PRICE, -1);
+                    return;
+                }
                 if kind == 0 && self.sl_tighten_only {
                     if let Some(old) = self.sl {
                         if old.side == s && ((s > 0 && px < old.px) || (s < 0 && px > old.px)) {
@@ -1595,9 +1982,11 @@ impl Episode {
                 if kind == 0 {
                     self.sl = Some(g);
                     self.out.sl_set = true;
+                    self.out.sl_px_set = usd(px);
                 } else {
                     self.tp = Some(g);
                     self.out.tp_set = true;
+                    self.out.tp_px_set = usd(px);
                 }
                 self.trace_event(ev::TPSL_SET, -1, s, px, pos.abs(), 0, 0.0, 0, kind as i32, -1);
             }
@@ -1831,11 +2220,16 @@ impl Episode {
         }
         // what stopped the walk: a visible level beyond the limit (book limit) or no visible level (no data)
         let beyond_limit_visible = if side > 0 { !self.asks.is_empty() } else { !self.bids.is_empty() };
+        let liq_v1 = self.config().liquidation == LiqModel::TakerBackstopV1;
+        let in_walk_outer = self.in_walk;
+        self.in_walk = true;
         for (n, &(lpx, take)) in walked.iter().enumerate() {
             self.out.act_fill_lots += take;
             self.out.act_fill_notional += btc(take) * usd(lpx);
-            self.apply_fill(side, take, lpx, lev, true, fill_kind::TAKER, oid as i64, 0, -1);
-            if self.out.liquidated {
+            let kind = if self.in_liq { fill_kind::LIQUIDATION } else { fill_kind::TAKER };
+            self.apply_fill(side, take, lpx, lev, true, kind, oid as i64, 0, -1);
+            let stop = if liq_v1 { self.liq_needed && !self.in_liq } else { self.out.liquidated };
+            if stop {
                 // the remaining walked volume is not executed; give it back to the book ledger view
                 for &(p2, t2) in &walked[n + 1..] {
                     let (book, dep) = if side > 0 { (&mut self.asks, &mut self.dep_ask) } else { (&mut self.bids, &mut self.dep_bid) };
@@ -1850,9 +2244,15 @@ impl Episode {
                 self.dep_ask.retain(|x| x.1 > 0);
                 self.dep_bid.retain(|x| x.1 > 0);
                 self.out.act_status = act_status::PARTIAL;
+                self.in_walk = in_walk_outer;
+                if liq_v1 && !self.in_walk && !self.in_event {
+                    self.liq_needed = false;
+                    self.check_liquidation();
+                }
                 return reject::NONE;
             }
         }
+        self.in_walk = in_walk_outer;
         if rem == 0 {
             self.out.act_status = act_status::FULL;
             return reject::NONE;
@@ -2024,6 +2424,38 @@ impl Episode {
     pub fn execute_full_action_for_test(&mut self, idx: usize, lev_idx: usize, sl: usize, tp: usize) {
         self.execute_action(idx, lev_idx, sl, tp);
     }
+    pub fn execute_cont_for_test(&mut self, a: &ContAction) {
+        let act = self.resolve_cont(a);
+        self.execute_act(&act);
+    }
+
+    /// Discrete action (catalog index, leverage index, SL / TP option) -> resolved action.
+    pub fn resolve_discrete(&self, idx: usize, lev_idx: usize, sl: usize, tp: usize) -> Act {
+        let c = &self.cfg;
+        let el = |opt: usize, v: &Vec<f64>| match opt {
+            tpsl_opt::KEEP => Tpsl::Keep,
+            tpsl_opt::CANCEL => Tpsl::Cancel,
+            k => Tpsl::Set(v[k - tpsl_opt::SET0]),
+        };
+        let taker = c.action_set.is_taker();
+        Act { order: self.catalog[idx], lev: c.lev_of(lev_idx),
+              sl: if taker { el(sl, &c.sl_bps) } else { Tpsl::Keep },
+              tp: if taker { el(tp, &c.tp_bps) } else { Tpsl::Keep } }
+    }
+
+    /// Continuous action -> resolved action (the caller has checked the domain: `Config::check_cont`).
+    pub fn resolve_cont(&self, a: &ContAction) -> Act {
+        let mut order = self.catalog[a.kind];
+        if a.kind == cont_order::BUY || a.kind == cont_order::SELL {
+            order.size_frac = a.frac;
+        }
+        let el = |k: usize, d: f64| match k {
+            tpsl_opt::KEEP => Tpsl::Keep,
+            tpsl_opt::CANCEL => Tpsl::Cancel,
+            _ => Tpsl::Set(d),
+        };
+        Act { order, lev: a.lev, sl: el(a.sl_kind, a.sl_bps), tp: el(a.tp_kind, a.tp_bps) }
+    }
 
     /// Limit of an aggressive IOC in `TakerTpsl`: `ioc_protection` beyond the mark (buy above, sell below), rounded
     /// toward the mark; depends only on the exchange mark, not on the execution variant.
@@ -2033,19 +2465,23 @@ impl Episode {
     }
 
     fn execute_action(&mut self, idx: usize, lev_idx: usize, sl: usize, tp: usize) {
-        self.execute_order(idx, lev_idx);
+        let act = self.resolve_discrete(idx, lev_idx, sl, tp);
+        self.execute_act(&act);
+    }
+
+    /// Execution shared by both action modes, in the fixed order: leverage, order, SL, TP.
+    fn execute_act(&mut self, act: &Act) {
+        self.execute_order(act.order, act.lev);
         if self.cfg.action_set.is_taker() {
             self.out.sl_px_pre = self.sl.map_or(0.0, |g| usd(g.px));
-            self.apply_tpsl(0, sl);
+            self.apply_tpsl(0, act.sl);
             self.out.sl_px_post = self.sl.map_or(0.0, |g| usd(g.px));
-            self.apply_tpsl(1, tp);
+            self.apply_tpsl(1, act.tp);
         }
     }
 
-    fn execute_order(&mut self, idx: usize, lev_idx: usize) {
-        let target = self.cfg.leverages[lev_idx];
+    fn execute_order(&mut self, a: ActionDef, target: u32) {
         self.update_leverage(target);
-        let a = self.catalog[idx];
         let taker = self.cfg.action_set.is_taker();
         match a.op {
             Op::Noop => {}
@@ -2126,6 +2562,23 @@ impl Episode {
     /// One decision: action arrives at t_d + latency, observation for the next decision is taken at
     /// t_next - obs_delay, accounting state at t_next.
     pub fn step(&mut self, action: usize, lev_idx: usize, sl: usize, tp: usize, obs: &mut [f32], mask: &mut [bool]) {
+        if self.done {
+            return self.step_act(None, action as i64, obs, mask);
+        }
+        let act = self.resolve_discrete(action, lev_idx, sl, tp);
+        self.step_act(Some(act), action as i64, obs, mask)
+    }
+
+    /// One decision of the continuous mode (domain checked by the caller: `Config::check_cont`).
+    pub fn step_cont(&mut self, a: &ContAction, obs: &mut [f32], mask: &mut [bool]) {
+        if self.done {
+            return self.step_act(None, a.kind as i64, obs, mask);
+        }
+        let act = self.resolve_cont(a);
+        self.step_act(Some(act), a.kind as i64, obs, mask)
+    }
+
+    fn step_act(&mut self, act: Option<Act>, trace_action: i64, obs: &mut [f32], mask: &mut [bool]) {
         let c = self.config();
         if self.done {
             self.out = StepOut { t_before: self.t_decision, t_after: self.t_decision, terminated: self.out.terminated,
@@ -2142,15 +2595,16 @@ impl Episode {
         self.capture_before();
         if let Some(tr) = self.trace.as_mut() {
             tr.d_t.push(self.t_decision);
-            tr.d_action.push(action as i64);
-            tr.d_lev.push(c.leverages[lev_idx]);
+            tr.d_action.push(trace_action);
+            tr.d_lev.push(act.map_or(0, |a| a.lev));
             tr.d_obs_t.push(self.t_decision - c.obs_delay_ns);
         }
         self.record_book(frame::DECISION);
         let t_arrive = self.t_decision + c.action_latency_ns;
         self.process_until(t_arrive);
         self.out.pos_act_before = self.acct.pos;
-        self.execute_action(action, lev_idx, sl, tp);
+        let act = act.expect("live episode needs an action");
+        self.execute_act(&act);
         self.out.pos_act_after = self.acct.pos;
         self.record_book(frame::ACTION);
         let t_next = self.t_decision + c.decision_interval_ns;
@@ -2175,6 +2629,7 @@ impl Episode {
         o.sl_active = self.sl.is_some();
         o.tp_active = self.tp.is_some();
         o.sl_px_end = self.sl.map_or(0.0, |g| usd(g.px));
+        o.tp_px_end = self.tp.map_or(0.0, |g| usd(g.px));
         o.lev_after = self.acct.lev;
         o.terminated = o.equity_after < c.min_equity_terminate;
         o.truncated = !o.terminated && (t_next >= self.t_end || (o.data_limited && !c.data_limit_continue));
@@ -2242,11 +2697,20 @@ impl Episode {
         let cat = &self.catalog;
         let lev = self.acct.lev;
         let free = self.acct.free();
-        for (j, &l) in self.cfg.leverages.iter().enumerate() {
+        for j in 0..self.cfg.n_lev() {
+            let l = self.cfg.lev_of(j);
             mask[cat.len() + j] = l == lev || self.leverage_need(l) <= free + 1e-9;
         }
         let pm = (self.mark * PX_SCALE).round() as i64;
         let taker = self.cfg.action_set.is_taker();
+        if self.cfg.action_mode == ActionMode::Continuous {
+            // kinds only: buy / sell are offered whenever the mark is known; the size is not bounded from below by
+            // the account (an order that cannot be executed at arrival is refused there with its reason)
+            mask[cont_order::NOOP] = true;
+            mask[cont_order::CLOSE] = self.acct.pos != 0;
+            mask[cont_order::BUY] = pm > 0;
+            mask[cont_order::SELL] = pm > 0;
+        } else {
         for (i, a) in cat.iter().enumerate() {
             mask[i] = match a.op {
                 Op::Noop => true,
@@ -2272,10 +2736,11 @@ impl Episode {
                 }
             };
         }
+        }
         if taker {
             // SL / TP elements: keep always; cancel only with an active trigger; set always offered (refused at
             // arrival without a position: the order element of the same action may open one)
-            let base = cat.len() + self.cfg.leverages.len();
+            let base = cat.len() + self.cfg.n_lev();
             let (ns, nt) = (self.cfg.n_sl(), self.cfg.n_tp());
             for j in 0..ns {
                 mask[base + j] = j != tpsl_opt::CANCEL || self.sl.is_some();
@@ -2497,6 +2962,10 @@ impl Episode {
             frame::SNAPSHOT => self.last_snap_t,
             _ => self.t,
         };
+        // book frames only inside the trace window (events and decisions are always recorded)
+        if t < self.trace_book_window.0 || t >= self.trace_book_window.1 {
+            return;
+        }
         let (mark, acct) = (self.mark, self.acct.clone());
         if let Some(tr) = self.trace.as_mut() {
             let row = tr.b_t.len() as u32;

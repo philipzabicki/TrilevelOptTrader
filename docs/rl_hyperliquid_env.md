@@ -471,3 +471,58 @@ Raport [rl_exec_depth_btc_perp](../reports/rl_exec_depth_btc_perp.md), krzywa `c
   wszystko w limicie IOC; koniec zapisu L2 nie anuluje reszty ani nie ucina epizodu. Wyjście kroku `curve_lots`.
 - Walidacja na 21 późniejszych dniach developmentu z ukrytymi migawkami: dla wielkości agenta (≤ 8 tys. USD, także
   odwrócenia i SL/TP) wynik identyczny ze starym silnikiem; różnica dopiero od ~0,5 mln USD (stary anulował resztę).
+
+## 13. Ciągła przestrzeń akcji (`action_mode: "continuous"`, 2026-12-03) i interaktywny replay
+
+Gałąź `rl/continuous-actions` (worktree `TrilevelOptTrader-rlc`), polecenie użytkownika 2026-12-03.
+
+- **Silnik.** `Config.action_mode` = `discrete` (domyślnie, indeksy siatki jak dotąd) albo `continuous` (wymaga
+  `taker_tpsl` / `taker_target`): rodzaj zlecenia `cont_order` (0 NOOP, 1 CLOSE, 2 BUY, 3 SELL) z ułamkiem rozmiaru w
+  `[size_frac_min, 1]` (`order_lots` jak w siatce; loty zaokrąglane w dół, kontrole nominału i depozytu po opóźnieniu
+  egzekucji), całkowita dźwignia `1 ..= lev_max`, SL / TP: KEEP / CANCEL / SET z odległością w bps w
+  `[sl_bps_min, sl_bps_max]` / `[tp_bps_min, tp_bps_max]`. Oba tryby rozwiązują akcję do `Act` i wykonują ją tą samą
+  funkcją `execute_act` w kolejności dźwignia, zlecenie, SL, TP. SET: cena zaokrąglona do ticka od mark musi być
+  dodatnią poprawną ceną ściśle po ochronnej stronie mark dla pozycji po fillu, inaczej `reject::TPSL_PRICE` (12)
+  (na siatce < 50 % zawsze spełnione). Limit siatki `(0, 5000)` bps dotyczy tylko trybu dyskretnego. Maska trybu
+  ciągłego: NOOP zawsze, CLOSE tylko z pozycją, BUY / SELL przy znanym mark (bez dolnej granicy rozmiaru), dźwignia wg
+  reguły depozytu, CANCEL tylko z aktywnym progiem. Wartości poza domeną (tylko aktywne pola) = błąd wywołania.
+  PyO3: `HlEnv.step_cont(kind, frac, lev, sl_kind, sl_bps, tp_kind, tp_bps)`, `cont_spec()`, `action_mode`;
+  nowe pola kroku `tp_px_end`, `sl_px_set`, `tp_px_set`; `set_trace_window(env, t_from, t_to)` ogranicza zapis stanów
+  arkusza w śladzie (zdarzenia zawsze).
+- **PPO** (`cont_action.py`, `hpo_models.build_cont`): kategorie maskowane + Beta dla rozmiaru i dwóch odległości
+  (skala log), akcja float32 [7] sprzed zaokrąglenia w rolloucie, log_prob z aktywnymi składnikami. `hpo_train`,
+  `hpo_eval` i `load_eval_actor` rozpoznają tryb z configu / checkpointu (`cont_spec`). Config badania:
+  `research_parameters.continuous_actions`.
+- **Replay** (`replay_view.py`, `scripts/run_rl_replay_view.ps1`): serwer lokalny z wyborem checkpointu i okresu,
+  tryb świeżego rachunku albo wycinka replayu segmentu, nagranie aktywacji w tym samym forwardzie aktora, V(s) z
+  osobnego forwardu krytyka, arkusz na żądanie przez ponowne odtworzenie akcji w silniku i istniejący `render.py`.
+- Testy: Rust 52/52 (`cont_*`), kontrole `python -m trilevel_v1.rl.t136_ppo_cont check`, przeglądarka
+  `scripts/rl_replay_view_browser_check.py`. Wyniki pilota: `reports/rl_t136_ppo_cont_v1.md`.
+- **Tryb na żywo** (`replay_live.py`, 2026-12-04): dowolna minuta od początku historii arkusza (+1 dzień) do
+  2026-08-01 (holdout zamknięty); świeży rachunek 100 USDC; fragment `live_<dzień>_<koniec>` budowany na żądanie z
+  dziennej historii (jak fragmenty ewaluacji, ziarno arkusza do 30 dni), horyzont 1–31 dni; kolejne decyzje liczone
+  na serwerze tylko podczas odtwarzania. Zgodność ze zwykłą ewaluacją: `python -m trilevel_v1.rl.replay_live
+  --model <id> --t0 ... --days ... --n ...` (akcje, equity, pozycje, prowizje, funding bitowo).
+- Lista modeli w podglądzie: tylko modele wyuczone (końcowy checkpoint 98). Rysunek sieci: każda warstwa jako
+  blok kwadratów-neuronów kolorowanych wartością w chwili kursora; sieć sygnałów t136 (wejście, projekcja, 4 bloki,
+  87 sygnałów, głowica, prognoza FLAT/LONG/SHORT) liczona na żywo zamrożonym t136 sparowanego ziarna, obok aktor i
+  krytyk; zgodność 87 sygnałów z wejściem agenta pokazywana na bieżąco (max |Δ| ~1e-6, inny kształt batcha).
+
+## 14. Likwidacja isolated `taker_backstop_v1` i lokalne badanie PPO (2026-12-04, gałąź `rl/ppo-study-v1`)
+
+- Klucz configu `liquidation_model`: `mark_v1` (domyślny, stare checkpointy bez zmian) albo `taker_backstop_v1`.
+  W nowym modelu próg ustala mark. Poniżej marginesu utrzymania silnik próbuje zredukować pozycję zleceniem taker
+  przez zwykły model wykonania (cena, ilość i opłata z symulacji, ten sam arkusz). Po częściowym wypełnieniu liczy
+  wartość i margines od nowa. Poniżej 2/3 marginesu utrzymania pozycję i jej zabezpieczenie przejmuje skarbiec (vault).
+  Jeśli wartość nadal jest poniżej marginesu, ale powyżej 2/3, kolejna próba następuje przy następnym zdarzeniu rynku,
+  bez ponownego zużycia tej samej głębokości. Luka przez zero: pozycja i jej zabezpieczenie znikają, wolne saldo
+  zostaje, a niedobór trafia do diagnostyki (`bad_debt`). To uproszczone przybliżenie ADL.
+- Tożsamość kroku: `equity_after − equity_before = pnl_move + exec_vs_mark − fees + funding + bad_debt + liq_transfer`.
+  Nowe pola `StepOut` to `liq_*` (próby, wypełnienia rynkowe, skarbiec, luki, transfer, oczekująca likwidacja), a
+  zdarzenie śladu to `LIQ_SETTLE`. Testy: `cargo test` (59 testów, w tym 7 nowych dla likwidacji).
+- Badanie: config `configs/rl_ppo_study_v1.json`, kod `src/trilevel_v1/rl/ppo_{data,nets,space,train,eval,checks,study,report}.py`,
+  skrypt `scripts/run_rl_ppo_study.ps1 -Stage build|checks|bench|plan|run|status|report`, raport `reports/rl_ppo_study_v1.md`.
+  Nagroda to Δequity w USDC po kosztach. Wejście to historia 87 sygnałów zamrożonego t136 plus 24 pola konta.
+  Aktor i krytyk mają osobno wybierane rodziny (MLP, GRU, TCN, Transformer) i okna 1–120 min. Jest 96 konfiguracji
+  (32 startowe i 64 z TPE). Budżet liczony w rzeczywistych decyzjach: 2 007 040 / 4 014 080 / 6 021 120.
+  Harmonogram fragmentów jest wspólny dla wszystkich konfiguracji.

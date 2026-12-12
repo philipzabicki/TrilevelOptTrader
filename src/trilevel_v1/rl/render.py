@@ -32,12 +32,13 @@ import polars as pl
 from hlhist.io import atomic_write_text
 
 KIND = {0: "place", 1: "reject", 2: "cancel", 3: "fill", 4: "funding", 5: "liquidation", 6: "ioc_expire",
-        7: "leverage"}
+        7: "leverage", 8: "trigger", 9: "tpsl_set", 10: "tpsl_cancel"}
 FILL_KIND = {0: "taker", 1: "maker_queue", 2: "maker_trade_through", 3: "maker_snapshot_cross", 4: "liquidation"}
 OPS = {0: "NOOP", 1: "CANCEL_ALL", 2: "CLOSE", 3: "GTC", 4: "ALO", 5: "IOC"}
 REJECT = {0: "", 1: "price tick", 2: "size zero", 3: "below min notional", 4: "insufficient margin",
           5: "ALO would cross", 6: "no book", 7: "max open orders", 8: "leverage locked", 9: "no position",
-          10: "IOC no fill", 11: "leverage change needs more margin than free"}
+          10: "IOC no fill", 11: "leverage change needs more margin than free",
+          12: "SL/TP price not positive / wrong side after tick rounding"}
 DATA_LIMIT = {1: "S3 archive gap", 2: "no calibrated estimate", 3: "needs depth beyond the calibrated best level",
               4: "no trade yet"}
 PX, SZ = 10.0, 100_000.0

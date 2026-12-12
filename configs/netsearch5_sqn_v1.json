@@ -1,0 +1,212 @@
+{
+ "protocol_version": "netsearch5_sqn_v1",
+ "stage": "2_network_search (configs/pipeline_redesign_v1.json stages.2_network_search_details)",
+ "recorded_at": "2026-12-11",
+ "source": {
+  "leader_config": "configs/meta5_leader_fit_sqn_v1.json",
+  "trial": "t70",
+  "note": "user 2026-12-11: the richer fit 2 x 10240 of the SQN seed-average leader (filled in when the seed check ends); its Oracle path, soft labels and selected generator configurations are only read",
+  "leader_by_seeds": {
+   "t70": 0.4045640713060633,
+   "t09": -0.15710172433776248,
+   "t57": -0.40320765692418387,
+   "t20": -0.049499250780590746
+  }
+ },
+ "objective": "SQN as in stage 1 (user 2026-12-11): per fold the network's checkpoints (dense epoch-1 checkpoints, CE patience 3 on the ES weeks, as in the meta-study) x theta 0..0.8 (probability-margin rule) are replayed in hlsim (as in PPO, taker_target, 1x, 1000 USDC, all costs) on the fold's 2 ES weeks; the pair with the highest SQN among pairs with >= 1 close and >= 2 trades is chosen (ties: earlier checkpoint, smaller theta) and replayed on the validation month; Y = SQN (mean / std of trade log returns x sqrt(n)) of the trades of the 3 validation months together",
+ "side_metrics": [
+  "relative CE drop of the CE-best checkpoint per validation month",
+  "validation PnL, trades, fees per month of the chosen pair"
+ ],
+ "leader_rule": "highest Y; ties keep the earlier trial",
+ "first_grant": 200,
+ "sampler": {
+  "kind": "Optuna TPESampler, class defaults except seed and n_startup_trials",
+  "seed": 37,
+  "n_startup_trials": 30,
+  "seed_per_trial": "SeedSequence([seed, 9501, trial number]) -> the sampler of one proposal; a resumed study proposes exactly what an uninterrupted one would"
+ },
+ "training": {
+  "base": "training block of the expanding config (GRU W16 L recipe: AdamW betas 0.9/0.999, eps 1e-8, clip 1.0, bf16, warm-up 5 % of the 15-epoch LR horizon, cosine), seed 37",
+  "searched": [
+   "lr",
+   "batch",
+   "weight_decay"
+  ],
+  "lr_min_ratio": 0.01,
+  "lr_min_note": "lr_min = 1 % of the searched lr (the recipe ratio 3e-6 / 3e-4); technical choice of the implementation",
+  "microbatch_start": "= batch (out-of-memory halves the micro-batch; the effective batch and the result stay the same)"
+ },
+ "space": {
+  "family": [
+   "GRU",
+   "TCN",
+   "TRANSFORMER",
+   "MLP"
+  ],
+  "common": {
+   "lr": {
+    "low": 3e-05,
+    "high": 0.001,
+    "log": true
+   },
+   "batch": [
+    128,
+    256,
+    512,
+    1024
+   ],
+   "weight_decay": {
+    "low": 1e-06,
+    "high": 0.01,
+    "log": true
+   },
+   "head_act": [
+    "GELU",
+    "SiLU",
+    "ReLU"
+   ],
+   "head_dropout": {
+    "low": 0.0,
+    "high": 0.3
+   }
+  },
+  "GRU": {
+   "window": {
+    "low": 2,
+    "high": 64,
+    "log": true
+   },
+   "width": {
+    "low": 32,
+    "high": 512,
+    "log": true
+   },
+   "layers": {
+    "low": 1,
+    "high": 3
+   },
+   "dropout_between": {
+    "low": 0.0,
+    "high": 0.3,
+    "only_if": "layers > 1"
+   },
+   "dropout_out": {
+    "low": 0.0,
+    "high": 0.3
+   }
+  },
+  "TCN": {
+   "window": {
+    "low": 2,
+    "high": 64,
+    "log": true
+   },
+   "channels": {
+    "low": 32,
+    "high": 256,
+    "log": true
+   },
+   "kernel": [
+    2,
+    3,
+    5
+   ],
+   "act1": [
+    "GELU",
+    "SiLU",
+    "ReLU"
+   ],
+   "act2": [
+    "GELU",
+    "SiLU",
+    "ReLU"
+   ],
+   "dropout1": {
+    "low": 0.0,
+    "high": 0.3
+   },
+   "dropout2": {
+    "low": 0.0,
+    "high": 0.3
+   }
+  },
+  "TRANSFORMER": {
+   "window": {
+    "low": 2,
+    "high": 64,
+    "log": true
+   },
+   "dim": {
+    "low": 32,
+    "high": 256,
+    "step": 8
+   },
+   "heads": [
+    2,
+    4,
+    8
+   ],
+   "layers": {
+    "low": 1,
+    "high": 4
+   },
+   "ff_mult": [
+    2,
+    4
+   ],
+   "act": [
+    "GELU",
+    "SiLU",
+    "ReLU"
+   ],
+   "dropout_attn": {
+    "low": 0.0,
+    "high": 0.3
+   },
+   "dropout_ff": {
+    "low": 0.0,
+    "high": 0.3
+   },
+   "dropout_res": {
+    "low": 0.0,
+    "high": 0.3
+   }
+  },
+  "MLP": {
+   "window": {
+    "low": 1,
+    "high": 64,
+    "log": true
+   },
+   "width": {
+    "low": 64,
+    "high": 1024,
+    "log": true
+   },
+   "blocks": {
+    "low": 1,
+    "high": 4
+   },
+   "act": [
+    "GELU",
+    "SiLU",
+    "ReLU"
+   ],
+   "dropout_res": {
+    "low": 0.0,
+    "high": 0.3
+   }
+  },
+  "place_parameters": "one parameter per kind of place, shared by the repeated blocks (accepted by the user 2026-12-09)"
+ },
+ "failed_trial_rule": {
+  "decision": "user 2026-12-09: option (a)",
+  "rule": "a trial whose training gives a non-finite early-stopping CE / loss is marked FAILED_NONFINITE, told to Optuna as FAIL (TPE ignores it) and the study continues; the proposal counts toward the granted budget"
+ },
+ "execution": {
+  "python": "TrilevelOptTrader-rl/.venv-rl (torch + hlsim + optuna; the parity check against the source Student must be bit-identical in this env)"
+ },
+ "inadmissible_rule": "user 2026-12-11: a fold without a pair with >= 1 close (and >= 2 trades) on the ES weeks, or a validation month without a close -> the trial is told to Optuna as FAIL (TPE ignores it); the remaining folds are not computed; counts toward the budget",
+ "space_budget_note": "space, sampler, training and first grant as netsearch5_v1 (user 2026-12-11)"
+}

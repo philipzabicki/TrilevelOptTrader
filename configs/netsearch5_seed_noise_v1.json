@@ -1,0 +1,11 @@
+{
+ "protocol_version": "netsearch5_seed_noise_v1",
+ "decision": "user 2026-12-10: stop netsearch5_v1 early and measure the seed noise of the top to name the real leader",
+ "source": "data/results/trilevel/netsearch5_v1 (trials.json, 182 complete)",
+ "trials": "top 5 of netsearch5_v1 by Y: n104, n141, n155, n096, n097",
+ "names": ["n104", "n141", "n155", "n096", "n097"],
+ "seeds": [38, 39, 40, 41],
+ "seed_note": "the training seed of the network (weight initialisation, row order, dropout); seed 37 = the study's own result, reused; features, labels, folds and every other setting unchanged",
+ "leader_rule": "highest mean Y over seeds 37-41; ties keep the better study rank",
+ "outputs": "data/results/trilevel/netsearch5_v1/trials/<name>/s<seed>/fold<k>/student.json, summary data/results/trilevel/netsearch5_v1/seed_noise/summary.json"
+}

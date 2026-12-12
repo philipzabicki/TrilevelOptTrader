@@ -132,8 +132,10 @@ def parity_arch(scfg: dict) -> tuple[dict, dict]:
                "weight_decay": float(t["optimizer"]["weight_decay"])}
 
 
-def tcfg_of(base: dict, tr: dict) -> dict:
+def tcfg_of(base: dict, tr: dict, seed: int | None = None) -> dict:
     t = json.loads(json.dumps(base))
+    if seed is not None:
+        t["seed"] = int(seed)
     t["optimizer"] = dict(t["optimizer"], lr=tr["lr"], weight_decay=tr["weight_decay"])
     t["batch"] = int(tr["batch"])
     t["microbatch_start"] = int(tr["batch"])
@@ -193,7 +195,7 @@ def load_inputs():
 
 
 # ------------------------------------------------------------------------------------------------ one fold (GPU)
-def train_fold(scfg, grid, data, X, names, q, fold, arch, tr, signature, out: Path, device="cuda"):
+def train_fold(scfg, grid, data, X, names, q, fold, arch, tr, signature, out: Path, device="cuda", seed=None):
     """meta5.train_fold with the network and the training settings of one proposal: same rows rule, scaler, LR
     schedule over the 15-epoch horizon, dense checkpoints in epoch 1, patience 3 checkpoints on the soft CE of the
     2 early-stopping weeks; the best checkpoint scores the validation month."""
@@ -211,7 +213,7 @@ def train_fold(scfg, grid, data, X, names, q, fold, arch, tr, signature, out: Pa
         return saved
     out.mkdir(parents=True, exist_ok=True)
     rule = M.checkpoint_rule(scfg)
-    tcfg = tcfg_of(C.expanding_config(scfg)["training"], tr)
+    tcfg = tcfg_of(C.expanding_config(scfg)["training"], tr, seed)
     L, Lw, seed, B = int(q.shape[0]), int(arch["window"]), int(tcfg["seed"]), int(tcfg["batch"])
     e0, v0, v1 = (grid.row(M.ns(fold["es_utc"][0])), grid.row(M.ns(fold["valid_utc"][0])),
                   grid.row(M.ns(fold["valid_utc"][1])))
@@ -293,19 +295,22 @@ def train_fold(scfg, grid, data, X, names, q, fold, arch, tr, signature, out: Pa
     return res
 
 
-def train_all(name: str, arch: dict, tr: dict, base_out: Path, device="cuda"):
+def train_all(name: str, arch: dict, tr: dict, base_out: Path, device="cuda", seed=None, loaded=None):
     from . import market5
     import torch
-    scfg, trial, X, names, q, data, meta = load_inputs()
+    scfg, trial, X, names, q, data, meta = loaded or load_inputs()
     sp = C.jread(run_dir() / "plan.json") or spec()
     grid = market5.Grid()
     sig = {"plan": plan_key(sp), "trial": name, "teacher_id": trial["teacher_id"],
            "inputs_sha256": meta["sha256"], "feature_set": meta["feature_set"], "labels_key": meta["labels_key"]}
+    if seed is not None:
+        sig["seed"] = int(seed)
     out = []
     for f in sp["calendar"]["folds"]:
         if str(device).startswith("cuda"):
             torch.cuda.reset_peak_memory_stats()
-        out.append(train_fold(scfg, grid, data, X, names, q, f, arch, tr, sig, base_out / f"fold{f['fold']}", device))
+        out.append(train_fold(scfg, grid, data, X, names, q, f, arch, tr, sig, base_out / f"fold{f['fold']}", device,
+                              seed))
     return out
 
 
@@ -499,6 +504,39 @@ def worker(name: str):
     C.exit_worker(0)
 
 
+def seed_noise():
+    """Top trials retrained with other training seeds (configs/netsearch5_seed_noise_v1.json, user 2026-12-10)."""
+    sn = C.jread(C.ROOT / "configs" / "netsearch5_seed_noise_v1.json")
+    led = load_ledger()
+    by = {t["name"]: t for t in led["trials"]}
+    loaded = load_inputs()
+    rows = []
+    for name in sn["names"]:
+        t = by[name]
+        ys = {37: t["Y"]}
+        months = {37: [m["relative_ce_drop"] for m in t["months"]]}
+        for s in sn["seeds"]:
+            C.log(f"{name} seed {s}: {t['arch']} | {t['training']}")
+            res = train_all(name, t["arch"], t["training"], trial_path(name) / f"s{s}", seed=s, loaded=loaded)
+            months[s] = [r["relative_ce_drop"] for r in res]
+            ys[s] = float(np.mean(months[s]))
+            C.log(f"{name} seed {s}: Y {ys[s]:.5f} | months " + ", ".join(f"{v:.4f}" for v in months[s]))
+        v = np.array(list(ys.values()))
+        rows.append({"name": name, "study_Y": t["Y"], "Y_by_seed": {str(k): x for k, x in ys.items()},
+                     "months_by_seed": {str(k): x for k, x in months.items()}, "mean": float(v.mean()),
+                     "sd": float(v.std(ddof=1)), "min": float(v.min()), "max": float(v.max()),
+                     "arch": t["arch"], "training": t["training"]})
+        out = {"protocol_version": sn["protocol_version"], "config_sha": C.sha_file(C.ROOT / "configs" /
+               "netsearch5_seed_noise_v1.json"), "leader_rule": sn["leader_rule"],
+               "rows": sorted(rows, key=lambda r: (-r["mean"], sn["names"].index(r["name"]))), "t": C.now()}
+        out["leader"] = out["rows"][0]["name"]
+        C.jwrite(out, run_dir() / "seed_noise" / "summary.json")
+    for r in out["rows"]:
+        C.log(f"{r['name']}: mean Y {r['mean']:.5f} sd {r['sd']:.5f} [{r['min']:.5f}, {r['max']:.5f}] (study {r['study_Y']:.5f})")
+    C.log(f"seed-noise leader: {out['leader']}")
+    return out
+
+
 def status() -> dict:
     led = load_ledger()
     if led is None:
@@ -513,7 +551,7 @@ def status() -> dict:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     g = ap.add_mutually_exclusive_group(required=True)
-    for f in ("plan", "status", "prepare", "parity", "run"):
+    for f in ("plan", "status", "prepare", "parity", "run", "seed-noise"):
         g.add_argument(f"--{f}", action="store_true")
     g.add_argument("--worker")
     ap.add_argument("--total-evaluations", type=int)
@@ -526,6 +564,11 @@ def main(argv=None):
         prepare()
     elif a.parity:
         parity()
+    elif a.seed_noise:
+        if sys.platform == "win32":
+            import ctypes
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
+        seed_noise()
     elif a.worker:
         worker(a.worker)
     else:

@@ -1,0 +1,82 @@
+{
+ "schema": "rl_ppo_n155_pilot_v2",
+ "_comment": "Stage-3 PPO pilot v2: as rl_ppo_n155_pilot_v1 except the reward (log growth of the account) and an entropy-coefficient grid (user decisions 2026-12-10 after v1: every training of v1 learned not to trade). v1 stays as it is (data/rl/runs/ppo_n155_pilot_v1). Holdout = November 2026, never read.",
+ "user_decisions": {
+  "signal_network": "n155 of netsearch5_v1 as a recipe (data/results/trilevel/netsearch5_v1/trials/n155/proposal.json), weights from scratch, trained together with actor and critic",
+  "encoders": "separate n155 copies for actor and critic",
+  "dropout": "every dropout of n155 set to 0 in PPO (user 2026-12-10)",
+  "inputs": "the 155 t77 columns of the 2 x 10240 feature set (netsearch5_v1 inputs/X.npz) + the 24 account fields",
+  "reward": "log(E_after / E_before) per decision (log growth of the account; independent of the account size; user 2026-12-10, replaces the USDC change of v1)",
+  "actions": "continuous action space of hlsim (order kind, size fraction, leverage 1..40, SL / TP kind and distance)",
+  "account_usd": 1000,
+  "liquidation_model": "taker_backstop_v1",
+  "ppo": "s00 settings except the entropy coefficient (grid) and the reward",
+  "budget": "about 6 M decisions per training",
+  "folds": "the three common folds of pipeline_redesign_v1 (validation Aug / Sep / Oct 2026), training on the fold's whole training range",
+  "seeds": [
+   37,
+   38,
+   39
+  ],
+  "checkpoints": "every ~1 M decisions; the one with the best net PnL on the fold's 2 early-stopping weeks is evaluated on its validation month",
+  "rl_holdout": "environment boundary 2026-11-01; fragments to the end of October built from raw data already on disk",
+  "entropy": "entropy coefficient is a PPO hyperparameter: fixed grid 0.01 / 0.03 / 0.1 / 0.3, rest of s00 unchanged (user 2026-12-10)"
+ },
+ "ppo": {
+  "num_envs": 1024,
+  "rollout_len": 60,
+  "ppo_epochs": 4,
+  "minibatch": 4096,
+  "gamma": 0.999,
+  "gae_lambda": 0.95,
+  "clip_epsilon": 0.2,
+  "entropy_coef": 0.01,
+  "critic_loss": "smooth_l1",
+  "critic_coef": 1.0,
+  "value_clip": null,
+  "adv_norm": "both",
+  "grad_clip": 1.0,
+  "optimizer": "adam",
+  "lr_actor": 0.0003,
+  "lr_critic": 0.0003,
+  "weight_decay": 0.0,
+  "beta1": 0.9,
+  "beta2": 0.999,
+  "adam_eps": 1e-08,
+  "_source": "s00 (rl_window_hpo_v2 / hpo_v2.cfg research_parameters.ppo): batch 1024, horizon 60, 4 epochs, minibatch 4096, lambda 0.95, clip 0.2, smooth_l1 critic coef 1, average_gae true + per-minibatch advantage normalisation (= adv_norm both), max_grad_norm 1, Adam with one lr (torch defaults betas / eps)",
+  "reward": "log_growth"
+ },
+ "technical_choices": {
+  "thresholds": "k x 1 003 520 decisions, k = 1..6 (980 x 1024 accounts; 6 x = 6 021 120 = the s00 budget of 98 iterations)",
+  "schedule": "the rl_ppo_study_v1 data schedule (ppo_train.Schedule): low-discrepancy passes over the fold's training fragments, visits of 1024 hour-long episode slots, visits in pairs, episode seeds of the earlier pilots",
+  "episode": "1 h, 5 min warm-up, uniform seeded start inside a fragment (env config of s00)",
+  "fragments": "7-day blocks between the cuts 2025-04-21 10:48 (end of the common warm-up), 2025-05-05 02:00 (start of the uncertain fee-schedule boundary), the three fold training ends 2026-07-18 / 2026-08-18 / 2026-09-17 and 2026-11-01; the last block before a cut is shorter; nothing excluded (gap rule): days without an S3 l2Book file start from the last earlier snapshot (up to 30 days back, the execution model treats it by its age), mark / oracle / funding minutes without a snapshot come from ctx_model_v2 (rl/data.load_ctx)",
+  "fees": "fee schedule at the fragment; inside the uncertain boundary 2025-05-05 02:00-06:00 the higher rate (v3, adverse)",
+  "fold_training_fragments": "fragments with end <= the fold's training end",
+  "feature_rows": "row r of X = minute history_start + r min, available at its close (available_at); an observation at t reads the last row with available_at <= t - obs_delay; window 4 = rows r-3..r",
+  "scaler": "per fold: students.market_only.prep.fit (median imputation, mean / std) on the rows from the end of the warm-up (row 43 200 = 2025-04-21 10:48) whose available_at <= the fold's training end; applied to every row",
+  "min_equity_terminate_usd": "10 (the s00 rule 1 USDC at a 100 USDC account, scaled with the account)",
+  "evaluation": "deterministic replay (ppo_eval.replay: mode of every action element), one account from 1000 USDC per period, continuous over the whole period, same engine / costs / execution / liquidation as training, mtm_v2 end (open position valued, not closed); periods: the fold's 2 early-stopping weeks (every checkpoint) and its validation month (the chosen checkpoint); FLAT = 0 USDC",
+  "checkpoint_tie": "equal early-stopping PnL -> the earlier checkpoint",
+  "parallelism": "3 trainings at once (one process each, 6 engine threads), GPU shared; results do not depend on the order",
+  "precision": "as rl_ppo_study_v1: bf16 autocast for rollout and update forwards, TF32 allowed, accounting in float64",
+  "log_floor": "an account at or below 1e-6 USDC after a step is floored at 1e-6 USDC in the log (count logged as env_log_floor)",
+  "checkpoint_choice": "unchanged: net PnL in USDC of the 1000 USDC replay account on the 2 early-stopping weeks (same ranking as its log growth)",
+  "order": "variants one after another (0.01, 0.03, 0.1, 0.3), within a variant seeds 37, 38, 39 x folds 1-3; 3 trainings at once"
+ },
+ "run_dir": "ppo_n155_pilot_v2",
+ "variants": {
+  "ent0.01": {
+   "entropy_coef": 0.01
+  },
+  "ent0.03": {
+   "entropy_coef": 0.03
+  },
+  "ent0.1": {
+   "entropy_coef": 0.1
+  },
+  "ent0.3": {
+   "entropy_coef": 0.3
+  }
+ }
+}

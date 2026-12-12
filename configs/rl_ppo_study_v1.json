@@ -1,0 +1,52 @@
+{
+  "schema": "rl_ppo_study_v1",
+  "_comment": "Local PPO study on t136 signals with the isolated liquidation approximation (user instruction 2026-12-04, worktree TrilevelOptTrader-rlp, branch rl/ppo-study-v1 from rl/continuous-actions d10dd18). user_decisions = the instruction; technical_choices = implementation details fixed before any training of this study (hashed into plan.json). Holdout (>= 2026-08-01) stays closed for the whole study.",
+  "user_decisions": {
+    "reward": "reward_t = equity_after - equity_before in USDC after costs, from the engine's accounting in training and replay",
+    "kept": "decision every minute, start 100 USDC, isolated margin, continuous market-taker actions, leverage / SL / TP mechanics, hour-long episode, mtm_v2 valuation at the end of an account",
+    "engine": {
+      "liquidation_model": "taker_backstop_v1",
+      "rule": "mark sets the threshold; below maintenance a reduce-only taker order through the existing execution model (simulated price, size, fee booked); after a partial fill value and maintenance of the rest recomputed: below 2/3 of the maintenance -> vault takeover of the position and its collateral; still below maintenance but above the backstop -> new attempt at the next market event that can change the result, never twice on the same depth; gap through zero -> simplified backstop: position and isolated collateral vanish, free balance stays, shortfall recorded as diagnostic (ADL approximation on the agent account's side); every result enters equity exactly once; outcome recorded: market fill / vault / gap"
+    },
+    "inputs": "history of the 87 signals of the frozen t136 + the current 24 account fields; the raw 354 market features only feed t136; legal-action masks kept; t136 weights / scalers of seeds 37 / 38 / 39 by the existing pilot mapping (PPO seed s <-> t136 seed s)",
+    "networks": "actor and critic choose family and window 1-120 min independently; MLP gets the flattened history, the other families the sequence oldest -> newest; current account state appended",
+    "space": "see ppo_space.describe() in plan.json (network and PPO space of the instruction)",
+    "data": "whole permitted training period before the holdout, existing availability rules; decisions spread over the same development fragments by a common schedule and quotas; B and H change only how PPO collects",
+    "budget": {"unit": "real environment decisions", "thresholds": [2007040, 4014080, 6021120]},
+    "study": {
+      "configurations": 96, "startup": "2 per ordered (actor family, critic family) pair = 32", "tpe": 64, "seed": 37,
+      "calibration": "12 of the 32, chosen before any result, spread over families and model sizes, trained to the full budget, evaluated at 2, 4 and 6 M",
+      "screening_threshold_rule": "2 M if the three best calibration configurations at 6 M are all in the upper half of the 2 M ranking; otherwise 4 M and the rank agreement between 4 M and 6 M is reported; decision written before TPE starts",
+      "tpe_value": "score at the chosen screening threshold",
+      "full_budget": "24 of 96: the 12 calibration configurations + 12 more by the screening score",
+      "comparison": "deterministic, the same frozen development replays (July segments of the previous pilot), common starts, costs and execution model; objective = sum of net PnL in USDC over these replays; closes reported from the first threshold; zero-close rule applied to the full-budget replays when choosing finalists",
+      "final": "the 8 best admissible full-budget configurations retrained from scratch on seeds 38 and 39; final result = mean net PnL over the three seeds; per-seed results, worst seed, FLAT, fees, turnover, closes, liquidations, time in position, Sharpe, Sortino"
+    }
+  },
+  "technical_choices": {
+    "_comment": "fixed before any training of this study; not tuned",
+    "engine_details": {
+      "liquidation_ioc_limit": "mark -/+ tpsl_protection (10 %, the market SL / TP protection of the engine), reduce-only, whole position",
+      "first_attempt": "open orders cancelled and SL / TP removed at the first attempt",
+      "liquidation_fill_booking": "realised PnL of the closed part and the taker fee stay in the isolated collateral; the free balance is never touched",
+      "retry_events": "a mark update, an S3 snapshot or a historical trade after the last attempt; a funding payment only re-checks the backstop threshold",
+      "vault_value": "isolated margin + uPnL at the mark; its positive part is surrendered (liq_transfer), a negative part is a gap shortfall (bad_debt, liq_gap)",
+      "old_model": "mark_v1 stays the engine default: the earlier checkpoints and runs keep their behaviour"
+    },
+    "schedule": "visit sequence = low-discrepancy passes of the earlier pilots over the 67 fragments of the whole development (ppo_train docstring); visit = 1024 hour-long episode slots of one fragment with the earlier pilots' episode seeds; visits in pairs, every 60-decision round splits the accounts half / half over the pair's two visits; up to any multiple of B every visit gets the same decisions for every B; the last rollout before a threshold is shortened to reach it exactly",
+    "signals": "t136 vectors of the first pilot (sha-checked), standardised by mean / std of each of the 87 columns over the rows of [2025-05-06, 2026-08-01) available before 2026-08-01, one scaler per seed",
+    "network_details": "MLP: LayerNorm over [flattened window, account] then the hidden layers; sequence families: LayerNorm(account) concatenated to the newest representation; TCN: 1x1 projection 87 -> C, residual causal blocks with dilation 2^i and GELU (receptive field 1 + (k-1)(2^blocks - 1), reported); Transformer: linear 87 -> d, learned positions, pre-LN blocks with causal mask, GELU FFN, final LayerNorm; GRU input 87, zero state at the oldest minute; default PyTorch initialisation",
+    "sampling": "window and unit counts: integer, log scale; on/off switches (entropy, value clipping, gradient clipping, weight decay): categorical 50 / 50; startup draws: optuna RandomSampler(seed 37) over exactly the TPE distributions with the family pair enqueued; TPE: optuna TPESampler(seed 37, multivariate, group, constant_liar, n_startup_trials 32), define-by-run conditional space",
+    "weight_decay": "applied to every parameter (PyTorch default); Adam = coupled L2, AdamW = decoupled",
+    "minibatch": "effective = min(minibatch, rollout samples); last minibatch of an epoch takes the rest",
+    "precision": "bf16 autocast for rollout and update forward passes, TF32 allowed, parameters / optimizer / GAE / accounting in float32 / float64; replay in float32",
+    "micro_batch": "start from the network sizes, halved on CUDA out-of-memory; the gradient of a minibatch is accumulated over micro-batches weighted by their share",
+    "calibration_rule": "per actor family 3 configurations (12 total): a small, a middle and a large one by total actor + critic parameters among its 8 startup configurations (small = one of the 3 smallest, middle = one of the 2 middle, large = one of the 3 largest), every critic family exactly 3 times and 12 distinct (actor, critic) family pairs; among the admissible choices the lexicographically first by trial numbers",
+    "ranking": "July net PnL sum, higher better; ties -> earlier trial number",
+    "screening_selection": "12 more full-budget configurations: best screening score among the 84 non-calibration configurations",
+    "close_definition": "agent order element taking a non-zero position to zero or reversing it, or an SL / TP closing the whole position; liquidations and the segment end are not closes",
+    "zero_close_rule": "a full-budget configuration is admissible when its seed-37 full-budget July replays have at least one close in total",
+    "sharpe_sortino": "daily returns of each replay account at the end of every whole UTC day, pooled over the July segments, annualised x sqrt(365); Sortino with the root mean square of the negative daily returns",
+    "flat": "no order, leverage option 0, keep SL / TP for the whole replay (0 USDC)"
+  }
+}

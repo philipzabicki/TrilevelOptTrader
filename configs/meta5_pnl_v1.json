@@ -1,0 +1,39 @@
+{
+ "schema": "meta5_pnl_v1",
+ "run_dir": "data/results/trilevel/meta5_pnl_v1",
+ "_comment": "PnL rescoring of the trilevel_meta_v5 trials (user decisions 2026-12-11): Oracle paths, labels and feature selections reused; Student retrained with the meta-study recipe (reproduction checked), executed with the probability-margin rule in hlsim as in PPO.",
+ "user_decisions": {
+  "objective": "stages 1 and 2 move to PnL: mean over the 3 folds of log(equity_end / 1000) of the validation-month replay after all costs (user 2026-12-11)",
+  "feature_selector": "the v5 selector stays on cross-entropy (user 2026-12-11)",
+  "execution_rule": "hold the current position; switch to position n only when p(n) - p(current) >= theta (user 2026-12-11, proposal accepted)",
+  "theta_grid": "0 to 0.8 step 0.1 (user 2026-12-11)",
+  "selection": "(checkpoint, theta) on the fold's 2 early-stopping weeks by net PnL among pairs with >= 1 close; checkpoints = those the meta-study training produces (dense epoch-1 checkpoints, CE patience stop) (user 2026-12-11)",
+  "engine": "hlsim as in PPO: book execution, slippage vs mark, latencies, taker_backstop_v1 liquidation, dated fees, funding (user 2026-12-11)",
+  "account_usd": 1000,
+  "inadmissible": "value -1 when a fold has no pair with a close or its validation month has 0 closes (as the PPO study v2 rule)",
+  "first_step": "rescore the existing trials; then top 5 x seeds 38-41 (proposal accepted 2026-12-11)"
+ },
+ "theta_grid": [
+  0.0,
+  0.1,
+  0.2,
+  0.3,
+  0.4,
+  0.5,
+  0.6,
+  0.7,
+  0.8
+ ],
+ "rules": {
+  "min_closes": 1,
+  "inadmissible_value": -1.0,
+  "stop_after_inadmissible_fold": true
+ },
+ "technical_choices": {
+  "order_mapping": "continuous action mode with action_set taker_target: LONG = BUY size fraction 1 at leverage 1 (target = largest 1x long), SHORT = SELL size fraction 1, FLAT = CLOSE, otherwise NOOP; SL / TP kept (none); a reversal is one IOC for the difference",
+  "position_state": "the rule compares with the position actually held by the engine (a refused order is retried next minute while the condition holds)",
+  "decision_rows": "feature row = last row with available_at (minute start + 60 s) <= decision time - obs delay (as PPO)",
+  "ties": "earlier checkpoint, then smaller theta",
+  "skip": "folds after an inadmissible fold are not computed (user rule 2026-12-11 for the PPO study)"
+ }
+}

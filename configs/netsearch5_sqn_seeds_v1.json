@@ -1,0 +1,18 @@
+{
+ "protocol_version": "netsearch5_sqn_seeds_v1",
+ "decision": "user 2026-12-12: the same check as stage 1 on the top 5 of netsearch5_sqn_v1: network training seeds 38-41 (features, labels, Oracle, architecture and training settings unchanged; seed 37 = the search run); every seed scored as in the search (SQN choice of checkpoint x theta on the ES weeks, SQN of the pooled validation trades); a trial with any seed without an SQN value is excluded and gets no further seed runs; leader = highest mean SQN over seeds 37-41",
+ "source": "netsearch5_sqn_v1",
+ "names": [
+  "n102",
+  "n155",
+  "n173",
+  "n066",
+  "n127"
+ ],
+ "seeds": [
+  38,
+  39,
+  40,
+  41
+ ]
+}

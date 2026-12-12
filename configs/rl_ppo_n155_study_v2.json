@@ -1,0 +1,68 @@
+{
+ "schema": "rl_ppo_n155_study_v2",
+ "_comment": "Stage-3 PPO study v2 (user decisions 2026-12-11 after stopping v1 at 31 trials): n155 encoder frozen at the stage-2 weights; reward = log growth without funding and without the entry costs of an open from flat; checkpoint chosen only among those with >= 1 close on the ES weeks; a trial is admissible only with >= 1 close in every validation month, otherwise value -1. Rest as v1 (60 trials, 20 random + TPE, PPO part of the rl_ppo_study_v1 space).",
+ "user_decisions": {
+  "signal_network": "n155 recipe; encoder (incl. its Linear(d, 128) output) loaded from the stage-2 weights data/results/trilevel/netsearch5_v1/trials/n155/fold<k>/best.pt and FROZEN (not trained by PPO; user 2026-12-11)",
+  "encoders": "separate n155 copies for actor and critic",
+  "dropout": "every dropout 0 in PPO (user 2026-12-10)",
+  "inputs": "the 155 t77 columns of the 2 x 10240 feature set (netsearch5_v1 inputs/X.npz) + the 24 account fields",
+  "reward": "log((E_before + dE - funding + entry_costs) / E_before) per decision; funding never enters the reward; entry_costs = fees - exec_vs_mark of a step that opens a position from flat (fee and the execution price vs mark of the entry are not penalised); closes and reversals pay their full costs (user 2026-12-11)",
+  "actions": "continuous action space of hlsim (order kind, size fraction, leverage 1..40, SL / TP kind and distance)",
+  "account_usd": 1000,
+  "liquidation_model": "taker_backstop_v1",
+  "ppo": "searched: PPO part of the rl_ppo_study_v1 space (ppo_space.suggest without the networks)",
+  "budget": "6 021 120 decisions per training, checkpoints every 1 003 520",
+  "folds": "the three common folds of pipeline_redesign_v1 (validation Aug / Sep / Oct 2026), training on the fold's whole training range",
+  "checkpoints": "every ~1 M decisions; the one with the best net PnL on the fold's 2 early-stopping weeks is evaluated on its validation month",
+  "rl_holdout": "environment boundary 2026-11-01; fragments to the end of October built from raw data already on disk",
+  "leverage_and_orders": "unchanged: continuous action space, leverage 1..40, market orders with SL / TP (user 2026-12-10)",
+  "study": {
+   "trials": 60,
+   "startup_random": 20,
+   "sampler": "TPE after the random trials",
+   "trial": "3 folds x seed 37, checkpoint chosen on the fold's 2 early-stopping weeks (net PnL, ties -> earlier)",
+   "objective": "mean over the 3 folds of log(equity_end / 1000) of the validation-month replay of the chosen checkpoint, -1 when inadmissible",
+   "first_grant": true
+  },
+  "seeds": [
+   37
+  ],
+  "closes_rule": "checkpoint chosen on the fold's 2 ES weeks by net PnL (ties -> earlier) only among checkpoints with >= 1 close (incl. SL / TP / liquidation); trial admissible only when each of the 3 validation months has >= 1 close (user 2026-12-11)",
+  "inadmissible_value": "a trial without an admissible checkpoint in some fold or with 0 closes in some validation month is told to Optuna with value -1 (user 2026-12-11)"
+ },
+ "ppo": {
+  "reward": "log_growth_open_free_no_funding",
+  "_source": "every other PPO setting comes from the trial (ppo_space)"
+ },
+ "technical_choices": {
+  "thresholds": "k x 1 003 520 decisions, k = 1..6 (980 x 1024 accounts; 6 x = 6 021 120 = the s00 budget of 98 iterations)",
+  "schedule": "the rl_ppo_study_v1 data schedule (ppo_train.Schedule): low-discrepancy passes over the fold's training fragments, visits of 1024 hour-long episode slots, visits in pairs, episode seeds of the earlier pilots",
+  "episode": "1 h, 5 min warm-up, uniform seeded start inside a fragment (env config of s00)",
+  "fragments": "7-day blocks between the cuts 2025-04-21 10:48 (end of the common warm-up), 2025-05-05 02:00 (start of the uncertain fee-schedule boundary), the three fold training ends 2026-07-18 / 2026-08-18 / 2026-09-17 and 2026-11-01; the last block before a cut is shorter; nothing excluded (gap rule): days without an S3 l2Book file start from the last earlier snapshot (up to 30 days back, the execution model treats it by its age), mark / oracle / funding minutes without a snapshot come from ctx_model_v2 (rl/data.load_ctx)",
+  "fees": "fee schedule at the fragment; inside the uncertain boundary 2025-05-05 02:00-06:00 the higher rate (v3, adverse)",
+  "fold_training_fragments": "fragments with end <= the fold's training end",
+  "feature_rows": "row r of X = minute history_start + r min, available at its close (available_at); an observation at t reads the last row with available_at <= t - obs_delay; window 4 = rows r-3..r",
+  "scaler": "the stage-2 scaler of the fold (n155 fold<k>/scaler.json, identical for every n155 seed), because the initial weights were fitted on it",
+  "min_equity_terminate_usd": "10 (the s00 rule 1 USDC at a 100 USDC account, scaled with the account)",
+  "evaluation": "deterministic replay (ppo_eval.replay: mode of every action element), one account from 1000 USDC per period, continuous over the whole period, same engine / costs / execution / liquidation as training, mtm_v2 end (open position valued, not closed); periods: the fold's 2 early-stopping weeks (every checkpoint) and its validation month (the chosen checkpoint); FLAT = 0 USDC",
+  "checkpoint_tie": "equal early-stopping PnL -> the earlier checkpoint",
+  "parallelism": "3 trainings at once (one process each, 6 engine threads), GPU shared; results do not depend on the order",
+  "precision": "as rl_ppo_study_v1: bf16 autocast for rollout and update forwards, TF32 allowed, accounting in float64",
+  "log_floor": "an account at or below 1e-6 USDC after a step is floored at 1e-6 USDC in the log (count logged as env_log_floor)",
+  "checkpoint_choice": "unchanged: net PnL in USDC of the 1000 USDC replay account on the 2 early-stopping weeks (same ranking as its log growth)",
+  "heads": "actor and critic heads (Linear(128 + 24, 128) -> head activation -> Linear(128, out)) from scratch: the stage-2 head predicted the 3 Oracle position classes and had no account input",
+  "sampler": "optuna 5.0.0 TPESampler(n_startup_trials=20, multivariate=True, group=True) (as rl_ppo_study_v1, conditional parameters), seed per proposal SeedSequence([37, 9503, number]); one trial at a time, its 3 folds in parallel",
+  "failed_trial_rule": "as stage 2 (user option a): a failed / non-finite trial is told to Optuna as FAIL, the study continues, it counts toward the budget",
+  "value_clip_note": "the value-clip range of the rl_ppo_study_v1 space is 0.05-2.0 (it was in USDC); with the log-growth reward the per-hour value targets are ~1e-3, so a sampled clip practically never binds",
+  "frozen_encoder": "encoder parameters requires_grad False and evaluated under no_grad in both actor and critic; heads trained; smoke checks the saved encoder tensors equal the stage-2 tensors",
+  "entry_cost_same_step_close": "a step that opens from flat and is closed in the same minute (SL / TP / liquidation) keeps its full costs, because the engine reports the fees of the step as one sum; counted in the training metric open_same_step_close",
+  "reward_identity_check": "per step |dE - (pnl_move + exec_vs_mark - fees + funding + bad_debt)| tracked as identity_max_err",
+  "evaluation_costs": "replays (ES weeks, validation months) are real accounting: every fee and funding counted; the reward change affects training only"
+ },
+ "run_dir": "ppo_n155_study_v2",
+ "rules": {
+  "freeze_encoder": true,
+  "min_closes": 1,
+  "inadmissible_value": -1.0
+ }
+}

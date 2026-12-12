@@ -1,6 +1,6 @@
 {
  "name": "pipeline_redesign_v1",
- "status": "meta_study_restart_prepared_2026-12-08 (dense-checkpoint Student, one feature pass of 1024)",
+ "status": "stage 3 PPO pilots v1 and v2 (stopped) give a non-trading agent; next step open",
  "recorded_at": "2026-12-07",
  "note": "One place for the user's decisions of 2026-12-06/07 about re-running the whole chain. Later stage configs must read their calendar from here. Fields with null are not decided yet.",
  "data": {
@@ -236,6 +236,43 @@
     "launcher": "scripts/run_netsearch5.ps1",
     "run_dir": "data/results/trilevel/netsearch5_v1",
     "parity": "2026-12-09: GRU W16 L recipe through the stage-2 path reproduces the t77 source Student bit-for-bit (Y 0.161080)"
+   },
+   "stopped_early": "user 2026-12-10: study stopped after n181 (182 complete; n182 cancelled, told FAIL); next: seed-noise measurement of the top (data/results/trilevel/netsearch5_v1/stop_amendment.json)",
+   "seed_noise": {
+    "config": "configs/netsearch5_seed_noise_v1.json",
+    "summary": "data/results/trilevel/netsearch5_v1/seed_noise/summary.json",
+    "result": "2026-12-10: top 5 (all Transformer W4 dim40 3 layers 4 heads ff4 SiLU, batch 512) x seeds 37-41: means 0.16920-0.16958, sd 0.0020-0.0024; seed 37 was the best seed of every one (winner's curse); leader by rule n155 (0.16958), n104 0.16956 - a tie in practice"
+   },
+   "chosen": {
+    "decision": "user 2026-12-10: n155 is the signal-network architecture handed to stage 3 (PPO)",
+    "trial": "n155",
+    "source": "data/results/trilevel/netsearch5_v1/trials/n155/proposal.json",
+    "mean_Y_seeds_37_41": 0.16958
+   }
+  },
+  "3_ppo_details": {
+   "decisions_2026-12-10": {
+    "signal_network": "n155 of netsearch5_v1 (Transformer W4 dim40 3 layers 4 heads ff4 SiLU, head ReLU) as a recipe; weights trained from scratch together with actor and critic",
+    "encoders": "separate n155 copies for the actor and the critic (each: n155 encoder on the 155 t77 columns + account state -> own head)",
+    "reward": "equity change dE in USDC after costs (equity_delta)",
+    "actions": "continuous action space of hlsim (rl/continuous-actions, d10dd18)",
+    "account_usd": 1000,
+    "liquidation": "taker_backstop_v1 (as in rl_ppo_study_v1)",
+    "start": "pilot with fixed PPO settings of s00 (lr 3e-4, gamma 0.999, entropy 0.01), about 6 M decisions, 3 folds x 3 seeds",
+    "checkpoints": "every 1 M decisions; the checkpoint with the best net PnL on the fold's 2 early-stopping weeks is evaluated on its validation month",
+    "rl_holdout": "RL environment boundary moved to 2026-11-01 (holdout = November 2026, closed); missing market fragments to the end of October built from the raw data already downloaded; earlier RL studies keep their boundary in their own configs"
+   },
+   "open": {
+    "final_step_count_rule": null,
+    "ppo_search_space": null
+   },
+   "results_2026-12-10": {
+    "pilot_v1": "dE USDC reward, s00 PPO: 9/9 trainings learn not to trade (P(no order) 86% at 1 M, >99.9% from 3 M); all 54 ES checkpoints and all 9 validation months 0 USDC",
+    "pilot_v2": "log-growth reward, entropy grid; stopped by the user after ent0.01 (9/9 again 0 USDC on every validation month; one checkpoint traded on ES: -51 USDC); 0.03 / 0.1 / 0.3 not run",
+    "run_dirs": [
+     "data/rl/runs/ppo_n155_pilot_v1",
+     "data/rl/runs/ppo_n155_pilot_v2"
+    ]
    }
   }
  },
@@ -251,7 +288,7 @@
   "student_model": null,
   "network_search_space": "configs/netsearch5_v1.json (approved 2026-12-09)",
   "ppo_search_space": null,
-  "account_size_usd": null
+  "account_size_usd": 1000
  },
  "future_work": [
   {
@@ -259,6 +296,13 @@
    "topic": "selector metric of the feature selection (v5)",
    "item": "replace the correction model of 8 shallow trees (depth 3, 32 bins, min 2000 rows per leaf) with something stronger; variants are to be prepared for the user to choose",
    "evidence": "second pass of 2 x 10240 on t77 added 69 columns with selector gains 0.0003-0.0036 while the Student lost 0.013 Y in all three months (meta5_leader_fit_v1 vs meta5_one_pass_test_v1)",
+   "status": "postponed by the user; not started"
+  },
+  {
+   "recorded": "2026-12-10",
+   "topic": "stage 2 network search: separate studies per family",
+   "item": "separate studies with the family fixed (GRU, TCN, MLP; the window 1-64 and every other parameter searched anew), e.g. 40 trials each (10 random + TPE)",
+   "evidence": "netsearch5_v1: after the 30 random trials TPE proposed 150 Transformers out of 151 and from ~n070 practically one configuration (window 4, dim 40, 3 layers, 4 heads, batch 512); GRU / TCN / MLP got ~10 random trials each, windows >= 16 only 11 trials; default TPE treats the family as a plain categorical and stops exploring the other families",
    "status": "postponed by the user; not started"
   }
  ]

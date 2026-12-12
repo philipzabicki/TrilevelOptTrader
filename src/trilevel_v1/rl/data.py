@@ -52,10 +52,23 @@ def _utc(s: str) -> dt.datetime:
 HOLDOUT_END = dt.datetime(2026, 11, 3, tzinfo=dt.timezone.utc)   # end of the frozen trade / ctx source range
 
 
-def _guard(start: dt.datetime, end: dt.datetime, allow_holdout: bool = False) -> None:
-    """allow_holdout: only the final test of frozen policies (rl_window_hpo_v1 `holdout`) builds holdout fragments."""
+# Holdout boundary of the redesigned pipeline (configs/pipeline_redesign_v1.json, user 2026-12-10: holdout = November
+# 2026). Only the stage-3 PPO code passes it explicitly; every earlier study keeps HOLDOUT_START by default.
+HOLDOUT_START_PIPELINE = dt.datetime(2026, 11, 1, tzinfo=dt.timezone.utc)
+
+
+def _guard(start: dt.datetime, end: dt.datetime, allow_holdout: bool = False,
+           boundary: dt.datetime | None = None) -> None:
+    """allow_holdout: only the final test of frozen policies (rl_window_hpo_v1 `holdout`) builds holdout fragments.
+    boundary: holdout start of the calling study (default HOLDOUT_START; the pipeline redesign passes 2026-11-01)."""
     if not start < end:
         raise ValueError("empty range")
+    if boundary is not None:
+        if boundary not in (HOLDOUT_START, HOLDOUT_START_PIPELINE):
+            raise ValueError(f"unknown holdout boundary {boundary}")
+        if allow_holdout or end > boundary:
+            raise ValueError(f"range end {end} reaches into the holdout (starts {boundary}); refused")
+        return
     if allow_holdout:
         if end > HOLDOUT_END:
             raise ValueError(f"range end {end} after the frozen source range ({HOLDOUT_END})")
@@ -236,13 +249,14 @@ def load_ctx(start: dt.datetime, end: dt.datetime, coin: str = "BTC",
     return mk, fund
 
 
-def fee_rates(start: dt.datetime, end: dt.datetime) -> dict:
+def fee_rates(start: dt.datetime, end: dt.datetime, on_uncertain: str = "raise") -> dict:
+    """on_uncertain="max": inside an uncertain schedule boundary the higher of the two rates (adverse)."""
     from hlhist.fees import AccountState, FeeResolver
     fr = FeeResolver()
     rates = {}
     for role in ("taker", "maker"):
-        a = fr.rate(start.isoformat(), role, AccountState())
-        b = fr.rate((end - dt.timedelta(seconds=1)).isoformat(), role, AccountState())
+        a = fr.rate(start.isoformat(), role, AccountState(), on_uncertain=on_uncertain)
+        b = fr.rate((end - dt.timedelta(seconds=1)).isoformat(), role, AccountState(), on_uncertain=on_uncertain)
         if a.version != b.version or a.rate != b.rate:
             raise ValueError("fee schedule changes inside the fragment; split the range")
         rates[role] = (a.rate, a.version)
@@ -252,19 +266,20 @@ def fee_rates(start: dt.datetime, end: dt.datetime) -> dict:
 # --------------------------------------------------------------------------------------------- build
 def build_fragment(start: dt.datetime, end: dt.datetime, name: str, coin: str = "BTC", daily: bool = False,
                    allow_holdout: bool = False, fund_start: dt.datetime | None = None,
-                   seed_book_days: int = 0) -> Path:
+                   seed_book_days: int = 0, boundary: dt.datetime | None = None,
+                   fee_uncertain: str = "raise") -> Path:
     """daily=True reads the parsed daily snapshot arrays of `trilevel_v1.rl.history` (same parser) instead of
     re-parsing the hourly files. seed_book_days > 0 (continuous evaluation fragments): when the range starts inside an
     S3 archive gap, the last snapshot of the up to `seed_book_days` previous days is prepended as the initial book (the
     execution model treats it by its age: trade-based estimate, no depth beyond the best level)."""
-    _guard(start, end, allow_holdout)
+    _guard(start, end, allow_holdout, boundary)
     if daily:
         from . import history
         book = history.load_snapshots(start, end)
         if seed_book_days and (not book or book["snap_t"][0] > int(start.timestamp() * NS)):
             for k in range(1, seed_book_days + 1):
                 prev = history.load_snapshots(start - dt.timedelta(days=k), start - dt.timedelta(days=k - 1))
-                if prev:
+                if prev and len(prev["snap_t"]):          # a day file without snapshots in the window: look further back
                     last = {kk: v[-1:] for kk, v in prev.items()}
                     book = last if not book else {kk: np.concatenate([last[kk], book[kk]]) for kk in book}
                     break
@@ -273,8 +288,15 @@ def build_fragment(start: dt.datetime, end: dt.datetime, name: str, coin: str = 
     else:
         book = load_l2book(start, end, coin)
     tr = load_trades(start, end, coin)
-    mk, fund = load_ctx(start, end, coin, fund_start=fund_start)
-    fees = fee_rates(start, end)
+    seed_t = int(book["snap_t"][0])
+    if seed_t < int(start.timestamp() * NS):
+        # seeded book older than the range: the engine positions at that snapshot and needs a mark at or before it,
+        # so mark / oracle start at the seeded snapshot; funding settlements still only from the range start
+        mk, fund = load_ctx(dt.datetime.fromtimestamp(seed_t / NS, dt.timezone.utc), end, coin,
+                            fund_start=fund_start or start)
+    else:
+        mk, fund = load_ctx(start, end, coin, fund_start=fund_start)
+    fees = fee_rates(start, end, fee_uncertain)
     out = RL_ROOT / "fragments" / name
     out.mkdir(parents=True, exist_ok=True)
     arrays = {**book, **tr, **mk, **fund}
@@ -290,8 +312,9 @@ def build_fragment(start: dt.datetime, end: dt.datetime, name: str, coin: str = 
                                " marginTableId 56: 40x below 150M USD); historical versions not verified",
             "counts": {"snapshots": int(len(book["snap_t"])), "trades": int(len(tr["tr_t"])),
                        "ctx": int(len(mk["mk_t"])), "funding": int(len(fund["fund_t"]))},
-            "snapshot_gap_s": {"median": float(np.median(gaps)), "max": float(gaps.max()),
-                               "n_gt_30s": int((gaps > 30).sum())},
+            "snapshot_gap_s": ({"median": float(np.median(gaps)), "max": float(gaps.max()),
+                                "n_gt_30s": int((gaps > 30).sum())} if gaps.size else
+                               {"median": None, "max": None, "n_gt_30s": 0, "note": "one snapshot (seeded book)"}),
             "sha256": hashlib.sha256((out / "market.npz").read_bytes()).hexdigest()}
     (out / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
     return out

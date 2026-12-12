@@ -1,0 +1,42 @@
+{
+ "protocol_version": "meta5_sqn_seeds_v1",
+ "decision": "user 2026-12-11: SQN (t-statistic of trade log returns) is the objective of this stage; check the top 5 by SQN of the PnL rescoring (meta5_pnl_v2) on seeds 38-41; study settings unchanged (1 pass, study budget split, 1024 configurations, study selector sample), every seed of an evaluation replaced by the run's seed (selector sample, v5 TPE, v5 validation shifts, Student training); seed 37 = the study run as rescored in meta5_pnl_v2; leader = highest mean SQN over seeds 37-41",
+ "source_study": "data/results/trilevel/trilevel_meta_v5",
+ "trials": [
+  "t70",
+  "t09",
+  "t57",
+  "t20",
+  "t55"
+ ],
+ "seeds": [
+  38,
+  39,
+  40,
+  41
+ ],
+ "feature_generations": 1,
+ "feature_budget_per_pass": 1024,
+ "feature_budget_per_generator": {
+  "RP": 21,
+  "VP": 39,
+  "ADX": 76,
+  "MACD": 121,
+  "CHAIKIN": 143,
+  "KC": 146,
+  "BB": 145,
+  "STOCH": 156,
+  "MA": 177
+ },
+ "selector_sample": {
+  "train": 24576,
+  "val": 4096,
+  "seed": 37,
+  "sequence_minutes": 128,
+  "note": "the study sample; seed replaced by the run's seed"
+ },
+ "selector_threads": 12,
+ "student": "unchanged recipe and dense checkpoints of the study; training seed replaced by the run's seed",
+ "pnl": "each seed run is rescored as in configs/meta5_pnl_v2.json (hlsim, 1000 USDC, theta 0-0.8, all pairs stored); the measure SQN chooses (checkpoint, theta) on the ES weeks",
+ "unchanged": "Oracle path (study's shared references), label engine, calendar and 3 folds, generator domains and order, v5 metric"
+}

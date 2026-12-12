@@ -1,0 +1,44 @@
+{
+ "schema": "meta5_pnl_v2",
+ "run_dir": "data/results/trilevel/meta5_pnl_v2",
+ "_comment": "PnL rescoring of the trilevel_meta_v5 trials (user decisions 2026-12-11): Oracle paths, labels and feature selections reused; Student retrained with the meta-study recipe (reproduction checked), executed with the probability-margin rule in hlsim as in PPO.",
+ "user_decisions": {
+  "objective": "stages 1 and 2 move to PnL: mean over the 3 folds of log(equity_end / 1000) of the validation-month replay after all costs (user 2026-12-11)",
+  "feature_selector": "the v5 selector stays on cross-entropy (user 2026-12-11)",
+  "execution_rule": "hold the current position; switch to position n only when p(n) - p(current) >= theta (user 2026-12-11, proposal accepted)",
+  "theta_grid": "0 to 0.8 step 0.1 (user 2026-12-11)",
+  "selection": "(checkpoint, theta) on the fold's 2 early-stopping weeks by net PnL among pairs with >= 1 close; checkpoints = those the meta-study training produces (dense epoch-1 checkpoints, CE patience stop) (user 2026-12-11)",
+  "engine": "hlsim as in PPO: book execution, slippage vs mark, latencies, taker_backstop_v1 liquidation, dated fees, funding (user 2026-12-11)",
+  "account_usd": 1000,
+  "inadmissible": "value -1 when a fold has no pair with a close or its validation month has 0 closes (as the PPO study v2 rule)",
+  "first_step": "rescore the existing trials; then top 5 x seeds 38-41 (proposal accepted 2026-12-11)",
+  "measure": "2026-12-11: the user prefers results that are not a lucky single trade but come from more trades; compare candidate measures (Sharpe, Sortino, per-trade and others) on the 80 rescored trials; the same measure chooses (checkpoint, theta) on the 2 ES weeks; the PnL run v1 was stopped at 38 trials",
+  "seed_check": "top 5 by SQN on seeds 38-41 (configs/meta5_sqn_seeds_v1.json); SQN is the stage objective (user 2026-12-11); highest mean SQN over seeds 37-41; a trial with any seed without an admissible pair on the ES weeks or without a close in a validation month is excluded (user 2026-12-11)"
+ },
+ "theta_grid": [
+  0.0,
+  0.1,
+  0.2,
+  0.3,
+  0.4,
+  0.5,
+  0.6,
+  0.7,
+  0.8
+ ],
+ "rules": {
+  "min_closes": 1,
+  "inadmissible_value": -1.0,
+  "stop_after_inadmissible_fold": false
+ },
+ "technical_choices": {
+  "order_mapping": "continuous action mode with action_set taker_target: LONG = BUY size fraction 1 at leverage 1 (target = largest 1x long), SHORT = SELL size fraction 1, FLAT = CLOSE, otherwise NOOP; SL / TP kept (none); a reversal is one IOC for the difference",
+  "position_state": "the rule compares with the position actually held by the engine (a refused order is retried next minute while the condition holds)",
+  "decision_rows": "feature row = last row with available_at (minute start + 60 s) <= decision time - obs delay (as PPO)",
+  "ties": "earlier checkpoint, then smaller theta",
+  "skip": "all three folds are computed unless a fold has no pair with a close on the ES weeks (then no measure can choose)",
+  "all_pairs": "every (checkpoint, theta) pair is replayed on the ES weeks and on the validation month; hourly mark equity and the holding periods (trades) of every pair are stored, so any measure can be computed without retraining; 'value' in result.json stays the PnL selection of v1 for reference",
+  "trades": "a trade = maximal run of minutes with the same non-zero position sign; return = equity after its last minute / equity before its first minute - 1 (mark valuation, fees and funding of those minutes; the reversal minute belongs to the new trade)"
+ },
+ "store_all_pairs": true
+}
