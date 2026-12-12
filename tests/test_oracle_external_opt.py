@@ -556,6 +556,8 @@ def test_real_dynamic_fold_labels_ignore_every_market_value_after_train_end(tmp_
     fold = C.folds(cfg)[0]
     grid = DevGrid(C.expanding_config(cfg))
     ref, _ = T.fold_references(cfg, grid, p, fold, 1, compute=False)
+    if ref is None:
+        pytest.skip("stored fold reference of oracle_external_opt not available (heavy artefacts removed 2026-11-23)")
     original = T.load_labels(cfg, tid, 0)
     tc = C.jread(C.ROOT / "configs/target_engineering_soft_position_v1.json")
     outcfg = copy.deepcopy(cfg)

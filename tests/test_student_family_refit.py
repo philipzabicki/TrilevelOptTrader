@@ -24,7 +24,23 @@ from trilevel_v1.students.market_only import nets as N  # noqa: E402
 from trilevel_v1.students.market_only import prep as PP  # noqa: E402
 from trilevel_v1.students.market_only import train as TR  # noqa: E402
 
-from test_student_market_only import FORBIDDEN_ARGS, _data, _recipe  # noqa: E402
+# Helpers formerly imported from tests/test_student_market_only.py (removed from main in 3442b5e).
+FORBIDDEN_ARGS = {"ctx", "context", "K", "k", "h", "h_min", "h_eff", "oracle", "oracle_id", "epsilon", "eps", "f",
+                  "legal", "reach", "reachable", "forced_keep", "account", "budget", "teacher", "used", "entry"}
+
+
+def _data(seed=0, n=400, F=6, L_max=16):
+    rng = np.random.default_rng(seed)
+    X = rng.normal(size=(n, F))
+    X[rng.random(X.shape) < 0.02] = np.nan
+    rows = np.arange(L_max, n - 1, dtype=np.int64)
+    y = rng.integers(0, 3, len(rows)).astype(np.int8)
+    return X, rows, y
+
+
+def _recipe(fam="TCN", L=8, width=16):
+    return {"id": f"t_{fam}", "family": fam, "L": L, "size": "S", "width": width}
+
 
 TCFG = {"optimizer": {"lr": 3e-3, "weight_decay": 1e-4, "betas": [0.9, 0.999], "eps": 1e-8}, "lr_min": 3e-5,
         "warmup_share": 0.05, "batch": 32, "clip_grad_norm": 1.0, "seed": 37, "amp": "none"}

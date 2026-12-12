@@ -14,6 +14,7 @@ from trilevel_v1.rl import ppo_n155 as M  # noqa: E402
 from trilevel_v1.rl import ppo_nets as PN  # noqa: E402
 
 UTC = dt.timezone.utc
+needs_n155 = pytest.mark.skipif(not (M.NS5 / "trials" / "n155" / "proposal.json").exists(), reason="local netsearch5_v1 n155 data missing")
 
 
 def _net(out_sizes, F=155, seed=0):
@@ -23,6 +24,7 @@ def _net(out_sizes, F=155, seed=0):
     return PN.Net(spec, F, out_sizes, PN._Holder(tab)), tab, spec
 
 
+@needs_n155
 def test_no_dropout_and_recipe():
     a = M.n155_arch()
     assert a["family"] == "TRANSFORMER" and a["window"] == 4 and a["dim"] == 40 and a["layers"] == 3
@@ -32,6 +34,7 @@ def test_no_dropout_and_recipe():
     assert all(b.attn.dropout == 0.0 for b in net.enc.blocks)
 
 
+@needs_n155
 def test_encoder_is_the_netsearch_transformer():
     net, tab, spec = _net([1])
     a = spec["arch"]
@@ -44,6 +47,7 @@ def test_encoder_is_the_netsearch_transformer():
     assert torch.equal(x[1], tab.X[7:11])
 
 
+@needs_n155
 def test_actor_critic_separate_and_shapes():
     sp = {"lev_max": 40, "size_frac_min": 0.01, "sl_bps_min": 1.0, "sl_bps_max": 1e4, "tp_bps_min": 1.0,
           "tp_bps_max": 1e5}
@@ -94,6 +98,7 @@ def test_guard_boundary():
         rldata._guard(dt.datetime(2026, 7, 31, tzinfo=UTC), dt.datetime(2026, 8, 2, tzinfo=UTC))
 
 
+@needs_n155
 def test_thresholds_whole_steps():
     B = M.P()["ppo"]["num_envs"]
     assert all(t % B == 0 for t in M.THR) and M.THR[-1] == 6_021_120

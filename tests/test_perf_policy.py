@@ -46,6 +46,20 @@ ROW_ITER_ALLOWED = {
     "trilevel_v1/rl/features.py": 1,   # prep.apply(X, pp): vectorised NumPy scaler of the Student (2026-11-24)
     "trilevel_v1/students/ownstates.py": 1,               # value_counts().to_dicts() of <= 10 groups (summary)
     "trilevel_v1/students/report_own.py": 1,              # markdown rows of a small result table
+    # 2026-12-13: checked match by match on main (618c94d line); prep.apply = vectorised NumPy scaler, not pandas
+    "trilevel_v1/extopt/meta5.py": 1,          # prep.apply(X, pp)
+    "trilevel_v1/extopt/meta5_pnl.py": 1,      # prep.apply(X, pp)
+    "trilevel_v1/extopt/netsearch5.py": 1,     # prep.apply(X, pp)
+    "trilevel_v1/nets2/stage2.py": 1,          # prep.apply(X, pp)
+    "trilevel_v1/rl/features2.py": 1,          # prep.apply(X, pp)
+    "trilevel_v1/rl/ppo_n155.py": 1,           # prep.apply(X, pp)
+    "trilevel_v1/rl/t136_ppo.py": 2,           # prep.apply(X, pp)
+    "trilevel_v1/rl/weights_export.py": 1,     # prep.apply(X, pp)
+    "trilevel_v1/rl/execdepth_report.py": 2,   # markdown rows of small depth tables
+    "trilevel_v1/rl/feature_audit.py": 5,      # prep.apply checks + head(<=50) report rows
+    "trilevel_v1/rl/feature_audit_figs.py": 1,  # <= a few period rows of a figure
+    "trilevel_v1/rl/feature_audit_html.py": 8,  # prep.apply checks + per-feature report rows (354 features)
+    "trilevel_v1/rl/meta_reward_v2.py": 2,     # to_dicts of small summary tables
 }
 
 

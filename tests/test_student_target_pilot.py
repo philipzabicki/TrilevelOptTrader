@@ -557,6 +557,7 @@ def _synthetic_ctx(tmp_path):
 
 
 def test_stage_functions_end_to_end_on_synthetic_data(tmp_path):
+    pytest.importorskip("lightgbm")
     import json as js
     import polars as pl
     from trilevel_v1.students import tp_run as TR

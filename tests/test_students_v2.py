@@ -75,7 +75,7 @@ def test_gradient_and_diagonal_hessian_match_finite_differences():
 
 
 def test_lightgbm_custom_objective_shapes_and_raw_logits():
-    import lightgbm as lgb
+    lgb = pytest.importorskip("lightgbm")
     rng = np.random.default_rng(5)
     N = 300
     X = rng.normal(size=(N, 3))
@@ -98,6 +98,7 @@ def test_lightgbm_custom_objective_shapes_and_raw_logits():
 # ---------------------------------------------------------------- 5. size of the losses decides, not frequency
 @pytest.mark.parametrize("small, expect", [(0.001, 0), (0.05, 2)])
 def test_rare_costly_mistake_outweighs_frequent_small_gain(small, expect):
+    pytest.importorskip("lightgbm")
     N = 400
     X = np.zeros((N, 2))
     X[:, 0] = np.arange(N) % 2                     # uninformative w.r.t. the pattern below
@@ -134,7 +135,7 @@ def test_choose_ties_and_keep_is_learned():
 
 
 def test_compiled_multiclass_equals_library_after_save_load(tmp_path):
-    import lightgbm as lgb
+    lgb = pytest.importorskip("lightgbm")
     rng = np.random.default_rng(9)
     N = 2000
     X = rng.normal(size=(N, 4))
@@ -160,7 +161,7 @@ def test_compiled_multiclass_equals_library_after_save_load(tmp_path):
 
 
 def test_soft_policy_kernel_uses_logits_of_the_compiled_model():
-    import lightgbm as lgb
+    lgb = pytest.importorskip("lightgbm")
     from trilevel_v1 import oracle_budget as ob
     from trilevel_v1.market import horizon
     from trilevel_v1.students import policy as P

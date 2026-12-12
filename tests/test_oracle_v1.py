@@ -316,6 +316,10 @@ def test_replay_reproduces_stage4_hold_long():
     st = pd.read_csv(__import__("hlhist.config", fromlist=["x"]).REPO_ROOT
                      / "reports/tables/hyperliquid_control_backtest/results.csv").set_index("scenario")
     m = load_frozen()
+    stage4_exit_ns = pd.Timestamp(st.loc["HOLD_LONG", "exit_bar"]).value
+    if int(m.t_ns[np.flatnonzero(m.valid)[-1]]) > stage4_exit_ns:
+        pytest.skip("frozen market extended past the stage-4 table (data updated to 2026-11-30 on 2026-12-07); "
+                    "the whole-range hold no longer matches the stage-4 period")
     hz = horizon(m)
     first = int(np.flatnonzero(m.valid)[0])
     dt = [("entry", "i8"), ("exit", "i8"), ("side", "i1"), ("terminal", "?")]

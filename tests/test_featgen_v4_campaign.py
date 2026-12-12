@@ -11,11 +11,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
+import importlib.util
 import pytest
 
 from trilevel_v1.featgen import campaign4, common, data, eval4, gen3, search4, study4
 
 needs_data = pytest.mark.skipif(not data.TARGETS_MANIFEST.exists(), reason="local target / BASE data missing")
+needs_pymoo = pytest.mark.skipif(importlib.util.find_spec("pymoo") is None, reason="pymoo not installed")
 
 
 def test_stage_seed_stable_distinct_and_not_python_hash():
@@ -92,6 +94,7 @@ def test_plan_id_depends_on_definition_not_on_resources(tmp_path):
 
 
 @needs_data
+@needs_pymoo
 def test_small_campaign_independence_base_plus_budgets_resume_and_workers(tmp_path):
     cfg = _small_cfg(tmp_path / "camp")
     c = campaign4.Campaign(cfg, log=lambda *a: None)
@@ -165,6 +168,7 @@ def test_failed_verification_repeats_stage_once_in_f64(tmp_path, monkeypatch):
 
 
 @needs_data
+@needs_pymoo
 def test_export_whole_vp_rp_sets_states_and_continuation(tmp_path):
     cfg = _small_cfg(tmp_path / "camp")
     c = campaign4.Campaign(cfg, log=lambda *a: None)

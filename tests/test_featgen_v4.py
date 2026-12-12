@@ -7,12 +7,14 @@ import copy
 import json
 
 import numpy as np
+import importlib.util
 import pytest
 
 from trilevel_v1.featgen import data, eval4, gen3, metric3, metric4, opt4, study4
 
 HAVE_DATA = data.TARGETS_MANIFEST.exists() and (data.BASE_ROOT / "manifest.json").exists()
 needs_data = pytest.mark.skipif(not HAVE_DATA, reason="local Oracle targets / BASE not available")
+needs_pymoo = pytest.mark.skipif(importlib.util.find_spec("pymoo") is None, reason="pymoo not installed")
 
 
 def _cfg(**corr):
@@ -54,6 +56,7 @@ def test_score_v4_formula_negative_kept_no_bonus():
     assert metric4.combine([0.001, None, 0.0, 0.0])["score_v4"] is None
 
 
+@needs_pymoo
 def test_ga_minimises_negative_score():
     cfg = gen3.config()
     ga = opt4.GA("MA", cfg, 37)
@@ -165,6 +168,7 @@ def test_evaluate_fast_equals_v3_evaluate():
 
 
 # ------------------------------------------------------------------------------------------------ optimizers
+@needs_pymoo
 def test_methods_deterministic_and_shared_start():
     cfg = gen3.config()
     for fam in ("MA", "STOCH", "VP"):
@@ -226,6 +230,7 @@ def test_real_case_scopes_shifts_dev_only_and_engine(monkeypatch, tmp_path):
 
 
 @needs_data
+@needs_pymoo
 def test_real_study_resume_mid_batch_three_methods(tmp_path):
     cfg = gen3.config()
     case = eval4.Case("f4_h0", cfg, [], log=lambda *a: None, label="BASE")
