@@ -415,6 +415,21 @@ mod py {
             self.pack(py, false)
         }
 
+        /// Diagnostics, no effect on the simulation: per episode resting orders, depletion-ledger entries (bid,
+        /// ask), deferred / pending liquidation flags, done.
+        fn book_state<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+            let d = PyDict::new(py);
+            let e = &self.eps;
+            d.set_item("orders", PyArray1::from_vec(py, e.iter().map(|x| x.orders.len() as i64).collect()))?;
+            d.set_item("dep_bid", PyArray1::from_vec(py, e.iter().map(|x| x.dep_bid.len() as i64).collect()))?;
+            d.set_item("dep_ask", PyArray1::from_vec(py, e.iter().map(|x| x.dep_ask.len() as i64).collect()))?;
+            d.set_item("liq_needed", PyArray1::from_vec(py, e.iter().map(|x| x.liq_flags().0).collect()))?;
+            d.set_item("liq_pending", PyArray1::from_vec(py, e.iter().map(|x| x.liq_flags().1).collect()))?;
+            d.set_item("done", PyArray1::from_vec(py, e.iter().map(|x| x.done).collect()))?;
+            d.set_item("pos", PyArray1::from_vec(py, e.iter().map(|x| x.acct.pos).collect()))?;
+            Ok(d)
+        }
+
         /// Reset only the episodes where `which` is true (TorchRL partial reset); others keep their state and
         /// their last observation / mask.
         fn reset_masked<'py>(&mut self, py: Python<'py>, seeds: Vec<u64>, which: Vec<bool>) -> PyResult<Bound<'py, PyDict>> {
