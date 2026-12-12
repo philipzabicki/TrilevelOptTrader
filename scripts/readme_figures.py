@@ -105,9 +105,11 @@ def _synthetic(n=4320, seed=37):
 
 def _real(start, end):
     from hlhist.bars import load_bars
-    b = load_bars(start, end, columns=["open", "high", "low", "close", "volume"])
+    b = load_bars(start, end, columns=["open", "high", "low", "close", "volume_btc"])
     t = b["minute_start"].to_numpy().astype("datetime64[m]")
-    return t, {k: b[k].to_numpy().astype(np.float64) for k in ("open", "high", "low", "close", "volume")}
+    out = {k: b[k].to_numpy().astype(np.float64) for k in ("open", "high", "low", "close")}
+    out["volume"] = b["volume_btc"].to_numpy().astype(np.float64)
+    return t, out
 
 
 def features(start=None, end=None, synthetic=False) -> Path:

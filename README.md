@@ -71,7 +71,7 @@ The Student and the later networks see only market data: the **BASE25** columns 
 ![Feature generators on 1-minute candles](docs/img/feature_generators.png)
 
 *The panels are computed with the project's generators (`trilevel_v1.featgen`) on one illustrative
-configuration per family. The price path is synthetic. Rebuild on real bars with
+configuration per family, on real BTC-PERP bars of 6–8 October 2026. Rebuild with
 `python scripts/readme_figures.py features --start <date> --end <date>`.*
 
 **Selection v5.** For each Oracle, the selector runs one pass over the nine families. For each family it searches
