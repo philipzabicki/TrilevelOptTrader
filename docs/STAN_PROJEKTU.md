@@ -1,0 +1,161 @@
+# TrilevelOptTrader — aktualny stan projektu (jedna linia)
+
+Stan na **2026-12-12 23:00 UTC**. Źródła: 41 rozmów w `conversations/` (odświeżone `sync_conversations.py`),
+`configs/pipeline_redesign_v1.json`, AGENTS.md gałęzi, git log wszystkich gałęzi, pamięć projektu.
+
+**Reguła nadrzędna: nowsza decyzja użytkownika wygrywa ze starszą.** Ten plik jest punktem wejścia.
+Sekcje AGENTS.md i dokumenty sprzed 2026-12-06 opisują historyczne protokoły; tam, gdzie są sprzeczne
+z tym plikiem, obowiązuje ten plik. Kalendarz i decyzje etapów są w `configs/pipeline_redesign_v1.json`
+(miejscami nieaktualny, patrz „Niepewne punkty”).
+
+---
+
+## 1. Pipeline (od 2026-12-07)
+
+| # | Etap | Co robi | Stan |
+|---|---|---|---|
+| 0 | Dane | Surowe dane HL + Binance spot; każda luka uzupełniona modelem | ZAKOŃCZONY 2026-12-07 |
+| 1 | Meta-study (Oracle) | Sampler → parametry Oracle’a (f/tryb, h_min, τ, W) → etykiety → szybka selekcja cech v5 (CE) → Student (proxy) na pełnym zestawie → cel | 100 prób meta v5 policzone; cel zmieniony na **SQN**; lider **t70** |
+| 2 | Architektura sieci sygnałowej | Search architektury na generatorach wybranego Oracle’a | netsearch5_sqn_v1 nic lepszego niż Student t70; **przebudowa w toku (nets2)** |
+| 3 | PPO | Ostatnie study; sygnał z sieci wybranej wcześniej, aktor + krytyk | Pilot/study n155 zatrzymane (agent nie handlował); **PPO t70 = przebieg diagnostyczny**, nieuruchomiony |
+
+Przekazywanie między etapami: przepis (architektura, hiperparametry, konfiguracje generatorów), nie zamrożone wagi
+(2026-12-07). Wyjątek z 2026-12-11: w PPO enkoder sygnałowy zamrożony na wagach z etapu 2 (patrz Niepewne punkty).
+Student to tylko proxy etapu 1, nie docelowa sieć.
+
+## 2. Dane i kalendarz (obowiązuje)
+
+| Element | Wartość | Decyzja |
+|---|---|---|
+| Zakres danych | 2025-03-22 10:48 → **2026-12-01 00:00** UTC (koniec wyłączny) | 2026-12-06, cb4ca135 |
+| **Holdout** | **zawsze ostatni miesiąc danych**; teraz **2026-11-01 → 2026-12-01**, zamknięty | 2026-12-05/07, cb4ca135 |
+| Ścieżka Oracle’a | cały zakres **bez holdoutu**: 2025-03-22 10:48 → 2026-11-01 | 2026-12-07 |
+| Rozgrzewka cech | pierwszy miesiąc (43 200 min), dane użyteczne od 2025-04-21 10:48; VP/RP bez rozgrzewki; poza cechami żaden etap nie ma rozgrzewki | 2026-12-06/07 |
+| Foldy (wspólne dla wszystkich etapów) | expanding; walidacje sierpień, wrzesień, październik 2026; ES = 2 tygodnie przed każdą walidacją (F1 trening do 07-18, F2 do 08-18, F3 do 09-17) | 2026-12-07 |
+| Trening końcowy | 2025-04-21 10:48 → 2026-11-01; liczba kroków z foldów (reguła otwarta, na razie „(a)”) | 2026-12-07 |
+| Luki | **każdą lukę modelujemy (predykcje), nigdy nie wykluczamy dni/wierszy** | 2026-12-06 („święta reguła”) |
+| Świece | MC repair v2 (globalna kalibracja), rozszerzenie `repair_mc2r` do 2026-12-01 | 2026-11-24, 12-07 |
+| mark / oracle / funding | `ctx_model_v2` (GBDT na OHLCV HL + Binance) dla każdej minuty bez migawki | 2026-12-07 |
+| Cechy BASE | `base-2.3-mc` | 2026-12-07 |
+| Przestrzeń generatorów | jak v4, **bez VIDYA** | 2026-12-07 |
+| Wpływ własnych zleceń na arkusz | pomijany; rzadkie luki l2Book bez znaczenia | 2026-12-05/07 |
+
+Nieaktualne: „holdout od 2026-08-01, nie wczytywany” (AGENTS.md v4 i `rl_env_v1`), „lipiec 2026 jako replay”,
+granica RL 2026-08-01, reguła wykluczania dni bez mark (7a90426), 30-dniowa rozgrzewka liczona dla wszystkiego jako
+„miesięczna rozgrzewka Studentów”.
+
+## 3. Etap 1 — meta-study v5 (aktualne ustalenia)
+
+- Driver `trilevel_v1.extopt.meta5`, katalog `data/results/trilevel/trilevel_meta_v5`. Seedy: top 2 z v4/v3/v2/v1.1
+  po starym wyniku, potem 20 losowych, potem TPE; pierwszy przydział 100 ocen (wykonane).
+- Selekcja cech: **1 przejście × 1024** konfiguracje (podział v4); selektor zostaje przy **CE** (v5, 8 płytkich drzew).
+  Wzmocnienie metryki selektora = przyszła praca (2026-12-09).
+- Student: GRU W16 L, gęste punkty kontrolne (1..8/32, 1/2, 3/4, 1 epoki 1, dalej co epokę), cierpliwość 3 punkty,
+  max 15 epok, ES na 2 tygodniach przed walidacją.
+- Odrzucone etykiety → Y = −1.
+- **Cel: SQN** (t-statystyka transakcji) z rachunku Studenta po kosztach (2026-12-12 00:50, zastąpił PnL z 12-11
+  i względny spadek CE z 12-07). Reguła wykonania: zmiana pozycji gdy p(nowa) − p(obecna) ≥ θ, θ ∈ 0…0,8 co 0,1;
+  (punkt, θ) wybierane na tygodniach ES po PnL wśród ≥1 zamknięcia; hlsim jak w PPO (taker_target, 1×, 1000 USDC);
+  niedopuszczalna = −1. Istniejące próby przeliczone (`meta5_pnl_v2`, miary w `reports/meta5_pnl_v2/measures.json`).
+- Sprawdzenie seedów (38–41, próba wypada, jeśli którykolwiek seed nie ma SQN): **lider t70** — f = 59,02, h_min = 6,
+  τ = 6,58e-05, W = 51, średni SQN +0,40.
+- Bogatszy fit cech lidera: 2 × 10240, próbka 4× (`meta5_leader_fit_sqn_v1`, 211 kolumn).
+
+## 4. Etap 2 — sieć sygnałowa
+
+- `netsearch5_v1` (cel CE, t77, 182 próby) → n155 Transformer; **zastąpione** przez przejście na SQN i lidera t70.
+- `netsearch5_sqn_v1` (t70, 200 prób): lider n102 TCN, ale w sprawdzeniu seedów żadna dopuszczalna sieć nie ma
+  dodatniego średniego SQN. Decyzja 2026-12-12 15:24: **do PPO bierzemy Studenta z etapu 1 (t70)**; etap 2 jest
+  „prymitywny” i do przebudowy.
+- Przebudowa (rozmowa 3d322e43, gałąź `rl/net-search-v2`, worktree `.worktrees/rl-net-search-v2`):
+  - przestrzeń składana z nowoczesnych bloków (Transformer RoPE, Mamba-2/S5/LRU, xLSTM, TCN/ConvNeXt-1D, TSMixer,
+    PatchTST, GRU) i ich kombinacji; czysty PyTorch, napisany optymalnie; jedyne ograniczenie: lokalny RTX 4060;
+  - **wiele seedów obowiązkowo**, trenowane razem w jednym przebiegu (ensemble);
+  - inteligentne odcinanie prób (ASHA/Hyperband) **obowiązkowe**; progi nie mogą pochodzić z v1;
+  - cel wyszukiwania „C”: odcinanie po średnim po seedach spadku CE, SQN tylko dla finalistów; szczeble seedów 3 → 6;
+  - zbudowane: `src/trilevel_v1/nets2` (ensemble, bloki, genome, ensemble PPO, batch replay bit-w-bit);
+  - **nic nie uruchamiać** do decyzji o budżecie (2026-12-12 18:26).
+
+## 5. Etap 3 — PPO (aktualne ustalenia)
+
+- Stałe: decyzja co minutę, **rachunek 1000 USDC**, isolated, ciągłe akcje market taker, dźwignia 1–40×, SL/TP,
+  likwidacja `taker_backstop_v1`. **Dźwigni i typów zleceń nie zmieniamy** (2026-12-10).
+- Nagroda nie może zależeć od wielkości rachunku. Ostatnia: `log_growth_open_free_no_funding` — wzrost logarytmiczny,
+  bez kary za opłatę przy otwarciu z płaskiej pozycji, **funding nigdy w nagrodzie** (2026-12-11).
+- Entropia to hiperparametr PPO, nie część nagrody.
+- Wybór punktu kontrolnego tylko spośród tych z ≥1 zamknięciem; próba dopuszczalna tylko przy ≥1 zamknięciu w każdym
+  miesiącu walidacji, inaczej −1; gdy fold 1 nie spełnia warunku, foldów 2–3 nie liczymy.
+- Budżet PPO v1 (progi 2/4/6 mln, 12 kalibracyjnych) — **odrzucony jako arbitralny** (2026-12-12). Wybór na jednym
+  seedzie był szczęściem (Spearman −0,48) → wiele seedów od początku.
+- PPO t70: przebieg diagnostyczny dla wniosków, nie finał (domyślny Student jest za słaby jako wejście docelowe).
+
+## 6. Stałe reguły pracy
+
+- Dane projektu wyłącznie poza C: (również cache, temp, WSL). Duże odtwarzalne cache o niskim trafieniu nie są
+  zapisywane trwale.
+- Agent nie podejmuje samodzielnie decyzji planistycznych; nieuzgodnione wartości = `null` + pytanie.
+- Nie zmieniać wyników ani znaczenia przy optymalizacjach; testy bit-w-bit są ważne (2026-12-12).
+- Worktree tylko w `TrilevelOptTrader\.worktrees\<nazwa-gałęzi>`, nowe tylko za zgodą.
+- **Commit i push wszystkich zmian — stała zgoda** (2026-12-12 22:36). Bez force push.
+- Komunikacja: prostym językiem, bez skrótów typu A/B/s37; w monitorze pokazywać parametry lidera, nie tylko wynik.
+- Środowisko pracy: aplikacja Claude (projekt), rozmowy w `conversations/`.
+
+## 7. Porzucone / zamknięte kierunki
+
+Seria imitacji/targetów Studentów (11-11), mocni Studenci neuronowi f4_h120, Studenci per Oracle z holdoutem
+od 08-01, rodzina 216 nauczycieli jako ścieżka główna, metryki A/B i RWG, prognozy prefiksowe i zamrożone,
+trilevel v4 z lipcowym replayem (zatrzymane na `t295` PENDING), RL window HPO, bramki × TCN, meta-uczona i ręczne
+nagrody, study MLP v1–v6 i TCN v1–v3 na targetach Oracle’a, t136 jako wejście PPO, PPO study v1 (t67), nagroda
+`realized_v1`, nagroda ΔE w USDC, n155 jako sieć sygnałowa, per-rodzinne study etapu 2 (zapisane jako przyszła praca,
+ale przebudowa idzie dalej: kombinacje bloków).
+
+## 8. Otwarte pytania (czekają na użytkownika)
+
+1. Budżet i start przebudowanego etapu 2 (nets2 + ASHA) oraz projekt ewolucji/szczebli.
+2. Budżet i start PPO t70 (diagnostyka).
+3. Reguła liczby kroków treningu końcowego (na razie „(a)”: z foldów).
+4. Czy kolejne przydziały meta-study (TPE) liczą cel SQN wprost (driver dalej liczy CE).
+5. Czy zamrożenie enkodera w PPO (12-11) zastępuje na stałe wspólny trening z 12-07.
+6. Wzmocnienie metryki selektora cech (przyszła praca).
+
+## 9. Niepewne lub sprzeczne punkty
+
+- `configs/pipeline_redesign_v1.json` ma jeszcze cel etapu 1 = spadek CE, wybór t77/n155 i status „next step open”.
+  Do aktualizacji na SQN/t70 i przebudowę etapu 2.
+- Kalibracja MC repair v2 (11-24) używa wszystkich rzeczywistych świec, **łącznie z holdoutem**. Decyzja „holdout po
+  Bożemu” (12-07) dotyczyła ścieżki Oracle’a; czy kalibracja naprawy ma wykluczać listopad — nie ustalono.
+- Rozgrzewka: 12-07 najpierw „wspólna, zmierzone minimum” (pomiar: ~17–19 dni bez VIDYA), potem „pierwszy miesiąc”.
+  Przyjmuję późniejsze: pierwszy miesiąc.
+- Rachunek 1000 USDC wpisano do configu 12-10; użytkownik mówił, że kapitał to decyzja etapu PPO. Nie znalazłem
+  osobnego „tak” dla 1000 poza zatwierdzeniem pilota.
+- Kopia główna (`perf/polars-numba`) ma niezacommitowane zmiany z 11-29 (cechy w pamięci, usunięcie feature_store);
+  inny wątek scala gałęzie do `main`.
+
+## 10. Dziennik decyzji (chronologicznie, nowsze wygrywają)
+
+| Data | Rozmowa | Decyzja | Zastępuje |
+|---|---|---|---|
+| 11-12 | 5c576943 | Student czysto rynkowy, expanding w developmencie, wybór po walidacji | wybór na holdoucie |
+| 11-13 | f080748f | Miękkie targety, τ = 0,001, ±15 min (decyzje planistyczne) | twarde etykiety |
+| 11-14 | f600a63c, 36faf2b6 | BASE25, selekcja v5 CE/CV; luki uzupełniane MC (null 1D nie był decyzją użytkownika) | v4 adv-sq, null HTF |
+| 11-15 | 8100886e | Zewnętrzna optymalizacja Oracle’a v1.1 | — |
+| 11-18 | (AGENTS.md) | Oracle widzi cały okres study; kalendarz v4 z holdoutem 08-01 | per-fold Oracle |
+| 11-19…23 | (AGENTS.md) | v4 TPE do 295 ocen, `t295` PENDING; porządki dysku | — |
+| 11-23 | 961911a8 | Środowisko RL `rl_env_v1` (hlsim, Rust) | — |
+| 11-24 | 7aa68301 | Model wykonania hyb/taker; MC repair v2 z globalną kalibracją (z holdoutem) | kotwica prawa |
+| 11-24…26 | a70d397f…d44980aa | Window HPO, bramki, nagrody, architektury RL — bez zysku | — |
+| 11-27…12-02 | 85972af6…29229292 | MLP v1–v6, TCN v1–v3 imitacji Oracle’a; t136 | — |
+| 11-29 | 6b845351 | Usunąć feature_store/eval i ich zapis; bez cache o niskim trafieniu | trwałe magazyny cech |
+| 12-03…04 | ba140506, fdda5e57, a3014634 | t136 → PPO, ciągłe akcje, nagroda realized | — |
+| 12-04 | cb4ca135 | PPO study v1 (96 konfiguracji, progi 2/4/6 mln), nowa likwidacja | — |
+| 12-05 | 2a5998ad | Audyt Aster/SunX: tylko świece + funding | — |
+| 12-05 | cb4ca135 | **Holdout = ostatni miesiąc**; wpływ na arkusz pomijamy | holdout 08-01 |
+| 12-06 | cb4ca135 | Dane do 30.11; **luki modelujemy, nigdy nie wykluczamy**; rozgrzewka tylko z wymagań cech | wykluczanie dni |
+| 12-07 | cb4ca135 | Etapy 0–3; Oracle bez holdoutu; 3 foldy (VIII/IX/X) + ES 2 tyg.; PPO z maks. zakresem; przepisy zamiast wag; ctx_model; bez VIDYA; rozgrzewka 1. miesiąc; meta v5: seedy top2 + 20 losowych + TPE, 100 ocen | v4, kalendarz 11-18 |
+| 12-08 | cb4ca135 | Gęste punkty Studenta; selekcja 1 × 1024; Y = −1 przy odrzuconych etykietach | 2 × 2048, 1 × 3072 |
+| 12-09 | cb4ca135 | Lider t77 (średnia seedów); cechy 2 × 10240; etap 2 netsearch5_v1 (200 prób) | — |
+| 12-10 | cb4ca135 | Stop etapu 2; n155 do PPO; PPO 1000 USDC, ΔE; potem nagroda log, entropia = hiperparametr; dźwignia/zlecenia stałe | — |
+| 12-11 | cb4ca135 | PPO: enkoder zamrożony, bez kary za otwarcie z płaskiej, bez fundingu, reguła ≥1 zamknięcia; etapy 1–2 na PnL, selektor na CE; reguła θ | wspólny trening enkodera (?), cel CE |
+| 12-12 00:50 | cb4ca135 | **Cel etapu 1 = SQN**; seedy 38–41; lider **t70** | PnL, t77 |
+| 12-12 15:24 | cb4ca135 | Do PPO Student t70; etap 2 do przebudowy | n155 |
+| 12-12 16–22 | 3d322e43 | nets2: nowoczesne bloki, wiele seedów, ASHA, cel C, szczeble 3 → 6; nic nie uruchamiać; stała zgoda na commit+push | netsearch5, progi PPO v1 |
