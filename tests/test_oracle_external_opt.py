@@ -8,6 +8,7 @@ from __future__ import annotations
 import ast
 import copy
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -486,9 +487,15 @@ def test_future_values_and_late_repair_cannot_change_studies_or_selected_feature
     teacher = metric5.Teacher.from_arrays("causal_prefix", q, a.ohlcv["valid"], c5)
     runs = []
     for label, view, workers in (("before", a, 2), ("after", b, 3)):
-        seq = select5.Sequence("causal_prefix", view, c5, tmp_path / label, workers=workers, budget=8,
+        output = dict(c5["output"], features=str(tmp_path / label / "feature_files"))
+        seq = select5.Sequence("causal_prefix", view, dict(c5, output=output), tmp_path / label, workers=workers, budget=8,
                                n_generations=2, teacher=teacher, log=lambda m: None)
+        if label == "after":
+            seq.store = F.MemoryFeatureStore()
         runs.append(seq.run())
+        seq.base_plus(runs[-1]["accepted"])
+    assert list((tmp_path / "before" / "feature_files").glob("*.parquet"))
+    assert not (tmp_path / "after" / "feature_files").exists()
     assert all(r["status"] == "COMPLETE" for r in runs)
     assert runs[0]["accepted"] == runs[1]["accepted"]
     assert [(s["study_key"], s["decision"], s["best_score"]) for s in runs[0]["steps"]] == \
@@ -515,7 +522,7 @@ def test_all_nine_generators_have_identical_known_prefixes():
 
 
 def test_validation_extension_preserves_known_training_features(tmp_path, monkeypatch):
-    from trilevel_v1.featgen import gen3, opt4, select5
+    from trilevel_v1.featgen import gen3, metric5, opt4, select5
     d, _ = _prefix_dev(4000)
     d.available_at[2999] = 3002 * C.NS_MIN
     d.available[2999] = False
@@ -537,7 +544,25 @@ def test_validation_extension_preserves_known_training_features(tmp_path, monkey
     assert X.shape == (4000, len(names)) and names == sel["final_columns"]
     assert np.array_equal(X[:2999, -len(cols):], expected[:2999], equal_nan=True)
     assert sources[0]["known_training_prefix_equal"]
-    assert C.sha_file(Path(sources[0]["evaluation_file"])) == sources[0]["evaluation_sha256"]
+    assert sources[0]["evaluation_values_sha256"] == F.values_sha256(X[:, -len(cols):])
+    assert "evaluation_file" not in sources[0]
+    assert not (tmp_path / "feature_store_eval").exists()     # extension is never written to disk
+
+    block = select5.BasePlusColumns(prefix.base_x, prefix.base_names)
+    block.append(expected, cols)
+    sel.update(generation_rows=prefix.n, train_utc=[None, datetime.fromtimestamp(3000 * 60, UTC).isoformat()],
+               data_key=prefix.data_key, final_base_plus_hash=metric5.sha([block.names, block.hashes]))
+    path.unlink()
+    cfg["features"]["persist_selected_columns"] = False
+    regenerated, regenerated_names, sources = F.assemble(cfg, sel, d.base_names, d.base_x, 4000,
+                                                          return_sources=True, market_data=d)
+    np.testing.assert_array_equal(regenerated.view(np.uint64), X.view(np.uint64))
+    assert regenerated_names == names
+    assert sources[0]["evaluation_values_sha256"] == F.values_sha256(X[:, -len(cols):])
+    assert not path.exists()
+    sel["final_base_plus_hash"] = "wrong"
+    with pytest.raises(RuntimeError, match="regenerated BASE\\+ differs"):
+        F.assemble(cfg, sel, d.base_names, d.base_x, 4000, market_data=d)
 
 
 @pytest.mark.skipif(not (C.ROOT / CFG["run"]["root"] / CFG["run"]["run_label"] / "first_fold.json").exists(),

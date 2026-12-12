@@ -1,5 +1,17 @@
 # AGENTS.md — TrilevelOptTrader
 
+## Kopie robocze i historia rozmów (2026-12-12)
+
+- Każdy worktree, kopia robocza i backup tego projektu leży WYŁĄCZNIE jako podfolder `D:\Cloud\filips19\github\TrilevelOptTrader`: worktree w `.worktrees\<nazwa-gałęzi-z-myślnikami>`, stare kopie w `.backups\`. Nigdy obok, w `D:\Cloud\filips19\github` (to katalog wielu innych projektów). Nowy worktree tylko za zgodą użytkownika i z czytelną nazwą (jak gałąź), nie `mlp4r`/`rlc`/`xex`.
+- Wszystkie dotychczasowe rozmowy agentów (Claude Code) są w `conversations\`: `INDEX.md` (spis, najnowsze na górze), `md\` (czytelne transkrypty), `raw\` (oryginalne logi .jsonl). Folder jest lokalny (poza gitem). Odświeżenie: `python conversations\sync_conversations.py`. Każdą rozmowę Claude wznowisz z folderu głównego: `claude --resume <session id>`.
+
+## Zakaz składowania danych projektu na C: (2026-11-23)
+
+Użytkownik zabrania zapisu danych TrilevelOptTrader na C:. Dotyczy to wejść, wyników, wag,
+cache’y i plików roboczych, również ścieżek tymczasowych, profilu użytkownika i dowiązań.
+Przed uruchomieniem pracy sprawdź fizyczne lokalizacje danych i buforów. Jeśli na docelowym
+dysku brakuje miejsca, zgłoś to użytkownikowi. Zapisuj dane wyłącznie na uzgodnionych dyskach.
+
 ## Nadrzędna reguła Oracle’a (2026-11-18)
 
 Oracle jest rozwiązaniem offline i widzi **cały okres przewidziany dla danego study**. Dla jednej
@@ -105,6 +117,31 @@ Przełączono je podczas kalibracji `t196` po porównaniu SHA-256 6498 plików. 
 pozostały na D: z sufiksem `.before-relocation-20261121`. Ścieżki widoczne dla study
 oraz zapisane hashe pozostały takie same. Rejestr operacji:
 `data/.trilevel-continue100-20261121/relocation.json`.
+
+Decyzja użytkownika 2026-11-23: zwolnić C: i usunąć zbędne duże artefakty historyczne.
+Magazyny `feature_store` i `feature_store_eval` v4 są zwykłymi katalogami na D:, w tym samym
+katalogu study. Zweryfikowano SHA-256 wszystkich 9664 plików z obiema kopiami i manifestami v4.
+Usunięto ciężkie artefakty v2, v3 i extopt oraz ich stare współdzielone magazyny. Mały rejestr
+v3 służy do odtworzenia propozycji startowych, a zapisany plan v4 zawiera już te propozycje.
+Usunięto kopie robocze z C: i tymczasowe kopie z E:. Study ma 295 zakończonych prób z `t295`
+PENDING. Stan końcowy zapisano w `data/.trilevel-storage-cleanup-20261123/cleanup.json`,
+a sumy kontrolne w `verification.json` i `active_recheck.json` w tym samym katalogu.
+
+Decyzja użytkownika 2026-11-29: usunąć `feature_store_eval` v4 (219 GB, 4832 pliki; tylko 3 z 4835
+odwołań prób trafiały w już istniejący plik) i mechanizm, który go zapisywał. `extopt.features.assemble`
+liczy kolumny poza prefiksem treningowym w pamięci tymi samymi generatorami od wiersza 0, z dokładną
+kontrolą znanego prefiksu, i nie zapisuje ich na dysk. Rekord próby zawiera `evaluation_values_sha256`
+zamiast pliku. Odtworzenie trzech prób (50 kolumn) dało pliki bitowo równe usuniętym. Pierwszą zmianę
+zapisu dokumentuje `feature_eval_memory_amendment.json` (`extopt/feature_eval_memory.py`).
+
+29 listopada 2026 użytkownik polecił usunąć również `feature_store` v4 (206,1 GB, 4832 pliki)
+i wyłączyć jego zapis. Selekcja trzyma zaakceptowane kolumny w pamięci bieżącej próby. Przy wznowieniu
+lub ponownym złożeniu wejść używa zapisanych parametrów i tego samego rynku, kontrolując fingerprint
+pełnego prefiksu BASE+ z `selected_features.json`. Zmianę planu zapisuje osobna poprawka
+`feature_store_memory_amendment.json` (`extopt/feature_store_memory.py`). Starsze odwołania do plików
+zostają metadanymi historycznymi. Dużych odtwarzalnych artefaktów o niskim współczynniku trafień
+nie zapisywać trwale. Wprowadzanie dużego trwałego cache’u wymaga pomiaru ponownego użycia i decyzji
+użytkownika.
 
 ## Historyczne meta-study trilevel (v2)
 

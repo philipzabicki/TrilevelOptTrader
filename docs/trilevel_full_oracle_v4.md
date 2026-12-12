@@ -67,6 +67,12 @@ selekcji, przypisanie kolumn, wybraną epokę oraz ścieżki do wag i wyników. 
 `early_stopping.json`, `final_refit.json`, predykcje, lipcowe rozliczenie i `result.json`.
 Wznowienie weryfikuje zamrożony plan i używa checkpointów właściwych dla każdego etapu.
 
+Zaakceptowane konfiguracje generatorów mają w `selected_features.json` parametry, nazwy kolumn
+i wspólny fingerprint wartości BASE+ z prefiksu selekcji. W trakcie selekcji kolumny pozostają w pamięci
+bieżącej próby. Przy odtwarzaniu wejść Studenta i podglądu cech kod liczy je ponownie od wiersza 0,
+sprawdza fingerprint zapisanego prefiksu i zapisuje SHA-256 wartości użytych w ocenie. Historyczne
+`feature_store` i `feature_store_eval` usunięto. Obie poprawki planu zachowują jego pierwotny klucz.
+
 Po 67 ocenach regułę zerowego zwrotu zastosowano także do ukończonej historii. Skorygowano bazę TPE
 i zastąpiono oczekującą propozycję `t67` propozycją wyliczoną na podstawie tej historii.
 Pierwotny ledger i bazę zapisano w `objective_migrations/oracle_zero_july_penalty_v1`.

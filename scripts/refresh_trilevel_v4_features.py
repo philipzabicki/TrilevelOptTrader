@@ -9,11 +9,9 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
-import polars as pl
 
 from hlhist.io import atomic_write_text
-from trilevel_v1 import base25mc
-from trilevel_v1.extopt import common as C, next_study as N, run as R
+from trilevel_v1.extopt import common as C, features as F, next_study as N, run as R
 from trilevel_v1.extopt.next_status import LOCAL_ZONE
 from trilevel_v1.extopt.student_objective import objective_value
 from trilevel_v1.featgen import indicators as ind
@@ -24,7 +22,6 @@ TRIAL_DATA = re.compile(r'<script type="application/octet-stream" id="data-t\d+-
 HORIZONS = ("short", "medium", "long", "all")
 CONTEXT = {"MA": ("m",), "BB": ("m", "sd"), "KC": ("m", "atr"),
            "ADX": ("atr", "pdm", "ndm"), "STOCH": ("d",)}
-MARKET = ("open", "high", "low", "close", "volume")
 MINUTE_NS = 60_000_000_000
 
 
@@ -84,7 +81,7 @@ def encode_chart(chart_id, values):
         yield f'<script type="application/octet-stream" id="data-{chart_id}-{day}">{encoded}</script>'
 
 
-def build_model(directory, trial, role, meta, market, valid, replay):
+def build_model(directory, trial, role, meta, market, valid, replay, data):
     folder = directory / "teachers" / trial["teacher_id"]
     selected = C.jread(folder / "fold0/features/selected_features.json")
     refit = C.jread(folder / "final_refit.json")
@@ -99,16 +96,18 @@ def build_model(directory, trial, role, meta, market, valid, replay):
         raise ValueError(f"Selected columns differ from the manifest for {trial['name']}")
 
     charts, payload = [], []
-    for block, files in zip(selected["accepted"], refit["feature_sources"], strict=True):
+    for (block, full, source), files in zip(F.memory_blocks(selected, data, len(valid)), refit["feature_sources"],
+                                           strict=True):
         family, key, generation = block["family"], block["key"], block["generation"]
         columns = block["columns"]
-        if files["training_file"] != block["store_file"] or files["training_sha256"] != block["store_sha256"]:
+        if "training_file" in files and (files["training_file"] != block.get("store_file")
+                                        or files["training_sha256"] != block.get("store_sha256")):
             raise ValueError(f"Refit source differs from selection for {key}")
-        archive = C.ROOT / files["evaluation_file"]
-        if C.sha_file(archive) != files["evaluation_sha256"] or files["rows"] != len(valid):
-            raise ValueError(f"Evaluation archive mismatch for {key}")
-        values = (pl.scan_parquet(archive).select(columns).slice(replay.start, replay.stop - replay.start)
-                  .collect().to_numpy())
+        if files["rows"] != source["rows"]:
+            raise ValueError(f"Training columns or row count mismatch for {key}")
+        if "evaluation_values_sha256" in files and source["evaluation_values_sha256"] != files["evaluation_values_sha256"]:
+            raise ValueError(f"Regenerated evaluation columns differ from the refit record for {key}")
+        values = full[replay]
         prefix = f"{family.lower()}_{key}_"
         if any(not c.startswith(prefix) for c in columns):
             raise ValueError(f"Unexpected column names for {key}")
@@ -174,18 +173,18 @@ def refresh(path):
     if best_y["name"] != leader["name"]:
         roles.append((best_y, "najwyższy zwrot Studenta"))
 
-    ohlcv = base25mc.load_ohlcv_mc(int(cfg["features"]["base"]["repair_seed"]))
-    times = ohlcv["minute_start_ns"]
+    data = F.ExtDev(cfg)
+    times = data.ohlcv["minute_start_ns"]
     start, stop = (N.ns(meta[k]) for k in ("start", "stop"))
     first, last = map(int, np.searchsorted(times, [start, stop]))
     if last - first != 43200 or not np.array_equal(times[first:last], np.arange(start, stop, MINUTE_NS)):
         raise ValueError("Unexpected replay grid")
     replay = slice(first, last)
-    market = {name: ohlcv[name] for name in MARKET}
+    market = data.cols
     valid = np.logical_and.reduce([np.isfinite(values) for values in market.values()])
     models, payload = [], []
     for trial, role in roles:
-        model, blocks = build_model(directory, trial, role, meta, market, valid, replay)
+        model, blocks = build_model(directory, trial, role, meta, market, valid, replay, data)
         models.append(model)
         payload.extend(blocks)
     meta.update(models=models, complete=R.n_evaluated(ledger))

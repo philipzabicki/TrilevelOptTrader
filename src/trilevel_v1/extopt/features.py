@@ -17,8 +17,10 @@ not depend on later minutes; only such rows are fitted or scored here."""
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import time
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +29,15 @@ from . import common as C
 
 MODE = "extopt_fold_teacher_cv_v1_1"
 VERSION = "xo-features-1.1"
+
+
+class MemoryFeatureStore:
+    """Generate accepted blocks for Sequence, which retains them in its current BASE+."""
+
+    @staticmethod
+    def get(family, params, cols):
+        from ..featgen import gen3
+        return gen3.make(family, params).run(cols)
 
 
 class ExtDev:
@@ -213,16 +224,22 @@ def run_fold(cfg: dict, dev: ExtDev, tid: str, fold: dict, lab: dict, warm: int,
     seq = select5.Sequence(tid, dev, c5, out, workers=int(workers), budget=budget,
                            n_generations=int(cfg["features"]["n_generations"]), log=log, teacher=teacher,
                            generator_cfg=generator_cfg)
+    persist = cfg["features"].get("persist_selected_columns", True)
+    if not persist:
+        # Preserve c5 and v5 identities so a selection checkpoint can be resumed with the same proposals.
+        seq.store = MemoryFeatureStore()
     r = seq.run()
     seq_s = time.perf_counter() - t0
     if r["status"] != "COMPLETE":
         raise RuntimeError(f"{tid} fold {k}: sequence {r['status']}")
     base_plus = seq.base_plus(r["accepted"])
     names, x_hashes = base_plus.names, base_plus.hashes
-    acc = []
-    for a in r["accepted"]:
-        p = seq.store.path(a["family"], a["params"])
-        acc.append(dict(a, store_file=C.rel(p), store_sha256=C.sha_file(p)))
+    acc = r["accepted"]
+    if persist:
+        acc = []
+        for a in r["accepted"]:
+            p = seq.store.path(a["family"], a["params"])
+            acc.append(dict(a, store_file=C.rel(p), store_sha256=C.sha_file(p)))
     gen_s = ev_s = 0.0
     n_ev = n_fail = 0
     walls = {}
@@ -262,12 +279,91 @@ def run_fold(cfg: dict, dev: ExtDev, tid: str, fold: dict, lab: dict, warm: int,
     return sel
 
 
+def extension_input(cfg: dict, n_rows: int, market_data: ExtDev | None = None) -> ExtDev:
+    """Generator input on rows [0, n_rows) as available at the end of the last of these minutes."""
+    original = market_data if market_data is not None else ExtDev(cfg)
+    end = int(original.ohlcv["minute_start_ns"][n_rows - 1]) + C.NS_MIN
+    return original.prefix(n_rows, end)
+
+
+def extend_accepted(extended: ExtDev, a: dict, prefix: np.ndarray, unavailable_rows) -> np.ndarray:
+    """Columns of one accepted configuration on all rows of `extended`, generated causally from row 0 in memory.
+    The rows known at the selection cutoff must equal the stored training prefix exactly."""
+    from ..featgen import gen3
+    z = np.asarray(gen3.make(a["family"], a["params"]).run(extended.cols), np.float64)
+    if z.shape != (extended.n, len(a["columns"])) or prefix.shape[1] != z.shape[1]:
+        raise RuntimeError("extended columns do not match the selection")
+    known = np.ones(prefix.shape[0], bool)
+    known[np.asarray(unavailable_rows, np.int64)] = False
+    for j in range(z.shape[1]):
+        if not np.array_equal(z[:prefix.shape[0], j][known], prefix[:, j][known], equal_nan=True):
+            raise RuntimeError("causal extension changed a feature known at the training cutoff")
+    return z
+
+
+def values_sha256(z: np.ndarray) -> str:
+    h = hashlib.sha256(b"float64-c-order")
+    h.update(np.asarray(z.shape, "<i8").tobytes())
+    h.update(np.ascontiguousarray(z, dtype="<f8").tobytes())
+    return h.hexdigest()
+
+
+def memory_blocks(sel: dict, market_data: ExtDev, n_rows: int):
+    """Yield the selected blocks and verify their training columns against the saved BASE+ fingerprint."""
+    from ..featgen import gen3, metric5
+
+    if not 0 < n_rows <= market_data.n:
+        raise ValueError("requested feature rows outside the development data")
+    end = int(datetime.fromisoformat(sel["train_utc"][1]).timestamp()) * 10**9
+    training = market_data.prefix(sel["generation_rows"], end)
+    unavailable = sel["unavailable_at_train_end_rows"]
+    if training.data_key != sel["data_key"] or np.flatnonzero(training.unknown_at_end).tolist() != unavailable:
+        raise RuntimeError("market prefix differs from the selection")
+    extended = None
+    if n_rows > training.n:
+        evaluation_end = int(market_data.ohlcv["minute_start_ns"][n_rows - 1]) + C.NS_MIN
+        extended = market_data.prefix(n_rows, evaluation_end)
+
+    names = list(training.base_names)
+    hashes = [metric5.col_hash(column) for column in training.base_x.T]
+    for a in sel["accepted"]:
+        family, params, columns = a["family"], a["params"], a["columns"]
+        if gen3.column_names(family, params) != columns:
+            raise RuntimeError(f"{family}: generator columns differ from the selection")
+        if extended is not None and not unavailable:
+            z = MemoryFeatureStore.get(family, params, extended.cols)
+            prefix = z[:training.n]
+        else:
+            prefix = MemoryFeatureStore.get(family, params, training.cols)
+            z = prefix[:n_rows] if extended is None else extend_accepted(extended, a, prefix, unavailable)
+        if prefix.shape != (training.n, len(columns)) or z.shape != (n_rows, len(columns)):
+            raise RuntimeError(f"{family}: generated shape differs from the selection")
+        names.extend(columns)
+        hashes.extend(metric5.col_hash(column) for column in prefix.T)
+        yield a, z, {"evaluation_values_sha256": values_sha256(z), "rows": n_rows,
+                     "known_training_prefix_equal": True}
+    if names != sel["final_columns"] or metric5.sha([names, hashes]) != sel["final_base_plus_hash"]:
+        raise RuntimeError("regenerated BASE+ differs from the saved selection")
+
+
 def assemble(cfg: dict, sel: dict, base_names: list, base_x: np.ndarray, n_rows: int,
              return_sources: bool = False, *, market_data: ExtDev | None = None):
-    """BASE+ of a finished selection on rows [0, n_rows): repaired BASE25 + the stored columns of the accepted
-    configurations (read from the feature store by path and sha256; no generator is run, no Optuna needed)."""
+    """Assemble repaired BASE25 and selected generator columns on rows [0, n_rows)."""
+    if not cfg["features"].get("persist_selected_columns", True):
+        market_data = market_data if market_data is not None else ExtDev(cfg)
+        if base_names != market_data.base_names or (
+            base_x is not market_data.base_x
+            and not np.array_equal(base_x[:n_rows], market_data.base_x[:n_rows], equal_nan=True)
+        ):
+            raise RuntimeError("BASE25 differs from the feature input")
+        parts, sources = [np.asarray(base_x[:n_rows], np.float64)], []
+        for _, z, source in memory_blocks(sel, market_data, n_rows):
+            parts.append(z)
+            sources.append(source)
+        result = (np.ascontiguousarray(np.column_stack(parts)), list(sel["final_columns"]))
+        return (*result, sources) if return_sources else result
+
     import polars as pl
-    from ..featgen import select5
     parts, names = [np.asarray(base_x[:n_rows], np.float64)], list(base_names)
     extended = None
     sources = []
@@ -280,20 +376,11 @@ def assemble(cfg: dict, sel: dict, base_names: list, base_x: np.ndarray, n_rows:
             raise RuntimeError(f"{p}: columns / rows differ from the selection")
         if df.height < n_rows:
             if extended is None:
-                original = market_data if market_data is not None else ExtDev(cfg)
-                end = int(original.ohlcv["minute_start_ns"][n_rows - 1]) + C.NS_MIN
-                extended = original.prefix(n_rows, end)
-                store = select5.FeatureStore5(C.shared_dir(cfg, "feature_store_eval"), extended.data_key)
-            z = store.get(a["family"], a["params"], extended.cols)
-            prefix = df.to_numpy().astype(np.float64)
-            known = np.ones(df.height, bool)
-            known[np.asarray(sel["unavailable_at_train_end_rows"], np.int64)] = False
-            for j in range(z.shape[1]):
-                if not np.array_equal(z[:df.height, j][known], prefix[:, j][known], equal_nan=True):
-                    raise RuntimeError("causal extension changed a feature known at the training cutoff")
-            ep = store.path(a["family"], a["params"])
+                extended = extension_input(cfg, n_rows, market_data)
+            z = extend_accepted(extended, a, df.to_numpy().astype(np.float64),
+                                sel["unavailable_at_train_end_rows"])
             sources.append({"training_file": C.rel(p), "training_sha256": a["store_sha256"],
-                            "evaluation_file": C.rel(ep), "evaluation_sha256": C.sha_file(ep),
+                            "evaluation_values_sha256": values_sha256(z),
                             "rows": int(n_rows), "known_training_prefix_equal": True})
             parts.append(z)
         else:

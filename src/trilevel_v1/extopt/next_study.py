@@ -13,6 +13,8 @@ from . import common as C, run as R, space as S, student_objective as SO
 from . import next_status as NS_STATUS
 from . import oracle_cache as OC
 from . import oracle_zero_penalty as Z
+from . import feature_eval_memory as FM
+from . import feature_store_memory as SM
 
 PROTOCOL = "trilevel_full_oracle_v4"
 CONFIG = C.ROOT / "configs/trilevel_next_search_space.json"
@@ -44,6 +46,7 @@ def config():
     cfg["features"].update(
         n_generations=fs["generations"], budget_per_study=fs["budget_per_generator"],
         mode="full_development_teacher_v5",
+        persist_selected_columns=False,
         teacher={"kind": "soft_position_probabilities", "source": "one full-development Oracle",
                  "label_dependency_end": calendar["holdout_start"]},
         inner_cv={"folds": len(calendar["feature_validation_starts"]),
@@ -158,7 +161,9 @@ def plan(cfg, saved_startup=None):
                      ))),
                      "driver": C.sha_file(Path(__file__)),
                      "objective": C.sha_file(Path(SO.__file__)),
-                     "student": C.sha_file(Path(__file__).with_name("next_student.py"))}}
+                     "student": C.sha_file(Path(__file__).with_name("next_student.py")),
+                     "feature_eval_memory": FM.module_sha(),
+                     "feature_store_memory": SM.module_sha()}}
 
 
 def require_plan(cfg, start=False):
@@ -174,7 +179,15 @@ def require_plan(cfg, start=False):
         if old != current:
             saved = C.jread(path.with_name(OC.AMENDMENT_FILE))
             penalty = C.jread(path.with_name(Z.AMENDMENT_FILE))
-            if penalty is not None:
+            memory = C.jread(path.with_name(FM.AMENDMENT_FILE))
+            store = C.jread(path.with_name(SM.AMENDMENT_FILE))
+            if store is not None:
+                if store != SM.amendment(old, current, saved, penalty, memory):
+                    raise RuntimeError("the current code differs from the saved feature store amendment")
+            elif memory is not None:
+                if memory != FM.amendment(old, current, saved, penalty):
+                    raise RuntimeError("the current code differs from the saved evaluation feature amendment")
+            elif penalty is not None:
                 if penalty != Z.amendment(old, current, saved):
                     raise RuntimeError("the current code differs from the saved objective amendment")
             elif saved is None or saved != OC.amendment(old, current):

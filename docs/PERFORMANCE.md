@@ -1455,3 +1455,30 @@ Nie zmieniano kodu obliczeń ani zamrożonego planu. Nie ma twierdzenia o przysp
 Testy kontraktu v4: 18 passed, 2 skipped (Torch), 5,88 s. Pokrywają względną i absolutną
 granicę, normalizację strefy, zakończenie próby dokładnie na granicy lub po niej oraz
 odmowę daty bez strefy i daty z przeszłości, zanim sterownik odczyta study.
+
+## 52. Odtwarzanie zaakceptowanych cech v4 w pamięci (2026-11-29)
+
+V4 przechowuje zaakceptowane bloki w pamięci bieżącej selekcji i odtwarza je przy składaniu
+wejść z parametrów w manifeście. Incydentalne trafienia między próbami wynosiły 3 z 4835.
+Wznowienie przerwanej selekcji może odtworzyć jej dotychczasowe bloki na CPU. Zakres pomiaru
+to pełne złożenie macierzy wejściowej Studenta z załadowanego rynku i zapisanej selekcji.
+Komputer z i7-13650HX, 64 GiB RAM i NVMe na D:, Python 3.14.5, NumPy 2.5.4, Numba 0.68.1,
+Polars 2.1.0, limit Numba 4 i Polars 2. Punkt bazowy to `cb89449` z wcześniejszą poprawką
+`feature_eval_memory_amendment.json` (silnik `22adf1c7407c900d`). Dane to BASE25-mc z seedem
+37, klucz prefiksu `4ec91440932bd13b`. Pomiar odbył się podczas audytu plików w tle.
+
+| Próba | Macierz | Czas z Parquet → w pamięci | Szczyt RSS z Parquet → w pamięci | Zgodność |
+| --- | --- | --- | --- | --- |
+| `t00` | 715 032 × 201 | 27,50 → 24,75 s (mediany z 3, zakresy 26,82–27,57 i 24,54–25,40 s) | 2,39 → 2,36 GiB (maks.) | identyczne SHA-256 |
+| `t83` | 715 032 × 217 | 34,26 → 32,29 s (po 1) | 2,58 → 2,52 GiB | identyczne SHA-256 |
+| `t294` | 715 032 × 226 | 35,67 → 33,01 s (po 1) | 2,89 → 2,62 GiB | identyczne SHA-256 |
+
+Usunięto 4832 pliki o sumie 206 144 579 975 bajtów. Zgodność potwierdzono na trzech
+pełnych macierzach i próbie zapisanych bloków obejmującej wszystkie rodziny generatorów.
+Pełny audyt przerwano na polecenie użytkownika. Skrypt i wyniki pomiaru wejść znajdują się
+w `data/.trilevel-storage-cleanup-20261129/`. Pomiar uruchomiono z `PYTHONPATH=src` poleceniem
+`.venv/Scripts/python.exe -B tmp/trilevel-v4-memory-features-20261129/benchmark_inputs.py`
+przed usunięciem magazynu. Kernel generatorów pozostaje na CPU. Pomiar nie obejmuje treningu
+GPU ani całej próby. Testy kontraktu i polityki wydajności
+dały 73 zaliczone i 3 pominięte. Jeden dodatkowy test historycznego v1.1 wymaga archiwalnej
+referencji Oracle’a usuniętej przy wcześniejszym porządkowaniu danych.
