@@ -53,9 +53,12 @@ def timed(step, n=40, reps=3):
     return out
 
 
-def bench_ens(X, gm, E):
+def bench_ens(X, gm, E, compile_=False):
     net = M.build(gm, NF, list(range(37, 37 + E)), "cuda")
     opt = EN.EnsAdamW(net.parameters(), lr=1e-4, weight_decay=1e-4, clip=1.0)
+    fwd = torch.compile(net, dynamic=False) if compile_ else net
+    if compile_:
+        opt.step = torch.compile(opt.step, dynamic=False)
     ar = torch.arange(-W + 1, 1, device="cuda")
     gen = torch.Generator(device="cuda").manual_seed(0)
 
@@ -65,7 +68,7 @@ def bench_ens(X, gm, E):
         x = X[idx[..., None] + ar]
         opt.zero_grad()
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            out = net(x)
+            out = fwd(x)
         lm = F.cross_entropy(out.float().reshape(-1, 3), y.reshape(-1), reduction="none").view(E, B).mean(1)
         lm.sum().backward()
         opt.step(lm)
@@ -101,6 +104,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="reports/nets2_bench.json")
     ap.add_argument("--ens", default="1,4,8")
+    ap.add_argument("--compile", action="store_true")
+    ap.add_argument("--mixers", default=",".join(MIXERS))
     a = ap.parse_args(argv)
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
@@ -112,11 +117,15 @@ def main(argv=None):
     res["baseline_gru_cudnn"] = {"ms_step_median": 1e3 * statistics.median(t), "ms_spread": [1e3 * min(t),
                                  1e3 * max(t)], "peak_gb": mem}
     print(f"baseline GRU cuDNN (1 net): {1e3 * statistics.median(t):.2f} ms/step, {mem:.2f} GB", flush=True)
-    for name, mix in MIXERS.items():
-        gm = genome(mix)
+    res["compile"] = bool(a.compile)
+    for name in a.mixers.split(","):
+        gm = genome(MIXERS[name])
         for E in [int(v) for v in a.ens.split(",")]:
             try:
-                t, mem = bench_ens(X, gm, E)
+                torch._dynamo.reset()
+                t0 = time.perf_counter()
+                t, mem = bench_ens(X, gm, E, a.compile)
+                warm = time.perf_counter() - t0
             except torch.OutOfMemoryError:
                 torch.cuda.empty_cache()
                 res["rows"].append({"mixer": name, "E": E, "oom": True})
@@ -124,7 +133,8 @@ def main(argv=None):
                 continue
             med = statistics.median(t)
             r = {"mixer": name, "E": E, "params_per_member": M.n_params(gm, NF), "ms_step_median": 1e3 * med,
-                 "ms_spread": [1e3 * min(t), 1e3 * max(t)], "ms_per_member_step": 1e3 * med / E, "peak_gb": mem}
+                 "ms_spread": [1e3 * min(t), 1e3 * max(t)], "ms_per_member_step": 1e3 * med / E, "peak_gb": mem,
+                 "setup_and_timing_s": warm}
             res["rows"].append(r)
             print(f"{name:8s} E={E}: {r['ms_step_median']:7.2f} ms/step  {r['ms_per_member_step']:6.2f} ms/member-step"
                   f"  {mem:5.2f} GB  ({r['params_per_member']} params)", flush=True)

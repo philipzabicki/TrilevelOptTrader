@@ -1483,3 +1483,32 @@ Szczegóły, tabele i komendy: [rl_hyperliquid_env.md](rl_hyperliquid_env.md) §
   osobny proces z własną pulą Numby (`TRILEVEL_META5_SOLVER_THREADS=14`, `meta5 --solve`), bo podniesienie
   `NUMBA_NUM_THREADS` całego koordynatora zmieniłoby pulę równoległych jąder selekcji. Poprawka planu:
   `data/results/trilevel/trilevel_meta_v5/plan_amendments.json`. Wyniki: `reports/meta5_solver_threads_20261208/`.
+
+## Sieci zespołowe `nets2`: kilka ziaren w jednym przebiegu (2026-12-12, gałąź `rl/net-search-v2`)
+
+Sprzęt: RTX 4060 Laptop, torch 2.14.1+cu130, Python 3.14.5, triton-windows 3.9.0.post30 (dla `torch.compile`).
+Komenda: `python -m trilevel_v1.nets2.bench [--compile]`. Dane syntetyczne o rozmiarze etapu 2: macierz 200 000 × 211
+na GPU, okno 32, partia 512 na ziarno, d = 128, dwa bloki (mikser + SwiGLU × 2, RMSNorm), bf16 autocast.
+Krok = zebranie okien, forward, CE osobno na ziarno, backward, `EnsAdamW` (jeden bufor, przycinanie na ziarno).
+Pomiar z synchronizacją CUDA po rozgrzaniu; mediana z 3 × 40 kroków. Wyniki: `reports/nets2_bench_v{1,2,3}*.json`.
+
+ms na krok jednego ziarna (E = 8, w nawiasie E = 1):
+
+| Mikser | eager, wersja 1 | eager, wersja 2 | compile |
+| --- | --- | --- | --- |
+| attn (RoPE, SDPA) | 15,0 (18,2) | 11,1 (8,0) | 5,7 (5,1) |
+| Mamba-2 SSD | 33,5 (33,5) | 26,6 (19,5) | 13,5 (11,1) |
+| LRU | 14,9 (21,6) | 11,0 (10,6) | 6,0 (5,9) |
+| mLSTM | 39,1 (43,8) | 34,2 (25,2) | 16,6 (16,4) |
+| sLSTM | 56,1 (89,9) | 51,7 (72,9) | 9,7 (11,7) |
+| GRU | 41,0 (56,1) | 11,3 (7,2), cuDNN | 9,4 (11,4) |
+| conv | 11,9 (14,4) | 8,1 (5,7) | 4,2 (3,8) |
+| TSMixer | 11,3 (14,5) | 7,5 (5,7) | 3,6 (3,3) |
+
+Odniesienie: GRU etapu 2 (`netsearch_nets`, cuDNN, fused AdamW, bez FFN) 3,5 ms na krok.
+Wersja 2: AdamW na jednym płaskim buforze (stała liczba jąder zamiast kilkuset), GRU przez cuDNN, `F.rms_norm`.
+W eager koszt jednego ziarna rośnie z E (aktywacje E = 1 mieszczą się w 32 MB L2, dla E = 8 już nie); po kompilacji
+(fuzja operacji elementowych) koszt na ziarno jest prawie stały, a E = 8 mieści się w 1,2–3,7 GB VRAM. GRU z cuDNN
+łamie graf `torch.compile`, więc przy E = 1 eager jest szybszy. Zgodność compile z eager: `python -m
+trilevel_v1.nets2.check_compile` (tolerancja z góry 1e-4 + 1e-3·max|eager|, float32, TF32 wyłączone).
+Pamięć podręczna kompilacji: `TORCHINDUCTOR_CACHE_DIR` i `TRITON_CACHE_DIR` na D: (`tmp\` kopii roboczej), nie na C:.
