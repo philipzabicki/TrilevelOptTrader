@@ -21,8 +21,11 @@ ensemble per minute for all members x segments).
 """
 from __future__ import annotations
 
+import collections
 import concurrent.futures as cf
+import hashlib
 import json
+import os
 import time
 from pathlib import Path
 
@@ -142,6 +145,15 @@ class MemberEnv:
         return merge(parts)
 
 
+def digest(out: dict) -> str:
+    """sha256 over every field of an engine output (name, dtype, shape, bytes), in name order."""
+    h = hashlib.sha256()
+    for k in sorted(out):
+        a = np.ascontiguousarray(np.asarray(out[k]))
+        h.update(k.encode()); h.update(a.dtype.str.encode()); h.update(str(a.shape).encode()); h.update(a.tobytes())
+    return h.hexdigest()
+
+
 def reward(kind: str, out: dict, stats: dict) -> np.ndarray:
     """The reward modes of rl.ppo_train.Trainer._rollout (same formulas)."""
     ea, eb = np.asarray(out["equity_after"], np.float64), np.asarray(out["equity_before"], np.float64)
@@ -184,7 +196,8 @@ class EnsTrainer:
 
     def __init__(self, P: dict, seeds, X: torch.Tensor, fs, env_cfg: dict, frags, threads: int, device,
                  log=print, n_dev: int | None = None, compile_: bool = True, micro: int | None = None,
-                 vram_margin_gb: float | None = 0.6, step_threads: int | None = None):
+                 vram_margin_gb: float | None = 0.6, step_threads: int | None = None,
+                 stepper: bool | None = None, stepper_threads: int | None = None):
         self.P, self.pp = P, P["ppo"]
         self.seeds = [int(s) for s in seeds]
         self.E = len(self.seeds)
@@ -216,8 +229,19 @@ class EnsTrainer:
         self.store = MarketStore(min(8, 2 * self.E))
         self.envs = [MemberEnv(s, self.B, frags, env_cfg, threads, self.store) for s in self.seeds]
         self.pool = cf.ThreadPoolExecutor(max_workers=self.E if step_threads is None else int(step_threads))
+        # one hlsim call steps the engines of all members on one shared pool (hlsim.HlStepper); None = when the
+        # installed hlsim has it, False = per-member calls, True = required
+        has = hasattr(hlsim, "HlStepper")
+        if stepper and not has:
+            raise RuntimeError("stepper=True but the installed hlsim has no HlStepper")
+        if stepper is None and not has:
+            log("hlsim has no HlStepper: engines stepped per member")
+        self.stepper = (hlsim.HlStepper(int(stepper_threads or os.cpu_count() or 1))
+                        if (stepper if stepper is not None else has) else None)
+        self.trace = None            # list: sha256 of every member's step / reset output (bit-identity checks)
         self._prep = cf.ThreadPoolExecutor(max_workers=self.E)
         self._next = None                                   # (round, futures of MemberEnv.prepare)
+        self.prof = collections.defaultdict(float)          # wall seconds by rollout section (diagnostics)
         self.g, self.decisions, self.updates = 0, 0, 0
         self.cur, self.cur_out = None, None
         self.metrics: list[dict] = []
@@ -243,6 +267,8 @@ class EnsTrainer:
             prepared = list(self._prep.map(lambda e: e.prepare(r), self.envs))
         self._next = None
         outs = [e.start_round(r, p) for e, p in zip(self.envs, prepared)]
+        if self.trace is not None:
+            self.trace.extend(("start", r, e, digest(o)) for e, o in enumerate(outs))
         self.store.keep(set().union(*(e.names(r) | e.names(r + 1) for e in self.envs)))
         for n in sorted(set().union(*(e.names(r + 1) for e in self.envs))):
             self.store.get(n)
@@ -270,6 +296,20 @@ class EnsTrainer:
         with self._ac():
             return self.fc(windows(self.X, idx, self.Wc), acc).float()[..., 0]
 
+    def _step_all(self, act: np.ndarray) -> list[dict]:
+        """Every member's engines in one HlStepper call; the same outputs as MemberEnv.step per member."""
+        cores = [c for env in self.envs for c in env.cores]
+        v = CA.values(np.asarray(act, np.float32).reshape(-1, act.shape[-1]), self.envs[0].sp)
+        c = np.ascontiguousarray
+        outs = self.stepper.step_cont(cores, c(v["kind"]), c(v["frac"]), c(v["lev"]), c(v["sl_kind"]),
+                                      c(v["sl_bps"]), c(v["tp_kind"]), c(v["tp_bps"]))
+        res, j = [], 0
+        for env in self.envs:
+            n = len(env.cores)
+            res.append(merge(outs[j:j + n]))
+            j += n
+        return res
+
     # ------------------------------------------------------------------------------------------ rollout
     def _rollout(self, h: int) -> dict:
         E, B = self.E, self.B
@@ -280,8 +320,11 @@ class EnsTrainer:
         for _ in range(h):
             r = self.g // EP
             if self.g % EP == 0:
+                ts = time.perf_counter()
                 self.cur_out = self._start_round(r)
                 self.cur = self._td(self.cur_out)
+                self.prof["round start (wait)"] += time.perf_counter() - ts
+            P_ = self.prof; t0 = time.perf_counter()
             cur = self.cur
             with torch.no_grad():
                 d = self._policy(cur)
@@ -289,10 +332,15 @@ class EnsTrainer:
                 lp = d.log_prob(a)
                 v = self._value(cur["feat_idx"], cur["account"])
             act = a.float().cpu().numpy()
+            t1 = time.perf_counter(); P_["policy+value+sync"] += t1 - t0
             round_end = self.g % EP == EP - 1
             outs, nxt_outs, rews, dones, terms = [], [], [], [], []
             # the engines release the GIL: members step in parallel threads (independent accounts, same results)
-            stepped = list(self.pool.map(lambda e: self.envs[e].step(act[e]), range(E)))
+            if self.stepper is not None:
+                stepped = self._step_all(act)
+            else:
+                stepped = list(self.pool.map(lambda e: self.envs[e].step(act[e]), range(E)))
+            P_["engine step"] += time.perf_counter() - t1
             resets = {}
             if not round_end:
                 ended = [e for e, o in enumerate(stepped)
@@ -300,6 +348,10 @@ class EnsTrainer:
                 resets = dict(zip(ended, self.pool.map(
                     lambda e: self.envs[e].reset_done(r, np.asarray(stepped[e]["terminated"], bool)
                                                       | np.asarray(stepped[e]["truncated"], bool)), ended)))
+            if self.trace is not None:
+                self.trace.extend(("step", self.g, e, digest(o)) for e, o in enumerate(stepped))
+                self.trace.extend(("reset", self.g, e, digest(resets[e])) for e in sorted(resets))
+            t2 = time.perf_counter(); P_["engine step+reset"] += t2 - t1
             for e, env in enumerate(self.envs):
                 o = stepped[e]
                 term = np.asarray(o["terminated"], bool)
@@ -322,7 +374,9 @@ class EnsTrainer:
                     outs.append(o)
             self.g += 1
             self.decisions += B * E
+            t3 = time.perf_counter(); P_["stats+reward (python)"] += t3 - t2
             nxt = self._td(nxt_outs)
+            t4 = time.perf_counter(); P_["obs->tensors"] += t4 - t3
             for k in ("feat_idx", "account", *MASK_KEYS):
                 keep[k].append(cur[k])
             keep["action"].append(a)
@@ -339,6 +393,7 @@ class EnsTrainer:
             else:
                 self.cur_out = outs
                 self.cur = nxt if all(o is n for o, n in zip(outs, nxt_outs)) else self._td(outs)
+            P_["store+reset obs"] += time.perf_counter() - t4
         b = {k: torch.stack(v, 2) for k, v in keep.items()}              # (E, B, h, ...)
         nv = torch.empty_like(b["value"])
         nv[:, :, :-1] = b["value"][:, :, 1:]

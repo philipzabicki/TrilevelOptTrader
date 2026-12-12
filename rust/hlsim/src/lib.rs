@@ -772,11 +772,89 @@ mod py {
         Ok(d)
     }
 
+    /// Steps several continuous-mode HlEnv engines in one parallel region over all their episodes, on one thread
+    /// pool (instead of one pool and one region per engine). Every episode does exactly the work of
+    /// HlEnv.step_cont; the action arrays hold the engines' episodes one engine after another; returns one packed
+    /// dict per engine, as HlEnv.step_cont would.
+    #[pyclass]
+    pub struct HlStepper {
+        pool: rayon::ThreadPool,
+    }
+
+    #[pymethods]
+    impl HlStepper {
+        #[new]
+        fn new(n_threads: usize) -> PyResult<Self> {
+            if n_threads == 0 {
+                return Err(PyValueError::new_err("n_threads must be > 0"));
+            }
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(n_threads)
+                .build()
+                .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            Ok(HlStepper { pool })
+        }
+
+        #[allow(clippy::too_many_arguments)]
+        fn step_cont<'py>(&self, py: Python<'py>, envs: Vec<Bound<'py, HlEnv>>, kind: PyReadonlyArray1<'py, i64>,
+                          frac: PyReadonlyArray1<'py, f64>, lev: PyReadonlyArray1<'py, i64>,
+                          sl_kind: PyReadonlyArray1<'py, i64>, sl_bps: PyReadonlyArray1<'py, f64>,
+                          tp_kind: PyReadonlyArray1<'py, i64>, tp_bps: PyReadonlyArray1<'py, f64>)
+                          -> PyResult<Vec<Bound<'py, PyDict>>> {
+            // a second borrow of the same engine fails here: every engine at most once
+            let mut gs: Vec<PyRefMut<'py, HlEnv>> = envs.iter().map(|e| e.try_borrow_mut())
+                .collect::<Result<_, _>>()
+                .map_err(|_| PyValueError::new_err("step_cont: an engine is given twice or is in use"))?;
+            let total: usize = gs.iter().map(|g| g.eps.len()).sum();
+            let (k, f, l, sk, sb, tk, tb) = (kind.as_slice()?, frac.as_slice()?, lev.as_slice()?, sl_kind.as_slice()?,
+                                             sl_bps.as_slice()?, tp_kind.as_slice()?, tp_bps.as_slice()?);
+            if [k.len(), f.len(), l.len(), sk.len(), sb.len(), tk.len(), tb.len()].iter().any(|&n| n != total) {
+                return Err(PyValueError::new_err("step_cont: one value per episode of all engines in every array"));
+            }
+            let mut acts = Vec::with_capacity(total);
+            let mut x = 0;
+            for (j, g) in gs.iter().enumerate() {
+                if g.cfg.action_mode != ActionMode::Continuous {
+                    return Err(PyValueError::new_err(format!("engine {j}: action_mode discrete")));
+                }
+                for i in 0..g.eps.len() {
+                    if k[x] < 0 || l[x] < 0 || sk[x] < 0 || tk[x] < 0 {
+                        return Err(PyValueError::new_err("step_cont: negative kind / leverage"));
+                    }
+                    let a = ContAction { kind: k[x] as usize, frac: f[x], lev: l[x] as u32, sl_kind: sk[x] as usize,
+                                         sl_bps: sb[x], tp_kind: tk[x] as usize, tp_bps: tb[x] };
+                    g.cfg.check_cont(&a).map_err(|e| PyValueError::new_err(format!("engine {j} env {i}: {e}")))?;
+                    acts.push(a);
+                    x += 1;
+                }
+            }
+            {
+                let mut items: Vec<(&mut Episode, &mut [f32], &mut [bool])> = Vec::with_capacity(total);
+                for g in gs.iter_mut() {
+                    let (d, a) = (g.obs_dim, g.mask_w());
+                    let HlEnv { eps, obs, mask, .. } = &mut **g;
+                    for ((e, o), m) in eps.iter_mut().zip(obs.chunks_mut(d)).zip(mask.chunks_mut(a)) {
+                        items.push((e, o, m));
+                    }
+                }
+                let pool = &self.pool;
+                py.detach(|| {
+                    pool.install(|| {
+                        items.into_par_iter()
+                            .zip(acts.par_iter())
+                            .for_each(|((e, o, m), act)| e.step_cont(act, o, m))
+                    })
+                });
+            }
+            gs.iter().map(|g| g.pack(py, true)).collect()
+        }
+    }
+
     #[pymodule]
     fn hlsim(m: &Bound<'_, PyModule>) -> PyResult<()> {
         m.add_class::<HlMarket>()?;
         m.add_class::<HlEnv>()?;
-        m.add_function(wrap_pyfunction!(validate_l2, m)?)?;
+        m.add_class::<HlStepper>()?;        m.add_function(wrap_pyfunction!(validate_l2, m)?)?;
         m.add("OBS_FIXED", OBS_FIXED)?;
         m.add("OBS_EXEC", OBS_EXEC)?;
         m.add("OBS_ACCOUNT", OBS_ACCOUNT)?;
