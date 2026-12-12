@@ -261,3 +261,160 @@ def test_ensemble_fold_member_equals_single_run():
     assert np.allclose(a["scores"][1, :k], b["scores"][0], atol=1e-5)
     for kk, v in b["best_state"][0].items():
         assert torch.allclose(a["best_state"][1][kk], v, atol=1e-5)
+
+def test_ens_adam_groups_and_coupled_l2_equal_torch():
+    torch.manual_seed(1)
+    a, c = torch.nn.Linear(4, 3), torch.nn.Linear(4, 1)
+    ra, rc = copy.deepcopy(a), copy.deepcopy(c)
+    pa = [torch.nn.Parameter(a.weight.detach().t().clone()[None]), torch.nn.Parameter(a.bias.detach().clone()[None])]
+    pc = [torch.nn.Parameter(c.weight.detach().t().clone()[None]), torch.nn.Parameter(c.bias.detach().clone()[None])]
+    for decoupled, cls in ((True, torch.optim.AdamW), (False, torch.optim.Adam)):
+        A, Cc, qa, qc = copy.deepcopy(ra), copy.deepcopy(rc), [p.detach().clone().requires_grad_() for p in pa], \
+            [p.detach().clone().requires_grad_() for p in pc]
+        o_r = cls([{"params": A.parameters(), "lr": 1e-2}, {"params": Cc.parameters(), "lr": 3e-3}], weight_decay=0.05)
+        o_e = EN.EnsAdamW([{"params": qa, "lr": 1e-2}, {"params": qc, "lr": 3e-3}], lr=1.0, weight_decay=0.05,
+                          clip=0.7, decoupled=decoupled)
+        for s in range(5):
+            x = torch.randn(6, 4)
+            o_r.zero_grad()
+            (A(x).pow(2).sum() + Cc(x).sum()).backward()
+            torch.nn.utils.clip_grad_norm_(list(A.parameters()) + list(Cc.parameters()), 0.7)
+            o_r.step()
+            o_e.zero_grad()
+            ((x @ qa[0][0] + qa[1][0]).pow(2).sum() + (x @ qc[0][0] + qc[1][0]).sum()).backward()
+            o_e.step()
+        assert torch.allclose(qa[0][0], A.weight.t(), atol=1e-6) and torch.allclose(qc[1][0], Cc.bias, atol=1e-6)
+
+# ------------------------------------------------------------------------------------------------ PPO of E seeds
+def _ppo_bits(E=2, seed0=37, gw=None):
+    from trilevel_v1.nets2 import ppo as PP
+    from trilevel_v1.rl import cont_action as CA
+    sp = {"lev_max": 5, "size_frac_min": 0.05, "sl_bps_min": 10.0, "sl_bps_max": 500.0, "tp_bps_min": 10.0,
+          "tp_bps_max": 500.0}
+    g = gw or genome([MIX["attn_c"], MIX["mamba2"]], combine="gate", W=8, d=16)
+    P = {"actor": {"genome": g, "head_hidden": 32, "head_act": "Tanh"},
+         "critic": {"genome": g, "head_hidden": 32, "head_act": "Tanh"},
+         "ppo": {"gamma": 0.99, "gae_lambda": 0.95, "clip_epsilon": 0.2, "entropy_coef": 0.01, "critic_coef": 0.5,
+                 "critic_loss": "smooth_l1", "value_clip": 0.3, "adv_norm": "minibatch"}}
+    tr = PP.EnsTrainer.__new__(PP.EnsTrainer)
+    tr.P, tr.pp, tr.sp, tr.E = P, P["ppo"], sp, E
+    tr.seeds = list(range(seed0, seed0 + E))
+    torch.manual_seed(0)
+    tr.X = torch.randn(300, 7)
+    tr.device = torch.device("cpu")
+    tr.actor, tr.critic = PP.build(P, 7, tr.seeds, sp, "cpu")
+    tr.fa, tr.fc, tr.Wa, tr.Wc = tr.actor, tr.critic, tr.actor.L, tr.critic.L
+    tr.micro, tr.log = 1024, print
+    return PP, CA, tr
+
+
+def _ppo_batch(PP, CA, tr, n=64, gen=1):
+    E = tr.E
+    gn = torch.Generator().manual_seed(gen)
+    idx = torch.randint(20, 290, (E, n), generator=gn)
+    acc = torch.randn(E, n, 24, generator=gn)
+    masks = {"action_mask": torch.ones(E, n, 4, dtype=torch.bool),
+             "lev_mask": torch.ones(E, n, tr.sp["lev_max"], dtype=torch.bool),
+             "sl_mask": torch.ones(E, n, 3, dtype=torch.bool), "tp_mask": torch.ones(E, n, 3, dtype=torch.bool)}
+    masks["action_mask"][:, :5, 2] = False
+    m = {"feat_idx": idx, "account": acc, **masks}
+    with torch.no_grad():
+        d = tr._policy(m)
+        torch.manual_seed(gen)
+        a = d.sample()
+        m["action"], m["lp"] = a, d.log_prob(a) + 0.05 * torch.randn(E, n, generator=gn)
+        m["value"] = tr._value(idx, acc) + 0.1 * torch.randn(E, n, generator=gn)
+    m["advantage"] = torch.randn(E, n, generator=gn)
+    m["value_target"] = m["value"] + torch.randn(E, n, generator=gn)
+    return m
+
+
+def test_ens_ppo_loss_equals_torchrl_clip_ppo():
+    from tensordict import TensorDict
+    from tensordict.nn import TensorDictModule
+    from torch import nn
+    from torchrl.modules import ProbabilisticActor, ValueOperator
+    from torchrl.objectives import ClipPPOLoss
+    PP, CA, tr = _ppo_bits(E=1)
+    m = _ppo_batch(PP, CA, tr)
+
+    class A(nn.Module):
+        def __init__(s, net):
+            super().__init__()
+            s.net = net
+
+        def forward(s, fi, acc):
+            return tuple(torch.split(s.net(PP.windows(tr.X, fi[None], s.net.L), acc[None])[0].float(),
+                                     CA.sizes(tr.sp), -1))
+
+    class C(A):
+        def forward(s, fi, acc):
+            return s.net(PP.windows(tr.X, fi[None], s.net.L), acc[None])[0].float()
+
+    actor = ProbabilisticActor(TensorDictModule(A(tr.actor), ["feat_idx", "account"], list(CA.HEADS)),
+                               in_keys={**{h: h for h in CA.HEADS}, **CA.MASKS}, out_keys=["action"],
+                               distribution_class=CA.HybridActionDist, return_log_prob=True)
+    critic = ValueOperator(C(tr.critic), in_keys=["feat_idx", "account"])
+    pp = tr.pp
+    L = ClipPPOLoss(actor, critic, clip_epsilon=pp["clip_epsilon"], entropy_bonus=True,
+                    entropy_coeff=pp["entropy_coef"], normalize_advantage=False, loss_critic_type=pp["critic_loss"],
+                    critic_coeff=pp["critic_coef"], clip_value=pp["value_clip"])
+    from torchrl.objectives.ppo import _standardize
+    td = TensorDict({"feat_idx": m["feat_idx"][0], "account": m["account"][0],
+                     **{k: m[k][0] for k in PP.MASK_KEYS}, "action": m["action"][0],
+                     L.tensor_keys.sample_log_prob: m["lp"][0], "state_value": m["value"][0][:, None],
+                     "advantage": _standardize(m["advantage"][0][:, None]),
+                     "value_target": m["value_target"][0][:, None]}, batch_size=[m["lp"].shape[1]])
+    ref = sum(v for k, v in L(td).items() if k.startswith("loss_"))
+    mine = tr._loss(m)[0]
+    assert torch.allclose(mine, ref, rtol=1e-5, atol=1e-6), (float(mine), float(ref))
+
+
+def test_ens_ppo_member_gradient_is_its_own():
+    """Member 1 of an E=2 ensemble gets the same gradient as the E=1 net holding its weights and its data."""
+    from trilevel_v1.nets2 import ens as EN
+    PP, CA, tr2 = _ppo_bits(E=2, seed0=37)
+    _, _, tr1 = _ppo_bits(E=1, seed0=38)
+    for net in ("actor", "critic"):
+        EN.load_member(getattr(tr1, net), 0, EN.member_state(getattr(tr2, net), 1))
+    m2 = _ppo_batch(PP, CA, tr2)
+    m1 = {k: v[1:2] for k, v in m2.items()}
+    for t in (tr1, tr2):
+        for p in list(t.actor.parameters()) + list(t.critic.parameters()):
+            p.grad = None
+    tr2._loss(m2).sum().backward()
+    tr1._loss(m1).sum().backward()
+    for a, b in zip(list(tr2.actor.parameters()) + list(tr2.critic.parameters()),
+                    list(tr1.actor.parameters()) + list(tr1.critic.parameters())):
+        assert torch.allclose(a.grad[1], b.grad[0], rtol=1e-4, atol=1e-6)
+
+
+def test_ens_ppo_gae_equals_torchrl():
+    from tensordict import TensorDict
+    from torchrl.objectives.value.functional import generalized_advantage_estimate
+    PP, CA, tr = _ppo_bits(E=2)
+    tr.pp = {**tr.pp, "adv_norm": "minibatch"}
+    g = torch.Generator().manual_seed(3)
+    E, B, h = 2, 5, 12
+    b = {"reward": torch.randn(E, B, h, generator=g), "value": torch.randn(E, B, h, generator=g),
+         "next_value": torch.randn(E, B, h, generator=g),
+         "done": torch.rand(E, B, h, generator=g) < 0.2}
+    b["terminated"] = b["done"] & (torch.rand(E, B, h, generator=g) < 0.5)
+    tr._gae(b)
+    adv, vt = generalized_advantage_estimate(0.99, 0.95, b["value"][..., None], b["next_value"][..., None],
+                                             b["reward"][..., None], done=b["done"][..., None],
+                                             terminated=b["terminated"][..., None], time_dim=-2)
+    assert torch.allclose(b["advantage"], adv[..., 0], atol=1e-5)
+    assert torch.allclose(b["value_target"], vt[..., 0], atol=1e-5)
+
+def test_ens_ppo_micro_chunks_same_gradient():
+    from trilevel_v1.nets2 import ens as EN
+    PP, CA, tr = _ppo_bits(E=2)
+    m = tr._norm_adv(_ppo_batch(PP, CA, tr, n=50))
+    tr.opt = EN.EnsAdamW(list(tr.actor.parameters()) + list(tr.critic.parameters()), lr=1e-3)
+    tr.micro = 64
+    tr._accumulate(m, 50)
+    g1 = tr.opt.G.clone()
+    tr.micro = 7
+    tr._accumulate(m, 50)
+    assert torch.allclose(tr.opt.G, g1, rtol=1e-4, atol=1e-7)

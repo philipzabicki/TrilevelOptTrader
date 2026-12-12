@@ -146,7 +146,8 @@ class EnsembleNet(nn.Module):
         self.head_act = act_fn(g.get("head_act", "GELU"))
         self.head_drop = Drop(float(dp.get("head", 0.0)))
 
-    def forward(self, x):
+    def embed(self, x):
+        """(E, B, W, F) or shared (B, W, F) market windows -> (E, B, D_Z) representation."""
         if x.dim() == 3:
             x = x.unsqueeze(0).expand(self.E, *x.shape)
         if x.dim() != 4 or x.shape[0] != self.E or x.shape[2] != self.L or x.shape[3] != self.n_feat:
@@ -154,7 +155,10 @@ class EnsembleNet(nn.Module):
         h = self.stem(x)
         for b in self.blocks:
             h = b(h)
-        z = self.z(self.readout(self.out_norm(h)))
+        return self.z(self.readout(self.out_norm(h)))
+
+    def forward(self, x):
+        z = self.embed(x)
         return self.fc2(self.head_drop(self.head_act(self.fc1(z))))
 
 
@@ -183,3 +187,30 @@ class Member(nn.Module):
     def forward(self, x):
         xe = x.unsqueeze(0).expand(self.net.E, *x.shape)
         return self.net(xe)[self.e]
+
+
+class PolicyNet(nn.Module):
+    """PPO actor or critic of E members: the genome's encoder of the signal-table window (embed -> D_Z), concatenated
+    with the member's LayerNorm-ed account block, then Linear(D_Z + A, H) -> act -> Linear(H, out) (the head of the
+    n155 PPO nets, ppo_nets.Net). forward(x (E, N, W, F), account (E, N, A)) -> (E, N, out)."""
+
+    def __init__(self, genome: dict, n_feat: int, E: int, account_dim: int, hidden: int, out: int, act: str):
+        super().__init__()
+        self.enc = EnsembleNet(genome, n_feat, E)
+        del self.enc.fc1, self.enc.fc2                 # the encoder's 3-class head is not used
+        self.E, self.L, self.out_dim = int(E), self.enc.L, int(out)
+        self.acc_norm = Norm(E, account_dim, "ln")
+        self.h1 = Linear(E, D_Z + account_dim, hidden)
+        self.h2 = Linear(E, hidden, out)
+        self.act = act_fn(act)
+
+    def forward(self, x, account):
+        z = self.enc.embed(x)
+        return self.h2(self.act(self.h1(torch.cat([z, self.acc_norm(account).to(z.dtype)], -1))))
+
+
+def build_policy(genome: dict, n_feat: int, seeds, account_dim: int, hidden: int, out: int, act: str,
+                 device="cuda") -> PolicyNet:
+    m = PolicyNet(genome, n_feat, len(seeds), account_dim, hidden, out, act)
+    initialize(m, seeds)
+    return m.to(device)

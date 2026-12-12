@@ -129,7 +129,7 @@ class Drop(nn.Module):
 
 
 def act_fn(name: str):
-    return {"GELU": F.gelu, "SiLU": F.silu, "ReLU": F.relu}[name]
+    return {"GELU": F.gelu, "SiLU": F.silu, "ReLU": F.relu, "Tanh": torch.tanh}[name]
 
 
 # --------------------------------------------------------------------------------------------------- optimisation
@@ -153,8 +153,18 @@ class EnsAdamW:
     .data and .grad become views of the buffers (zero_grad zeroes the gradient buffer, autograd accumulates in place)."""
 
     def __init__(self, params, lr: float, betas=(0.9, 0.999), eps: float = 1e-8, weight_decay: float = 0.0,
-                 clip: float | None = None, no_decay=()):
-        self.params = [p for p in params if p.requires_grad]
+                 clip: float | None = None, no_decay=(), decoupled: bool = True):
+        """params: tensors, or groups [{"params": [...], "lr": x}] whose lr multiplies the schedule value lr (a group
+        lr is relative to it: effective step = lr * group lr; with groups pass lr=1.0 for absolute group rates).
+        decoupled=False: torch.optim.Adam's coupled L2 (g += wd p before the moments) instead of AdamW's decay."""
+        params = list(params)
+        groups = params if params and isinstance(params[0], dict) else [{"params": params, "lr": 1.0}]
+        rel = {}
+        for gr in groups:
+            for p in gr["params"]:
+                rel[id(p)] = float(gr.get("lr", 1.0))
+        self.params = [p for gr in groups for p in gr["params"] if p.requires_grad]
+        self.decoupled = bool(decoupled)
         if not self.params:
             raise ValueError("no parameters")
         self.E = int(self.params[0].shape[0])
@@ -166,7 +176,7 @@ class EnsAdamW:
         N = sum(sizes)
         self.P = torch.empty(N, device=dev, dtype=dt)
         self.G = torch.zeros(N, device=dev, dtype=dt)
-        mid, dec, off = [], [], 0
+        mid, dec, lrel, off = [], [], [], 0
         self.member_views = []                                              # gradient slices per (param, member)
         for p, n in zip(self.params, sizes):
             self.P[off:off + n].copy_(p.detach().reshape(-1))
@@ -175,10 +185,12 @@ class EnsAdamW:
             per = n // self.E
             mid.append(torch.arange(self.E, device=dev).repeat_interleave(per))
             dec.append(torch.full((n,), 0.0 if id(p) in nd else 1.0, device=dev, dtype=dt))
+            lrel.append(torch.full((n,), rel[id(p)], device=dev, dtype=dt))
             self.member_views += [self.G[off + e * per: off + (e + 1) * per] for e in range(self.E)]
             off += n
         self.mid = torch.cat(mid)
         self.decay = torch.cat(dec)
+        self.lr_rel = torch.cat(lrel)
         self._lr0, self.b1, self.b2, self.eps, self.wd = float(lr), float(betas[0]), float(betas[1]), float(eps), \
             float(weight_decay)
         self.clip = None if clip is None else float(clip)
@@ -223,12 +235,14 @@ class EnsAdamW:
                            torch.sqrt(1.0 - self.b2 ** tt)]).to(self.P.dtype)  # 4 bias correction of v
         el = tab[:, self.mid]                                               # (5, N)
         g = torch.where(el[0] > 0, self.G * el[1], 0.0)
-        if self.wd:
-            self.P.mul_(1.0 - (self.lr_t * self.wd) * self.decay * el[0])
+        if self.wd and self.decoupled:
+            self.P.mul_(1.0 - (self.lr_t * self.wd) * self.lr_rel * self.decay * el[0])
+        elif self.wd:
+            g = g + torch.where(el[0] > 0, self.wd * self.decay * self.P, 0.0)
         self.M.lerp_(g, el[2])
         self.V.add_(el[0] * ((self.b2 - 1.0) * self.V + (1.0 - self.b2) * g * g))
         denom = (self.V.sqrt() / el[4]).add_(self.eps)
-        self.P.addcdiv_(self.M * el[3], denom, value=-1.0)
+        self.P.addcdiv_(self.M * el[3] * self.lr_rel, denom, value=-1.0)
         return {"grad_norm": gn, "ok": ok}
 
     def state_dict(self) -> dict:

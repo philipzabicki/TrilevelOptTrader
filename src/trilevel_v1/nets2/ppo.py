@@ -1,0 +1,470 @@
+"""PPO of E seeds at once: E independent (actor, critic, accounts, data schedule) trained in one process, the networks
+stacked on the member axis (nets2.ens) so one forward / backward serves every member.
+
+Member e with seed s_e is the run rl.ppo_train.Trainer(P, s_e) would make, apart from the random streams noted below:
+  * its own data schedule (Schedule(frags, s_e): fragment visits, episode seeds) and its own B accounts in its own
+    hlsim engines; members never share an account, a reward or a gradient;
+  * per-member GAE (gamma, lambda; 'done' cuts the trace, 'terminated' drops the bootstrap) and per-member advantage
+    standardisation ('rollout' over the member's rollout, 'minibatch' over the member's minibatch);
+  * the clipped PPO loss of torchrl.objectives.ClipPPOLoss (ratio clip, entropy bonus, critic loss l2 / smooth_l1,
+    optional value clip as max(loss, clipped loss)), averaged over the member's minibatch; the total backpropagated
+    loss is the sum over members, so member e's gradient is its own;
+  * minibatches are cut per member (the same number of samples from every member per update step);
+  * AdamW / Adam with per-member clipping of the joint actor + critic gradient norm, per-member step counters and
+    per-member skipping of non-finite steps (ens.EnsAdamW, groups lr_actor / lr_critic).
+Random streams: initial weights from the member's seed (actor seed s_e, critic seed derived from (s_e, 1)); action
+sampling and minibatch permutations come from one torch generator of the process, so with E > 1 a member's samples
+depend on the set of members (as dropout masks do in ens.py) - a member is reproducible within the same seed set.
+
+Deterministic evaluation of every member at once: replay() (the lockstep replay of rl.ppo_eval, one forward of the
+ensemble per minute for all members x segments).
+"""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+import hlsim
+
+from ..rl import cont_action as CA
+from ..rl import env as ENV
+from ..rl import hpo_train as HT
+from ..rl import ppo_eval as EV
+from ..rl.ppo_train import EP, STEP_FIELDS_SUM, Schedule, merge
+from . import ens as EN, model as M
+
+ACCOUNT_DIM = 24
+MASK_KEYS = ("action_mask", "lev_mask", "sl_mask", "tp_mask")
+
+
+def critic_seed(s: int) -> int:
+    return int(np.random.SeedSequence([int(s), 1]).generate_state(1, np.uint64)[0] % (2 ** 63))
+
+
+def build(P: dict, F_: int, seeds, sp: dict, device):
+    """P["actor"] / P["critic"] = {"genome": ..., "head_hidden": H, "head_act": a}."""
+    a, c = P["actor"], P["critic"]
+    actor = M.build_policy(a["genome"], F_, seeds, ACCOUNT_DIM, int(a["head_hidden"]), sum(CA.sizes(sp)),
+                           a["head_act"], device)
+    critic = M.build_policy(c["genome"], F_, [critic_seed(s) for s in seeds], ACCOUNT_DIM, int(c["head_hidden"]), 1,
+                            c["head_act"], device)
+    return actor, critic
+
+
+def dist(out: torch.Tensor, masks: dict, sp: dict) -> CA.HybridActionDist:
+    h = torch.split(out.float(), CA.sizes(sp), dim=-1)
+    return CA.HybridActionDist(h[0], masks["action_mask"], h[1], masks["lev_mask"], h[2], masks["sl_mask"], h[3],
+                               masks["tp_mask"], h[4], h[5], h[6])
+
+
+def windows(X: torch.Tensor, idx: torch.Tensor, W: int) -> torch.Tensor:
+    """idx (E, N) rows -> (E, N, W, F), oldest -> newest."""
+    return X[idx[..., None] + torch.arange(-W + 1, 1, device=idx.device)]
+
+
+class MemberEnv:
+    """The account / schedule side of rl.ppo_train.Trainer for one member (B accounts, its own Schedule)."""
+
+    def __init__(self, seed: int, B: int, frags, env_cfg: dict, threads: int, markets: dict):
+        self.seed, self.B, self.env_cfg, self.threads = int(seed), int(B), env_cfg, int(threads)
+        self.sched = Schedule(frags, seed)
+        self.markets = markets
+        self.cores, self.core_visits = [], []
+        self.ep = np.zeros(self.B, np.int64)
+        self.sp = CA.spec(env_cfg)
+
+    def market(self, name):
+        if name not in self.markets:
+            self.markets[name] = ENV.make_market(name)[0]
+        return self.markets[name]
+
+    def names(self, r: int) -> set:
+        return {self.sched.frag(v) for v, _, _ in Schedule.groups(r, self.B)}
+
+    def start_round(self, r: int) -> dict:
+        groups = Schedule.groups(r, self.B)
+        visits = [v for v, _, _ in groups]
+        if visits != self.core_visits:
+            self.cores = [hlsim.HlEnv(self.market(self.sched.frag(v)), self.env_cfg, n, self.threads)
+                          for v, _, n in groups]
+            self.core_visits = visits
+        self.ep[:] = 0
+        parts = []
+        for (v, s0, n), core in zip(groups, self.cores):
+            base = HT.env_base_seed(self.seed, v)
+            parts.append(core.reset_masked([ENV.splitmix(base, s0 + i, 0) for i in range(n)], [True] * n))
+        return merge(parts)
+
+    def step(self, act: np.ndarray) -> dict:
+        parts, j = [], 0
+        for core in self.cores:
+            n = core.batch
+            parts.append(CA.step(core, act[j:j + n], self.sp))
+            j += n
+        return merge(parts)
+
+    def reset_done(self, r: int, done: np.ndarray) -> dict:
+        parts, j = [], 0
+        for (v, s0, n), core in zip(Schedule.groups(r, self.B), self.cores):
+            d = done[j:j + n]
+            base = HT.env_base_seed(self.seed, v)
+            seeds = [ENV.splitmix(base, s0 + i, int(self.ep[j + i]) + 1) if d[i] else 0 for i in range(n)]
+            self.ep[j:j + n][d] += 1
+            parts.append(core.reset_masked(seeds, d.tolist()))
+            j += n
+        return merge(parts)
+
+
+def reward(kind: str, out: dict, stats: dict) -> np.ndarray:
+    """The reward modes of rl.ppo_train.Trainer._rollout (same formulas)."""
+    ea, eb = np.asarray(out["equity_after"], np.float64), np.asarray(out["equity_before"], np.float64)
+    if kind == "log_growth":
+        stats["log_floor"] = stats.get("log_floor", 0) + int((ea <= 1e-6).sum())
+        return np.log(np.maximum(ea, 1e-6) / eb)
+    if kind == "log_growth_open_free_no_funding":
+        fund = np.asarray(out["funding"], np.float64)
+        fees = np.asarray(out["fees"], np.float64)
+        evm = np.asarray(out["exec_vs_mark"], np.float64)
+        pb, pa = np.asarray(out["pos_before"]), np.asarray(out["pos_after"])
+        closed = (np.asarray(out["sl_n"]) > 0) | (np.asarray(out["tp_n"]) > 0) | np.asarray(out["liquidated"], bool)
+        opn = (pb == 0) & (pa != 0) & ~closed
+        stats["open_from_flat"] = stats.get("open_from_flat", 0) + int(opn.sum())
+        stats["open_same_step_close"] = stats.get("open_same_step_close", 0) + int(((pb == 0) & closed).sum())
+        ea2 = eb + (ea - eb - fund + np.where(opn, fees - evm, 0.0))
+        stats["log_floor"] = stats.get("log_floor", 0) + int((ea2 <= 1e-6).sum())
+        return np.log(np.maximum(ea2, 1e-6) / eb)
+    if kind == "equity_delta_usd":
+        return ea - eb
+    raise ValueError(f"reward {kind!r}")
+
+
+def standardize(x: torch.Tensor, dims, eps: float) -> torch.Tensor:
+    m = x.mean(dim=dims, keepdim=True)
+    s = x.std(dim=dims, keepdim=True)
+    return (x - m) / s.clamp_min(eps)
+
+
+class EnsTrainer:
+    """E members of one PPO configuration P (ppo keys as rl.ppo_train.Trainer)."""
+
+    def __init__(self, P: dict, seeds, X: torch.Tensor, fs, env_cfg: dict, frags, threads: int, device,
+                 log=print, n_dev: int | None = None, compile_: bool = True, micro: int = 1024,
+                 vram_cap: float | None = 0.92):
+        self.P, self.pp = P, P["ppo"]
+        self.seeds = [int(s) for s in seeds]
+        self.E = len(self.seeds)
+        self.B, self.H = int(self.pp["num_envs"]), int(self.pp["rollout_len"])
+        self.X, self.fs, self.env_cfg, self.device, self.log = X, fs, env_cfg, device, log
+        self.n_dev = n_dev
+        self.sp = CA.spec(env_cfg)
+        self.obs = HT.Obs(env_cfg, fs, device)
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+        self.actor, self.critic = build(P, int(X.shape[1]), self.seeds, self.sp, device)
+        self.Wa, self.Wc = self.actor.L, self.critic.L
+        self.Wmax = max(self.Wa, self.Wc)
+        pp = self.pp
+        if pp["optimizer"] == "adamw" and float(pp["weight_decay"]) == 0.0:
+            raise ValueError("adamw without weight decay is not part of the space")
+        self.opt = EN.EnsAdamW([{"params": list(self.actor.parameters()), "lr": float(pp["lr_actor"])},
+                                {"params": list(self.critic.parameters()), "lr": float(pp["lr_critic"])}], lr=1.0,
+                               betas=(float(pp["beta1"]), float(pp["beta2"])), eps=float(pp["adam_eps"]),
+                               weight_decay=float(pp["weight_decay"]), clip=pp["grad_clip"],
+                               decoupled=pp["optimizer"] == "adamw")
+        self.fa = torch.compile(self.actor, dynamic=True) if compile_ else self.actor
+        self.fc = torch.compile(self.critic, dynamic=True) if compile_ else self.critic
+        self.markets: dict = {}
+        self.envs = [MemberEnv(s, self.B, frags, env_cfg, threads, self.markets) for s in self.seeds]
+        self.g, self.decisions, self.updates = 0, 0, 0
+        self.cur, self.cur_out = None, None
+        self.metrics: list[dict] = []
+        self.timing = {"collect_s": 0.0, "update_s": 0.0}
+        self.micro = int(micro)
+        if device.type == "cuda" and vram_cap is not None:
+            # an allocation past the cap raises out-of-memory (the micro-batch is halved) instead of spilling into
+            # shared system memory, which the Windows driver does silently and at a fraction of the speed
+            torch.cuda.set_per_process_memory_fraction(float(vram_cap), device.index or 0)
+
+    # ------------------------------------------------------------------------------------------ observations
+    def _td(self, outs: list[dict]) -> dict:
+        tds = [self.obs.td(o) for o in outs]
+        idx = torch.stack([t["feat_idx"] for t in tds])
+        lo, hi = int(idx.min()), int(idx.max())
+        if lo - self.Wmax + 1 < 1 or (self.n_dev is not None and hi >= self.n_dev):
+            raise RuntimeError(f"signal window outside the development rows: {lo} .. {hi}")
+        return {"feat_idx": idx, "account": torch.stack([t["account"] for t in tds]),
+                **{k: torch.stack([t[k] for t in tds]) for k in MASK_KEYS}}
+
+    def _ac(self):
+        return torch.autocast("cuda", dtype=torch.bfloat16, enabled=self.device.type == "cuda")
+
+    def _policy(self, td: dict):
+        with self._ac():
+            out = self.fa(windows(self.X, td["feat_idx"], self.Wa), td["account"])
+        return dist(out, {k: td[k] for k in MASK_KEYS}, self.sp)
+
+    def _value(self, idx: torch.Tensor, acc: torch.Tensor) -> torch.Tensor:
+        with self._ac():
+            return self.fc(windows(self.X, idx, self.Wc), acc).float()[..., 0]
+
+    # ------------------------------------------------------------------------------------------ rollout
+    def _rollout(self, h: int) -> dict:
+        E, B = self.E, self.B
+        keep = {k: [] for k in ("feat_idx", "account", *MASK_KEYS, "action", "lp", "value", "reward", "done",
+                                "terminated", "next_feat_idx", "next_account")}
+        stats = [dict() for _ in range(E)]
+        kind = self.pp.get("reward", "equity_delta_usd")
+        for _ in range(h):
+            r = self.g // EP
+            if self.g % EP == 0:
+                need = set().union(*(e.names(r) | e.names(r + 1) for e in self.envs))
+                for n in list(self.markets):
+                    if n not in need:
+                        del self.markets[n]
+                self.cur_out = [e.start_round(r) for e in self.envs]
+                self.cur = self._td(self.cur_out)
+            cur = self.cur
+            with torch.no_grad():
+                d = self._policy(cur)
+                a = d.sample()
+                lp = d.log_prob(a)
+                v = self._value(cur["feat_idx"], cur["account"])
+            act = a.float().cpu().numpy()
+            round_end = self.g % EP == EP - 1
+            outs, nxt_outs, rews, dones, terms = [], [], [], [], []
+            for e, env in enumerate(self.envs):
+                o = env.step(act[e])
+                term = np.asarray(o["terminated"], bool)
+                trunc = np.asarray(o["truncated"], bool)
+                done = term | trunc | round_end
+                for f in STEP_FIELDS_SUM:
+                    stats[e][f] = stats[e].get(f, 0.0) + float(np.asarray(o[f], np.float64).sum())
+                stats[e]["episodes_done"] = stats[e].get("episodes_done", 0) + int(done.sum())
+                rw = reward(kind, o, stats[e])
+                stats[e]["reward_sum"] = stats[e].get("reward_sum", 0.0) + float(rw.sum())
+                rews.append(rw)
+                dones.append(done)
+                terms.append(term)
+                nxt_outs.append(o)
+                if round_end:
+                    outs.append(None)
+                elif (term | trunc).any():
+                    outs.append(env.reset_done(r, term | trunc))
+                else:
+                    outs.append(o)
+            self.g += 1
+            self.decisions += B * E
+            nxt = self._td(nxt_outs)
+            for k in ("feat_idx", "account", *MASK_KEYS):
+                keep[k].append(cur[k])
+            keep["action"].append(a)
+            keep["lp"].append(lp)
+            keep["value"].append(v)
+            keep["next_feat_idx"].append(nxt["feat_idx"])
+            keep["next_account"].append(nxt["account"])
+            dev = self.device
+            keep["reward"].append(torch.as_tensor(np.stack(rews), dtype=torch.float32, device=dev))
+            keep["done"].append(torch.as_tensor(np.stack(dones), device=dev))
+            keep["terminated"].append(torch.as_tensor(np.stack(terms), device=dev))
+            if round_end:
+                self.cur_out, self.cur = None, None
+            else:
+                self.cur_out = outs
+                self.cur = nxt if all(o is n for o, n in zip(outs, nxt_outs)) else self._td(outs)
+        b = {k: torch.stack(v, 2) for k, v in keep.items()}              # (E, B, h, ...)
+        nv = torch.empty_like(b["value"])
+        nv[:, :, :-1] = b["value"][:, :, 1:]
+        need = b["done"].clone()
+        need[:, :, -1] = True
+        with torch.no_grad():
+            fi, ac = b["next_feat_idx"].reshape(E, -1), b["next_account"].reshape(E, -1, ACCOUNT_DIM)
+            c = 4 * self.micro                                     # no activations kept: 4x the training chunk
+            vb = torch.cat([self._value(fi[:, s:s + c], ac[:, s:s + c]) for s in range(0, fi.shape[1], c)], 1)
+        nv = torch.where(need, vb.view_as(nv), nv)
+        b["next_value"] = nv
+        self._last_stats = stats
+        return b
+
+    def _gae(self, b: dict):
+        g, lam = float(self.pp["gamma"]), float(self.pp["gae_lambda"])
+        r, v, nv = b["reward"], b["value"], b["next_value"]
+        notterm, notdone = (~b["terminated"]).float(), (~b["done"]).float()
+        delta = r + g * nv * notterm - v
+        adv = torch.zeros_like(delta)
+        last = torch.zeros_like(delta[:, :, 0])
+        for t in range(delta.shape[2] - 1, -1, -1):
+            last = delta[:, :, t] + g * lam * notdone[:, :, t] * last
+            adv[:, :, t] = last
+        b["value_target"] = adv + v
+        if self.pp["adv_norm"] in ("rollout", "both"):
+            adv = standardize(adv, (1, 2), 1e-4)                         # torchrl GAE average_gae
+        b["advantage"] = adv
+
+    # ------------------------------------------------------------------------------------------ update
+    def _norm_adv(self, m: dict) -> dict:
+        if self.pp["adv_norm"] in ("minibatch", "both"):
+            m = {**m, "advantage": standardize(m["advantage"], (1,), torch.finfo(torch.float).resolution)}
+        return m
+
+    def _terms(self, m: dict) -> torch.Tensor:
+        """(E, n) per-sample PPO loss terms of the samples in m (advantage already standardised); the member loss of
+        a minibatch is their mean, so a minibatch can be processed in micro-chunks with the same gradient."""
+        pp = self.pp
+        d = self._policy(m)
+        lp = d.log_prob(m["action"])
+        adv = m["advantage"]
+        ratio = torch.exp(lp - m["lp"])
+        eps = float(pp["clip_epsilon"])
+        loss = -torch.minimum(ratio * adv, ratio.clamp(1.0 - eps, 1.0 + eps) * adv)
+        ent = float(pp["entropy_coef"])
+        if ent > 0:
+            loss = loss - ent * d.entropy()
+        v = self._value(m["feat_idx"], m["account"])
+        tgt = m["value_target"]
+        dist_ = (lambda a, b: (a - b) ** 2) if pp["critic_loss"] == "l2" else \
+            (lambda a, b: F.smooth_l1_loss(a, b, reduction="none"))
+        lv = dist_(tgt, v)
+        if pp["value_clip"] is not None:
+            c = float(pp["value_clip"])
+            lv = torch.maximum(lv, dist_(tgt, m["value"] + (v - m["value"]).clamp(-c, c)))
+        return loss + float(pp["critic_coef"]) * lv
+
+    def _loss(self, m: dict) -> torch.Tensor:
+        """(E,) per-member PPO loss of minibatch m (fields (E, mb, ...)) - the loss of torchrl ClipPPOLoss."""
+        return self._terms(self._norm_adv(m)).mean(1)
+
+    def _update(self, b: dict) -> dict:
+        E = self.E
+        flat = {k: b[k].reshape(E, -1, *b[k].shape[3:]) for k in
+                ("feat_idx", "account", *MASK_KEYS, "action", "lp", "advantage", "value_target", "value")}
+        n = flat["lp"].shape[1]
+        mb = min(int(self.pp["minibatch"]), n)
+        gn, okc, losses = [], [], []
+        for _ in range(int(self.pp["ppo_epochs"])):
+            perm = torch.argsort(torch.rand(E, n, device=self.device), dim=1)
+            for s in range(0, n, mb):
+                idx = perm[:, s:s + mb]
+                m = {k: torch.gather(x, 1, idx.view(E, -1, *([1] * (x.dim() - 2))).expand(-1, -1, *x.shape[2:]))
+                     for k, x in flat.items()}
+                m = self._norm_adv(m)
+                lm = self._accumulate(m, idx.shape[1])
+                r = self.opt.step(lm)
+                gn.append(r["grad_norm"])
+                okc.append(r["ok"])
+                losses.append(lm.detach())
+        return {"grad_norm": torch.stack(gn).mean(0).tolist(), "skipped": (~torch.stack(okc)).sum(0).tolist(),
+                "loss": torch.stack(losses).mean(0).tolist(), "minibatch_effective": mb}
+
+    def _accumulate(self, m: dict, k: int) -> torch.Tensor:
+        """Gradient of the summed member losses of minibatch m in micro-chunks of self.micro samples per member
+        (halved on CUDA out-of-memory; the gradient does not depend on it). Returns the (E,) member losses."""
+        while True:
+            try:
+                self.opt.zero_grad()
+                tot = torch.zeros(self.E, device=self.device)
+                for u in range(0, k, self.micro):
+                    part = {key: x[:, u:u + self.micro] for key, x in m.items()}
+                    s = self._terms(part).sum(1) / k
+                    s.sum().backward()
+                    tot += s.detach()
+                return tot
+            except torch.OutOfMemoryError:
+                torch.cuda.empty_cache()
+                if self.micro <= 32:
+                    raise
+                self.micro //= 2
+                self.log(json.dumps({"micro_batch_reduced_to": self.micro}))
+
+    # ------------------------------------------------------------------------------------------ run
+    def train_to(self, T: int, on_checkpoint=None, checkpoints=()) -> None:
+        """Train until T decisions PER MEMBER; on_checkpoint(self) when the per-member count hits a checkpoint."""
+        ck = set(int(c) for c in checkpoints)
+        while self.decisions // self.E < T:
+            per = self.decisions // self.E
+            if (T - per) % self.B:
+                raise ValueError("threshold not reachable in whole steps of B accounts")
+            nxt = min([c for c in ck if c > per] + [T])
+            h = min(self.H, (nxt - per) // self.B)
+            t0 = time.perf_counter()
+            b = self._rollout(h)
+            with torch.no_grad():
+                self._gae(b)
+            t1 = time.perf_counter()
+            upd = self._update(b)
+            if self.device.type == "cuda":
+                torch.cuda.synchronize()
+            t2 = time.perf_counter()
+            self.updates += 1
+            self.timing["collect_s"] += t1 - t0
+            self.timing["update_s"] += t2 - t1
+            vt, val = b["value_target"].reshape(self.E, -1), b["value"].reshape(self.E, -1)
+            ev = (1.0 - (vt - val).var(1) / vt.var(1).clamp_min(1e-12)).tolist()
+            row = {"update": self.updates, "decisions_per_member": self.decisions // self.E, "steps": h,
+                   "collect_s": t1 - t0, "update_s": t2 - t1,
+                   "mean_reward": b["reward"].mean(dim=(1, 2)).tolist(), "explained_variance_pre": ev,
+                   "env": self._last_stats, **upd,
+                   "cuda_max_alloc_gb": torch.cuda.max_memory_allocated() / 2 ** 30 if self.device.type == "cuda"
+                   else 0.0}
+            self.metrics.append(row)
+            if self.updates % 20 == 0:
+                self.log(json.dumps({"update": self.updates, "decisions": row["decisions_per_member"],
+                                     "collect_s": round(t1 - t0, 2), "update_s": round(t2 - t1, 2),
+                                     "mean_reward": [round(x, 6) for x in row["mean_reward"]]}))
+            if on_checkpoint is not None and self.decisions // self.E in ck:
+                on_checkpoint(self)
+
+    def member_weights(self, e: int) -> dict:
+        return {"actor": EN.member_state(self.actor, e), "critic": EN.member_state(self.critic, e)}
+
+
+# ---------------------------------------------------------------------------------------------- evaluation
+@torch.no_grad()
+def replay(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: dict, fs, device,
+           threads: int = 4) -> list[list[dict]]:
+    """rl.ppo_eval.replay of every member of the ensemble actor in lockstep (one engine per member x segment, one
+    forward of the ensemble per minute); action = mode of every element (masked argmax / Beta mode). Returns
+    [member][segment] summaries (ppo_eval.summarise)."""
+    E = actor.E
+    was = actor.training
+    actor.eval()
+    envs = [EV.seg_env(env_cfg, s) for s in segments]
+    S = len(segments)
+    cores = [[hlsim.HlEnv(ENV.make_market(s["name"])[0], en, 1, threads) for s, en in zip(segments, envs)]
+             for _ in range(E)]
+    obs = HT.Obs(envs[0], fs, device)
+    sp = CA.spec(envs[0])
+    n_steps = [int(round(en["episode_len_ms"] / en["decision_interval_ms"])) for en in envs]
+    t0s = [int(EV.HD.utc(s["start"]).timestamp()) * EV.HD.NS for s in segments]
+    outs = [[cores[e][i].reset_at([t0s[i]]) for i in range(S)] for e in range(E)]
+    rec = [[{f: np.zeros(n, np.float64) for f in EV.FIELDS} for n in n_steps] for _ in range(E)]
+    done = np.zeros((E, S), bool)
+    last = np.tile(np.asarray(n_steps), (E, 1))
+    for k in range(max(n_steps)):
+        live = [i for i in range(S) if k < n_steps[i]]
+        if done[:, live].all():
+            break
+        tds = [[obs.td(outs[e][i]) for i in live] for e in range(E)]
+        idx = torch.stack([torch.cat([t["feat_idx"] for t in row]) for row in tds])
+        acc = torch.stack([torch.cat([t["account"] for t in row]) for row in tds])
+        mk = {m: torch.stack([torch.cat([t[m] for t in row]) for row in tds]) for m in MASK_KEYS}
+        out = actor(windows(X, idx, actor.L), acc)
+        a = dist(out, mk, sp).mode.float().cpu().numpy()                 # (E, live, 7)
+        for e in range(E):
+            for j, i in enumerate(live):
+                if done[e, i]:
+                    continue
+                o = CA.step(cores[e][i], a[e, j:j + 1], sp)
+                outs[e][i] = o
+                for f in EV.FIELDS:
+                    rec[e][i][f][k] = float(np.asarray(o[f])[0])
+                if bool(np.asarray(o["terminated"])[0]) or bool(np.asarray(o["truncated"])[0]):
+                    done[e, i] = True
+                    last[e, i] = k + 1
+    actor.train(was)
+    return [[EV.summarise({f: v[:last[e, i]] for f, v in rec[e][i].items()}, envs[i], segments[i])
+             for i in range(S)] for e in range(E)]
