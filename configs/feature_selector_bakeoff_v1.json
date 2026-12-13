@@ -148,6 +148,8 @@
    "also_thresholds": [
     0.002
    ],
+   "threshold_chosen": 0.0002,
+   "threshold_chosen_note": "user decision 2026-12-13 22:21 Warsaw: stopping threshold 0.0002 for stage 1, chosen on the mean inner-month (July/August/September) rolling-referee gain over t72/t73/t50 x seeds 37/38 (5.07% vs 5.13% at threshold 0, mean 11.5 vs 25 configurations); October checked once afterwards (reports/selector_bakeoff/rounds_vs_greedy.md). 'threshold' above stays 0.0 = the setting the comparison runs used. The July/August/September windows were study-only: production keeps the agreed calendar (3 validation months right before the holdout); only the method (rounds, top_k 8, no per-generator limit) and the value 0.0002 carry over; no referee in the pipeline.",
    "note": "user design 2026-12-13: phase 1 = one TPE study per generator against BASE25 (meta-study budget split), top_k distinct configurations each to a common pool; phase 2 = rounds re-scoring the pool against the current BASE+, best added while score > threshold; no limit of configurations per generator. Agreed with the user 2026-12-13: top_k 8, threshold 0, threshold 0.002 also scored as a prefix of the same run."
   }
  },
