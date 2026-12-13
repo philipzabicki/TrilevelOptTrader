@@ -143,10 +143,12 @@
    "mode": "rounds",
    "reference": {},
    "correction": {},
-   "top_k": null,
-   "threshold": null,
-   "also_thresholds": [],
-   "note": "user design 2026-12-13: phase 1 = one TPE study per generator against BASE25 (meta-study budget split), top_k distinct configurations each to a common pool; phase 2 = rounds re-scoring the pool against the current BASE+, best added while score > threshold; no limit of configurations per generator. top_k / threshold to be agreed."
+   "top_k": 8,
+   "threshold": 0.0,
+   "also_thresholds": [
+    0.002
+   ],
+   "note": "user design 2026-12-13: phase 1 = one TPE study per generator against BASE25 (meta-study budget split), top_k distinct configurations each to a common pool; phase 2 = rounds re-scoring the pool against the current BASE+, best added while score > threshold; no limit of configurations per generator. Agreed with the user 2026-12-13: top_k 8, threshold 0, threshold 0.002 also scored as a prefix of the same run."
   }
  },
  "real": {
@@ -189,6 +191,18 @@
    1,
    2,
    3
-  ]
+  ],
+  "rounds_comparison": {
+   "selectors": [
+    "baseline",
+    "rounds"
+   ],
+   "seeds": [
+    37,
+    38
+   ],
+   "trials": null,
+   "note": "user approved 2026-12-13: 3 new meta-study trials (not t70/t77/t47), one each from the lower, middle and upper part of the COMPLETE-trial ranking, picked on the device from the ledger and recorded here"
+  }
  }
 }
