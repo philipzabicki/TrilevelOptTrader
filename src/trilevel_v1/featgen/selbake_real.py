@@ -18,6 +18,7 @@ never seen by any selector. Budget per generator = the meta-study split (1 pass 
     python -m trilevel_v1.featgen.selbake_real --trial t70 --selector noise_gate --seed 37 --test3
     python -m trilevel_v1.featgen.selbake_real --trial t70 --selector baseline --perm-seed 1 --test2
     python -m trilevel_v1.featgen.selbake_real --trial t70 --measure MACD
+    python -m trilevel_v1.featgen.selbake_real --trial t72 --seed 37 --threshold-scan
     python -m trilevel_v1.featgen.selbake_real --summary
 """
 from __future__ import annotations
@@ -435,6 +436,81 @@ def referee(ctx: Context, accepted: list[dict], out: Path, tag: str) -> dict:
     return res
 
 
+# ------------------------------------------------------------------------------------- threshold choice (inner)
+def inner_referee_rows(ctx: Context) -> tuple[np.ndarray, list[dict]]:
+    """Rolling referee folds on the three inner validation months (July, August, September; user 2026-12-13: the
+    stopping threshold is chosen there, October stays a single clean check). Fold k: train on admitted rows of
+    [warm-up end, month start - es_days), early stopping on [month start - es_days, month start), scored on the
+    month. Returns q and the folds with their BASE25-only referee (cached per trial)."""
+    rc, g, d = ctx.rc, ctx.grid, ctx.data
+    es_ns = int(rc["inner_referee"]["es_days"]) * 86_400 * 10**9
+    L = int(ctx.q_full.shape[0])
+    idx = np.arange(L)
+    q = ctx.q_full.astype(np.float64)
+    ok = np.all(np.isfinite(q), axis=1) & d.ohlcv["valid"][:L] & d.available[:L] & (idx >= ctx.warm)
+    starts = [ns(x) for x in rc["inner_validation_starts"]] + [ns(rc["selection_end"])]
+    base_path = OUT / "referee_base_inner" / f"{ctx.trial['name']}.json"
+    cache = json.loads(base_path.read_text()) if base_path.exists() else {}
+    folds = []
+    for k in range(len(starts) - 1):
+        r_es, r_ev, r_end = g.row(starts[k] - es_ns), g.row(starts[k]), g.row(starts[k + 1])
+        f = {"month": rc["inner_validation_starts"][k][:7],
+             "tr": np.flatnonzero(ok & (idx < r_es)), "es": np.flatnonzero(ok & (idx >= r_es) & (idx < r_ev)),
+             "ev": np.flatnonzero(ok & (idx >= r_ev) & (idx < r_end))}
+        if f["month"] not in cache:
+            cache[f["month"]] = referee_fit(np.ascontiguousarray(d.base_x[:L]), q, f["tr"], f["es"], f["ev"],
+                                            rc["referee_lightgbm"])
+            base_path.parent.mkdir(parents=True, exist_ok=True)
+            base_path.write_text(json.dumps(cache, indent=1))
+        f["base"] = cache[f["month"]]
+        folds.append(f)
+    return q, folds
+
+
+def threshold_scan(ctx: Context, rec: dict, thresholds: list[float], out: Path, log=print) -> dict:
+    """For every threshold: the prefix of a finished rounds run, its referee gain on each inner month (mean = the
+    threshold's score for choosing) and, recorded apart, on October. Identical prefixes are fitted once."""
+    path = out / "threshold_scan.json"
+    res = json.loads(path.read_text()) if path.exists() else {"thresholds": {}}
+    q, folds = inner_referee_rows(ctx)
+    L = int(q.shape[0])
+    d = ctx.data
+    by_n: dict[int, dict] = {}
+    for t in sorted(float(x) for x in thresholds):
+        key = repr(t)
+        acc = prefix_for(rec, t)
+        n = len(acc)
+        if key in res["thresholds"]:
+            by_n.setdefault(n, res["thresholds"][key])
+            continue
+        if n in by_n:
+            res["thresholds"][key] = dict(by_n[n], threshold=t)
+        else:
+            blocks = [d.base_x[:L]] + [gen_z(d.cols, a["family"], a["params"])[:L] for a in acc]
+            X = np.ascontiguousarray(np.column_stack(blocks))
+            inner = {}
+            for f in folds:
+                r = referee_fit(X, q, f["tr"], f["es"], f["ev"], ctx.rc["referee_lightgbm"])
+                inner[f["month"]] = {"relative_ce_drop": (f["base"]["L_ev"] - r["L_ev"]) / f["base"]["L_ev"],
+                                     "fit": r}
+            del X
+            sub = out / f"threshold_{t}"
+            sub.mkdir(parents=True, exist_ok=True)
+            octo = referee(ctx, acc, sub, f"threshold {t}")
+            res["thresholds"][key] = {
+                "threshold": t, "configurations": n, "columns": int(octo["columns"]),
+                "families": {fam: sum(a["family"] == fam for a in acc) for fam in sorted({a["family"] for a in acc})},
+                "inner": inner, "inner_mean": float(np.mean([v["relative_ce_drop"] for v in inner.values()])),
+                "october": octo["relative_ce_drop"]}
+            by_n[n] = res["thresholds"][key]
+        select5.atomic_json(res, path)
+        e = res["thresholds"][key]
+        log(f"threshold {t}: {e['configurations']} configurations, inner mean {e['inner_mean']:.5f} "
+            f"({', '.join(f'{m} {v['relative_ce_drop']:.5f}' for m, v in e['inner'].items())}), "
+            f"October {e['october']:.5f}")
+    return res
+
+
 def diagnose(ctx: Context, fam: str, n: int, log=print) -> dict:
     """Does the selector score predict what helps the referee? n configurations of one generator spread evenly over
     the score ranking of the test-3 baseline study (trial, seed 37); for each: the v5 score against BASE25 alone on the
@@ -629,6 +705,9 @@ def main(argv=None):
                    help="as --diagnose, but the referee in the study's own context (BASE+ of that step)")
     g.add_argument("--random-control", type=int, metavar="DRAWS",
                    help="referee for DRAWS random configurations of every generator (no selection), draws 1..DRAWS")
+    g.add_argument("--threshold-scan", action="store_true",
+                   help="referee on the inner months (+ October apart) for each real.inner_referee threshold, "
+                        "prefixes of the finished test-3 rounds run (--trial, --seed)")
     g.add_argument("--summary", action="store_true")
     a = ap.parse_args(argv)
     log = lambda *x: print(*x, flush=True)  # noqa: E731
@@ -660,6 +739,13 @@ def main(argv=None):
         return
     if a.curve:
         log(json.dumps(gain_curve(ctx, a.seed, log=log)))
+        return
+    if a.threshold_scan:
+        out = OUT / "test3" / a.trial / "rounds" / f"s{a.seed}"
+        rec = json.loads((out / "rounds.json").read_text())
+        if not rec.get("complete"):
+            raise SystemExit(f"{out / 'rounds.json'}: the rounds run is not finished")
+        threshold_scan(ctx, rec, cfg["real"]["inner_referee"]["thresholds"], out, log=log)
         return
     if a.random_control:
         for d in range(1, int(a.random_control) + 1):

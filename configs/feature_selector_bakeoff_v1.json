@@ -203,6 +203,18 @@
    ],
    "trials": null,
    "note": "user approved 2026-12-13: 3 new meta-study trials (not t70/t77/t47), one each from the lower, middle and upper part of the COMPLETE-trial ranking, picked on the device from the ledger and recorded here"
+  },
+  "inner_referee": {
+   "es_days": 14,
+   "thresholds": [
+    0.0,
+    0.0001,
+    0.0002,
+    0.0005,
+    0.001,
+    0.002
+   ],
+   "note": "user 2026-12-13: the stopping threshold of the rounds selector is chosen on the three inner months (July, August, September; rolling referee: train before month start - es_days, early stopping on the es_days before the month, scored on the month; score = mean relative CE drop), October stays one clean check of the chosen threshold. es_days 14 = the October referee layout. Threshold list proposed, to be confirmed by the user."
   }
  }
 }
