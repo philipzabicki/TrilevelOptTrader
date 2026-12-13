@@ -1,0 +1,582 @@
+{
+ "c0_v5": {
+  "n": 42,
+  "eval_s_mean": 0.12819940145238023,
+  "accept_v5_rule": {
+   "null": {
+    "accepted": 4,
+    "of": 12
+   },
+   "late_null": {
+    "accepted": 2,
+    "of": 4
+   },
+   "pos": {
+    "accepted": 16,
+    "of": 16
+   },
+   "weak_0.25": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_0.5": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_1": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_2": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_4": {
+    "accepted": 2,
+    "of": 2
+   },
+   "false_accept_cases": [
+    "func_x",
+    "redundant_joint"
+   ],
+   "missed_pos_cases": []
+  },
+  "accept_gate": {
+   "null": {
+    "accepted": 4,
+    "of": 12
+   },
+   "late_null": {
+    "accepted": 2,
+    "of": 4
+   },
+   "pos": {
+    "accepted": 16,
+    "of": 16
+   },
+   "weak_0.25": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_0.5": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_1": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_2": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_4": {
+    "accepted": 2,
+    "of": 2
+   },
+   "false_accept_cases": [
+    "func_x",
+    "redundant_joint"
+   ],
+   "missed_pos_cases": []
+  }
+ },
+ "c1_t32_d4_m500": {
+  "n": 42,
+  "eval_s_mean": 0.5601112977619183,
+  "accept_v5_rule": {
+   "null": {
+    "accepted": 4,
+    "of": 12
+   },
+   "late_null": {
+    "accepted": 0,
+    "of": 4
+   },
+   "pos": {
+    "accepted": 16,
+    "of": 16
+   },
+   "weak_0.25": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_0.5": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_1": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_2": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_4": {
+    "accepted": 2,
+    "of": 2
+   },
+   "false_accept_cases": [
+    "func_x",
+    "redundant_joint"
+   ],
+   "missed_pos_cases": []
+  },
+  "accept_gate": {
+   "null": {
+    "accepted": 4,
+    "of": 12
+   },
+   "late_null": {
+    "accepted": 0,
+    "of": 4
+   },
+   "pos": {
+    "accepted": 16,
+    "of": 16
+   },
+   "weak_0.25": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_0.5": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_1": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_2": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_4": {
+    "accepted": 2,
+    "of": 2
+   },
+   "false_accept_cases": [
+    "func_x",
+    "redundant_joint"
+   ],
+   "missed_pos_cases": []
+  }
+ },
+ "c2_t64_d4_m500": {
+  "n": 42,
+  "eval_s_mean": 1.090886551976144,
+  "accept_v5_rule": {
+   "null": {
+    "accepted": 4,
+    "of": 12
+   },
+   "late_null": {
+    "accepted": 0,
+    "of": 4
+   },
+   "pos": {
+    "accepted": 16,
+    "of": 16
+   },
+   "weak_0.25": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_0.5": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_1": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_2": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_4": {
+    "accepted": 2,
+    "of": 2
+   },
+   "false_accept_cases": [
+    "func_x",
+    "redundant_joint"
+   ],
+   "missed_pos_cases": []
+  },
+  "accept_gate": {
+   "null": {
+    "accepted": 4,
+    "of": 12
+   },
+   "late_null": {
+    "accepted": 0,
+    "of": 4
+   },
+   "pos": {
+    "accepted": 16,
+    "of": 16
+   },
+   "weak_0.25": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_0.5": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_1": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_2": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_4": {
+    "accepted": 2,
+    "of": 2
+   },
+   "false_accept_cases": [
+    "func_x",
+    "redundant_joint"
+   ],
+   "missed_pos_cases": []
+  }
+ },
+ "c3_t64_d5_m200": {
+  "n": 42,
+  "eval_s_mean": 1.3375711056666708,
+  "accept_v5_rule": {
+   "null": {
+    "accepted": 4,
+    "of": 12
+   },
+   "late_null": {
+    "accepted": 0,
+    "of": 4
+   },
+   "pos": {
+    "accepted": 16,
+    "of": 16
+   },
+   "weak_0.25": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_0.5": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_1": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_2": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_4": {
+    "accepted": 2,
+    "of": 2
+   },
+   "false_accept_cases": [
+    "func_x",
+    "redundant_joint"
+   ],
+   "missed_pos_cases": []
+  },
+  "accept_gate": {
+   "null": {
+    "accepted": 4,
+    "of": 12
+   },
+   "late_null": {
+    "accepted": 0,
+    "of": 4
+   },
+   "pos": {
+    "accepted": 16,
+    "of": 16
+   },
+   "weak_0.25": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_0.5": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_1": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_2": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_4": {
+    "accepted": 2,
+    "of": 2
+   },
+   "false_accept_cases": [
+    "func_x",
+    "redundant_joint"
+   ],
+   "missed_pos_cases": []
+  }
+ },
+ "c4_ref400d6_t32_d4_m500": {
+  "n": 42,
+  "eval_s_mean": 0.6036063182142822,
+  "accept_v5_rule": {
+   "null": {
+    "accepted": 4,
+    "of": 12
+   },
+   "late_null": {
+    "accepted": 1,
+    "of": 4
+   },
+   "pos": {
+    "accepted": 16,
+    "of": 16
+   },
+   "weak_0.25": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_0.5": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_1": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_2": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_4": {
+    "accepted": 2,
+    "of": 2
+   },
+   "false_accept_cases": [
+    "func_x",
+    "redundant_joint"
+   ],
+   "missed_pos_cases": []
+  },
+  "accept_gate": {
+   "null": {
+    "accepted": 4,
+    "of": 12
+   },
+   "late_null": {
+    "accepted": 1,
+    "of": 4
+   },
+   "pos": {
+    "accepted": 16,
+    "of": 16
+   },
+   "weak_0.25": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_0.5": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_1": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_2": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_4": {
+    "accepted": 2,
+    "of": 2
+   },
+   "false_accept_cases": [
+    "func_x",
+    "redundant_joint"
+   ],
+   "missed_pos_cases": []
+  }
+ },
+ "c5_ref400d6_t64_d5_m200": {
+  "n": 42,
+  "eval_s_mean": 1.3888395460953038,
+  "accept_v5_rule": {
+   "null": {
+    "accepted": 4,
+    "of": 12
+   },
+   "late_null": {
+    "accepted": 1,
+    "of": 4
+   },
+   "pos": {
+    "accepted": 16,
+    "of": 16
+   },
+   "weak_0.25": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_0.5": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_1": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_2": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_4": {
+    "accepted": 2,
+    "of": 2
+   },
+   "false_accept_cases": [
+    "func_x",
+    "redundant_joint"
+   ],
+   "missed_pos_cases": []
+  },
+  "accept_gate": {
+   "null": {
+    "accepted": 4,
+    "of": 12
+   },
+   "late_null": {
+    "accepted": 1,
+    "of": 4
+   },
+   "pos": {
+    "accepted": 16,
+    "of": 16
+   },
+   "weak_0.25": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_0.5": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_1": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_2": {
+    "accepted": 2,
+    "of": 2
+   },
+   "weak_4": {
+    "accepted": 2,
+    "of": 2
+   },
+   "false_accept_cases": [
+    "func_x",
+    "redundant_joint"
+   ],
+   "missed_pos_cases": []
+  }
+ },
+ "pool_shadow": {
+  "seconds_mean": 35.244694723761924,
+  "null": {
+   "accepted": 4,
+   "of": 12
+  },
+  "late_null": {
+   "accepted": 2,
+   "of": 4
+  },
+  "pos": {
+   "accepted": 16,
+   "of": 16
+  },
+  "weak_0.25": {
+   "accepted": 2,
+   "of": 2
+  },
+  "weak_0.5": {
+   "accepted": 2,
+   "of": 2
+  },
+  "weak_1": {
+   "accepted": 2,
+   "of": 2
+  },
+  "weak_2": {
+   "accepted": 2,
+   "of": 2
+  },
+  "weak_4": {
+   "accepted": 2,
+   "of": 2
+  },
+  "false_accept_cases": [
+   "func_x",
+   "redundant_joint"
+  ],
+  "missed_pos_cases": [],
+  "joint": [
+   {
+    "regime": "iid",
+    "seed": 37,
+    "target": "base",
+    "kept": [
+     "func_x",
+     "redundant_joint",
+     "signal",
+     "weak_0.25",
+     "weak_0.5",
+     "weak_1",
+     "weak_4",
+     "nan_random",
+     "nan_pattern"
+    ]
+   },
+   {
+    "regime": "iid",
+    "seed": 37,
+    "target": "pair",
+    "kept": [
+     "pair"
+    ]
+   },
+   {
+    "regime": "persistent",
+    "seed": 37,
+    "target": "base",
+    "kept": [
+     "func_x",
+     "redundant_joint",
+     "signal",
+     "weak_0.25",
+     "weak_4",
+     "nan_random",
+     "nan_pattern"
+    ]
+   },
+   {
+    "regime": "persistent",
+    "seed": 37,
+    "target": "pair",
+    "kept": [
+     "pair"
+    ]
+   }
+  ]
+ }
+}
