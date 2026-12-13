@@ -112,7 +112,7 @@
   }
  },
  "selectors_for_real_tests": {
-  "status": "null until the user picks the capacities after test 1",
+  "status": "user 2026-12-13 after test 1: three selectors go to tests 2 and 3 (baseline, noise_gate, strong_correction = c1 with the gate); strong_both and pool_shadow dropped",
   "baseline": {
    "mode": "greedy",
    "reference": {},
@@ -125,9 +125,20 @@
    "correction": {},
    "gate": true
   },
-  "strong_correction": null,
-  "strong_both": null,
-  "pool_shadow": null
+  "strong_correction": {
+   "mode": "greedy",
+   "reference": {},
+   "correction": {
+    "trees": 32,
+    "depth": 4,
+    "min_rows_leaf": 500
+   },
+   "gate": true
+  },
+  "dropped": {
+   "strong_both": "no gain over strong_correction in test 1, long F0 fit",
+   "pool_shadow": "kept re-representations, redundant copies and a vanishing dependence in test 1"
+  }
  },
  "real": {
   "selection_end": "2026-10-01T00:00:00Z",

@@ -90,5 +90,7 @@ machine. These are estimates, not measurements.
 
 - 2026-12-13: candidate list and tests accepted; October with an independent LightGBM referee accepted; the winner
   replaces nothing for now, the user decides after seeing the results.
-- Open: capacities of `strong_correction`, `strong_both` and the `pool_shadow` settings (chosen with the user after
-  test 1); the third (mid-table) trial of test 3; budget of tests 2 and 3 (after one-generator timing).
+- 2026-12-13 after test 1 (reports/selector_bakeoff/test1_synthetic.md): tests 2 and 3 compare three selectors:
+  `baseline`, `noise_gate`, `strong_correction` (32 trees, depth 4, min 500 rows per leaf, with the gate).
+  `strong_both` and `pool_shadow` are dropped. Heavy runs go on the user's machine.
+- Open: the third (mid-table) trial of test 3; budget of tests 2 and 3 (after one-generator timing).

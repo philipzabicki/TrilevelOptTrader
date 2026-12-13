@@ -342,7 +342,7 @@ def main(argv=None):
     cfg = load_config()
     if a.measure:
         for name, s in cfg["selectors_for_real_tests"].items():
-            if not isinstance(s, dict):
+            if not isinstance(s, dict) or "mode" not in s:
                 log(f"{name}: settings not agreed yet, skipped")
                 continue
             out = OUT / "measure" / a.trial / a.measure / name
