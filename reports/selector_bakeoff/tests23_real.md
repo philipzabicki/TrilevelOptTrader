@@ -50,3 +50,25 @@ resumed from the saved selections.
    trees. A useful next check is a threshold aware of the maximum (the winner must beat the best score of the same
    study run on permuted output), and whether generators help the referee at all compared with random
    configurations.
+
+## Control: random configurations instead of a selection (2026-12-13, 11:21-11:32)
+
+One uniformly drawn valid configuration of each of the 9 generators (`--random-control 5`, seeds 100001-100005,
+the same configurations for every trial), no selection, same referee. Relative CE drop on October against BASE25
+alone (columns in brackets):
+
+| trial | draw 1 (94) | draw 2 (126) | draw 3 (142) | draw 4 (102) | draw 5 (102) | random mean | selection mean (test 3, 6 runs) |
+|---|---|---|---|---|---|---|---|
+| t70 | 5.33 % | 4.47 % | 3.75 % | 4.31 % | 4.65 % | 4.50 % | 5.56 % |
+| t77 | 6.15 % | 5.83 % | 4.69 % | 5.10 % | 5.92 % | 5.54 % | 6.75 % |
+| t47 | 4.70 % | 5.98 % | 5.98 % | 6.05 % | 5.72 % | 5.69 % | 6.24 % |
+| all | | | | | | 5.24 % | 6.18 % |
+
+- Generator columns as such give most of the gain (5.2 % with random configurations).
+- The selection adds about 0.9 points on average (t70 +1.1, t77 +1.2, t47 +0.6); the best random draw still beats
+  the worst selection run of every trial, so the ranges overlap.
+- Referee fits 23-40 s, best iterations 23-125.
+
+Conclusion of the bake-off: the selection is useful (about +0.9 points over random configurations), none of the
+tested alternatives (noise gate, 32-tree correction; earlier dropped: stronger reference, pool with shadows) beats
+the current v5 selector, and the current acceptance rule does not filter junk (test 2).

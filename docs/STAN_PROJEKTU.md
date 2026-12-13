@@ -116,7 +116,8 @@ ale przebudowa idzie dalej: kombinacje bloków).
 3. Reguła liczby kroków treningu końcowego (na razie „(a)”: z foldów).
 4. Czy kolejne przydziały meta-study (TPE) liczą cel SQN wprost (driver dalej liczy CE).
 5. Czy zamrożenie enkodera w PPO (12-11) zastępuje na stałe wspólny trening z 12-07.
-6. Wzmocnienie metryki selektora cech (przyszła praca).
+6. Selektor cech: porównanie z 2026-12-13 (`reports/selector_bakeoff/`) — próg szumu i korekta 32 drzew nie biją v5,
+   selekcja daje ok. +0,9 pkt ponad losowe konfiguracje, reguła przyjęcia nie odsiewa śmieci; co dalej — decyzja użytkownika.
 
 ## 9. Niepewne lub sprzeczne punkty
 

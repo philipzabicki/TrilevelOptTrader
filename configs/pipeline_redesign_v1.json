@@ -296,7 +296,7 @@
    "topic": "selector metric of the feature selection (v5)",
    "item": "replace the correction model of 8 shallow trees (depth 3, 32 bins, min 2000 rows per leaf) with something stronger; variants are to be prepared for the user to choose",
    "evidence": "second pass of 2 x 10240 on t77 added 69 columns with selector gains 0.0003-0.0036 while the Student lost 0.013 Y in all three months (meta5_leader_fit_v1 vs meta5_one_pass_test_v1)",
-   "status": "postponed by the user; not started"
+   "status": "investigated 2026-12-13 (docs/feature_selector_bakeoff_plan.md, reports/selector_bakeoff/): noise gate and 32-tree correction do not beat v5 on an October LightGBM referee (6.16 / 6.18 / 6.21 %); selection adds about +0.9 points over random configurations; v5 accepts 7-9 of 9 day-permuted generators (acceptance rule is the weak point); production selector unchanged, user decides next steps"
   },
   {
    "recorded": "2026-12-10",
