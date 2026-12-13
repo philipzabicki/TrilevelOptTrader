@@ -138,6 +138,15 @@
   "dropped": {
    "strong_both": "no gain over strong_correction in test 1, long F0 fit",
    "pool_shadow": "kept re-representations, redundant copies and a vanishing dependence in test 1"
+  },
+  "rounds": {
+   "mode": "rounds",
+   "reference": {},
+   "correction": {},
+   "top_k": null,
+   "threshold": null,
+   "also_thresholds": [],
+   "note": "user design 2026-12-13: phase 1 = one TPE study per generator against BASE25 (meta-study budget split), top_k distinct configurations each to a common pool; phase 2 = rounds re-scoring the pool against the current BASE+, best added while score > threshold; no limit of configurations per generator. top_k / threshold to be agreed."
   }
  },
  "real": {

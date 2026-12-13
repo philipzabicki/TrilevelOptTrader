@@ -243,6 +243,108 @@ def run_pool_shadow(ctx: Context, sel: dict, seed: int, out: Path, perm=None, fa
     return rec
 
 
+def run_rounds(ctx: Context, sel: dict, seed: int, out: Path, perm=None, families=None) -> dict:
+    """Order-free selection (user design 2026-12-13). Phase 1: one TPE study per generator, all against BASE25 alone
+    (meta-study budget split), the top_k distinct configurations of each go to a common pool. Phase 2: rounds; each
+    round re-scores every pool configuration with the v5 metric against the current BASE+ (one Stage, one shift set
+    per round) and adds the best one when its score > threshold; any number of configurations per generator; stop when
+    the best score is not above the threshold or the pool is empty. The record keeps every round's scores, so any
+    higher threshold is a prefix of the same run (prefix_for)."""
+    top_k, thr = sel.get("top_k"), sel.get("threshold")
+    if top_k is None or thr is None:
+        raise ValueError("rounds selector: top_k and threshold must be agreed (config)")
+    dev = ctx.selection_dev()
+    teacher = ctx.teacher(dev, seed)
+    c5 = ctx.v5(sel, seed)
+    path = out / "rounds.json"
+    rec = json.loads(path.read_text()) if path.exists() else {"phase1": {}, "rounds": [], "accepted": []}
+    pool_ex = ThreadPoolExecutor(max_workers=ctx.workers)
+    t_all = time.perf_counter()
+    try:
+        stage0 = metric5.Stage(teacher, dev.base_x, list(dev.base_names), c5, cache_dir=None, log=ctx.log,
+                               pool=pool_ex)
+        for fam in families or ctx.order:
+            if fam in rec["phase1"]:
+                continue
+            t0 = time.perf_counter()
+            stage0.set_shifts({"base_seed": int(seed), "generation": 1, "generator": fam})
+            ev = PermEvaluator(stage0, dev.cols, pool_ex, ctx.workers, log=ctx.log, perm=perm)
+            identity = {"teacher": ctx.tid, "generation": 1, "generator": fam, "base_plus_hash": stage0.bp_hash,
+                        "metric_key": stage0.key, "bakeoff": VERSION, "mode": "rounds"}
+            st = select5.run_study(stage0, ev, fam, identity, int(ctx.budget[fam]), out / "studies" / f"{fam}.json",
+                                   c5, ctx.gc, log=ctx.log)
+            ranked = sorted([(k, e) for k, e in st["evals"].items() if e.get("score") is not None],
+                            key=lambda ke: (-ke[1]["score"], ke[1]["order"]))
+            ok, seen = [], set()
+            for k, e in ranked:                 # a bit-identical score = the same columns in practice: keep one
+                if e["score"] in seen:
+                    continue
+                seen.add(e["score"])
+                ok.append((k, e))
+                if len(ok) == int(top_k):
+                    break
+            rec["phase1"][fam] = {"top": [{"family": fam, "key": k, "params": e["params"], "score": e["score"]}
+                                          for k, e in ok], "wall_s": time.perf_counter() - t0}
+            select5.atomic_json(rec, path)
+            ctx.log(f"{fam}: {len(ok)} configurations to the pool ({time.perf_counter() - t0:.0f}s)")
+        if families is not None and set(families) != set(ctx.order):
+            return rec
+        pool = [c for fam in ctx.order for c in rec["phase1"][fam]["top"]]
+        taken = {a["key"] for a in rec["accepted"]}
+        bp = select5.BasePlusColumns(dev.base_x, list(dev.base_names))
+        for a in rec["accepted"]:
+            bp.append(gen_z(dev.cols, a["family"], a["params"], perm), a["columns"])
+        while not rec.get("complete"):
+            cands = [c for c in pool if c["key"] not in taken]
+            if not cands:
+                rec["stop"] = "pool empty"
+                rec["complete"] = True
+                break
+            r = len(rec["rounds"]) + 1
+            t0 = time.perf_counter()
+            stage = metric5.Stage(teacher, bp, bp.names, c5, cache_dir=None, x_hashes=list(bp.hashes), log=ctx.log,
+                                  pool=pool_ex)
+            stage.set_shifts({"base_seed": int(seed), "generation": 1, "generator": f"round{r}"})
+            ev = PermEvaluator(stage, dev.cols, pool_ex, ctx.workers, log=ctx.log, perm=perm)
+            res = ev.run([{"key": c["key"], "family": c["family"], "params": c["params"]} for c in cands])["records"]
+            scores = {c["key"]: res[c["key"]].get("score") for c in cands}
+            valid = [c for c in cands if scores[c["key"]] is not None]
+            best = max(valid, key=lambda c: (scores[c["key"]], -cands.index(c))) if valid else None
+            rnd = {"round": r, "context_columns": stage.kx, "scores": {c["key"]: scores[c["key"]] for c in cands},
+                   "families": {c["key"]: c["family"] for c in cands},
+                   "best": None if best is None else best["key"],
+                   "best_family": None if best is None else best["family"],
+                   "best_score": None if best is None else scores[best["key"]], "wall_s": time.perf_counter() - t0}
+            rec["rounds"].append(rnd)
+            if best is None or scores[best["key"]] <= float(thr):
+                rec["stop"] = f"best score {rnd['best_score']} not above the threshold {thr}"
+                rec["complete"] = True
+            else:
+                cols = gen3.column_names(best["family"], best["params"])
+                bp.append(gen_z(dev.cols, best["family"], best["params"], perm), cols)
+                rec["accepted"].append({"family": best["family"], "key": best["key"], "params": best["params"],
+                                        "columns": cols, "score": scores[best["key"]], "round": r})
+                taken.add(best["key"])
+            select5.atomic_json(rec, path)
+            ctx.log(f"round {r}: best {rnd['best_family']} {rnd['best_score']} of {len(cands)} candidates "
+                    f"({rnd['wall_s']:.0f}s)")
+    finally:
+        pool_ex.shutdown()
+    rec["wall_s_session"] = time.perf_counter() - t_all
+    select5.atomic_json(rec, path)
+    return rec
+
+
+def prefix_for(rec: dict, threshold: float) -> list[dict]:
+    """Accepted configurations of a rounds run under a higher threshold: the prefix before the first score <= it."""
+    out = []
+    for a in rec["accepted"]:
+        if a["score"] <= float(threshold):
+            break
+        out.append(a)
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ referee
 def _soft_obj(q):
     m = q.sum(axis=1, keepdims=True)
@@ -504,6 +606,9 @@ def random_configs(ctx: Context, draw: int) -> list[dict]:
 
 
 # ------------------------------------------------------------------------------------------------ CLI
+RUNNERS = {"greedy": run_greedy, "pool_shadow": run_pool_shadow, "rounds": run_rounds}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--trial")
@@ -538,7 +643,7 @@ def main(argv=None):
                 log(f"{name}: settings not agreed yet, skipped")
                 continue
             out = OUT / "measure" / a.trial / a.measure / name
-            run = run_pool_shadow if s["mode"] == "pool_shadow" else run_greedy
+            run = RUNNERS[s["mode"]]
             t0 = time.perf_counter()
             run(ctx, s, a.seed, out, families=[a.measure])
             log(f"measure {name} {a.measure}: {time.perf_counter() - t0:.0f}s wall")
@@ -567,7 +672,7 @@ def main(argv=None):
                 f"referee relative CE drop on October {ref['relative_ce_drop']:.5f}")
         return
     s = selector(cfg, a.selector)
-    run = run_pool_shadow if s["mode"] == "pool_shadow" else run_greedy
+    run = RUNNERS[s["mode"]]
     if a.test2:
         if a.perm_seed is None:
             raise SystemExit("--perm-seed is required for test 2")
@@ -579,6 +684,12 @@ def main(argv=None):
         out = OUT / "test3" / a.trial / a.selector / f"s{a.seed}"
         r = run(ctx, s, a.seed, out)
         ref = referee(ctx, r["accepted"], out, f"{a.selector}/s{a.seed}")
+        for t in s.get("also_thresholds", []) if s["mode"] == "rounds" else []:
+            sub = out / f"threshold_{t}"
+            sub.mkdir(parents=True, exist_ok=True)
+            rt = referee(ctx, prefix_for(r, t), sub, f"{a.selector}/s{a.seed}/threshold {t}")
+            log(f"test 3 {a.trial} {a.selector} s{a.seed} threshold {t}: {rt['configurations']} configurations, "
+                f"referee {rt['relative_ce_drop']:.5f}")
         log(f"test 3 {a.trial} {a.selector} s{a.seed}: {ref['configurations']} configurations, {ref['columns']} "
             f"columns, referee relative CE drop on October {ref['relative_ce_drop']:.5f}")
 
