@@ -381,6 +381,64 @@ def diagnose(ctx: Context, fam: str, n: int, log=print) -> dict:
     return {"generator": fam, "n": len(rows), **rank_corr(rows)}
 
 
+def diagnose_incremental(ctx: Context, fam: str, n: int, log=print) -> dict:
+    """Like diagnose, but the referee sees the context of the study: BASE+ of that step of the test-3 baseline pass
+    (BASE25 + the configurations accepted before this generator, seed 37) against BASE+ + the configuration. The study
+    score is already measured against that BASE+, so the two are compared in the same context."""
+    root = OUT / "test3" / ctx.trial["name"] / "baseline" / "s37"
+    st = json.loads((root / "studies" / f"{fam}.json").read_text())
+    seq = json.loads((root / "sequence.json").read_text())
+    before = []
+    for a in seq["accepted"]:
+        if ctx.order.index(a["family"]) < ctx.order.index(fam):
+            before.append(a)
+    ev_ok = sorted([e for e in st["evals"].values() if e.get("score") is not None], key=lambda e: e["score"])
+    pick = sorted({int(round(x)) for x in np.linspace(0, len(ev_ok) - 1, min(int(n), len(ev_ok)))})
+    out = OUT / "diagnose_inc" / ctx.trial["name"]
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"{fam}.jsonl"
+    done = {json.loads(x)["key"] for x in path.read_text().splitlines()} if path.exists() else set()
+    q, tr, es, ev, _ = referee_rows(ctx)
+    L = int(q.shape[0])
+    d = ctx.data
+    ctx_blocks = [d.base_x[:L]] + [gen_z(d.cols, a["family"], a["params"])[:L] for a in before]
+    Xc = np.ascontiguousarray(np.column_stack(ctx_blocks))
+    bpath = out / f"{fam}_context_referee.json"
+    if bpath.exists():
+        rc0 = json.loads(bpath.read_text())
+    else:
+        rc0 = referee_fit(Xc, q, tr, es, ev, ctx.rc["referee_lightgbm"])
+        rc0["context"] = [a["family"] for a in before]
+        rc0["context_columns"] = int(Xc.shape[1])
+        bpath.write_text(json.dumps(rc0, indent=1))
+    for i in pick:
+        e = ev_ok[i]
+        key = gen3.key(fam, e["params"])
+        if key in done:
+            continue
+        t0 = time.perf_counter()
+        X = np.ascontiguousarray(np.column_stack([Xc, gen_z(d.cols, fam, e["params"])[:L]]))
+        r = referee_fit(X, q, tr, es, ev, ctx.rc["referee_lightgbm"])
+        line = {"key": key, "params": e["params"], "study_score": e["score"],
+                "s0_study": None if e.get("s") is None else e["s"][0], "penalty": e.get("penalty"),
+                "referee_gain": (rc0["L_ev"] - r["L_ev"]) / rc0["L_ev"], "best_iteration": r["best_iteration"],
+                "seconds": time.perf_counter() - t0}
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(line) + "\n")
+        log(f"diagnose_inc {ctx.trial['name']} {fam}: study {line['study_score']:.5f} referee "
+            f"{line['referee_gain']:.5f} ({line['seconds']:.0f}s)")
+    rows = [json.loads(x) for x in path.read_text().splitlines()]
+    a = [r["study_score"] for r in rows]
+    b = [r["referee_gain"] for r in rows]
+    a0 = [r["s0_study"] for r in rows if r.get("s0_study") is not None]
+    b0 = [r["referee_gain"] for r in rows if r.get("s0_study") is not None]
+    return {"generator": fam, "n": len(rows), "context": rc0["context"],
+            "spearman_study_score": float(np.corrcoef(_ranks(a), _ranks(b))[0, 1]),
+            "spearman_s0_study": float(np.corrcoef(_ranks(a0), _ranks(b0))[0, 1]) if len(a0) > 2 else None,
+            "referee_gain_max": float(max(b)), "referee_gain_median": float(np.median(b)),
+            "referee_gain_of_study_best": rows[int(np.argmax(a))]["referee_gain"]}
+
+
 def _ranks(x):
     x = np.asarray(x, np.float64)
     o = np.argsort(x, kind="mergesort")
@@ -428,6 +486,8 @@ def main(argv=None):
     g.add_argument("--diagnose", nargs="+", metavar="GENERATOR",
                    help="selector score vs referee gain of single configurations (needs the test-3 baseline s37)")
     ap.add_argument("--n", type=int, default=30)
+    g.add_argument("--diagnose-incremental", nargs="+", metavar="GENERATOR",
+                   help="as --diagnose, but the referee in the study's own context (BASE+ of that step)")
     g.add_argument("--random-control", type=int, metavar="DRAWS",
                    help="referee for DRAWS random configurations of every generator (no selection), draws 1..DRAWS")
     g.add_argument("--summary", action="store_true")
@@ -452,6 +512,11 @@ def main(argv=None):
     if a.diagnose:
         res = [diagnose(ctx, f, a.n, log=log) for f in a.diagnose]
         (OUT / "diagnose" / a.trial / "summary.json").write_text(json.dumps(res, indent=1))
+        log(json.dumps(res, indent=1))
+        return
+    if a.diagnose_incremental:
+        res = [diagnose_incremental(ctx, f, a.n, log=log) for f in a.diagnose_incremental]
+        (OUT / "diagnose_inc" / a.trial / "summary.json").write_text(json.dumps(res, indent=1))
         log(json.dumps(res, indent=1))
         return
     if a.random_control:
