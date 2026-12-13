@@ -40,9 +40,14 @@ Search space and Oracle (f/mode, h_min, tau, W), label engine, BASE25 base-2.3-m
   then TPE.
 - Wall time per trial: measured on the laptop from the v5 ledger and result files before the budget.
 
+## Decisions (user, 2026-12-14 00:13)
+
+- Seed trials: the top 5 of v5 (by SQN, `meta5_pnl_v2` rescoring).
+- A trial with any inadmissible seed = -1.
+- Final check: the 2 search seeds count; 3 more seeds for each of the top 5.
+- Budget: about 100 trials in total (to confirm before the start, after the speed-up work).
+- The user asked to speed up the run first (profiling, better use of the laptop, Rust where it pays).
+
 ## Open (user)
 
-1. How many seed trials from previous studies and from which studies / by which score (v5 by SQN?): `null`.
-2. Number of Latin-hypercube points: `null` (v5 used 20).
-3. Trial value when one of the 2 seeds is inadmissible (-1 for the trial, or the mean with -1): `null`.
-4. Budget (number of trials): `null`, after the time measurement.
+1. Number of Latin-hypercube points: `null` (v5 used 20).
