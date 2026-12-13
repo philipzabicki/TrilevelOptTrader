@@ -297,8 +297,9 @@ def referee(ctx: Context, accepted: list[dict], out: Path, tag: str) -> dict:
     g, d = ctx.grid, ctx.data
     L = int(ctx.q_full.shape[0])
     r_es, r_ev, r_end = (g.row(ns(rc[k])) for k in ("referee_es_start", "selection_end", "referee_eval_end"))
-    if r_end > L:
+    if r_end > L + 1:
         raise RuntimeError("the referee month is outside the labelled range")
+    r_end = min(r_end, L)          # the terminal minute before the holdout has no label (Oracle path end point)
     idx = np.arange(L)
     q = ctx.q_full.astype(np.float64)
     ok = np.all(np.isfinite(q), axis=1) & d.ohlcv["valid"][:L] & d.available[:L] & (idx >= ctx.warm)
