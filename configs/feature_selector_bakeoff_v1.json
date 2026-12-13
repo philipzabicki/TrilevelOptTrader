@@ -201,8 +201,13 @@
     37,
     38
    ],
-   "trials": null,
-   "note": "user approved 2026-12-13: 3 new meta-study trials (not t70/t77/t47), one each from the lower, middle and upper part of the COMPLETE-trial ranking, picked on the device from the ledger and recorded here"
+   "trials": [
+    "t72",
+    "t73",
+    "t50"
+   ],
+   "note": "user approved 2026-12-13: 3 new meta-study trials (not t70/t77/t47), one each from the lower, middle and upper part of the COMPLETE-trial ranking, picked on the device from the ledger and recorded here",
+   "trials_note": "picked 2026-12-13 from trilevel_meta_v5/trials.json: 80 COMPLETE, 78 with admissible Y > -1; without t70/t77/t47 75 ranked by Y descending; position round(q*(n-1))+1 for q = 0.25/0.5/0.75: t72 (Y 0.1414, rank 19/75, upper part), t73 (Y 0.1251, rank 38/75, middle), t50 (Y 0.0925, rank 57/75, lower part); exact Oracle references and cached labels checked present before the runs"
   },
   "inner_referee": {
    "es_days": 14,
