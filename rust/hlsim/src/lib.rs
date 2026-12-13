@@ -190,6 +190,21 @@ mod py {
                 let t = t.cast::<PyDict>()?;
                 Ok(ExecModel::Simple { half_spread_bps: req(t, "half_spread_bps")?, slip_bps: req(t, "slip_bps")? })
             }
+            Some("curve") => {
+                let t = d.get_item("exec_curve")?.ok_or_else(|| PyValueError::new_err("exec_model curve needs exec_curve"))?;
+                let t = t.cast::<PyDict>()?;
+                let sizes: Vec<f64> = req(t, "sizes_usd")?;
+                let table: Vec<f32> = req(t, "table")?;
+                let k = sizes.len();
+                if k < 2 || sizes.iter().any(|&s| !(s > 0.0)) || table.len() % (2 * k) != 0 {
+                    return Err(PyValueError::new_err("exec_curve: sizes_usd > 0 (>= 2), table length = rows * 2 * k"));
+                }
+                Ok(ExecModel::Curve(std::sync::Arc::new(ExecCurve {
+                    log_sizes: sizes.iter().map(|s| s.log10()).collect(),
+                    rows: table.len() / (2 * k),
+                    table,
+                })))
+            }
             Some("cal") => {
                 let t = d.get_item("exec_cal")?.ok_or_else(|| PyValueError::new_err("exec_model cal needs exec_cal"))?;
                 let t = t.cast::<PyDict>()?;
@@ -246,7 +261,7 @@ mod py {
                     },
                 }))
             }
-            Some(o) => Err(PyValueError::new_err(format!("exec_model must be s3|cal|simple, got {o}"))),
+            Some(o) => Err(PyValueError::new_err(format!("exec_model must be s3|cal|simple|curve, got {o}"))),
         }
     }
 

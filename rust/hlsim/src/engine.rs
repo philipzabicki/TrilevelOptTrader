@@ -201,6 +201,39 @@ pub enum ExecModel {
     /// Simple IOC baseline: best = last trade +/- half spread; a crossing taker order fills in full (no depth model)
     /// at best +/- slippage, never beyond its limit. Resting orders keep the replay queue model.
     Simple { half_spread_bps: f64, slip_bps: f64 },
+    /// Fill-price curve without an order book (`exec_model = "curve"`, user decision 2026-12-12): a crossing taker
+    /// order fills in full at last trade * (1 + side * c / 1e4), never beyond its limit, where c (bps) is the
+    /// average-price cost of a real development minute drawn per order (deterministic stream from the episode seed)
+    /// at the order's notional, interpolated in log10 size on that minute's curve (linear extrapolation beyond the
+    /// grid's largest size, the smallest size's value below it). No snapshot is replayed in this mode.
+    Curve(Arc<ExecCurve>),
+}
+
+/// Real development minutes of `trilevel_v1.rl.fillcurve` (cost in bps vs the last trade, static walk of the S3
+/// l2Book snapshot): table[(row * 2 + side) * k + j], side 0 buy / 1 sell, j over `log_sizes` (log10 USD, ascending).
+#[derive(Debug)]
+pub struct ExecCurve {
+    pub log_sizes: Vec<f64>,
+    pub rows: usize,
+    pub table: Vec<f32>,
+}
+
+impl ExecCurve {
+    /// Cost (bps, adverse positive) of minute `row` for an order of `side` and `notional` USD.
+    pub fn cost(&self, row: usize, side: i8, notional: f64) -> f64 {
+        let k = self.log_sizes.len();
+        let base = (row * 2 + if side > 0 { 0 } else { 1 }) * k;
+        let c = &self.table[base..base + k];
+        let x = notional.max(1e-12).log10();
+        let ls = &self.log_sizes;
+        if x <= ls[0] {
+            return c[0] as f64;
+        }
+        let j = ls.partition_point(|&v| v <= x).clamp(1, k - 1);
+        let (x0, x1) = (ls[j - 1], ls[j]);
+        let (y0, y1) = (c[j - 1] as f64, c[j] as f64);
+        y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    }
 }
 
 /// What the policy observes (`policy_input`): the engine's market observation (`Engine`, default) or only the
@@ -247,6 +280,8 @@ pub mod est_source {
     pub const TRADE: u8 = 2;
     /// simple IOC baseline (last trade +/- half spread)
     pub const SIMPLE: u8 = 3;
+    /// fill-price curve (last trade, no book)
+    pub const CURVE: u8 = 4;
 }
 
 /// Extra observation block when `exec_model = "cal"`: estimated bid / ask (bps vs the last trade, log1p BTC size),
@@ -459,6 +494,13 @@ impl Config {
             let nt = 2 * (c.tr_age_edges_ns.len() + 1);
             if c.switch_age_ns != i64::MAX && (c.tr_dp.len() != nt || c.tr_size.len() != nt) {
                 return Err("exec_model cal: trade table size".into());
+            }
+        }
+        if let ExecModel::Curve(c) = &self.exec {
+            let k = c.log_sizes.len();
+            if k < 2 || c.rows == 0 || c.table.len() != c.rows * 2 * k
+                || c.log_sizes.windows(2).any(|w| !(w[1] > w[0])) || c.table.iter().any(|v| !v.is_finite()) {
+                return Err("exec_model curve: log_sizes ascending (>= 2), table rows * 2 * k finite values".into());
             }
         }
         if let ExecModel::Simple { half_spread_bps, slip_bps } = self.exec {
@@ -910,6 +952,8 @@ pub struct Episode {
     pub cfg: Arc<Config>,
     pub catalog: Arc<Vec<ActionDef>>,
     pub seed: u64,
+    /// (curve) per-order draw stream, set from `seed` at every `seek`
+    exec_rng: u64,
     pub t: i64,
     pub t0: i64,
     pub t_end: i64,
@@ -993,6 +1037,7 @@ impl Episode {
             cfg,
             catalog,
             seed: 0,
+            exec_rng: 0,
             t: 0,
             t0: 0,
             t_end: 0,
@@ -1107,8 +1152,28 @@ impl Episode {
         if let Some(tr) = self.trace.as_mut() {
             *tr = Trace::default();
         }
-        // seek: state as of t0 - obs_delay (last snapshot / ctx at or before it)
+        let mut st = self.seed ^ 0xD1B5_4A32_D192_ED03;
+        self.exec_rng = splitmix(&mut st);
         let t_obs = self.t0 - c.obs_delay_ns;
+        if self.no_book() {
+            // no order book: state as of t0 - obs_delay from the last mark / funding / trades at or before it
+            self.bids.clear();
+            self.asks.clear();
+            self.i_snap = m.snap_t.len();
+            self.last_snap_t = t_obs;
+            self.i_tr = upper_bound(&m.tr_t, t_obs);
+            let k = upper_bound(&m.mk_t, t_obs);
+            assert!(k > 0, "no mark before episode start");
+            self.i_mk = k - 1;
+            self.apply_ctx(self.i_mk);
+            self.i_mk += 1;
+            self.i_fund = upper_bound(&m.fund_t, t_obs);
+            self.t = t_obs;
+            self.ref_mid = self.mid();
+            self.reset_flow();
+            return;
+        }
+        // seek: state as of t0 - obs_delay (last snapshot / ctx at or before it)
         let s = upper_bound(&m.snap_t, t_obs);
         assert!(s > 0, "no snapshot before episode start");
         self.i_snap = s - 1;
@@ -1154,6 +1219,12 @@ impl Episode {
         self.flow_notional = 0.0;
     }
 
+    /// No order book is replayed (exec_model curve).
+    #[inline]
+    pub fn no_book(&self) -> bool {
+        matches!(self.config().exec, ExecModel::Curve(_))
+    }
+
     pub fn best_bid(&self) -> Option<i64> {
         self.bids.first().map(|x| x.0)
     }
@@ -1178,6 +1249,12 @@ impl Episode {
     /// As `est_top`, plus whether the estimate comes from a wider calibration group (few observations) and its
     /// source (est_source::SNAPSHOT: calibrated replay best; est_source::TRADE: last-trade table).
     pub fn est_top_ext(&self, side: i8) -> Result<(i64, i64, bool, u8), i32> {
+        if let ExecModel::Curve(_) = self.config().exec {
+            if self.i_tr == 0 {
+                return Err(data_limit::NO_TRADE);
+            }
+            return Ok((self.market().tr_px[self.i_tr - 1], 0, false, est_source::CURVE));
+        }
         if let ExecModel::Simple { half_spread_bps, .. } = self.config().exec {
             if self.i_tr == 0 {
                 return Err(data_limit::NO_TRADE);
@@ -1253,7 +1330,7 @@ impl Episode {
     fn top_px(&self, side: i8) -> Option<i64> {
         match self.config().exec {
             ExecModel::S3 => if side > 0 { self.best_ask() } else { self.best_bid() },
-            ExecModel::Cal(_) | ExecModel::Simple { .. } => self.est_top(side).ok().map(|x| x.0),
+            ExecModel::Cal(_) | ExecModel::Simple { .. } | ExecModel::Curve(_) => self.est_top(side).ok().map(|x| x.0),
         }
     }
 
@@ -1282,7 +1359,7 @@ impl Episode {
         loop {
             let tm = m.mk_t.get(self.i_mk).copied().unwrap_or(i64::MAX);
             let tf = m.fund_t.get(self.i_fund).copied().unwrap_or(i64::MAX);
-            let ts = m.snap_t.get(self.i_snap).copied().unwrap_or(i64::MAX);
+            let ts = if self.no_book() { i64::MAX } else { m.snap_t.get(self.i_snap).copied().unwrap_or(i64::MAX) };
             let tt = m.tr_t.get(self.i_tr).copied().unwrap_or(i64::MAX);
             let next = tm.min(tf).min(ts).min(tt);
             if next > t || next == i64::MAX {
@@ -1313,6 +1390,16 @@ impl Episode {
                 self.i_snap += 1;
                 self.in_event = false;
                 self.after_event();
+            } else if self.no_book() && self.orders.is_empty() && self.trace.is_none() && !self.liq_needed
+                && !self.liq_pending && self.cfg.policy_input == PolicyInput::Account {
+                // no book, no resting order, no pending liquidation and no flow observation: a historical trade
+                // changes nothing but the last-trade index, so every trade before the next mark / funding event
+                // (ties: the event first, as above) or up to `t` is passed at once
+                let lim = tm.min(tf);
+                let j = if lim <= t { m.tr_t.partition_point(|&x| x < lim) } else { upper_bound(&m.tr_t, t) };
+                let j = j.max(self.i_tr + 1);
+                self.i_tr = j;
+                self.t = m.tr_t[j - 1];
             } else {
                 self.in_event = true;
                 self.on_trade(self.i_tr);
@@ -2163,6 +2250,7 @@ impl Episode {
         }
         let cal = self.config().exec.estimated();
         let simple = matches!(self.config().exec, ExecModel::Simple { .. });
+        let curve = matches!(self.config().exec, ExecModel::Curve(_));
         let mut est = (0i64, 0i64);
         if cal {
             match self.est_top_ext(side) {
@@ -2205,7 +2293,17 @@ impl Episode {
         // (cal) the rest beyond the calibrated best level, when the limit leaves room for an unseen price
         let mut beyond_best = 0i64;
         let mut depth_missing = 0i64;
-        if crosses && simple {
+        if crosses && curve {
+            // fill-price curve: the whole order at the drawn minute's average price, bounded by the limit
+            let ExecModel::Curve(cv) = &self.config().exec else { unreachable!() };
+            let lt = self.market().tr_px[self.i_tr - 1] as f64;
+            let row = (splitmix(&mut self.exec_rng) % cv.rows as u64) as usize;
+            let c = cv.cost(row, side, btc(rem) * usd(self.market().tr_px[self.i_tr - 1]));
+            let raw = round_px_against(lt * (1.0 + side as f64 * c * 1e-4), side);
+            let fpx = if side > 0 { raw.min(px) } else { raw.max(px) };
+            walked.push((fpx, rem));
+            rem = 0;
+        } else if crosses && simple {
             // simple baseline: the whole order at best +/- slippage, bounded by the limit; the book is not touched
             let ExecModel::Simple { half_spread_bps, slip_bps } = self.config().exec else { unreachable!() };
             let lt = self.market().tr_px[self.i_tr - 1] as f64;

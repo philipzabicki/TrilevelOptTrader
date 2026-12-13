@@ -71,18 +71,24 @@ def windows(X: torch.Tensor, idx: torch.Tensor, W: int) -> torch.Tensor:
     return X[idx[..., None] + torch.arange(-W + 1, 1, device=idx.device)]
 
 
+def needs_book(env_cfg: dict) -> bool:
+    """Every execution model but "curve" reads the order book."""
+    return env_cfg.get("exec_model") != "curve"
+
+
 class MarketStore:
     """Markets by fragment name, each loaded once in a thread pool (loading is mostly zlib decompression, which
     releases the GIL); get() returns a future."""
 
-    def __init__(self, workers: int):
+    def __init__(self, workers: int, book: bool = True):
         self.pool = cf.ThreadPoolExecutor(max_workers=int(workers))
         self.futs: dict[str, cf.Future] = {}
+        self.book = bool(book)
 
     def get(self, name: str) -> cf.Future:
         f = self.futs.get(name)
         if f is None:
-            f = self.futs[name] = self.pool.submit(lambda: ENV.make_market(name)[0])
+            f = self.futs[name] = self.pool.submit(lambda: ENV.make_market(name, self.book)[0])
         return f
 
     def keep(self, names: set) -> None:
@@ -226,7 +232,7 @@ class EnsTrainer:
         # and were slower where they ran.
         self.fa = torch.compile(self.actor, dynamic=False) if compile_ else self.actor
         self.fc = torch.compile(self.critic, dynamic=False) if compile_ else self.critic
-        self.store = MarketStore(min(8, 2 * self.E))
+        self.store = MarketStore(min(8, 2 * self.E), book=needs_book(env_cfg))
         self.envs = [MemberEnv(s, self.B, frags, env_cfg, threads, self.store) for s in self.seeds]
         self.pool = cf.ThreadPoolExecutor(max_workers=self.E if step_threads is None else int(step_threads))
         # one hlsim call steps the engines of all members on one shared pool (hlsim.HlStepper); None = when the
@@ -569,7 +575,7 @@ def replay_reference(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], 
     actor.eval()
     envs = [EV.seg_env(env_cfg, s) for s in segments]
     S = len(segments)
-    cores = [[hlsim.HlEnv(ENV.make_market(s["name"])[0], en, 1, threads) for s, en in zip(segments, envs)]
+    cores = [[hlsim.HlEnv(ENV.make_market(s["name"], needs_book(env_cfg))[0], en, 1, threads) for s, en in zip(segments, envs)]
              for _ in range(E)]
     obs = HT.Obs(envs[0], fs, device)
     sp = CA.spec(envs[0])
@@ -627,7 +633,7 @@ def replay(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: d
     torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = False
     envs = [EV.seg_env(env_cfg, s) for s in segments]
     S = len(segments)
-    cores = [hlsim.HlEnv(ENV.make_market(s["name"])[0], en, E, threads) for s, en in zip(segments, envs)]
+    cores = [hlsim.HlEnv(ENV.make_market(s["name"], needs_book(env_cfg))[0], en, E, threads) for s, en in zip(segments, envs)]
     obs = HT.Obs(envs[0], fs, device)
     sp = CA.spec(envs[0])
     n_steps = [int(round(en["episode_len_ms"] / en["decision_interval_ms"])) for en in envs]

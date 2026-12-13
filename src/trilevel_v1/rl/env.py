@@ -167,8 +167,9 @@ def splitmix(*xs: int) -> int:
     return s
 
 
-def make_market(fragment: str) -> tuple["hlsim.HlMarket", dict]:
-    arrays, meta = rldata.load_fragment(fragment)
+def make_market(fragment: str, book: bool = True) -> tuple["hlsim.HlMarket", dict]:
+    """book=False only for exec_model "curve" (the engine never reads the order book there)."""
+    arrays, meta = rldata.load_fragment(fragment, book)
     return hlsim.HlMarket(arrays, meta), meta
 
 

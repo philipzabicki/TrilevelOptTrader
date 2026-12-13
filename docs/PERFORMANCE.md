@@ -1561,3 +1561,23 @@ pracują wczytywanie rynków (zlib, ~1 s CPU na fragment, ~5 fragmentów na rund
 Znalezisko w danych: fragmenty `s3_202511170200_202511240200` (migawki L2 tylko przez 11 h z 168 h),
 `s3_202607060200_202607130200` (dziura 24 h) i `s3_202607130200_202607180000` (1 migawka) — reset konta odtwarza tam
 arkusz z migawki sprzed wielu godzin / dni przez do 1,6 mln transakcji (13–30 ms na konto).
+
+### hlsim: tryb wykonania `curve` bez arkusza zleceń (2026-12-13)
+
+Decyzja użytkownika 2026-12-12: arkusz l2Book służy tylko do dopasowania modelu fillowania. Etykiety
+`trilevel_v1.rl.fillcurve labels` (755 402 minuty developmentu z prawdziwą migawką ≤ 10 s po marku, statyczne przejście
+20 poziomów dla 11 wielkości 10 USDC … 1 mln USDC, koszt w bps względem ostatniej transakcji). `exec_model = "curve"`:
+zlecenie takera wypełnia się w całości po cenie ostatniej transakcji × (1 + strona · c / 1e4), c = koszt losowej
+prawdziwej minuty (100 000 minut sprzed 2026-08-01, losowanie deterministyczne z seeda konta) przy wielkości zlecenia
+(interpolacja w log10 wielkości), nigdy poza limitem IOC. Silnik nie odtwarza migawek; gdy konto nie ma zleceń
+oczekujących, śladu ani flagi likwidacji i polityka widzi tylko konto, transakcje do następnego zdarzenia mark /
+funding są przeskakiwane naraz (zgodność bit w bit z wariantem bez przeskoku: 8 ziaren × 8 rund PPO). Rynek ładuje się
+bez tablic poziomów (`make_market(book=False)`, wynik identyczny co do bitu z pełnym rynkiem).
+
+Pomiar (8 ziaren × 1024 konta, akcje FLAT, `tmp/engine_scaling.py`): 1 wątek 95 → 11 ms na krok, 20 wątków
+14,1 → 3,4 ms. Runda PPO (8 ziaren, mała sieć, 60 kroków, `tmp/loads.py`): 5,2 → 2,9 s; rozpakowanie rynków
+19 → 7 CPU-s na rundę. Stary model `cal` bez zmian (4003 wyjścia identyczne co do bitu).
+
+Porównanie ze starym modelem na tych samych losowych zleceniach (11 fragmentów × 2048 kont × 59 min, dźwignia 5×):
+cena wykonania różni się o −0,02 bps obrotu; `cal` wypełniał 93,8% żądanej wartości zleceń (resztę ucinał brak
+głębokości w danych), `curve` 100%, stąd 7% większy obrót i opłaty.

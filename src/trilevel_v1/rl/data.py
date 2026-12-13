@@ -320,10 +320,21 @@ def build_fragment(start: dt.datetime, end: dt.datetime, name: str, coin: str = 
     return out
 
 
-def load_fragment(name: str) -> tuple[dict, dict]:
+BOOK_KEYS = ("bid_px", "bid_sz", "ask_px", "ask_sz", "bid_n", "ask_n")
+
+
+def load_fragment(name: str, book: bool = True) -> tuple[dict, dict]:
+    """book=False (hlsim exec_model "curve", no order book): the level arrays are not decompressed; snap_t keeps
+    only its first and last time (they bound the episode starts) with empty levels of the same width."""
     d = RL_ROOT / "fragments" / name
     with np.load(d / "market.npz") as z:
-        arrays = {k: z[k] for k in z.files}
+        arrays = {k: z[k] for k in z.files if book or k not in BOOK_KEYS}
+    if not book:
+        st = arrays["snap_t"]
+        arrays["snap_t"] = np.ascontiguousarray(st[[0, -1]])
+        lv = json.loads((d / "meta.json").read_text(encoding="utf-8"))["levels"]
+        for k in BOOK_KEYS[:4]:
+            arrays[k] = np.zeros((2, lv), np.int64)
     return arrays, json.loads((d / "meta.json").read_text(encoding="utf-8"))
 
 

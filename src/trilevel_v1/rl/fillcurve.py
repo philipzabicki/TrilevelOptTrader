@@ -330,6 +330,30 @@ def fit(workers: int = 16) -> dict:
     return report
 
 
+# ------------------------------------------------------------------------------------ simulator table
+# exec_model "curve" of hlsim (user decision 2026-12-12: size curve plus the real deviation of a random minute): every
+# taker order draws one real minute and takes that minute's cost at its size. The rows come from the fit period
+# (before FIT_END), so the Sep-Oct test minutes and the later validation periods never feed the simulator; a fixed
+# subsample keeps the table small (it is copied into every engine).
+TABLE_ROWS = 100_000
+
+
+def curve_table(rows: int = TABLE_ROWS, seed: int = 37) -> dict:
+    cols = [f"lcost_{s}_{int(q)}" for s in ("buy", "sell") for q in SIZES_USD]
+    df = pl.read_parquet(OUT, columns=["t"] + cols).filter(pl.col("t") < FIT_END)
+    a = df.select(cols).to_numpy()
+    a = a[np.isfinite(a).all(axis=1)]
+    idx = np.sort(np.random.default_rng(seed).choice(len(a), size=min(rows, len(a)), replace=False))
+    return {"sizes_usd": SIZES_USD.tolist(), "table": a[idx].astype(np.float32).ravel(), "rows": int(len(idx)),
+            "source_rows": int(len(a))}
+
+
+def curve_env(env: dict, rows: int = TABLE_ROWS) -> dict:
+    """The hlsim env config with exec_model "curve" (no order book) instead of its execution model."""
+    tab = curve_table(rows)
+    return {**env, "exec_model": "curve", "exec_curve": {"sizes_usd": tab["sizes_usd"], "table": tab["table"]}}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m trilevel_v1.rl.fillcurve")
     sub = ap.add_subparsers(dest="cmd", required=True)
