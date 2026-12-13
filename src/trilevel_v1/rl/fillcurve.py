@@ -348,10 +348,40 @@ def curve_table(rows: int = TABLE_ROWS, seed: int = 37) -> dict:
             "source_rows": int(len(a))}
 
 
+TABLE_FILE = OUT.with_name("curve_table_v1.f32")
+
+
+def write_curve_table(rows: int = TABLE_ROWS, seed: int = 37) -> dict:
+    """The simulator table as little-endian float32 (hlsim exec_curve.table_path) and its metadata next to it."""
+    import hashlib
+    tab = curve_table(rows, seed)
+    b = np.ascontiguousarray(tab["table"], dtype="<f4").tobytes()
+    tmp = TABLE_FILE.with_suffix(".part")
+    tmp.write_bytes(b)
+    tmp.replace(TABLE_FILE)
+    meta = {"sizes_usd": tab["sizes_usd"], "rows": tab["rows"], "source_rows": tab["source_rows"], "seed": seed,
+            "before": str(FIT_END), "labels": str(OUT), "table_path": str(TABLE_FILE),
+            "sha256": hashlib.sha256(b).hexdigest()}
+    TABLE_FILE.with_suffix(".json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    return meta
+
+
+def curve_source() -> dict:
+    """exec_curve of the env config: the table file (written once by `fillcurve table`), checked by sha256."""
+    import hashlib
+    meta_p = TABLE_FILE.with_suffix(".json")
+    if not meta_p.exists():
+        raise FileNotFoundError(f"{meta_p} missing: run python -m trilevel_v1.rl.fillcurve table")
+    meta = json.loads(meta_p.read_text(encoding="utf-8"))
+    if hashlib.sha256(TABLE_FILE.read_bytes()).hexdigest() != meta["sha256"]:
+        raise ValueError(f"{TABLE_FILE}: sha256 differs from {meta_p}")
+    return {"sizes_usd": meta["sizes_usd"], "table_path": str(TABLE_FILE), "rows": meta["rows"],
+            "sha256": meta["sha256"]}
+
+
 def curve_env(env: dict, rows: int = TABLE_ROWS) -> dict:
     """The hlsim env config with exec_model "curve" (no order book) instead of its execution model."""
-    tab = curve_table(rows)
-    return {**env, "exec_model": "curve", "exec_curve": {"sizes_usd": tab["sizes_usd"], "table": tab["table"]}}
+    return {**env, "exec_model": "curve", "exec_curve": curve_source()}
 
 
 def main(argv=None) -> int:
@@ -363,8 +393,11 @@ def main(argv=None) -> int:
     p.add_argument("--workers", type=int, default=8)
     p = sub.add_parser("fit")
     p.add_argument("--workers", type=int, default=16)
+    p = sub.add_parser("table")
+    p.add_argument("--workers", type=int, default=0)
     a = ap.parse_args(argv)
-    fn = {"labels": build_labels, "features": build_features, "fit": fit}[a.cmd]
+    fn = {"labels": build_labels, "features": build_features, "fit": fit,
+          "table": lambda _w: write_curve_table()}[a.cmd]
     print(json.dumps(fn(a.workers), indent=1))
     return 0
 

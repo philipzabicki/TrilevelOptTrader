@@ -123,6 +123,12 @@ def resolve_exec(env: dict) -> dict:
     `exec_variant` ("central" | "adverse") and `exec_beyond_best` ("truncate": the part of an order beyond the
     calibrated best level is a data limit that truncates the episode; "replay_depth": it walks the replay levels
     beyond the estimated best and is counted as unverified): replace the path by that table."""
+    if env.get("exec_model") == "curve":
+        # default since 2026-12-13 (user): fill-price curves from real l2Book minutes, no order book replay
+        if isinstance(env.get("exec_curve"), dict):
+            return env
+        from . import fillcurve
+        return {**env, "exec_curve": fillcurve.curve_source()}
     if env.get("exec_variant") == "simple":
         sp = env.get("exec_simple")
         if not isinstance(sp, dict) or sp.get("half_spread_bps") is None or sp.get("slip_bps") is None:

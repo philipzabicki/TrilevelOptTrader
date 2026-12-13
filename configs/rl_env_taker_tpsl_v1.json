@@ -37,15 +37,8 @@
     "tpsl_protection": 0.10,
     "sl_bps": [15, 30, 60, 120, 250],
     "tp_bps": [15, 30, 60, 120, 250],
-    "exec_model": "cal",
-    "exec_cal": "configs/rl_exec_table_hyb_v1.json",
-    "exec_variant": "central",
-    "exec_beyond_best": "replay_depth",
-    "exec_simple": {
-      "_comment": "not used in this study (spread + slippage baseline of the pilot)",
-      "half_spread_bps": 0.0467,
-      "slip_bps": 1.0
-    }
+    "exec_model": "curve",
+    "_exec_comment": "user 2026-12-13: default execution = fill-price curves of real l2Book minutes without an order book (trilevel_v1.rl.fillcurve, table data/results/fillcurve/curve_table_v1.f32); the earlier cal model stays in configs/rl_exec_table_hyb_v1.json"
   },
   "reward": {"module": "trilevel_v1.rl.reward", "name": "equity_delta_v1", "scale": 0.0001},
   "features": {"variant": "t221", "reference": "base25"},
