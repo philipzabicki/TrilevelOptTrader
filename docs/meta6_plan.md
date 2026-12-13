@@ -1,0 +1,43 @@
+# Stage 1 rerun (meta-study v6): plan draft
+
+Status: DRAFT, nothing runs until the user approves the open decisions (2026-12-13).
+
+## Why
+
+The meta-study v5 (100 trials) was driven by the Student's relative CE drop. The stage objective moved to SQN
+only afterwards (2026-12-12 00:50): the finished trials were rescored (`meta5_pnl_v2`) and the leader t70 was chosen
+by a seed check (`meta5_sqn_seeds_v1`). The sampler never searched by SQN. v6 searches by SQN directly and uses the
+new feature selector.
+
+## What changes
+
+| Part | v5 | v6 |
+|---|---|---|
+| Objective seen by TPE | Student relative CE drop, mean of 3 folds | SQN of the Student's trades after costs, the `meta5_pnl_v2` rule: hlsim as in PPO (taker_target, 1x, 1000 USDC), theta 0..0.8 step 0.1, (checkpoint, theta) chosen on the 2 ES weeks of each fold by SQN among pairs with >= 1 close, value on the pooled validation months, inadmissible = -1 |
+| Feature selector | v5 greedy, fixed generator order, accept score > 0 | rounds selector (`selbake_real.run_rounds`): phase 1 one TPE study per generator against BASE25 (same budget split, 1024 per pass), top 8 distinct configurations each to a pool; phase 2 rounds add the best pool configuration while its score > 0.0002; no per-generator limit (user 2026-12-13, `reports/selector_bakeoff/rounds_vs_greedy.md`) |
+
+## What stays
+
+Search space and Oracle (f/mode, h_min, tau, W), label engine, BASE25 base-2.3-mc, generator domains, the v5 score
+(F0 150 trees depth 4, correction 8 trees depth 3, time-shift control, study sample 24576/4096), Student recipe
+(GRU, dense checkpoints, patience 3, max 15 epochs, ES on the 2 weeks before validation), calendar: data to
+2026-12-01, 3 folds validating Aug/Sep/Oct 2026, holdout November never read. The v5 modules are not edited
+(their hash is part of saved plan keys); v6 is a new driver module.
+
+## Evidence to keep in mind
+
+- SQN of one trial varies strongly with the seed: t70 over seeds 37-41 = 1.21, -0.38, 0.67, -0.28, 0.80
+  (`reports/meta5_pnl_v2/seeds.json`). A single-seed SQN is a noisy signal for TPE.
+- The rounds selector is at the level of v5 on an independent referee month (+0.10 pt, noise) with a cleaner rule;
+  it is slower (about 14 min per selection at threshold 0 vs about 5; threshold 0.0002 accepts fewer
+  configurations, so fewer rounds; not timed separately).
+
+## Open decisions (user)
+
+1. Seeds per trial inside the search: `null`. Options: 1 seed in the search and a 5-seed check of the top 5 at
+   the end (as v5); or the mean of 2-3 seeds per trial (2-3x Student and selection cost, less noise for TPE).
+2. Start: `null`. Options: from zero (top 2 of earlier studies + 20 Latin-hypercube points, as v5); or a TPE warm
+   start from the v5 trials rescored by SQN (same space and data; their features come from the v5 selector).
+3. Budget (number of trials): `null`.
+4. Wall time per trial: to be measured on the laptop from the v5 ledger (Oracle path + selection + Student +
+   PnL replay) before the budget is set.
