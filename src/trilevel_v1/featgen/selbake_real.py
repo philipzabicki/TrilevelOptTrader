@@ -68,6 +68,9 @@ class Context:
         self.rc = rc
         cfg = M.config()
         led = C.jread(M.directory(cfg) / "trials.json")
+        if led is None:
+            raise RuntimeError(f"{M.directory(cfg) / 'trials.json'} not found: the meta-study {M.PROTOCOL} results "
+                               "are not on this machine")
         tr = next((t for t in led["trials"] if t["name"] == trial), None)
         if tr is None or tr.get("state") != "COMPLETE":
             raise RuntimeError(f"{trial}: not a complete trial of {M.PROTOCOL}")
