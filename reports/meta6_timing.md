@@ -136,3 +136,45 @@ Whether the 2 search seeds count toward the 5 is not decided (open for the user)
 - Parser scripts were run from the session scratchpad over the files above; v5 start log is UTF-16.
 - `meta5_sqn_seeds_v1/run.log` mixes UTC timestamps (with date) and local CET (time only); converted to UTC.
 - `meta5_pnl_v2` concurrency estimated from log file creation/modification times (`--parallel` value not logged).
+
+## 6. Where the selection time goes (speed-up analysis, 2026-12-14)
+
+From the per-evaluation records of the 6 rounds runs (`studies/*.json`: `gen_s`, `fold_seconds`):
+
+| Generator | Phase-1 wall (6 runs) | Evaluations | Generation CPU s | Fit CPU s | Generation s per evaluation |
+|---|---|---|---|---|---|
+| RP | 337 | 126 | 1431 | 41 | 11.4 |
+| VP | 85 | 234 | 297 | 142 | 1.27 |
+| ADX | 130 | 456 | 372 | 67 | 0.82 |
+| MACD | 123 | 726 | 294 | 83 | 0.40 |
+| BB | 121 | 870 | 281 | 98 | 0.32 |
+| STOCH | 131 | 936 | 292 | 104 | 0.31 |
+| CHAIKIN | 92 | 858 | 215 | 104 | 0.25 |
+| KC | 91 | 876 | 209 | 101 | 0.24 |
+| MA | 65 | 1062 | 106 | 127 | 0.10 |
+| Total | 1177 | 6144 | 3496 | 867 | |
+
+- Generating the columns is 80 % of the CPU time; the correction fit is 20 %. The generators are already Numba
+  nopython/nogil kernels (`featgen/profiles.py`, `indicators.py`); porting them to Rust would not
+  change the compiler backend (LLVM in both cases), so no large gain is expected from that alone.
+- Phase 1 keeps only about 3.7 cores busy on average (CPU s / wall s) with 12 workers: the 9 generator studies run
+  one after another and each TPE batch waits for its slowest configuration (RP takes about 11 s).
+- **Rounds regenerate every pool configuration in every round** (`PermEvaluator._gen` -> `gen3.make(...).run`
+  on the full range). A pool of 8 per generator costs about 8 x 15.1 = 121 CPU s of generation per round; at the
+  0.0002 stop (5-18 rounds) that is about 600-2200 CPU s per selection, more than the whole of phase 1
+  (about 730 CPU s). The generated columns of a configuration do not depend on the round. Only the train and
+  validation rows of the 3 folds are read (`metric5.Stage.evaluate_fold`: `Z[tr]`, `Z[a:b]`) and the bin edges
+  come from `Z[tr]`. Keeping those rows (or the uint8 codes) once per pool configuration would leave each
+  round with the F0 refit and the small correction fits. This still has to be confirmed bit for bit (same rows
+  and edges in every round).
+
+Candidate speed-ups (not implemented; estimates only, each to be benchmarked):
+
+1. Cache the pool configurations' fold rows/codes across rounds: removes most of the rounds CPU
+   (selection CPU roughly 2500 -> 900 s, wall at 0.0002 about 8.4 -> 4-5 min).
+2. Run the 9 phase-1 studies at the same time (independent, each seeded by its own identity): phase-1 wall about
+   190 s -> about 60-70 s (RP is the critical path).
+3. Pipeline per trial: the 2 seeds' selections in parallel, the next trial's Oracle/labels/selection in advance
+   (as the v5 prefetch), the Student on the GPU one at a time, replay alongside.
+4. Oracle exact path for small h_min (mean 346 s, up to 72 min with 14 threads) becomes the largest remaining
+   cost after 1-3; it needs its own profile before any decision about a Rust port.
