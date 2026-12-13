@@ -324,6 +324,18 @@ def referee(ctx: Context, accepted: list[dict], out: Path, tag: str) -> dict:
     return res
 
 
+def random_configs(ctx: Context, draw: int) -> list[dict]:
+    """One uniformly drawn valid configuration of every generator (the TPE start distribution, opt4.shared_start),
+    seed = 100000 + draw; the control of 'does the selection matter at all'."""
+    from . import opt4
+    out = []
+    for fam in ctx.order:
+        p = opt4.shared_start(fam, ctx.gc, 100000 + int(draw), 1)[0]
+        out.append({"family": fam, "key": p["key"], "params": p["params"],
+                    "columns": gen3.column_names(fam, p["params"])})
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ CLI
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -336,6 +348,8 @@ def main(argv=None):
     g.add_argument("--test2", action="store_true")
     g.add_argument("--test3", action="store_true")
     g.add_argument("--measure", metavar="GENERATOR")
+    g.add_argument("--random-control", type=int, metavar="DRAWS",
+                   help="referee for DRAWS random configurations of every generator (no selection), draws 1..DRAWS")
     g.add_argument("--summary", action="store_true")
     a = ap.parse_args(argv)
     log = lambda *x: print(*x, flush=True)  # noqa: E731
@@ -354,6 +368,16 @@ def main(argv=None):
             t0 = time.perf_counter()
             run(ctx, s, a.seed, out, families=[a.measure])
             log(f"measure {name} {a.measure}: {time.perf_counter() - t0:.0f}s wall")
+        return
+    if a.random_control:
+        for d in range(1, int(a.random_control) + 1):
+            acc = random_configs(ctx, d)
+            out = OUT / "random" / a.trial / f"d{d}"
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "configs.json").write_text(json.dumps(acc, indent=1))
+            ref = referee(ctx, acc, out, f"random/d{d}")
+            log(f"random control {a.trial} d{d}: {ref['configurations']} configurations, {ref['columns']} columns, "
+                f"referee relative CE drop on October {ref['relative_ce_drop']:.5f}")
         return
     s = selector(cfg, a.selector)
     run = run_pool_shadow if s["mode"] == "pool_shadow" else run_greedy
@@ -383,6 +407,11 @@ def summary() -> dict:
         t, s, sd = p.parts[-4:-1]
         out["test3"].setdefault(s, []).append({"trial": t, "seed": sd, "gain": r["relative_ce_drop"],
                                                "columns": r["columns"], "configurations": r["configurations"]})
+    for p in sorted((OUT / "random").glob("*/*/referee.json")):
+        r = json.loads(p.read_text())
+        t, d = p.parts[-3:-1]
+        out.setdefault("random", {}).setdefault(t, []).append({"draw": d, "gain": r["relative_ce_drop"],
+                                                               "columns": r["columns"]})
     return out
 
 
