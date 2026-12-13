@@ -459,6 +459,38 @@ def rank_corr(rows: list[dict]) -> dict:
     return out
 
 
+def gain_curve(ctx: Context, seed: int, log=print) -> dict:
+    """Referee gain on October of BASE25 + the first k configurations accepted by the test-3 baseline pass (in pass
+    order), k = 1..all: after how many generators the October gain stops growing."""
+    root = OUT / "test3" / ctx.trial["name"] / "baseline" / f"s{int(seed)}"
+    seq = json.loads((root / "sequence.json").read_text())
+    acc = seq["accepted"]
+    out = OUT / "curve" / ctx.trial["name"]
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"s{int(seed)}.json"
+    res = json.loads(path.read_text()) if path.exists() else {"points": []}
+    q, tr, es, ev, rb = referee_rows(ctx)
+    L = int(q.shape[0])
+    d = ctx.data
+    steps = {s["generator"]: s for s in seq["steps"]}
+    for k in range(len(res["points"]) + 1, len(acc) + 1):
+        t0 = time.perf_counter()
+        X = np.ascontiguousarray(np.column_stack([d.base_x[:L]] + [gen_z(d.cols, a["family"], a["params"])[:L]
+                                                                   for a in acc[:k]]))
+        r = referee_fit(X, q, tr, es, ev, ctx.rc["referee_lightgbm"])
+        a = acc[k - 1]
+        res["points"].append({"k": k, "added": a["family"], "study_score": a.get("score"),
+                              "best_score_step": steps.get(a["family"], {}).get("best_score"),
+                              "columns": int(X.shape[1]), "referee_gain": (rb["L_ev"] - r["L_ev"]) / rb["L_ev"],
+                              "best_iteration": r["best_iteration"], "seconds": time.perf_counter() - t0})
+        path.write_text(json.dumps(res, indent=1))
+        p = res["points"][-1]
+        log(f"curve {ctx.trial['name']} s{seed} k={k} +{p['added']}: referee {p['referee_gain']:.5f} "
+            f"(study score {p['study_score']}, {p['seconds']:.0f}s)")
+    return {"trial": ctx.trial["name"], "seed": int(seed),
+            "curve": [(p["added"], round(p["referee_gain"], 5), p["study_score"]) for p in res["points"]]}
+
+
 def random_configs(ctx: Context, draw: int) -> list[dict]:
     """One uniformly drawn valid configuration of every generator (the TPE start distribution, opt4.shared_start),
     seed = 100000 + draw; the control of 'does the selection matter at all'."""
@@ -486,6 +518,8 @@ def main(argv=None):
     g.add_argument("--diagnose", nargs="+", metavar="GENERATOR",
                    help="selector score vs referee gain of single configurations (needs the test-3 baseline s37)")
     ap.add_argument("--n", type=int, default=30)
+    g.add_argument("--curve", action="store_true",
+                   help="referee gain vs number of generators accepted by the test-3 baseline pass (--seed)")
     g.add_argument("--diagnose-incremental", nargs="+", metavar="GENERATOR",
                    help="as --diagnose, but the referee in the study's own context (BASE+ of that step)")
     g.add_argument("--random-control", type=int, metavar="DRAWS",
@@ -518,6 +552,9 @@ def main(argv=None):
         res = [diagnose_incremental(ctx, f, a.n, log=log) for f in a.diagnose_incremental]
         (OUT / "diagnose_inc" / a.trial / "summary.json").write_text(json.dumps(res, indent=1))
         log(json.dumps(res, indent=1))
+        return
+    if a.curve:
+        log(json.dumps(gain_curve(ctx, a.seed, log=log)))
         return
     if a.random_control:
         for d in range(1, int(a.random_control) + 1):
