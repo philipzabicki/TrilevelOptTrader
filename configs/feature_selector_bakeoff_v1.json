@@ -1,0 +1,174 @@
+{
+ "protocol_version": "feature_selector_bakeoff_v1",
+ "plan": "docs/feature_selector_bakeoff_plan.md",
+ "approved": "user 2026-12-13: plan accepted (selectors, tests, October referee); the winner replaces nothing until the user has seen the results",
+ "v5_base_config": "configs/feature_generators_soft_v5.json",
+ "noise_gate": {
+  "null_draws": 16,
+  "quantile": 0.95,
+  "chunk_minutes": 1440,
+  "rule": "accept the study winner only when score > 0 and score > quantile of the scores of null_draws copies of its columns permuted in whole chunks over the supervised range"
+ },
+ "test1_synthetic": {
+  "status": "capacity sweep, cheap, synthetic only (runs in the cloud container, no project data)",
+  "unit_rows": 24576,
+  "blocks_units": [
+   4,
+   1,
+   1,
+   1
+  ],
+  "note_blocks": "edges 0, 4u, 5u, 6u, 7u: one long first block and three validation blocks, like the meta-study inner calendar (history, Aug, Sep, Oct)",
+  "sample": {
+   "train": 24576,
+   "val": 4096,
+   "seed": 37,
+   "sequence_minutes": 128
+  },
+  "seeds": [
+   37,
+   38
+  ],
+  "regimes": [
+   "iid",
+   "persistent"
+  ],
+  "x_width": 25,
+  "capacities": {
+   "c0_v5": {
+    "reference": {},
+    "correction": {}
+   },
+   "c1_t32_d4_m500": {
+    "reference": {},
+    "correction": {
+     "trees": 32,
+     "depth": 4,
+     "min_rows_leaf": 500
+    }
+   },
+   "c2_t64_d4_m500": {
+    "reference": {},
+    "correction": {
+     "trees": 64,
+     "depth": 4,
+     "min_rows_leaf": 500
+    }
+   },
+   "c3_t64_d5_m200": {
+    "reference": {},
+    "correction": {
+     "trees": 64,
+     "depth": 5,
+     "min_rows_leaf": 200
+    }
+   },
+   "c4_ref400d6_t32_d4_m500": {
+    "reference": {
+     "rounds": 400,
+     "depth": 6,
+     "min_rows_leaf": 500
+    },
+    "correction": {
+     "trees": 32,
+     "depth": 4,
+     "min_rows_leaf": 500
+    }
+   },
+   "c5_ref400d6_t64_d5_m200": {
+    "reference": {
+     "rounds": 400,
+     "depth": 6,
+     "min_rows_leaf": 500
+    },
+    "correction": {
+     "trees": 64,
+     "depth": 5,
+     "min_rows_leaf": 200
+    }
+   }
+  },
+  "pool_shadow": {
+   "joint_model": {
+    "rounds": 300,
+    "depth": 6,
+    "bins": 64,
+    "learning_rate": 0.1,
+    "lambda": 1.0,
+    "min_rows_leaf": 500,
+    "max_step": 1.0,
+    "init_pseudocount": 0.5
+   },
+   "repeats": 5,
+   "need": 4,
+   "shadows_per_candidate": 3,
+   "sample_seeds": [
+    37,
+    38,
+    39,
+    40,
+    41
+   ]
+  }
+ },
+ "selectors_for_real_tests": {
+  "status": "null until the user picks the capacities after test 1",
+  "baseline": {
+   "mode": "greedy",
+   "reference": {},
+   "correction": {},
+   "gate": false
+  },
+  "noise_gate": {
+   "mode": "greedy",
+   "reference": {},
+   "correction": {},
+   "gate": true
+  },
+  "strong_correction": null,
+  "strong_both": null,
+  "pool_shadow": null
+ },
+ "real": {
+  "selection_end": "2026-10-01T00:00:00Z",
+  "inner_validation_starts": [
+   "2026-07-01T00:00:00Z",
+   "2026-08-01T00:00:00Z",
+   "2026-09-01T00:00:00Z"
+  ],
+  "note_calendar": "selection on rows before selection_end; inner folds validate on July, August, September (meta-study layout shifted one month back); October is never seen by a selector",
+  "referee_es_start": "2026-09-17T00:00:00Z",
+  "referee_eval_end": "2026-11-01T00:00:00Z",
+  "note_referee": "trained on all admitted rows [warm-up end, referee_es_start), early stopping on [referee_es_start, selection_end), scored on [selection_end, referee_eval_end) = October 2026",
+  "referee_lightgbm": {
+   "learning_rate": 0.05,
+   "num_leaves": 63,
+   "min_data_in_leaf": 500,
+   "lambda_l2": 1.0,
+   "max_bin": 255,
+   "feature_fraction": 1.0,
+   "bagging_fraction": 1.0,
+   "deterministic": true,
+   "force_row_wise": true,
+   "num_threads": 0,
+   "seed": 37,
+   "max_rounds": 3000,
+   "early_stopping_rounds": 100
+  },
+  "trials": [
+   "t70",
+   "t77",
+   null
+  ],
+  "note_trials": "third trial (mid-table) to be named with the user",
+  "seeds": [
+   37,
+   38
+  ],
+  "test2_perm_seeds": [
+   1,
+   2,
+   3
+  ]
+ }
+}

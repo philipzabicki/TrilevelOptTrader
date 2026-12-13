@@ -1,0 +1,386 @@
+"""Tests 2 and 3 of the feature selector bake-off on real data (docs/feature_selector_bakeoff_plan.md §4).
+
+Inputs are read from the meta-study trilevel_meta_v5 (its ledger, its exact Oracle references and labels; nothing
+there is written or changed): repaired BASE25 base-2.3-mc, repaired candles, the trial's soft labels over the
+range without the holdout.
+
+Selection range: rows before selection_end (2026-10-01); inner folds validate on the three months before it
+(July, August, September), the same layout as the meta-study inner calendar shifted one month back, so October is
+never seen by any selector. Budget per generator = the meta-study split (1 pass x 1024).
+
+  test 2  the generator outputs (every generator, accepted ones included) are permuted in whole days over the
+          supervised range with one permutation per run: any accepted configuration is a false accept.
+  test 3  real generator outputs; the selection is then judged by the referee: LightGBM with a soft-label
+          multiclass CE objective (separate code from the selectors) trained on all admitted rows of
+          [warm-up end, 2026-09-17), early stopping on [2026-09-17, 2026-10-01), scored on October 2026; main measure
+          = relative CE drop against the same referee on BASE25 alone.
+
+    python -m trilevel_v1.featgen.selbake_real --trial t70 --selector noise_gate --seed 37 --test3
+    python -m trilevel_v1.featgen.selbake_real --trial t70 --selector baseline --perm-seed 1 --test2
+    python -m trilevel_v1.featgen.selbake_real --trial t70 --measure MACD
+    python -m trilevel_v1.featgen.selbake_real --summary
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import os
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+
+from . import gen3, metric5, select5, selbake
+
+ROOT = Path(__file__).resolve().parents[3]
+CONFIG = ROOT / "configs" / "feature_selector_bakeoff_v1.json"
+OUT = ROOT / "data" / "results" / "featgen" / "selector_bakeoff"
+VERSION = "selbake-real-1.0"
+
+
+def ns(utc: str) -> int:
+    return int(datetime.fromisoformat(utc.replace("Z", "+00:00")).timestamp()) * 10**9
+
+
+def load_config() -> dict:
+    return json.loads(CONFIG.read_text(encoding="utf-8"))
+
+
+def selector(cfg: dict, name: str) -> dict:
+    s = cfg["selectors_for_real_tests"].get(name)
+    if s is None:
+        raise ValueError(f"selector {name!r} has no agreed settings yet (configs/feature_selector_bakeoff_v1.json "
+                         "selectors_for_real_tests): the user picks them after test 1")
+    return s
+
+
+# ------------------------------------------------------------------------------------------------ context
+class Context:
+    """One meta-study trial: grid, repaired data, labels, selection prefix and inner calendar."""
+
+    def __init__(self, trial: str, workers: int, log=print):
+        from ..extopt import common as C, market5, meta5 as M, teacher as T
+        self.C, self.M, self.log = C, M, log
+        rc = load_config()["real"]
+        self.rc = rc
+        cfg = M.config()
+        led = C.jread(M.directory(cfg) / "trials.json")
+        tr = next((t for t in led["trials"] if t["name"] == trial), None)
+        if tr is None or tr.get("state") != "COMPLETE":
+            raise RuntimeError(f"{trial}: not a complete trial of {M.PROTOCOL}")
+        self.cfg, self.trial, self.tid = cfg, tr, tr["teacher_id"]
+        self.grid, self.data, self.gc = market5.Grid(), M.ExtDev5(cfg), M.generator_config(cfg)
+        p = M.S.from_record(tr["params"])
+        rt = M.oracle_reference(cfg, self.grid, p, compute=False)
+        if rt is None:
+            raise RuntimeError(f"{trial}: the study's exact Oracle reference is missing (this tool never solves)")
+        cal = M.calendar(cfg)
+        period = {"fold": M.SLOT, "train": [self.grid.history_ns, self.grid.holdout_ns], "train_utc": cal["oracle_utc"],
+                  "valid_utc": []}
+        self.labels = T.fold_labels(cfg, self.grid, p, self.tid, period, rt, C.jread(M.TARGET_CONFIG))
+        self.q_full = self.labels["q"]
+        self.warm = int(self.grid.warm)
+        g = self.grid
+        self.sel_end = g.row(ns(rc["selection_end"]))
+        self.edges = [self.warm, *(g.row(ns(x)) for x in rc["inner_validation_starts"]), self.sel_end]
+        self.workers = int(workers)
+        self.order = select5.load_config()["flow"]["order"]
+        self.budget = dict(cfg["features"]["budget_per_study"])
+
+    def selection_dev(self):
+        return self.data.prefix(self.sel_end, ns(self.rc["selection_end"]))
+
+    def teacher(self, dev, sample_seed: int):
+        from ..extopt import features as F
+        cfg = copy.deepcopy(self.cfg)
+        cfg["features"]["inner_cv"] = dict(cfg["features"]["inner_cv"],
+                                           sample=dict(cfg["features"]["inner_cv"]["sample"], seed=int(sample_seed)))
+        return F.fold_teacher(cfg, dev, self.tid, 0, self.q_full[:self.sel_end], self.warm,
+                              self.labels["manifest"]["key"], edges=self.edges)
+
+    def v5(self, sel: dict, seed: int) -> dict:
+        from ..extopt import features as F
+        c5 = selbake.v5_cfg(F.v5_config(self.cfg), sel.get("reference"), sel.get("correction"))
+        c5["score"] = dict(c5["score"], base_seed=int(seed))
+        c5["flow"] = dict(c5["flow"], optimizer=dict(c5["flow"]["optimizer"], base_seed=int(seed)))
+        return c5
+
+
+class PermEvaluator(select5.Evaluator):
+    """select5.Evaluator whose generator outputs are taken through a fixed row permutation (test 2)."""
+
+    def __init__(self, *a, perm=None, **k):
+        super().__init__(*a, **k)
+        self.perm = perm
+
+    def _gen(self, family, params):
+        Z, s = super()._gen(family, params)
+        return (Z if self.perm is None else np.ascontiguousarray(Z[self.perm])), s
+
+
+def gen_z(cols: dict, fam: str, params: dict, perm=None) -> np.ndarray:
+    Z = np.ascontiguousarray(gen3.make(fam, params).run(cols), dtype=np.float64)
+    return Z if perm is None else np.ascontiguousarray(Z[perm])
+
+
+# ------------------------------------------------------------------------------------------------ selectors
+def run_greedy(ctx: Context, sel: dict, seed: int, out: Path, perm=None, families=None) -> dict:
+    gate_cfg = load_config()["noise_gate"]
+    dev = ctx.selection_dev()
+    teacher = ctx.teacher(dev, seed)
+    c5 = ctx.v5(sel, seed)
+    seq_path = out / "sequence.json"
+    seq = json.loads(seq_path.read_text()) if seq_path.exists() else {"steps": [], "accepted": []}
+    bp = select5.BasePlusColumns(dev.base_x, list(dev.base_names))
+    for a in seq["accepted"]:
+        bp.append(gen_z(dev.cols, a["family"], a["params"], perm), a["columns"])
+    pool = ThreadPoolExecutor(max_workers=ctx.workers)
+    t_all = time.perf_counter()
+    try:
+        for fam in families or ctx.order:
+            if any(s["generator"] == fam for s in seq["steps"]):
+                continue
+            t0 = time.perf_counter()
+            stage = metric5.Stage(teacher, bp, bp.names, c5, cache_dir=None, x_hashes=list(bp.hashes),
+                                  log=ctx.log, pool=pool)
+            stage.set_shifts({"base_seed": int(seed), "generation": 1, "generator": fam})
+            ev = PermEvaluator(stage, dev.cols, pool, ctx.workers, log=ctx.log, perm=perm)
+            identity = {"teacher": ctx.tid, "generation": 1, "generator": fam, "base_plus_hash": stage.bp_hash,
+                        "metric_key": stage.key, "bakeoff": VERSION}
+            rec = select5.run_study(stage, ev, fam, identity, int(ctx.budget[fam]), out / "studies" / f"{fam}.json",
+                                    c5, ctx.gc, log=ctx.log)
+            d = rec["decision"]
+            step = {"generator": fam, "decision_v5": d["choice"], "best_score": d.get("best_score"),
+                    "study_wall_s": rec["wall_s"], "stage_prepare_s": stage.timing.get("prepare_s"),
+                    "n_valid": rec.get("n_valid")}
+            accept = d["choice"] == "CONFIG"
+            if accept and sel.get("gate"):
+                tg = time.perf_counter()
+                Z = gen_z(dev.cols, fam, d["params"], perm)
+                nulls = selbake.null_scores(stage, Z, ctx.warm, int(gate_cfg["null_draws"]),
+                                            {"trial": ctx.tid, "seed": int(seed), "generator": fam, "key": d["key"]},
+                                            int(gate_cfg["chunk_minutes"]), pool=pool)
+                g = selbake.gate_decision(float(d["score"]), nulls, float(gate_cfg["quantile"]))
+                step.update(gate=g, nulls=nulls, gate_s=time.perf_counter() - tg)
+                accept = g["pass"]
+            step["accepted"] = accept
+            if accept:
+                cols = gen3.column_names(fam, d["params"])
+                bp.append(gen_z(dev.cols, fam, d["params"], perm), cols)
+                seq["accepted"].append({"family": fam, "key": d["key"], "params": d["params"], "columns": cols,
+                                        "score": d["score"]})
+            step["wall_s"] = time.perf_counter() - t0
+            seq["steps"].append(step)
+            select5.atomic_json(seq, seq_path)
+            ctx.log(f"{fam}: v5 {d['choice']} best {d.get('best_score')} -> accepted {accept} ({step['wall_s']:.0f}s)")
+    finally:
+        pool.shutdown()
+    seq["wall_s_session"] = time.perf_counter() - t_all
+    seq["complete"] = all(any(s["generator"] == f for s in seq["steps"]) for f in ctx.order)
+    select5.atomic_json(seq, seq_path)
+    return seq
+
+
+def run_pool_shadow(ctx: Context, sel: dict, seed: int, out: Path, perm=None, families=None) -> dict:
+    dev = ctx.selection_dev()
+    teacher = ctx.teacher(dev, seed)
+    c5 = ctx.v5(sel, seed)
+    path = out / "pool.json"
+    rec = json.loads(path.read_text()) if path.exists() else {"phase1": {}}
+    pool = ThreadPoolExecutor(max_workers=ctx.workers)
+    try:
+        stage = metric5.Stage(teacher, dev.base_x, list(dev.base_names), c5, cache_dir=None, log=ctx.log, pool=pool)
+        for fam in families or ctx.order:
+            if fam in rec["phase1"]:
+                continue
+            t0 = time.perf_counter()
+            stage.set_shifts({"base_seed": int(seed), "generation": 1, "generator": fam})
+            ev = PermEvaluator(stage, dev.cols, pool, ctx.workers, log=ctx.log, perm=perm)
+            identity = {"teacher": ctx.tid, "generation": 1, "generator": fam, "base_plus_hash": stage.bp_hash,
+                        "metric_key": stage.key, "bakeoff": VERSION, "mode": "pool"}
+            st = select5.run_study(stage, ev, fam, identity, int(ctx.budget[fam]), out / "studies" / f"{fam}.json",
+                                   c5, ctx.gc, log=ctx.log)
+            ok = sorted([(k, e) for k, e in st["evals"].items() if e.get("score") is not None and e["score"] > 0],
+                        key=lambda ke: (-ke[1]["score"], ke[1]["order"]))[:int(sel["top_k"])]
+            rec["phase1"][fam] = {"top": [{"key": k, "params": e["params"], "score": e["score"]} for k, e in ok],
+                                  "wall_s": time.perf_counter() - t0}
+            select5.atomic_json(rec, path)
+            ctx.log(f"{fam}: {len(ok)} configurations to the pool ({time.perf_counter() - t0:.0f}s)")
+    finally:
+        pool.shutdown()
+    if families is not None and set(families) != set(ctx.order):
+        return rec
+    if "phase2" not in rec:
+        cands = [{"name": f"{fam}:{t['key']}", "family": fam, "params": t["params"],
+                  "Z": gen_z(dev.cols, fam, t["params"], perm)}
+                 for fam in ctx.order for t in rec["phase1"][fam]["top"]]
+        seeds = [int(seed) + i for i in range(int(sel["repeats"]))]
+        folds = {}
+
+        def folds_of(r):
+            if r not in folds:
+                folds[r] = ctx.teacher(dev, seeds[r]).folds
+            return folds[r]
+        t0 = time.perf_counter()
+        res = selbake.shadow_selection(teacher.q, folds_of, dev.base_x, cands, sel["joint_model"],
+                                       int(sel["repeats"]), int(sel["need"]), ctx.warm,
+                                       {"trial": ctx.tid, "seed": int(seed)}, int(load_config()["noise_gate"]
+                                                                                   ["chunk_minutes"]),
+                                       shadows=int(sel["shadows_per_candidate"]), log=ctx.log)
+        rec["phase2"] = dict(res, wall_s=time.perf_counter() - t0)
+        rec["accepted"] = [{"family": cands[i]["family"], "key": cands[i]["name"].split(":", 1)[1],
+                            "params": cands[i]["params"],
+                            "columns": gen3.column_names(cands[i]["family"], cands[i]["params"])}
+                           for i in res["final"]]
+        rec["complete"] = True
+        select5.atomic_json(rec, path)
+    return rec
+
+
+# ------------------------------------------------------------------------------------------------ referee
+def _soft_obj(q):
+    m = q.sum(axis=1, keepdims=True)
+
+    def obj(preds, ds):
+        z = preds - preds.max(axis=1, keepdims=True)
+        p = np.exp(z)
+        p /= p.sum(axis=1, keepdims=True)
+        g = m * p - q
+        h = np.maximum(m * p * (1.0 - p), 1e-12)
+        return g, h
+    return obj
+
+
+def soft_ce_sum(F: np.ndarray, q: np.ndarray) -> float:
+    z = F - F.max(axis=1, keepdims=True)
+    lp = z - np.log(np.exp(z).sum(axis=1, keepdims=True))
+    return float(-(q * lp).sum())
+
+
+def referee_fit(X: np.ndarray, q: np.ndarray, tr: np.ndarray, es: np.ndarray, ev: np.ndarray, params: dict) -> dict:
+    """LightGBM, soft-label softmax CE (custom objective, init = log class frequencies of the train rows), early
+    stopping on the es rows by the same CE; returns the summed CE on the ev rows at the best iteration."""
+    import lightgbm as lgb
+    qtr, qes, qev = q[tr], q[es], q[ev]
+    prior = np.log((qtr.sum(axis=0) + 0.5) / (qtr.sum() + 1.5))
+    p = dict(params)
+    rounds, patience = int(p.pop("max_rounds")), int(p.pop("early_stopping_rounds"))
+    p.update(objective=_soft_obj(qtr), num_class=3, verbose=-1)
+    dtr = lgb.Dataset(X[tr], label=np.zeros(len(tr)), init_score=np.tile(prior, (len(tr), 1)), free_raw_data=False)
+    des = lgb.Dataset(X[es], label=np.zeros(len(es)), init_score=np.tile(prior, (len(es), 1)), reference=dtr,
+                      free_raw_data=False)
+
+    def feval(preds, ds):
+        return "soft_ce", soft_ce_sum(preds, qes) / len(es), False
+    t0 = time.perf_counter()
+    booster = lgb.train(p, dtr, num_boost_round=rounds, valid_sets=[des], valid_names=["es"], feval=feval,
+                        callbacks=[lgb.early_stopping(patience, first_metric_only=True, verbose=False)])
+    best_it = int(booster.best_iteration or booster.current_iteration())
+    Fev = np.tile(prior, (len(ev), 1)) + booster.predict(X[ev], raw_score=True, num_iteration=best_it)
+    Fes = np.tile(prior, (len(es), 1)) + booster.predict(X[es], raw_score=True, num_iteration=best_it)
+    return {"L_ev": soft_ce_sum(Fev, qev), "n_ev": int(len(ev)), "best_iteration": best_it,
+            "rounds_run": int(booster.current_iteration()), "L_es_best": soft_ce_sum(Fes, qes),
+            "seconds": time.perf_counter() - t0}
+
+
+def referee(ctx: Context, accepted: list[dict], out: Path, tag: str) -> dict:
+    rc = ctx.rc
+    path = out / "referee.json"
+    if path.exists():
+        return json.loads(path.read_text())
+    g, d = ctx.grid, ctx.data
+    L = int(ctx.q_full.shape[0])
+    r_es, r_ev, r_end = (g.row(ns(rc[k])) for k in ("referee_es_start", "selection_end", "referee_eval_end"))
+    if r_end > L:
+        raise RuntimeError("the referee month is outside the labelled range")
+    idx = np.arange(L)
+    q = ctx.q_full.astype(np.float64)
+    ok = np.all(np.isfinite(q), axis=1) & d.ohlcv["valid"][:L] & d.available[:L] & (idx >= ctx.warm)
+    tr = np.flatnonzero(ok & (idx < r_es))
+    es = np.flatnonzero(ok & (idx >= r_es) & (idx < r_ev))
+    ev = np.flatnonzero(ok & (idx >= r_ev) & (idx < r_end))
+    base = OUT / "referee_base" / f"{ctx.trial['name']}.json"
+    if base.exists():
+        rb = json.loads(base.read_text())
+    else:
+        rb = referee_fit(np.ascontiguousarray(d.base_x[:L]), q, tr, es, ev, rc["referee_lightgbm"])
+        base.parent.mkdir(parents=True, exist_ok=True)
+        base.write_text(json.dumps(rb, indent=1))
+    blocks = [d.base_x[:L]] + [gen_z(d.cols, a["family"], a["params"])[:L] for a in accepted]
+    X = np.ascontiguousarray(np.column_stack(blocks))
+    r = referee_fit(X, q, tr, es, ev, rc["referee_lightgbm"])
+    res = {"tag": tag, "trial": ctx.trial["name"], "columns": int(X.shape[1]), "configurations": len(accepted),
+           "base": rb, "with_selection": r,
+           "relative_ce_drop": (rb["L_ev"] - r["L_ev"]) / rb["L_ev"],
+           "rows": {"train": int(len(tr)), "es": int(len(es)), "eval": int(len(ev))}}
+    path.write_text(json.dumps(res, indent=1))
+    return res
+
+
+# ------------------------------------------------------------------------------------------------ CLI
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--trial")
+    ap.add_argument("--selector")
+    ap.add_argument("--seed", type=int, default=37)
+    ap.add_argument("--perm-seed", type=int)
+    ap.add_argument("--workers", type=int, default=int(os.environ.get("TRILEVEL_SELBAKE_WORKERS", "12")))
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--test2", action="store_true")
+    g.add_argument("--test3", action="store_true")
+    g.add_argument("--measure", metavar="GENERATOR")
+    g.add_argument("--summary", action="store_true")
+    a = ap.parse_args(argv)
+    log = lambda *x: print(*x, flush=True)  # noqa: E731
+    if a.summary:
+        print(json.dumps(summary(), indent=1))
+        return
+    ctx = Context(a.trial, a.workers, log=log)
+    cfg = load_config()
+    if a.measure:
+        for name, s in cfg["selectors_for_real_tests"].items():
+            if not isinstance(s, dict):
+                log(f"{name}: settings not agreed yet, skipped")
+                continue
+            out = OUT / "measure" / a.trial / a.measure / name
+            run = run_pool_shadow if s["mode"] == "pool_shadow" else run_greedy
+            t0 = time.perf_counter()
+            run(ctx, s, a.seed, out, families=[a.measure])
+            log(f"measure {name} {a.measure}: {time.perf_counter() - t0:.0f}s wall")
+        return
+    s = selector(cfg, a.selector)
+    run = run_pool_shadow if s["mode"] == "pool_shadow" else run_greedy
+    if a.test2:
+        if a.perm_seed is None:
+            raise SystemExit("--perm-seed is required for test 2")
+        out = OUT / "test2" / a.trial / a.selector / f"perm{a.perm_seed}"
+        perm = selbake.day_permutation(ctx.sel_end, ctx.warm, {"trial": ctx.tid, "perm_seed": a.perm_seed})
+        r = run(ctx, s, a.seed, out, perm=perm)
+        log(f"test 2 {a.trial} {a.selector} perm {a.perm_seed}: {len(r['accepted'])} false accepts")
+    else:
+        out = OUT / "test3" / a.trial / a.selector / f"s{a.seed}"
+        r = run(ctx, s, a.seed, out)
+        ref = referee(ctx, r["accepted"], out, f"{a.selector}/s{a.seed}")
+        log(f"test 3 {a.trial} {a.selector} s{a.seed}: {ref['configurations']} configurations, {ref['columns']} "
+            f"columns, referee relative CE drop on October {ref['relative_ce_drop']:.5f}")
+
+
+def summary() -> dict:
+    out = {"test2": {}, "test3": {}}
+    for p in sorted((OUT / "test2").glob("*/*/*/sequence.json")) + sorted((OUT / "test2").glob("*/*/*/pool.json")):
+        r = json.loads(p.read_text())
+        t, s, perm = p.parts[-4:-1]
+        out["test2"].setdefault(s, []).append({"trial": t, "perm": perm, "false_accepts": len(r.get("accepted", []))})
+    for p in sorted((OUT / "test3").glob("*/*/*/referee.json")):
+        r = json.loads(p.read_text())
+        t, s, sd = p.parts[-4:-1]
+        out["test3"].setdefault(s, []).append({"trial": t, "seed": sd, "gain": r["relative_ce_drop"],
+                                               "columns": r["columns"], "configurations": r["configurations"]})
+    return out
+
+
+if __name__ == "__main__":
+    main()

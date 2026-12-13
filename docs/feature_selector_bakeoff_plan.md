@@ -1,6 +1,9 @@
 # Feature selector bake-off — plan (DRAFT, nothing run)
 
-Status: draft for the user's approval, 2026-12-13. No study, test or compute has been started.
+Status: approved by the user 2026-12-13 (selectors, tests, October referee). The winner replaces nothing until the
+user has seen the results. Cost multipliers below are guesses, not measurements. Code: `featgen/selbake.py`,
+`featgen/selbake_synth.py` (test 1), `featgen/selbake_real.py` (tests 2-3), config
+`configs/feature_selector_bakeoff_v1.json`.
 Origin: `configs/pipeline_redesign_v1.json` `future_work[0]` (2026-12-09) and `docs/STAN_PROJEKTU.md` §3 / §8.6:
 replace the correction model of 8 shallow trees with something stronger; prepare variants for the user to choose.
 
@@ -61,15 +64,16 @@ accept a visible share; a good selector accepts about 5% or less.
 
 ### Test 3 — real bake-off with an independent referee (main test)
 - Oracle trials: t70 (current leader), t77, and one mid-table trial.
-- Each selector runs with the meta-study budget (1 pass, 1024 configurations) on data **before 2026-09-17** (the
-  fold 3 training end), with its usual inner folds, for sample seeds 37 and 38.
+- Each selector runs with the meta-study budget (1 pass, 1024 configurations) on data **before 2026-10-01**, with
+  the meta-study inner layout shifted one month back (inner validation months July, August, September), for sample
+  seeds 37 and 38.
 - Referee (not used by any selector; separate code): LightGBM with a soft-label multiclass CE objective,
-  trained on all rows (no sample) of fold 3 training on BASE25 + the selected columns, early stopping on the 2 weeks
-  before October, scored on **October 2026**, which no selector saw.
+  trained on all admitted rows before 2026-09-17 on BASE25 + the selected columns, early stopping on
+  2026-09-17 to 2026-10-01, scored on **October 2026**, which no selector saw.
 - Main measure: relative CE drop on October against the same referee on BASE25 alone.
 - Side measures: number of columns, wall time, agreement between seeds 37 and 38 (share of common
   configurations), referee spread between the seeds.
-- Second month (September, selection before 2026-08-18) only if the October result is a tie.
+- Second month (September, selection before 2026-09-01) only if the October result is a tie.
 
 ### Decision rule (fixed before any result)
 Best = highest mean referee gain over the 3 trials x 2 seeds. If two selectors are within the seed spread, take the
@@ -82,9 +86,9 @@ Test 1: under 30 min. Test 2: about 1 h. Test 3: 5 selectors x 3 trials x 2 seed
 (baseline) to about 50 min (`pool_shadow`) each, plus 33 referee fits: roughly 10-15 h of wall time on the local
 machine. These are estimates, not measurements.
 
-## 6. Open questions for the user
+## 6. Decisions
 
-1. Is the candidate list right (anything to add or drop)?
-2. Is October with an independent LightGBM referee acceptable as the ground truth?
-3. Should the winner also replace the selector of the richer fit on the chosen Oracle (2 x 10240), or only the
-   meta-study selector?
+- 2026-12-13: candidate list and tests accepted; October with an independent LightGBM referee accepted; the winner
+  replaces nothing for now, the user decides after seeing the results.
+- Open: capacities of `strong_correction`, `strong_both` and the `pool_shadow` settings (chosen with the user after
+  test 1); the third (mid-table) trial of test 3; budget of tests 2 and 3 (after one-generator timing).
