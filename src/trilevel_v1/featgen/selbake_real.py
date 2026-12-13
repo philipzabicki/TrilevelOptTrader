@@ -289,11 +289,9 @@ def referee_fit(X: np.ndarray, q: np.ndarray, tr: np.ndarray, es: np.ndarray, ev
             "seconds": time.perf_counter() - t0}
 
 
-def referee(ctx: Context, accepted: list[dict], out: Path, tag: str) -> dict:
+def referee_rows(ctx: Context):
+    """(q, train, early-stopping, evaluation rows) of the referee and the BASE25-only referee result (cached)."""
     rc = ctx.rc
-    path = out / "referee.json"
-    if path.exists():
-        return json.loads(path.read_text())
     g, d = ctx.grid, ctx.data
     L = int(ctx.q_full.shape[0])
     r_es, r_ev, r_end = (g.row(ns(rc[k])) for k in ("referee_es_start", "selection_end", "referee_eval_end"))
@@ -313,6 +311,17 @@ def referee(ctx: Context, accepted: list[dict], out: Path, tag: str) -> dict:
         rb = referee_fit(np.ascontiguousarray(d.base_x[:L]), q, tr, es, ev, rc["referee_lightgbm"])
         base.parent.mkdir(parents=True, exist_ok=True)
         base.write_text(json.dumps(rb, indent=1))
+    return q, tr, es, ev, rb
+
+
+def referee(ctx: Context, accepted: list[dict], out: Path, tag: str) -> dict:
+    rc = ctx.rc
+    path = out / "referee.json"
+    if path.exists():
+        return json.loads(path.read_text())
+    d = ctx.data
+    q, tr, es, ev, rb = referee_rows(ctx)
+    L = int(q.shape[0])
     blocks = [d.base_x[:L]] + [gen_z(d.cols, a["family"], a["params"])[:L] for a in accepted]
     X = np.ascontiguousarray(np.column_stack(blocks))
     r = referee_fit(X, q, tr, es, ev, rc["referee_lightgbm"])
@@ -322,6 +331,74 @@ def referee(ctx: Context, accepted: list[dict], out: Path, tag: str) -> dict:
            "rows": {"train": int(len(tr)), "es": int(len(es)), "eval": int(len(ev))}}
     path.write_text(json.dumps(res, indent=1))
     return res
+
+
+def diagnose(ctx: Context, fam: str, n: int, log=print) -> dict:
+    """Does the selector score predict what helps the referee? n configurations of one generator spread evenly over
+    the score ranking of the test-3 baseline study (trial, seed 37); for each: the v5 score against BASE25 alone on the
+    selection range (sample seed 37) and the referee gain of BASE25 + that configuration on October. Spearman rank
+    correlation between the two. Resumable (one JSON line per configuration)."""
+    src = OUT / "test3" / ctx.trial["name"] / "baseline" / "s37" / "studies" / f"{fam}.json"
+    st = json.loads(src.read_text())
+    ev_ok = sorted([e for e in st["evals"].values() if e.get("score") is not None], key=lambda e: e["score"])
+    if len(ev_ok) < 2:
+        raise RuntimeError(f"{src}: fewer than two valid evaluations")
+    pick = sorted({int(round(x)) for x in np.linspace(0, len(ev_ok) - 1, min(int(n), len(ev_ok)))})
+    chosen = [ev_ok[i] for i in pick]
+    out = OUT / "diagnose" / ctx.trial["name"]
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"{fam}.jsonl"
+    done = {json.loads(x)["key"] for x in path.read_text().splitlines()} if path.exists() else set()
+    sel = selector(load_config(), "baseline")
+    dev = ctx.selection_dev()
+    pool = ThreadPoolExecutor(max_workers=ctx.workers)
+    try:
+        stage = metric5.Stage(ctx.teacher(dev, 37), dev.base_x, list(dev.base_names), ctx.v5(sel, 37),
+                              cache_dir=None, log=ctx.log, pool=pool)
+        stage.set_shifts({"base_seed": 37, "generation": 1, "generator": fam})
+        q, tr, es, ev, rb = referee_rows(ctx)
+        L = int(q.shape[0])
+        for e in chosen:
+            key = gen3.key(fam, e["params"])
+            if key in done:
+                continue
+            t0 = time.perf_counter()
+            r5 = stage.evaluate(gen_z(dev.cols, fam, e["params"]))
+            X = np.ascontiguousarray(np.column_stack([ctx.data.base_x[:L], gen_z(ctx.data.cols, fam, e["params"])[:L]]))
+            r = referee_fit(X, q, tr, es, ev, ctx.rc["referee_lightgbm"])
+            line = {"key": key, "params": e["params"], "study_score": e["score"], "score_base25": r5["score"],
+                    "s0_base25": None if r5["s"] is None else r5["s"][0], "penalty": r5["penalty"],
+                    "columns": int(X.shape[1] - ctx.data.base_x.shape[1]),
+                    "referee_gain": (rb["L_ev"] - r["L_ev"]) / rb["L_ev"], "best_iteration": r["best_iteration"],
+                    "seconds": time.perf_counter() - t0}
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(line) + "\n")
+            log(f"diagnose {ctx.trial['name']} {fam}: score {line['score_base25']:.5f} referee {line['referee_gain']:.5f} "
+                f"({line['seconds']:.0f}s)")
+    finally:
+        pool.shutdown()
+    rows = [json.loads(x) for x in path.read_text().splitlines()]
+    return {"generator": fam, "n": len(rows), **rank_corr(rows)}
+
+
+def _ranks(x):
+    x = np.asarray(x, np.float64)
+    o = np.argsort(x, kind="mergesort")
+    r = np.empty(len(x))
+    r[o] = np.arange(len(x))
+    for v in np.unique(x):                     # average ranks of ties
+        m = x == v
+        r[m] = r[m].mean()
+    return r
+
+
+def rank_corr(rows: list[dict]) -> dict:
+    out = {}
+    for k in ("score_base25", "s0_base25", "study_score"):
+        a = [r[k] for r in rows if r.get(k) is not None]
+        b = [r["referee_gain"] for r in rows if r.get(k) is not None]
+        out[f"spearman_{k}"] = float(np.corrcoef(_ranks(a), _ranks(b))[0, 1]) if len(a) > 2 else None
+    return out
 
 
 def random_configs(ctx: Context, draw: int) -> list[dict]:
@@ -348,6 +425,9 @@ def main(argv=None):
     g.add_argument("--test2", action="store_true")
     g.add_argument("--test3", action="store_true")
     g.add_argument("--measure", metavar="GENERATOR")
+    g.add_argument("--diagnose", nargs="+", metavar="GENERATOR",
+                   help="selector score vs referee gain of single configurations (needs the test-3 baseline s37)")
+    ap.add_argument("--n", type=int, default=30)
     g.add_argument("--random-control", type=int, metavar="DRAWS",
                    help="referee for DRAWS random configurations of every generator (no selection), draws 1..DRAWS")
     g.add_argument("--summary", action="store_true")
@@ -368,6 +448,11 @@ def main(argv=None):
             t0 = time.perf_counter()
             run(ctx, s, a.seed, out, families=[a.measure])
             log(f"measure {name} {a.measure}: {time.perf_counter() - t0:.0f}s wall")
+        return
+    if a.diagnose:
+        res = [diagnose(ctx, f, a.n, log=log) for f in a.diagnose]
+        (OUT / "diagnose" / a.trial / "summary.json").write_text(json.dumps(res, indent=1))
+        log(json.dumps(res, indent=1))
         return
     if a.random_control:
         for d in range(1, int(a.random_control) + 1):
