@@ -32,12 +32,17 @@ Search space and Oracle (f/mode, h_min, tau, W), label engine, BASE25 base-2.3-m
   it is slower (about 14 min per selection at threshold 0 vs about 5; threshold 0.0002 accepts fewer
   configurations, so fewer rounds; not timed separately).
 
-## Open decisions (user)
+## Decisions (user, 2026-12-13 23:51)
 
-1. Seeds per trial inside the search: `null`. Options: 1 seed in the search and a 5-seed check of the top 5 at
-   the end (as v5); or the mean of 2-3 seeds per trial (2-3x Student and selection cost, less noise for TPE).
-2. Start: `null`. Options: from zero (top 2 of earlier studies + 20 Latin-hypercube points, as v5); or a TPE warm
-   start from the v5 trials rescored by SQN (same space and data; their features come from the v5 selector).
-3. Budget (number of trials): `null`.
-4. Wall time per trial: to be measured on the laptop from the v5 ledger (Oracle path + selection + Student +
-   PnL replay) before the budget is set.
+- Seeds per trial in the search: 2; trial value = mean SQN of the 2 seeds (inadmissible seed rule: `null`, see below).
+- Final check: top 5 by search value on 5 seeds.
+- Start: seed trials = the top of the previous studies (v5 included); then random points from a Latin hypercube;
+  then TPE.
+- Wall time per trial: measured on the laptop from the v5 ledger and result files before the budget.
+
+## Open (user)
+
+1. How many seed trials from previous studies and from which studies / by which score (v5 by SQN?): `null`.
+2. Number of Latin-hypercube points: `null` (v5 used 20).
+3. Trial value when one of the 2 seeds is inadmissible (-1 for the trial, or the mean with -1): `null`.
+4. Budget (number of trials): `null`, after the time measurement.
