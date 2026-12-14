@@ -49,6 +49,15 @@
  "final": {
   "top": 5
  },
+ "technical_amendments": [
+  {
+   "from_trial": 68,
+   "execution": {"selector_workers": 9},
+   "previous": {"selector_workers": 6},
+   "decision": "user 2026-12-14 19:15 Warsaw: more selector workers per seed run if the machine has headroom (measured during t66: CPU 37.5% mean of 20 threads, >= 38.7 GB RAM free); 9 = the number of phase-1 families run in parallel, 2 seed runs x 9 = 18 of 20 threads",
+   "values": "worker counts never change proposals or results (select5 batches are fixed by the config; rounds6 bit-identical checks)"
+  }
+ ],
  "tell_amendments": [
   {
    "from_trial": 56,
@@ -92,7 +101,7 @@
   "rl_data": ".worktrees/rl-hyperliquid-env/data/rl",
   "oracle_threads": 20,
   "seed_runs": 3,
-  "selector_workers": 6,
+  "selector_workers": 9,
   "numba_threads_seed_run": 6,
   "replay_threads": 6,
   "hlsim_pylib": ".cache/pylib",

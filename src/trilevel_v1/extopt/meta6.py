@@ -202,6 +202,7 @@ def plan(cfg: dict, saved_startup=None) -> dict:
             "selector": selector_settings(), "execution_model": execution_model(), "final": o["final"],
             **({"sampler_amendments": o["sampler_amendments"]} if o.get("sampler_amendments") else {}),
             **({"tell_amendments": o["tell_amendments"]} if o.get("tell_amendments") else {}),
+            **({"technical_amendments": o["technical_amendments"]} if o.get("technical_amendments") else {}),
             "oracle_code_hash": o["oracle_code_hash"], **{k: base[k] for k in keep},
             "v6_inputs": {p: C.sha_file(C.ROOT / p) for p in
                           [C.rel(CONFIG), own()["selector"]["bakeoff_config"], o["objective"]["pnl_config"],
@@ -876,7 +877,7 @@ def amend() -> dict:
             raise RuntimeError("no saved plan / ledger of this run")
         new = plan(cfg, old["startup"])
         diff = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
-        if not set(diff) <= {"code", "v6_inputs", "sampler_amendments", "tell_amendments"}:
+        if not set(diff) <= {"code", "v6_inputs", "sampler_amendments", "tell_amendments", "technical_amendments"}:
             raise RuntimeError(f"the amendment would change more than the sampler: {diff}")
         me, cf = C.rel(Path(__file__)), C.rel(CONFIG)
         if [k for k in set(old["code"]) | set(new["code"]) if old["code"].get(k) != new["code"].get(k)] not in ([], [me]):
@@ -885,15 +886,29 @@ def amend() -> dict:
                 if old["v6_inputs"].get(k) != new["v6_inputs"].get(k)] not in ([], [cf]):
             raise RuntimeError("inputs other than the v6 config changed")
         added = []
-        for key in ("sampler_amendments", "tell_amendments"):
+        for key in ("sampler_amendments", "tell_amendments", "technical_amendments"):
             oa, na = old.get(key, []), new.get(key, [])
             if na[:len(oa)] != oa:
                 raise RuntimeError(f"stored {key} changed")
-            added += na[len(oa):]
+            added += [(key, a) for a in na[len(oa):]]
         if len(added) != 1:
             raise RuntimeError("exactly one new amendment must be appended")
-        na = added
-        if int(na[-1]["from_trial"]) != len(led["trials"]):
+        kind, a = added[0]
+        na = [a]
+        if kind == "technical_amendments":
+            # execution settings that never change a value (worker counts): the seed runs read them when they start,
+            # so they apply from the first trial whose seed runs have not started (state PENDING)
+            if set(a["execution"]) - {"selector_workers", "numba_threads_seed_run", "replay_threads"}:
+                raise RuntimeError(f"not a technical setting: {sorted(a['execution'])}")
+            if {k: own()["execution"][k] for k in a["execution"]} != a["execution"]:
+                raise RuntimeError("the config execution block differs from the technical amendment")
+            pend = [t["number"] for t in led["trials"] if t["state"] == R.PENDING]
+            first = min(pend) if pend else len(led["trials"])
+            if any(t["state"] != R.COMPLETE for t in led["trials"][:first]) and pend:
+                raise RuntimeError("a trial before the first pending one is still running")
+            if int(a["from_trial"]) != first:
+                raise RuntimeError(f"the technical amendment must start at t{first:02d}")
+        elif int(na[-1]["from_trial"]) != len(led["trials"]):
             raise RuntimeError(f"the amendment must start at the next proposal t{len(led['trials']):02d}")
         chk = check_proposals(cfg, led)
         if not chk["all_equal"]:

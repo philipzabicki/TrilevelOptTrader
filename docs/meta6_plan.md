@@ -128,3 +128,16 @@ ruszyło od nowa. Wznowienie nastąpiło o 16:08:50 UTC, czyli po około 35 s pr
 
 `--amend` sprawdził przed zapisem, że wszystkie wcześniejsze propozycje TPE (t25–t55) się odtwarzają.
 Test: `tests/test_meta6.py::test_tell_amendment_worst_admissible_minus`.
+
+## Poprawka techniczna: wątki selekcji 6 → 9 (użytkownik, 2026-12-14 19:15)
+
+Od próby t68 każdy przebieg ziarna używa 9 wątków selektora zamiast 6 (`technical_amendments` w configu).
+
+Pomiar podczas t66 (2 minuty): CPU całej maszyny średnio 37,5% z 20 wątków, wolny RAM co najmniej 38,7 GB z 64 GB,
+GPU 99%. Liczba 9 odpowiada 9 rodzinom cech pierwszej fazy, liczonym równolegle; dwa ziarna razy 9 daje 18 z 20
+wątków. Liczba wątków nie zmienia propozycji ani wyników: partie select5 ustala config, a rounds6 dał wyniki
+identyczne bit w bit.
+
+`--amend` dopuszcza w poprawce technicznej wyłącznie liczby wątków i sprawdza, że obowiązują od pierwszej próby,
+której ziarna jeszcze nie ruszyły. Koordynator zatrzymany zaraz po propozycji t68 (18:34:00 UTC), zanim ruszyły
+jej ziarna, i wznowiony o 18:34:27 UTC.
