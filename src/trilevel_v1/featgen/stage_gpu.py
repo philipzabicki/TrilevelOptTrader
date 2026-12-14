@@ -42,7 +42,7 @@ class GpuStage:
     """One frozen BASE+ on one teacher (same folds, shifts rule and score as metric5.Stage)."""
 
     def __init__(self, teacher, X: np.ndarray, names: list[str], cfg: dict, device=None, dtype=torch.float32,
-                 pool=None, batch_bytes: int = 1 << 28, log=print, x_hashes: list[str] | None = None,
+                 pool=None, batch_bytes: int = 1 << 30, log=print, x_hashes: list[str] | None = None,
                  f0: str = "gpu"):
         t0 = time.perf_counter()
         self.x_hashes = x_hashes or [metric5.col_hash(X[:, j]) for j in range(X.shape[1])]
@@ -120,6 +120,12 @@ class GpuStage:
                                "L_f0": float(L_f0[i]),
                                "ctrl": {"S": ctrl["S"][i:i + 1, :, :n], "nodes": ctrl["nodes"][i:i + 1, :, :, :n],
                                         "best": ctrl["best"][i:i + 1], "GP": ctrl["GP"][i:i + 1]}})
+        self.Kx, self.Kxv = T(Kx), T(Kxv)
+        self.F0_tr, self.F0_v, self.Q, self.w, self.Qv, self.wv = F0_tr, F0_v, Q, w, Qv, wv
+        self.ctrl = ctrl
+        vl, _ = GG.pad_stack([(p[2] - p[3]).astype(np.int64) for p in prep])
+        self.val_local = T(vl)
+        self.n_val = T(np.array([p[4] - p[3] for p in prep], np.int64))
         self.L_control = float(sum(f["L_control"] for f in self.folds))
         self.n_eval = int(sum(len(f["val"]) for f in self.folds))
         self.shifts = None
@@ -136,94 +142,88 @@ class GpuStage:
                        for f in self.folds}
 
     # ---- candidates
-    def fold_losses(self, fi: int, Kz: torch.Tensor, Kb: torch.Tensor, kx_ok: bool = True) -> list[dict]:
-        """Candidates of fold fi given as GPU code tensors Kz [C, n, kz] (train rows) and Kb [C, n_val, kz]
-        (validation block), padding columns = 0. Exact fast path of gbdt5.candidate_fit: z_wins on the control
-        trees for all candidates at once; only candidates where Z wins somewhere are fitted in full on [X, Z]."""
-        f, c = self.folds[fi], self.cc
-        nbc, trees, depth = int(c["bins"]), int(c["trees"]), int(c["depth"])
-        lam, lr, cap, mr = float(c["lambda"]), float(c["learning_rate"]), float(c["max_step"]), float(c["min_rows_leaf"])
-        C, n, kz = Kz.shape
-        kx = f["Kx_tr"].shape[1]
-        start = GG.z_wins(Kz, f["ctrl"], 0, nbc + 1, lam, cap, mr)
-        winners = torch.nonzero(start < trees).flatten()
-        L = np.full((C, metric5.N_SHIFTS + 1), f["L_control"])
-        z_used = np.zeros(C, bool)
-        if len(winners):
-            per = max(1, self.batch_bytes // max(1, n * (kx + kz) * 8))
-            nv = f["F0_v"].shape[0]
-            variants = [0] + list(self.shifts[f["fold"]])
-            out_L, out_used = [], []
-            for s0 in range(0, len(winners), per):
-                idx = winners[s0:s0 + per]
-                B = len(idx)
-                K = torch.cat([f["Kx_tr"].expand(B, -1, -1), Kz[idx]], 2)
-                ones = torch.ones((B, n), dtype=self.dt, device=self.dev)
-                m = GG.fit(K, f["F0_tr"].expand(B, -1, -1), f["qtr"].expand(B, -1, -1), ones, trees, depth, nbc + 1,
-                           lam, lr, cap, mr)
-                out_used.append((m["col"] >= kx).flatten(1).any(1))
-                wv = torch.ones((B, nv), dtype=self.dt, device=self.dev)
-                Ls = []
-                Kbi = Kb[idx]
-                for d in variants:
-                    zidx = (f["val_local"] - d) % f["n_val"]
-                    Kv = torch.cat([f["Kx_v"].expand(B, -1, -1), Kbi[:, zidx]], 2)
-                    D = GG.predict(Kv, m)
-                    Ls.append(GG.ce_sum(f["F0_v"].expand(B, -1, -1) + D, f["qv"].expand(B, -1, -1), wv))
-                out_L.append(torch.stack(Ls, 1))
-            Lw = torch.cat(out_L).cpu().numpy()
-            used = torch.cat(out_used).cpu().numpy()
-            wi = winners.cpu().numpy()
-            for j, i in enumerate(wi):
-                if used[j]:
-                    L[i] = Lw[j]
-                    z_used[i] = True
-        return [{"fold": f["fold"], "L_control": f["L_control"], "L": [float(x) for x in L[i]],
-                 "z_used": bool(z_used[i])} for i in range(C)]
-
-    def upload(self, codes: list[list[tuple[np.ndarray, np.ndarray]]]) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        """Per fold (Kz [C, n, kzmax], Kb [C, n_val, kzmax]) on the device from rounds6.fold_codes outputs."""
-        kzmax = max(cc[0][0].shape[1] for cc in codes)
-        out = []
-        for fi, f in enumerate(self.folds):
-            n = len(f["train"])
-            Kz = torch.zeros((len(codes), n, kzmax), dtype=torch.uint8, device=self.dev)
-            Kb = torch.zeros((len(codes), f["n_val"], kzmax), dtype=torch.uint8, device=self.dev)
-            for i, cc in enumerate(codes):
-                ztr, zb = cc[fi]
-                Kz[i, :, :ztr.shape[1]] = torch.as_tensor(ztr, device=self.dev)
-                Kb[i, :, :zb.shape[1]] = torch.as_tensor(zb, device=self.dev)
-            out.append((Kz, Kb))
-        self._kz_of = np.array([cc[0][0].shape[1] for cc in codes])
-        return out
-
-    def score_gpu(self, dev_codes: list[tuple[torch.Tensor, torch.Tensor]], select=None) -> list[dict]:
-        """Scores of the candidates (rows `select` of the uploaded tensors, all if None)."""
+    def score_pool(self, pool: "GpuPool", select: list[int] | None = None) -> list[dict]:
+        """Scores of pool candidates `select` (all if None): gbdt5.candidate_fit's exact fast path for every
+        (fold, candidate) at once. Z columns of all candidates form one column set; per control tree and level one
+        histogram + split search tells which candidate's Z beats the control (z_wins); only those (fold, candidate)
+        pairs are fitted in full on [X, Z] (one batch) and predicted on the validation variants."""
         if self.shifts is None:
             raise RuntimeError("shifts are not set")
-        rows = np.arange(dev_codes[0][0].shape[0]) if select is None else np.asarray(
-            select.cpu() if torch.is_tensor(select) else select)
-        kz = self._kz_of[rows]
-        per_fold = [[None] * len(rows) for _ in dev_codes]
-        for g in np.unique(kz):                       # candidates grouped by their own Z width (no padding work)
-            pos = np.flatnonzero(kz == g)
-            idx = torch.as_tensor(rows[pos], device=self.dev)
-            for fi, (Kz, Kb) in enumerate(dev_codes):
-                part = self.fold_losses(fi, Kz[idx, :, :g], Kb[idx, :, :g])
-                for j, p in zip(pos, part):
-                    per_fold[fi][j] = p
+        c = self.cc
+        nb, trees, depth = int(c["bins"]) + 1, int(c["trees"]), int(c["depth"])
+        lam, lr, cap, mr = float(c["lambda"]), float(c["learning_rate"]), float(c["max_step"]), \
+            float(c["min_rows_leaf"])
+        sel = list(range(pool.C)) if select is None else list(select)
+        Cs = len(sel)
+        cols = np.concatenate([np.arange(pool.start[i], pool.start[i] + pool.kz[i]) for i in sel])
+        owner = torch.as_tensor(np.repeat(np.arange(Cs), pool.kz[sel]), device=self.dev)
+        cols_t = torch.as_tensor(cols, device=self.dev)
+        Zs = pool.Z.index_select(2, cols_t)                                         # [B, n, Zs]
+        B = Zs.shape[0]
+        ct = self.ctrl
+        win = torch.zeros((B, trees, Cs), dtype=torch.bool, device=self.dev)
+        for tr in range(trees):
+            for d in range(depth):
+                L = 2 ** d
+                base = L - 1
+                H = GG._hist(Zs, ct["nodes"][:, tr, d], ct["S"][:, tr], L, nb, 1 << 24)
+                g = GG._gains(H, ct["GP"][:, tr, base:base + L], lam, cap, mr).view(B, L, Zs.shape[2], -1).amax(-1)
+                colwin = (g > ct["best"][:, tr, base:base + L, None]).any(1).to(torch.uint8)    # [B, Zs]
+                cw = torch.zeros((B, Cs), dtype=torch.uint8, device=self.dev)
+                cw.scatter_reduce_(1, owner.expand(B, -1), colwin, reduce="amax")
+                win[:, tr] |= cw.bool()
+        pairs = torch.nonzero(win.any(1))                                            # [W, 2] (fold, candidate)
+        Lc = np.array([f["L_control"] for f in self.folds])
+        Lall = np.repeat(Lc[:, None, None], Cs, 1).repeat(metric5.N_SHIFTS + 1, 2)  # [B, Cs, variants]
+        if len(pairs):
+            Lw, used = self._fit_pairs(pool, sel, pairs, nb, trees, depth, lam, lr, cap, mr)
+            pc = pairs.cpu().numpy()
+            for (b, i), Lv, u in zip(pc, Lw, used):
+                if u:
+                    Lall[b, i] = Lv
         zt = float(self.cfg["score"]["control_loss_zero_mean_ce"])
         res = []
-        for i in range(len(per_fold[0])):
-            parts = [pf[i] for pf in per_fold]
-            Lc = float(sum(p["L_control"] for p in parts))
-            Ls = [float(sum(p["L"][j] for p in parts)) for j in range(metric5.N_SHIFTS + 1)]
-            res.append(metric5.combine(Lc, Ls, self.n_eval, zt))
+        for i in range(Cs):
+            Ls = [float(sum(Lall[b, i, j] for b in range(B))) for j in range(metric5.N_SHIFTS + 1)]
+            res.append(metric5.combine(float(Lc.sum()), Ls, self.n_eval, zt))
         return res
+
+    def _fit_pairs(self, pool, sel, pairs, nb, trees, depth, lam, lr, cap, mr):
+        """Full fits on [X, Z] of the (fold, candidate) pairs where Z wins, in batches; validation losses of the
+        unshifted and shifted variants. Returns ([W, variants] losses, [W] whether a Z split was used)."""
+        bw = pairs[:, 0]
+        ci = [sel[i] for i in pairs[:, 1].cpu().numpy()]
+        kzw = pool.kz[ci]
+        kzm = int(kzw.max())
+        colidx = np.full((len(ci), kzm), pool.zero_col, np.int64)                  # padding -> the all-zero column
+        for j, i in enumerate(ci):
+            colidx[j, :pool.kz[i]] = np.arange(pool.start[i], pool.start[i] + pool.kz[i])
+        colidx = torch.as_tensor(colidx, device=self.dev)
+        n, kx = self.Kx.shape[1], self.Kx.shape[2]
+        nv = self.Kxv.shape[1]
+        sh = torch.as_tensor([[0] + list(self.shifts[f["fold"]]) for f in self.folds], device=self.dev)
+        per = max(1, self.batch_bytes // max(1, n * (kx + kzm) * 8))
+        outL, outU = [], []
+        for s0 in range(0, len(ci), per):
+            b = bw[s0:s0 + per]
+            cx = colidx[s0:s0 + per]
+            W = len(b)
+            Kz = pool.Z[b[:, None, None], torch.arange(n, device=self.dev)[None, :, None], cx[:, None, :]]
+            K = torch.cat([self.Kx[b], Kz], 2)
+            m = GG.fit(K, self.F0_tr[b], self.Q[b], self.w[b], trees, depth, nb, lam, lr, cap, mr)
+            outU.append((m["col"] >= kx).flatten(1).any(1))
+            Ls = []
+            for v in range(metric5.N_SHIFTS + 1):
+                zidx = (self.val_local[b] - sh[b, v][:, None]) % self.n_val[b][:, None]          # [W, nv]
+                Kb = pool.Zb[b[:, None, None], zidx[:, :, None], cx[:, None, :]]
+                D = GG.predict(torch.cat([self.Kxv[b], Kb], 2), m)
+                Ls.append(GG.ce_sum(self.F0_v[b] + D, self.Qv[b], self.wv[b]))
+            outL.append(torch.stack(Ls, 1))
+        return torch.cat(outL).cpu().numpy(), torch.cat(outU).cpu().numpy()
 
     def score_codes(self, cands: list[list[tuple[np.ndarray, np.ndarray]]]) -> list[dict]:
         """cands[i] = per-fold codes of candidate i (host arrays) -> metric5.combine record per candidate."""
-        return self.score_gpu(self.upload(cands))
+        return self.score_pool(GpuPool(self, cands))
 
     def fold_codes(self, Z: np.ndarray):
         """Codes of a candidate Z (same binning as metric5.Stage.evaluate_fold)."""
@@ -243,3 +243,28 @@ class GpuStage:
 
     def evaluate(self, Z: np.ndarray) -> dict:
         return self.score_codes([self.fold_codes(np.ascontiguousarray(Z, dtype=np.float64))])[0]
+
+
+class GpuPool:
+    """Codes of pool candidates on the device, uploaded once for all rounds (folds and blocks fixed by the teacher):
+    Z [B folds, n train rows (padded), Ztot + 1] and Zb [B, n_val (padded), Ztot + 1], the candidates' Z columns side
+    by side, last column all zero (padding); candidate i owns columns start[i] .. start[i] + kz[i]."""
+
+    def __init__(self, stage: GpuStage, codes: list[list[tuple[np.ndarray, np.ndarray]]]):
+        self.C = len(codes)
+        self.kz = np.array([cc[0][0].shape[1] for cc in codes], np.int64)
+        self.start = np.concatenate([[0], np.cumsum(self.kz)[:-1]]).astype(np.int64)
+        tot = int(self.kz.sum())
+        self.zero_col = tot
+        B = len(stage.folds)
+        n = stage.Kx.shape[1]
+        nblk = max(f["n_val"] for f in stage.folds)
+        Z = np.zeros((B, n, tot + 1), np.uint8)
+        Zb = np.zeros((B, nblk, tot + 1), np.uint8)
+        for fi in range(B):
+            for i, cc in enumerate(codes):
+                ztr, zb = cc[fi]
+                Z[fi, :ztr.shape[0], self.start[i]:self.start[i] + self.kz[i]] = ztr
+                Zb[fi, :zb.shape[0], self.start[i]:self.start[i] + self.kz[i]] = zb
+        self.Z = torch.as_tensor(Z, device=stage.dev)
+        self.Zb = torch.as_tensor(Zb, device=stage.dev)
