@@ -101,3 +101,10 @@ i wartości. t25–t41 zaproponował domyślny TPE z v5 i przy opisie wyników t
   `tests/test_meta6.py::test_sampler_amendment_and_proposal_replay`.
 - Przestój: koordynator zatrzymany 13:01 UTC, wznowiony 13:03 UTC. Zatrzymanie przerwało próbę t41, która
   liczyła się od 2 minut. Jej przebiegi ziaren ruszyły od nowa, a wynik jest deterministyczny.
+
+**Sprawdzenie po przełączeniu (2026-12-14 14:13).** Poprawka niczego nie zmienia w propozycjach. W Optunie 5.0.0
+(tej samej co w v5) domyślny `TPESampler(multivariate=None)` w badaniu jednokryterialnym działa już jako TPE
+wielowymiarowy (`_is_multivariate` zwraca True). v5 i t25–t41 korzystały więc z niego od początku. `group=True`
+daje te same grupy co dotychczasowy sposób: f, istniejące tylko w trybie skończonym, i tak losowano osobno, bo tylko
+t08 ma tryb bez limitu. Dla t42 domyślny i zmieniony sampler dają bit w bit tę samą propozycję
+(f 104,21; h_min 160; τ 2,16e-05; W 59). Poprawkę zostawiamy jako zapis decyzji; na wyniki nie wpływa.
