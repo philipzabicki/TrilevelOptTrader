@@ -65,12 +65,11 @@ def run_rounds(ctx, sel: dict, seed: int, out: Path, device=None, dtype=torch.fl
                                        x_hashes=list(bp.hashes), log=ctx.log, f0=f0)
             if dev_codes is None:
                 tu = time.perf_counter()
-                dev_codes = stage.upload([pc.codes[k] for k in keys])
+                dev_codes = stage_gpu.GpuPool(stage, [pc.codes[k] for k in keys])
                 rec["timing"]["upload_s"] = time.perf_counter() - tu
             stage.set_shifts({"base_seed": int(seed), "generation": 1, "generator": f"round{r}"})
             t1 = time.perf_counter()
-            sel_idx = torch.as_tensor([row_of[c["key"]] for c in cands], device=stage.dev)
-            res = stage.score_gpu(dev_codes, sel_idx)
+            res = stage.score_pool(dev_codes, [row_of[c["key"]] for c in cands])
             stage._sync()
             scores = {c["key"]: x.get("score") for c, x in zip(cands, res)}
             valid = [c for c in cands if scores[c["key"]] is not None]

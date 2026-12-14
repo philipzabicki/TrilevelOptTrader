@@ -103,3 +103,28 @@ def test_gpu_stage_on_base_plus_columns():
     g2 = stage_gpu.GpuStage(t, np.column_stack([X, _z(n, 9, hidden)]), bp.names, cfg, device="cpu",
                             log=lambda *a: None)
     assert g1.bp_hash == g2.bp_hash and g1.L_control == g2.L_control
+
+
+def test_pool_uploaded_once_serves_later_rounds():
+    """rounds_gpu uploads the pool codes once and scores later rounds (grown BASE+) from them."""
+    from trilevel_v1.featgen import rounds6
+    cfg, n = small_cfg()
+    rng = np.random.default_rng(4)
+    hidden = rng.normal(size=n)
+    t, X = synth_teacher(n, cfg, seed=4, hidden=hidden, strength=1.5)
+    Zs = [_z(n, s, hidden) for s in (1, 2, 3)]
+    cpu1 = metric5.Stage(t, X, ["x0", "x1", "x2", "x3"], cfg, log=lambda *a: None)
+    codes = [rounds6.fold_codes(cpu1, Z) for Z in Zs]
+    g1 = stage_gpu.GpuStage(t, X, ["x0", "x1", "x2", "x3"], cfg, device="cpu", dtype=torch.float64,
+                            log=lambda *a: None, f0="cpu")
+    pool = stage_gpu.GpuPool(g1, codes)
+    X2 = np.column_stack([X, Zs[0]])
+    names2 = ["x0", "x1", "x2", "x3", "a", "b", "c"]
+    cpu2 = metric5.Stage(t, X2, names2, cfg, log=lambda *a: None)
+    g2 = stage_gpu.GpuStage(t, X2, names2, cfg, device="cpu", dtype=torch.float64, log=lambda *a: None, f0="cpu")
+    mat = {"base_seed": 37, "generation": 1, "generator": "round2"}
+    cpu2.set_shifts(mat)
+    g2.set_shifts(mat)
+    got = g2.score_pool(pool, [2, 1])
+    assert abs(got[0]["score"] - cpu2.evaluate(Zs[2])["score"]) < 1e-9
+    assert abs(got[1]["score"] - cpu2.evaluate(Zs[1])["score"]) < 1e-9
