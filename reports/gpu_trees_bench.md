@@ -52,3 +52,26 @@ trees with the existing cache are already only about 2–5 s per round. The phas
 95 s, pool codes about 14 s) are not on the GPU.
 
 Raw `bench.json` files: `reports/gpu_trees_bench.json`.
+
+## v2 / v3 (2026-12-14 evening): same work as the CPU, measured on the laptop
+
+v1 above refitted every candidate in full on [X, Z]. v2 (868a202, 2c48f5e) and v3 (89e5b4a) implement the exact fast
+path of `gbdt5.candidate_fit` (z_wins on the control trees; full fits only where Z wins), pool codes resident on the
+GPU; v3 scores all candidates' Z columns as one column set with the 3 folds batched (launches 322k -> 46k per round).
+
+t57 seed 37, each run alone (CPU reference: total 207.6 s, rounds 58.0 s, 15 rounds, 14 accepted):
+
+| Variant | Total s | Rounds s | Round median s (F0 / score) | Accepted | Same as stored v6 |
+|---|---|---|---|---|---|
+| GPU v3 float64, F0 CPU | 447.6 | 292.7 | 19.6 (2.5 / 17.5) | 14 | yes (max score diff 7.4e-5) |
+| GPU v3 float32, F0 CPU | 308.3 | 158.3 | 10.8 (2.4 / 8.3) | 14 | yes (max score diff 7.2e-4) |
+| GPU v3 float32, F0 GPU | 330.7 | 189.0 | 10.6 (3.6 / 7.2) | 17 | no (9 of 17 shared, from round 3) |
+
+Profile of round 1 (float32, F0 CPU): GPU busy 8.8 s of 9.3 s; scatter_add histograms 35 %, copies of expanded
+tensors 26 %, elementwise gain arithmetic 35 %. Launch overhead is gone; the GPU work itself is the cost.
+
+Conclusion: not adopted. The CPU round (1.7-5.5 s) is mostly the F0 refit (0.8-3.7 s, Numba); candidate scoring
+on the CPU stops at the first winning node per candidate, so it is only about 1-2 s per round. Even a dedicated
+CUDA histogram kernel could save at most about 15-30 s per selection run alone, and an F0 fitted in float32 changes
+the selection. The GPU code stays in the repo as an unused prototype (featgen/gbdt_gpu.py, stage_gpu.py,
+rounds_gpu.py, extopt/meta6_gpu_bench.py).
