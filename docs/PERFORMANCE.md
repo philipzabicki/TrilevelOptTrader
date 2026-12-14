@@ -1632,3 +1632,22 @@ User decision 2026-12-14: tree fits may move to the GPU in float32 with results 
   side in nodes without missing rows.
 - Not measured on a GPU yet (no GPU in the cloud container): speed, VRAM and agreement on stored rounds runs are to be
   checked on the laptop after the meta6 study ends, before any use.
+
+## Wyrocznia z relaksacją Lagrange'a (prototyp, 2026-12-14, nieużywana przez żadne study)
+
+`src/trilevel_v1/oracle_lagrange.py`: zamiast twardego limitu K otwarć kara `lam` za każde otwarcie
+(maksymalizacja `E * exp(-lam * n)`), jedno przejście O(N log N) na wartość `lam`, wyszukiwanie `lam` dające
+największą osiągalną liczbę otwarć <= K (opcjonalnie kilka `lam` naraz w wątkach). Przy `lam = 0` przejście jest
+bit w bit solverem bez limitu. Bez zaokrąglenia lotu relaksacja jest dokładna; z zaokrągleniem `certificate()`
+podaje górne ograniczenie optimum dla tej samej liczby otwarć. Liczby otwarć spoza wypukłej obwiedni V(K) są
+nieosiągalne (luka liczby), wtedy zwracana jest najbliższa liczba poniżej K i najbliższa powyżej.
+
+Kontrola w chmurze (4 rdzenie, dane syntetyczne, przed decyzją o liczeniu tylko na laptopie):
+- 54 przypadki (3 rynki po 20 000 minut, mtm_v2 i close_v1, h_min 1/4/15, K = 10/40/80 % liczby bez limitu):
+  ścieżka i kapitał końcowy identyczne z `oracle_budget.solve_family` przy zwróconej liczbie otwarć we wszystkich;
+  liczba otwarć równa K w 50, w 4 o jedno mniej (luka liczby); certyfikat <= 6.5e-5 względnie.
+- 850 000 minut, h_min 4, K 2000: ta sama ścieżka i kapitał co dokładny solver; dokładny 449 s (4 wątki),
+  Lagrange 11.4 s sekwencyjnie (20 przejść po ~0.55 s). K 20 000: Lagrange 12.8 s (dokładny nie liczony).
+
+Pomiar na laptopie: `benchmarks/oracle_lagrange_bench.py` (porównanie z zapisanymi dokładnymi referencjami
+meta v5/v6 i świeże pary czasów). Testy: `tests/test_oracle_lagrange.py`.
