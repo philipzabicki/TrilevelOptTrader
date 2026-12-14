@@ -15,7 +15,7 @@ z tym plikiem, obowiązuje ten plik. Kalendarz i decyzje etapów są w `configs/
 | # | Etap | Co robi | Stan |
 |---|---|---|---|
 | 0 | Dane | Surowe dane HL + Binance spot; każda luka uzupełniona modelem | ZAKOŃCZONY 2026-12-07 |
-| 1 | Meta-study (Oracle) | Sampler → parametry Oracle’a (f/tryb, h_min, τ, W) → etykiety → szybka selekcja cech v5 (CE) → Student (proxy) na pełnym zestawie → cel | 100 prób meta v5 policzone; cel zmieniony na **SQN**; lider **t70** |
+| 1 | Meta-study (Oracle) | Sampler → parametry Oracle’a (f/tryb, h_min, τ, W) → etykiety → szybka selekcja cech v5 (CE) → Student (proxy) na pełnym zestawie → cel | v5 (100 prób, CE) → v6 (SQN, zatrzymane po 71 próbach, lider t01 +0,640) → **v7 w toku** (Oracle Lagrange'a, start z top 10 v6, [docs/meta7_plan.md](meta7_plan.md)) |
 | 2 | Architektura sieci sygnałowej | Search architektury na generatorach wybranego Oracle’a | netsearch5_sqn_v1 nic lepszego niż Student t70; **przebudowa w toku (nets2)** |
 | 3 | PPO | Ostatnie study; sygnał z sieci wybranej wcześniej, aktor + krytyk | Pilot/study n155 zatrzymane (agent nie handlował); **PPO t70 = przebieg diagnostyczny**, nieuruchomiony |
 
@@ -160,3 +160,6 @@ ale przebudowa idzie dalej: kombinacje bloków).
 | 12-12 00:50 | cb4ca135 | **Cel etapu 1 = SQN**; seedy 38–41; lider **t70** | PnL, t77 |
 | 12-12 15:24 | cb4ca135 | Do PPO Student t70; etap 2 do przebudowy | n155 |
 | 12-12 16–22 | 3d322e43 | nets2: nowoczesne bloki, wiele seedów, ASHA, cel C, szczeble 3 → 6; nic nie uruchamiać; stała zgoda na commit+push | netsearch5, progi PPO v1 |
+| 12-14 20:17 | projekt | v6 zatrzymane po 71 próbach; top 10 → start następnego study | — |
+| 12-14 20:47 | projekt | Oracle z relaksacją Lagrange'a do następnego study; mniej otwarć niż K dopuszczalne; drzewa GPU odrzucone | dokładny Oracle |
+| 12-14 22:01 | projekt | Start meta v7: top 10 v6, Oracle Lagrange'a, 9 workerów na ziarno, lokalnie | v6 |

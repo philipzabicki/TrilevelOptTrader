@@ -1,0 +1,100 @@
+{
+ "protocol_version": "trilevel_meta_v7",
+ "_comment": "Meta-study v7 (stage 1, SQN objective, docs/meta7_plan.md). Driver trilevel_v1.extopt.meta7 = the v6 driver (meta6.py, not edited) with the Lagrangian-relaxation Oracle and the top 10 of v6 as seed trials. total_trials stays null: the budget is granted with --total at the start.",
+ "decisions": {
+  "start": "user 2026-12-14 ~22:00 Warsaw (via the coordinator, 'Tak'): start the next stage-1 study (meta6 design, SQN objective) seeded with the top 10 trials of reports/meta6_top10.json; 9 selector workers per seed; trees on CPU (GPU trees rejected); compute on the local PC",
+  "oracle": "user 2026-12-14 (decision card in the Lagrangian Oracle thread): the Lagrangian-relaxation Oracle (src/trilevel_v1/oracle_lagrange.py, solve_lagrange) goes into the next study as it is; fewer openings than K is fine; float32-only differences acceptable, code-bug differences never",
+  "inherited_from_v6": "objective, seeds per trial (2, mean SQN), inadmissible seed -> -1, search space, selector, Student, execution model (fill curves), tell rule worst admissible minus 1 for TPE, final check (top 5 x 3 more seeds): the v6 decisions, see configs/meta6_v1.json",
+  "latin_hypercube": "none: the start list is the 10 seed trials only, then TPE (reading of 'seed it with the top 10')",
+  "budget": null
+ },
+ "run": {
+  "root": "data/results/trilevel",
+  "run_label": "trilevel_meta_v7",
+  "shared_subdir": "trilevel_meta_v7",
+  "_note": "Lagrangian Oracle paths in trilevel_meta_v7/references_lagrange; the exact v5 references are not used"
+ },
+ "seeds": {
+  "search": [
+   37,
+   38
+  ],
+  "final_extra": [
+   39,
+   40,
+   41
+  ],
+  "_note": "technical choice of the seed values (as the v5 seed check: 37 = study seed, 38-41 extra); each seed replaces every seed of one evaluation: selector sample, TPE and validation-shift base seeds of the selector, Student training seed"
+ },
+ "startup": {
+  "seed_trials": {
+   "measures": "reports/meta6_top10.json",
+   "n": 10,
+   "ledger": "data/results/trilevel/trilevel_meta_v6/trials.json",
+   "study": "trilevel_meta_v6"
+  }
+ },
+ "total_trials": null,
+ "final": {
+  "top": 5
+ },
+ "oracle": {
+  "solver": "lagrange",
+  "module": "src/trilevel_v1/oracle_lagrange.py",
+  "function": "solve_lagrange (largest reachable count <= K; K None = the lam 0 pass, the exact unlimited optimum)",
+  "threads": 4,
+  "references": "references_lagrange",
+  "_threads_note": "lam values evaluated in parallel per search round; never changes the path (the search result is the same function of the passes); laptop measurement: 16 threads ~1.2x of 1"
+ },
+ "reuse_v6_seed_runs": {
+  "run": "data/results/trilevel/trilevel_meta_v6",
+  "rule": "a seed run of v6 is copied (not recomputed) only when the v7 labels key of the trial equals the v6 labels key of the same teacher; the key contains the sha256 of the Oracle path file, so the path, the labels and every input of the seed run are identical (the seed run is a pure function of labels, seed and code; the seed-run code is unchanged)"
+ },
+ "tell_amendments": [
+  {
+   "from_trial": 0,
+   "rule": "worst_admissible_minus",
+   "margin": 1.0,
+   "decision": "v6 rule (user, decision card 2026-12-14 16:57 Warsaw), in force from the start"
+  }
+ ],
+ "sampler_amendments": [
+  {
+   "from_trial": 0,
+   "multivariate": true,
+   "group": true,
+   "decision": "v6 state (user, 2026-12-14 14:00; equal to the Optuna 5 default for one objective)"
+  }
+ ],
+ "selector": {
+  "bakeoff_config": "configs/feature_selector_bakeoff_v1.json",
+  "name": "rounds",
+  "top_k": 8,
+  "threshold": 0.0002
+ },
+ "objective": {
+  "pnl_config": "configs/meta5_pnl_v2.json",
+  "measure": "trade_t",
+  "inadmissible_value": -1.0
+ },
+ "execution_model": {
+  "_note": "user 2026-12-14 01:57 (decision card): v6 replays with the fill-price curves PPO uses since 2026-12-13 (configs/rl_env_taker_tpsl_v1.json at 7c08f67, hlsim exec_model curve, table data/results/fillcurve/curve_table_v1.f32 checked by sha256); the meta5_pnl_v2 runs used the calibrated hyb table (kept in the driver only for the reproduction check)",
+  "source": "7c08f67 configs/rl_env_taker_tpsl_v1.json",
+  "exec_model": "curve"
+ },
+ "oracle_code_hash": "eb17bd8b6755c740",
+ "_oracle_code_hash_note": "the v5 exact references were keyed with src/hlhist/fee_schedule_history.json in CRLF bytes; the coordinator switches the file to CRLF while it runs and restores LF (byte-identical) at the end",
+ "execution": {
+  "_note": "resources only: never part of the plan, never change a result; 2 seed runs x 9 selector workers = 18 of 20 threads (v6 from t68)",
+  "python_cpu": ".venv/Scripts/python.exe",
+  "python_seed_run": ".worktrees/rl-hyperliquid-env/.venv-rl/Scripts/python.exe",
+  "rl_data": ".worktrees/rl-hyperliquid-env/data/rl",
+  "oracle_threads": 20,
+  "seed_runs": 2,
+  "selector_workers": 9,
+  "numba_threads_seed_run": 6,
+  "replay_threads": 6,
+  "hlsim_pylib": ".cache/pylib",
+  "_hlsim_note": "hlsim built from rust/hlsim of main (cargo test --no-default-features --release: 59 passed; maturin build --release) into .cache/pylib, prepended to PYTHONPATH of the seed runs; its sha256 is part of the plan"
+ }
+}
