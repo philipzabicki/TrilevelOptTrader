@@ -77,3 +77,29 @@ def test_startup_list():
     assert [c["origin"] for c in st] == ["seed"] * 5 + ["lhs"] * 20
     from trilevel_v1.extopt import space as S
     assert len({S.teacher_id(S.from_record(c["params"])) for c in st}) == 25
+
+
+def test_sampler_amendment_and_proposal_replay():
+    """Before the amendment proposals use space.make_sampler unchanged; from it on a multivariate+group TPE with the
+    same seed. Every stored TPE proposal of the v6 run replays with the current code (when the run is here)."""
+    import optuna
+    from trilevel_v1.extopt import run as R, space as S
+    cfg = M6.config()
+    first = min(int(a["from_trial"]) for a in M6.own().get("sampler_amendments", [])) \
+        if M6.own().get("sampler_amendments") else None
+    if first is None:
+        pytest.skip("no sampler amendment")
+    assert M6.sampler_amendment(first - 1) is None
+    with M6.tpe_sampler(first - 1):
+        smp = S.make_sampler(cfg, first - 1)
+        assert not smp._multivariate
+    with M6.tpe_sampler(first):
+        smp = S.make_sampler(cfg, first)
+        assert smp._multivariate and smp._group
+        assert isinstance(smp, optuna.samplers.TPESampler)
+    assert not S.make_sampler(cfg, first)._multivariate              # restored
+    led = R.load_ledger(cfg)
+    if led is None:
+        pytest.skip("v6 run not on this machine")
+    chk = M6.check_proposals(cfg, led)
+    assert chk["trials"] and chk["all_equal"], chk

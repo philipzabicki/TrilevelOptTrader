@@ -49,6 +49,15 @@
  "final": {
   "top": 5
  },
+ "sampler_amendments": [
+  {
+   "from_trial": 42,
+   "multivariate": true,
+   "group": true,
+   "decision": "user, decision card 2026-12-14 14:00 Warsaw: switch the TPE to multivariate from the next proposal; trials t00-t41 keep their proposals and values",
+   "seed": "unchanged: space.sampler_seed(cfg, number); n_startup_trials unchanged"
+  }
+ ],
  "selector": {
   "bakeoff_config": "configs/feature_selector_bakeoff_v1.json",
   "name": "rounds",

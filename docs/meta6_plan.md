@@ -84,3 +84,20 @@ Search space and Oracle (f/mode, h_min, tau, W), label engine, BASE25 base-2.3-m
 - Fee schedule: the coordinator switches `src/hlhist/fee_schedule_history.json` to CRLF while it runs (the v5 exact
   references were keyed with those bytes) and restores LF on exit; git keeps LF. After a crash: restore it with
   `git checkout -- src/hlhist/fee_schedule_history.json` before committing.
+
+## Poprawka samplera (użytkownik, 2026-12-14 14:00, karta decyzji)
+
+Od propozycji t42 TPE jest wielowymiarowy: Optuna `TPESampler(multivariate=True, group=True)`, z tym samym ziarnem
+każdej propozycji (`space.sampler_seed`) i tym samym `n_startup_trials`. Próby t00–t41 zachowują swoje parametry
+i wartości. t25–t41 zaproponował domyślny TPE z v5 i przy opisie wyników trzeba to pamiętać.
+
+- Poprawka jest zapisana w `configs/meta6_v1.json` (`sampler_amendments`). Polecenie `python -m trilevel_v1.extopt.meta6 --amend`
+  wpisuje ją do zapisanego planu: stary plan trafia do `plan_before_amendment1.json`, a zapis z kluczami planu
+  i sprawdzeniem do `plan_amendments.json`.
+- `--amend` odmawia, jeśli zmieniło się coś poza poprawką samplera, hashem configu i hashem sterownika, oraz wtedy,
+  gdy nowa poprawka nie zaczyna się od następnej propozycji.
+- Przed wpisaniem `--amend` sprawdza, czy obecny kod odtwarza każdą zapisaną propozycję TPE. Wszystkie 17
+  propozycji (t25–t41) wyszły identyczne. To samo można sprawdzić poleceniem `--check-proposals`; robi to też test
+  `tests/test_meta6.py::test_sampler_amendment_and_proposal_replay`.
+- Przestój: koordynator zatrzymany 13:01 UTC, wznowiony 13:03 UTC. Zatrzymanie przerwało próbę t41, która
+  liczyła się od 2 minut. Jej przebiegi ziaren ruszyły od nowa, a wynik jest deterministyczny.
