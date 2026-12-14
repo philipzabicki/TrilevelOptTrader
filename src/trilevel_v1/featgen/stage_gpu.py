@@ -194,17 +194,24 @@ class GpuStage:
                 Kz[i, :, :ztr.shape[1]] = torch.as_tensor(ztr, device=self.dev)
                 Kb[i, :, :zb.shape[1]] = torch.as_tensor(zb, device=self.dev)
             out.append((Kz, Kb))
+        self._kz_of = np.array([cc[0][0].shape[1] for cc in codes])
         return out
 
     def score_gpu(self, dev_codes: list[tuple[torch.Tensor, torch.Tensor]], select=None) -> list[dict]:
         """Scores of the candidates (rows `select` of the uploaded tensors, all if None)."""
         if self.shifts is None:
             raise RuntimeError("shifts are not set")
-        per_fold = []
-        for fi, (Kz, Kb) in enumerate(dev_codes):
-            if select is not None:
-                Kz, Kb = Kz[select], Kb[select]
-            per_fold.append(self.fold_losses(fi, Kz, Kb))
+        rows = np.arange(dev_codes[0][0].shape[0]) if select is None else np.asarray(
+            select.cpu() if torch.is_tensor(select) else select)
+        kz = self._kz_of[rows]
+        per_fold = [[None] * len(rows) for _ in dev_codes]
+        for g in np.unique(kz):                       # candidates grouped by their own Z width (no padding work)
+            pos = np.flatnonzero(kz == g)
+            idx = torch.as_tensor(rows[pos], device=self.dev)
+            for fi, (Kz, Kb) in enumerate(dev_codes):
+                part = self.fold_losses(fi, Kz[idx, :, :g], Kb[idx, :, :g])
+                for j, p in zip(pos, part):
+                    per_fold[fi][j] = p
         zt = float(self.cfg["score"]["control_loss_zero_mean_ce"])
         res = []
         for i in range(len(per_fold[0])):
