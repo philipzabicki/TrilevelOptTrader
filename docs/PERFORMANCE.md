@@ -1614,3 +1614,21 @@ przebiegi ziaren: 3 naraz, 6 wątków selektora + 6 wątków Numba). Student tre
 CE, potem ponownie do PnL); walidacja odtwarzana tylko dla wybranej pary. Pomiar na 2 próbach z gotowymi ścieżkami:
 około 8 min na próbę (2 ziarna). Zgodność: odtworzenie zapisanego przebiegu t70 s38 bit w bit (historia ES, PnL i
 transakcje wszystkich par, SQN). Szczegóły: `reports/meta6_timing.md` §7.4.
+
+## GPU trees for the stage-1 selector (prototype, 2026-12-14, not used by any study)
+
+Measured share of a meta6 TPE trial (`reports/meta6_run_timing.csv`, 38 trials, median wall 607 s): rounds selection
+71 % (phase 1 30 %, rounds 28 %, pool codes and overhead 12 %), Student 10 %, replay 6 %, Oracle 6 %. Tree fitting
+(rounds F0 + correction fits, phase-1 correction fits) is about 200-230 s per trial; the GPU is idle during it.
+User decision 2026-12-14: tree fits may move to the GPU in float32 with results that are not bit-identical.
+
+- `featgen/gbdt_gpu.py`: batched boosting in PyTorch (same loss, Newton step with cap, split order and strict rule,
+  min_rows, leaves as gbdt5); one scatter pass per level for all nodes, padded rows with weight 0.
+- `featgen/stage_gpu.py`: `GpuStage`, the metric5.Stage counterpart (F0 and control of all folds batched, candidates
+  batched per fold, scores through `metric5.combine`).
+- `tests/test_stage_gpu.py` (torch CPU backend): same splits as `gbdt5.full_fit` in float64 and float32 on synthetic
+  data; scores vs `metric5.Stage` within 6e-7 (float64 and float32; the selector threshold is 2e-4). Residual
+  float64 difference: gbdt5 builds right-sibling histograms by subtraction, which can break exact ties of the missing
+  side in nodes without missing rows.
+- Not measured on a GPU yet (no GPU in the cloud container): speed, VRAM and agreement on stored rounds runs are to be
+  checked on the laptop after the meta6 study ends, before any use.
