@@ -108,3 +108,23 @@ wielowymiarowy (`_is_multivariate` zwraca True). v5 i t25–t41 korzystały wię
 daje te same grupy co dotychczasowy sposób: f, istniejące tylko w trybie skończonym, i tak losowano osobno, bo tylko
 t08 ma tryb bez limitu. Dla t42 domyślny i zmieniony sampler dają bit w bit tę samą propozycję
 (f 104,21; h_min 160; τ 2,16e-05; W 59). Poprawkę zostawiamy jako zapis decyzji; na wyniki nie wpływa.
+
+## Poprawka wartości dla TPE (użytkownik, 2026-12-14 16:57, karta decyzji)
+
+Od propozycji t56 próba z niedopuszczalnym ziarnem albo z odrzuconymi etykietami trafia do TPE jako najgorszy
+dopuszczalny wynik wśród zakończonych prób minus 1. Wartość ta liczy się na nowo przy każdej propozycji
+(`tell_amendments` w configu, `meta6.tpe_history`).
+
+Powód: stała −1 nie była karą. Do t49 13 dopuszczalnych prób miało wynik niższy niż −1, a mediana wynosiła −0,72,
+więc niedopuszczalne rejony przyciągały TPE.
+
+Zapisane wartości (−1), wybór lidera i sprawdzenie końcowe zostają bez zmian. Każda nowa propozycja zapisuje
+w `sampler.tell_amendment` wartość, jaką dostały niedopuszczalne próby.
+
+Koordynator proponuje następną próbę w tym samym kroku, w którym zapisuje wynik poprzedniej, więc nie ma chwili
+„między próbami”. Zatrzymałem go zaraz po propozycji t55 (16:08:16 UTC), która powstała jeszcze po staremu, zanim
+ruszyły jej przebiegi ziaren. Żadnego przebiegu ziarna nie przerwałem; przerwałem tylko przygotowanie t55, które
+ruszyło od nowa. Wznowienie nastąpiło o 16:08:50 UTC, czyli po około 35 s przestoju.
+
+`--amend` sprawdził przed zapisem, że wszystkie wcześniejsze propozycje TPE (t25–t55) się odtwarzają.
+Test: `tests/test_meta6.py::test_tell_amendment_worst_admissible_minus`.

@@ -103,3 +103,20 @@ def test_sampler_amendment_and_proposal_replay():
         pytest.skip("v6 run not on this machine")
     chk = M6.check_proposals(cfg, led)
     assert chk["trials"] and chk["all_equal"], chk
+
+
+def test_tell_amendment_worst_admissible_minus(monkeypatch):
+    """From a tell amendment, inadmissible trials (admissible False or labels refused) are told to TPE as the worst
+    admissible told value minus the margin; before it, as stored; stored values never change."""
+    tr = [{"state": "COMPLETE", "params": None, "Y": 0.5, "admissible": True},
+          {"state": "COMPLETE", "params": None, "Y": -1.0, "admissible": False},
+          {"state": "COMPLETE", "params": None, "Y": -2.5, "admissible": True},
+          {"state": "COMPLETE", "params": None, "Y": -1.0, "labels_refused": "x", "seeds": None},
+          {"state": "RUNNING", "params": None, "Y": None}]
+    from trilevel_v1.extopt import space as S
+    monkeypatch.setattr(S, "from_record", lambda r: r)
+    own = dict(M6.own(), tell_amendments=[{"from_trial": 10, "rule": "worst_admissible_minus", "margin": 1.0}])
+    monkeypatch.setattr(M6, "own", lambda: own)
+    assert [h["Y"] for h in M6.tpe_history(tr, 9)] == [0.5, -1.0, -2.5, -1.0]
+    assert [h["Y"] for h in M6.tpe_history(tr, 10)] == [0.5, -3.5, -2.5, -3.5]
+    assert [t["Y"] for t in tr[:4]] == [0.5, -1.0, -2.5, -1.0]

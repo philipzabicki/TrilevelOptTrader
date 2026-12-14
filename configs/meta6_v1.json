@@ -49,6 +49,15 @@
  "final": {
   "top": 5
  },
+ "tell_amendments": [
+  {
+   "from_trial": 56,
+   "rule": "worst_admissible_minus",
+   "margin": 1.0,
+   "decision": "user, decision card 2026-12-14 16:57 Warsaw: a trial with an inadmissible seed (or refused labels) is told to TPE as the worst admissible told value minus 1, recomputed at each proposal; stored values (-1), the leader choice and the final check do not change",
+   "start": "the coordinator proposes right after it tells a trial, so it was stopped right after proposal t55 (made with the old rule) before its seed runs; the rule applies from t56"
+  }
+ ],
  "sampler_amendments": [
   {
    "from_trial": 42,

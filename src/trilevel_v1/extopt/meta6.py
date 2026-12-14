@@ -201,6 +201,7 @@ def plan(cfg: dict, saved_startup=None) -> dict:
             "objective": pnl_rules(), "seeds": o["seeds"], "startup": st, "startup_evaluations": len(st),
             "selector": selector_settings(), "execution_model": execution_model(), "final": o["final"],
             **({"sampler_amendments": o["sampler_amendments"]} if o.get("sampler_amendments") else {}),
+            **({"tell_amendments": o["tell_amendments"]} if o.get("tell_amendments") else {}),
             "oracle_code_hash": o["oracle_code_hash"], **{k: base[k] for k in keep},
             "v6_inputs": {p: C.sha_file(C.ROOT / p) for p in
                           [C.rel(CONFIG), own()["selector"]["bakeoff_config"], o["objective"]["pnl_config"],
@@ -723,6 +724,36 @@ def tpe_sampler(number: int):
         S.make_sampler = orig
 
 
+def tell_amendment(number: int) -> dict | None:
+    """The rule in force for how proposal `number` tells inadmissible trials to TPE (configs/meta6_v1.json
+    tell_amendments), or None: the stored value (inadmissible_value -1) as before."""
+    am = [a for a in own().get("tell_amendments", []) if int(number) >= int(a["from_trial"])]
+    return max(am, key=lambda a: int(a["from_trial"])) if am else None
+
+
+def inadmissible(t: dict) -> bool:
+    return t.get("admissible") is False or bool(t.get("labels_refused"))
+
+
+def tpe_history(trials: list[dict], number: int) -> list[dict]:
+    """What proposal `number` tells TPE: student_objective.history of the told trials; from a tell amendment
+    ("worst_admissible_minus") every inadmissible trial is told as the worst admissible value among these told trials
+    minus the margin, recomputed at each proposal. Stored values stay as they are."""
+    from . import student_objective as SO
+    told = [t for t in trials if t["state"] == R.COMPLETE]
+    h = SO.history({"trials": told})
+    a = tell_amendment(number)
+    if a is None:
+        return h
+    if a["rule"] != "worst_admissible_minus":
+        raise ValueError(f"unknown tell rule {a['rule']}")
+    adm = [SO.objective_value(t) for t in told if not inadmissible(t)]
+    if not adm:
+        raise ValueError("no admissible trial to anchor the inadmissible value")
+    worst = min(adm) - float(a["margin"])
+    return [dict(item, Y=worst) if inadmissible(t) else item for t, item in zip(told, h)]
+
+
 def replay_proposal(cfg: dict, trials: list[dict], number: int) -> dict:
     """Proposal `number` recomputed from the trials before it (all told at that time), as a parameter record."""
     from . import student_objective as SO
@@ -730,7 +761,7 @@ def replay_proposal(cfg: dict, trials: list[dict], number: int) -> dict:
     if any(t["state"] != R.COMPLETE for t in before):
         raise ValueError("a proposal is made only after every earlier trial is told")
     with tpe_sampler(number):
-        p = SO.propose(cfg, SO.history({"trials": before}), number, exclude={t["teacher_id"] for t in before})
+        p = SO.propose(cfg, tpe_history(before, number), number, exclude={t["teacher_id"] for t in before})
     return S.record(p)
 
 
@@ -746,11 +777,26 @@ def check_proposals(cfg: dict, led: dict) -> dict:
 def propose(cfg: dict, led: dict) -> None:
     from . import student_objective as SO
     used = {t["teacher_id"] for t in led["trials"]}
-    with tpe_sampler(len(led["trials"])) as am:
-        t = SO.next_trial(cfg, led, exclude=used)
+    n = len(led["trials"])
+    ta = tell_amendment(n)
+    with tpe_sampler(n) as am:
+        if ta is None:
+            t = SO.next_trial(cfg, led, exclude=used)
+        else:                                       # student_objective.next_trial with the amended told values
+            import optuna
+            p = SO.propose(cfg, tpe_history(led["trials"], n), n, exclude=used)
+            info = {"objective": SO.OBJECTIVE, "optuna": optuna.__version__, "sampler_seed": S.sampler_seed(cfg, n),
+                    "n_told": n}
+            if "objective_policy" in led:
+                info["objective_policy"] = led["objective_policy"]
+            t = R.new_trial(n, p, "tpe", {"sampler": info})
     t["sampler"]["objective"] = led["objective"]
     if am is not None:
         t["sampler"]["amendment"] = {k: am[k] for k in ("from_trial", "multivariate", "group")}
+    if ta is not None:
+        adm = [SO.objective_value(x) for x in led["trials"] if x["state"] == R.COMPLETE and not inadmissible(x)]
+        t["sampler"]["tell_amendment"] = {"from_trial": ta["from_trial"], "rule": ta["rule"], "margin": ta["margin"],
+                                          "inadmissible_told_as": min(adm) - float(ta["margin"])}
     led["trials"].append(t)
     R.save_ledger(cfg, led)
     log(f"{t['name']}: TPE proposal {t['params']}")
@@ -830,7 +876,7 @@ def amend() -> dict:
             raise RuntimeError("no saved plan / ledger of this run")
         new = plan(cfg, old["startup"])
         diff = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
-        if not set(diff) <= {"code", "v6_inputs", "sampler_amendments"}:
+        if not set(diff) <= {"code", "v6_inputs", "sampler_amendments", "tell_amendments"}:
             raise RuntimeError(f"the amendment would change more than the sampler: {diff}")
         me, cf = C.rel(Path(__file__)), C.rel(CONFIG)
         if [k for k in set(old["code"]) | set(new["code"]) if old["code"].get(k) != new["code"].get(k)] not in ([], [me]):
@@ -838,9 +884,15 @@ def amend() -> dict:
         if [k for k in set(old["v6_inputs"]) | set(new["v6_inputs"])
                 if old["v6_inputs"].get(k) != new["v6_inputs"].get(k)] not in ([], [cf]):
             raise RuntimeError("inputs other than the v6 config changed")
-        oa, na = old.get("sampler_amendments", []), new.get("sampler_amendments", [])
-        if na[:len(oa)] != oa or len(na) != len(oa) + 1:
-            raise RuntimeError("exactly one new sampler amendment must be appended")
+        added = []
+        for key in ("sampler_amendments", "tell_amendments"):
+            oa, na = old.get(key, []), new.get(key, [])
+            if na[:len(oa)] != oa:
+                raise RuntimeError(f"stored {key} changed")
+            added += na[len(oa):]
+        if len(added) != 1:
+            raise RuntimeError("exactly one new amendment must be appended")
+        na = added
         if int(na[-1]["from_trial"]) != len(led["trials"]):
             raise RuntimeError(f"the amendment must start at the next proposal t{len(led['trials']):02d}")
         chk = check_proposals(cfg, led)
@@ -850,7 +902,7 @@ def amend() -> dict:
                "changed": diff, "trials_at_amendment": len(led["trials"]), "proposal_replay": chk}
         ap = C.run_dir(cfg) / "plan_amendments.json"
         C.jwrite((C.jread(ap) or []) + [rec], ap)
-        C.jwrite(old, C.run_dir(cfg) / f"plan_before_amendment{len(oa) + 1}.json")
+        C.jwrite(old, C.run_dir(cfg) / f"plan_before_amendment{len(C.jread(ap))}.json")
         C.jwrite(new, path)
         led.setdefault("plan_key_history", []).append({"plan_key": led["plan_key"], "until": C.now()})
         led["plan_key"] = C.sha_obj(new)
