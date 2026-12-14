@@ -267,3 +267,30 @@ Estimate per v6 trial after 7.1 (Oracle cached / v5 mean Oracle cost with 20 thr
 
 Final check top 5 x 3 extra seeds = 15 seed runs (paths cached): about 15 x 7 min = 1.8 h sequential, about 0.6-1 h
 overlapped. All figures before a driver test: +-30 %.
+
+### 7.4 v6 driver: first end-to-end test (2026-12-14, scratch run directory)
+
+Driver `trilevel_v1.extopt.meta6` (config `configs/meta6_v1.json`), smoke copy of the config with the run directory
+`trilevel_meta_v6_smoke`, `--start --total 2`: trials t00 (= v5 t70) and t01 (= v5 t09), Oracle paths cached,
+3 seed runs at a time (6 selector workers, 6 Numba threads each), fee schedule CRLF during the run and LF afterwards.
+
+| Seed run | Selection s | Student s (3 folds) | Replay s | Total s | Accepted |
+|---|---|---|---|---|---|
+| t00 s37 | 387 | 277 | 69 | 773 | 12 |
+| t00 s38 | 535 | 237 | 63 | 880 | 18 |
+| t01 s37 | 391 | 69 | 57 | 557 | 7 |
+| t01 s38 | 281 | 34 | 43 | 383 | 5 |
+
+Wall clock for both trials: 16.1 min (t00 told after 15.0 min), i.e. about 8 min per trial with cached paths.
+Selection with 3 runs sharing the CPU takes 2-3x its stand-alone time (phase 1 about 180-230 s instead of 70 s):
+the machine is shared, the throughput is what counts. Trial values: t00 +0.592 (s37 +0.602, s38 +0.582), t01 +0.632.
+
+Reproduction check (`--check-v5 t70 --seed 38`): the stored `meta5_sqn_seeds_v1` run t70 s38 retrained with the
+driver's Student loop, replayed with its engine setup and scored with its SQN choice gives the same early-stopping
+history, the same ES PnL / closes / trades of every pair, the same chosen pairs and validation trades and the same
+SQN (-0.3808) bit for bit. `tests/test_meta6.py`: pair choice + pooled SQN equal `meta5_pnl_measures` (trade_t) on
+all stored v5 runs and seed runs.
+
+Estimate for the study: about 8 min per trial with cached paths -> 100 trials about 13-14 h, plus the Oracle solves of
+new points (20 Latin-hypercube points and the TPE trials; v5 mean about 6 min, tail up to about 45 min at 20 threads;
+a TPE trial waits for its own solve) -> about 15-22 h in total; final check 15 seed runs about 1 h.

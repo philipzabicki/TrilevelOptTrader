@@ -1606,3 +1606,11 @@ roboczy): 4/8/14/20 wątków = 304/188/149/129 s, ten sam wynik. Koszt: jedno pe
 Skalowanie ograniczone przepustowością pamięci (5× wątków → 2,4×). 20 zamiast 14 wątków: −13%. Port na Rusta
 niewiele da (Numba = LLVM, ograniczenie pamięcią). Relaksacja Lagrange'a budżetu mogłaby dać 50–100×, ale zmienia
 metodę (zaokrąglenie lota, inny wybór wśród równych optimów → inne etykiety): decyzja użytkownika.
+
+### Sterownik meta-study v6 (2026-12-14)
+
+`trilevel_v1.extopt.meta6`: koordynator uruchamia osobne procesy (ścieżka Wyroczni + etykiety: 1 naraz, 20 wątków;
+przebiegi ziaren: 3 naraz, 6 wątków selektora + 6 wątków Numba). Student trenowany raz na fold (v5 trenował go dwa razy:
+CE, potem ponownie do PnL); walidacja odtwarzana tylko dla wybranej pary. Pomiar na 2 próbach z gotowymi ścieżkami:
+około 8 min na próbę (2 ziarna). Zgodność: odtworzenie zapisanego przebiegu t70 s38 bit w bit (historia ES, PnL i
+transakcje wszystkich par, SQN). Szczegóły: `reports/meta6_timing.md` §7.4.

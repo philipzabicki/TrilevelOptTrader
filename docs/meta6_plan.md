@@ -1,6 +1,6 @@
 # Stage 1 rerun (meta-study v6): plan draft
 
-Status: DRAFT, nothing runs until the user approves the open decisions (2026-12-13).
+Status: driver written 2026-12-14; nothing runs until the user approves the budget and the open points below.
 
 ## Why
 
@@ -48,6 +48,33 @@ Search space and Oracle (f/mode, h_min, tau, W), label engine, BASE25 base-2.3-m
 - Budget: about 100 trials in total (to confirm before the start, after the speed-up work).
 - The user asked to speed up the run first (profiling, better use of the laptop, Rust where it pays).
 
+## Decisions (user, 2026-12-14 00:06)
+
+- Search space: unchanged from v5 (no h_min / f narrowing).
+- Lagrangian relaxation of the Oracle budget: later (a research item, not part of v6).
+- Latin hypercube: 20 points.
+- Write the v6 driver following the pipeline design (`reports/meta6_timing.md` §7.3).
+
+## Driver (written 2026-12-14, nothing started)
+
+`python -m trilevel_v1.extopt.meta6`, config `configs/meta6_v1.json`, run directory
+`data/results/trilevel/trilevel_meta_v6` (exact Oracle references shared with v5).
+
+- Start list: t70, t09, t57, t20, t55 (top 5 of v5 by SQN), then 20 Latin-hypercube points (fresh draw, seed 38: the
+  v5 draw holds t09 and t20), then TPE (the v5 sampler, proposed only after every earlier trial is told).
+- Per trial: Oracle path + labels in one child (20 threads when a path is missing), then one child per seed:
+  rounds selector (`featgen/rounds6.py`) on the agreed calendar -> Student trained once per fold, every checkpoint kept ->
+  hlsim replay of all (checkpoint, theta) pairs on the ES weeks -> pair by SQN -> validation replay of that pair ->
+  SQN of the pooled validation trades. Trial value = mean of the 2 seeds; any inadmissible seed -> -1.
+- Seeds: search 37 and 38, final check 39, 40, 41 on the top 5 (`--final`).
+- Execution model of the replay = the one of `meta5_pnl_v2` (calibrated hyb table, central, replay_depth).
+- Budget: `total_trials` is `null`; the run starts only with `--start --total N` after the user approves N.
+- Check: a stored `meta5_sqn_seeds_v1` run (t70, seed 38) reproduced with the driver's training, engine setup and
+  SQN choice: early-stopping history, ES PnL / closes / trades of all pairs, chosen pairs, validation trades and
+  SQN -0.3808 identical bit for bit (`--check-v5`).
+
 ## Open (user)
 
-1. Number of Latin-hypercube points: `null` (v5 used 20).
+1. Replay execution model: v6 now uses the model of `meta5_pnl_v2` (calibrated table). PPO switched to fill-price
+   curves on 2026-12-13. Keep the v2 model or switch? (switching needs hlsim rebuilt into the run environment)
+2. Budget: number of trials (about 100 proposed), to approve before the start.

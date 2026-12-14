@@ -49,6 +49,7 @@ ROW_ITER_ALLOWED = {
     # 2026-12-13: checked match by match on main (618c94d line); prep.apply = vectorised NumPy scaler, not pandas
     "trilevel_v1/extopt/meta5.py": 1,          # prep.apply(X, pp)
     "trilevel_v1/extopt/meta5_pnl.py": 1,      # prep.apply(X, pp)
+    "trilevel_v1/extopt/meta6.py": 1,          # prep.apply(X, pp)
     "trilevel_v1/extopt/netsearch5.py": 1,     # prep.apply(X, pp)
     "trilevel_v1/nets2/stage2.py": 1,          # prep.apply(X, pp)
     "trilevel_v1/rl/features2.py": 1,          # prep.apply(X, pp)
