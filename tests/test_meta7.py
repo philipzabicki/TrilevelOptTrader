@@ -30,9 +30,12 @@ def test_start_list_is_v6_top10(configured):
     cfg = M6.config()
     st = M7.startup(cfg)
     top = C.jread(C.ROOT / "reports/meta6_top10.json")["top10"]
-    assert [c["source_trial"] for c in st] == [x["trial"] for x in top]
-    assert [S.teacher_id(S.from_record(c["params"])) for c in st] == [x["teacher_id"] for x in top]
-    assert all(c["origin"] == "seed" for c in st)
+    seed, lhs = st[:10], st[10:]
+    assert [c["source_trial"] for c in seed] == [x["trial"] for x in top]
+    assert [S.teacher_id(S.from_record(c["params"])) for c in seed] == [x["teacher_id"] for x in top]
+    assert all(c["origin"] == "seed" for c in seed)
+    assert len(lhs) == 20 and all(c["origin"] == "lhs" for c in lhs)
+    assert len({S.teacher_id(S.from_record(c["params"])) for c in st}) == 30
 
 
 def test_plan_through_v6_driver(configured):
@@ -42,7 +45,7 @@ def test_plan_through_v6_driver(configured):
     assert cfg["run"]["run_label"] == "trilevel_meta_v7"
     p = M6.plan(cfg)
     assert p["protocol_version"] == "trilevel_meta_v7" and p["driver_version"] == M7.VERSION
-    assert p["startup_evaluations"] == 10 and p["oracle"]["solver"] == "lagrange"
+    assert p["startup_evaluations"] == 30 and p["oracle"]["solver"] == "lagrange"
     assert "src/trilevel_v1/oracle_lagrange.py" in p["code"] and "src/trilevel_v1/extopt/meta7.py" in p["code"]
     assert p["tell_amendments"][0]["from_trial"] == 0
 

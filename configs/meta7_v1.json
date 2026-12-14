@@ -5,8 +5,8 @@
   "start": "user 2026-12-14 ~22:00 Warsaw (via the coordinator, 'Tak'): start the next stage-1 study (meta6 design, SQN objective) seeded with the top 10 trials of reports/meta6_top10.json; 9 selector workers per seed; trees on CPU (GPU trees rejected); compute on the local PC",
   "oracle": "user 2026-12-14 (decision card in the Lagrangian Oracle thread): the Lagrangian-relaxation Oracle (src/trilevel_v1/oracle_lagrange.py, solve_lagrange) goes into the next study as it is; fewer openings than K is fine; float32-only differences acceptable, code-bug differences never",
   "inherited_from_v6": "objective, seeds per trial (2, mean SQN), inadmissible seed -> -1, search space, selector, Student, execution model (fill curves), tell rule worst admissible minus 1 for TPE, final check (top 5 x 3 more seeds): the v6 decisions, see configs/meta6_v1.json",
-  "latin_hypercube": "none: the start list is the 10 seed trials only, then TPE (reading of 'seed it with the top 10')",
-  "budget": null
+  "latin_hypercube": "user 2026-12-14 22:32 Warsaw: after the 10 seed trials 20 random points, then TPE up to 100 trials in total (random points drawn as the v6 Latin hypercube, fresh seed 39: the v6 draw (seed 38) holds 4 of the seed trials)",
+  "budget": "user 2026-12-14 22:32 Warsaw: 100 trials in total (10 seed + 20 random + 70 TPE)"
  },
  "run": {
   "root": "data/results/trilevel",
@@ -32,6 +32,12 @@
    "n": 10,
    "ledger": "data/results/trilevel/trilevel_meta_v6/trials.json",
    "study": "trilevel_meta_v6"
+  },
+  "latin_hypercube": {
+   "n": 20,
+   "seed": 39,
+   "from_trial": 10,
+   "_note": "added to the saved plan with --extend-startup after the 10 seed trials were told"
   }
  },
  "total_trials": null,

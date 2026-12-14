@@ -14,7 +14,7 @@ Sterownik `python -m trilevel_v1.extopt.meta7`, config `configs/meta7_v1.json`, 
 |---|---|---|
 | Oracle | dokładny (`oracle_budget.solve_family`, pełny przebieg na każde otwarcie) | relaksacja Lagrange'a (`oracle_lagrange.solve_lagrange`): największa osiągalna liczba otwarć ≤ K; tryb bez limitu = przebieg z karą 0, czyli dokładne optimum bez limitu |
 | Ścieżki Oracle'a | wspólne z v5 (`trilevel_meta_v5/references`) | osobno: `trilevel_meta_v7/references_lagrange`, te same sprawdzenia co dokładna ścieżka (replay = cel solvera, minimalne trzymanie, liczba ≤ K) i certyfikat Lagrange'a w rekordzie |
-| Start | top 5 z v5 + 20 punktów LHS, potem TPE | **top 10 z v6** ([reports/meta6_top10.json](../reports/meta6_top10.json), parametry z księgi v6), potem TPE; bez LHS |
+| Start | top 5 z v5 + 20 punktów LHS, potem TPE | **top 10 z v6** ([reports/meta6_top10.json](../reports/meta6_top10.json), parametry z księgi v6), potem 20 punktów LHS (ziarno 39), potem TPE |
 | Wątki selekcji | 6, od t68 9 | 9 na przebieg ziarna, 2 przebiegi naraz (18 z 20 wątków) |
 | Reguła TPE dla niedopuszczalnych prób | od t56: najgorszy dopuszczalny wynik minus 1 | od początku |
 
@@ -28,7 +28,10 @@ sprawdzenie końcowe (top 5 × ziarna 39, 40, 41). Kod v6 (`meta6.py`) nie jest 
   jest w porządku (20:18); różnice tylko z float32 akceptowalne, różnice z błędów kodu nigdy (19:37).
 - 2026-12-14 20:37: drzewa zostają na CPU.
 - 2026-12-14 22:01: start: top 10 jako próby startowe, nowy Oracle, 9 workerów na ziarno, obliczenia lokalnie.
-- Budżet prób TPE: **otwarte** (`decisions.budget` = null). Start z `--total 10` obejmuje tylko 10 prób startowych.
+- Budżet: start z `--total 10` objął tylko 10 prób startowych.
+- 2026-12-14 22:32: po 10 próbach startowych **20 losowych punktów**, potem TPE, **łącznie 100 prób**. Punkty losowe
+  to hiperkostka łacińska jak w v6, ze świeżym ziarnem 39, bo losowanie v6 (ziarno 38) zawiera 4 próby startowe.
+  Dopisane do zapisanego planu poleceniem `--extend-startup` (t10–t29), a potem wznowienie z `--run --total 100`.
 
 ## Ponowne użycie przebiegów v6
 

@@ -57,7 +57,61 @@ def seed_trials(cfg: dict) -> list[dict]:
 
 
 def startup(cfg: dict) -> list[dict]:
-    return seed_trials(cfg)
+    """Seed trials, then the Latin-hypercube points (user 2026-12-14 22:32), as meta6.startup."""
+    cands = seed_trials(cfg)
+    lh = own()["startup"].get("latin_hypercube")
+    if not lh:
+        return cands
+    lcfg = dict(cfg, seed=int(lh["seed"]), startup={"n": int(lh["n"])})
+    pts = S.lhs_plan(lcfg)
+    if not S.lhs_coverage(lcfg, pts)["ok"]:
+        raise RuntimeError("incomplete Latin hypercube")
+    seen = {S.teacher_id(S.from_record(c["params"])) for c in cands}
+    for p in pts:
+        S.validate(cfg, p)
+        if S.teacher_id(p) in seen:
+            raise ValueError("a Latin-hypercube point repeats a seed trial")
+        seen.add(S.teacher_id(p))
+        cands.append({"origin": "lhs", "params": S.record(p)})
+    return cands
+
+
+def extend_startup() -> dict:
+    """Append the Latin-hypercube points to the saved plan and ledger after the seed trials were told (coordinator
+    stopped). Allowed plan changes: startup (old list kept as prefix), startup_evaluations, config / driver hashes."""
+    cfg = B.config()
+    with C.coordinator_lock(cfg), B.fee_crlf():
+        path = C.run_dir(cfg) / "plan.json"
+        old, led = C.jread(path), R.load_ledger(cfg)
+        if old is None or led is None or led["plan_key"] != C.sha_obj(old):
+            raise RuntimeError("no saved plan / ledger of this run")
+        st = startup(cfg)
+        n0 = len(old["startup"])
+        if st[:n0] != old["startup"] or len(st) <= n0:
+            raise RuntimeError("the new start list does not extend the saved one")
+        if len(led["trials"]) != n0 or any(t["state"] != R.COMPLETE for t in led["trials"]):
+            raise RuntimeError("extend only after every saved start trial is told and before any TPE proposal")
+        new = plan(cfg, st)
+        diff = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
+        if not set(diff) <= {"startup", "startup_evaluations", "code", "v6_inputs"}:
+            raise RuntimeError(f"the extension would change more than the start list: {diff}")
+        me, cf = C.rel(Path(__file__)), C.rel(CONFIG)
+        if [k for k in set(old["code"]) | set(new["code"]) if old["code"].get(k) != new["code"].get(k)] not in ([], [me]):
+            raise RuntimeError("code other than the v7 driver changed")
+        if [k for k in set(old["v6_inputs"]) | set(new["v6_inputs"])
+                if old["v6_inputs"].get(k) != new["v6_inputs"].get(k)] not in ([], [cf]):
+            raise RuntimeError("inputs other than the v7 config changed")
+        for n, c in enumerate(st[n0:], start=n0):
+            led["trials"].append(R.new_trial(n, S.from_record(c["params"]), c["origin"]))
+        rec = {"t": C.now(), "added": len(st) - n0, "old_plan_key": led["plan_key"], "new_plan_key": C.sha_obj(new),
+               "changed": diff}
+        C.jwrite(old, C.run_dir(cfg) / "plan_before_extension.json")
+        C.jwrite(rec, C.run_dir(cfg) / "plan_extension.json")
+        C.jwrite(new, path)
+        led.setdefault("plan_key_history", []).append({"plan_key": led["plan_key"], "until": C.now()})
+        led["plan_key"] = C.sha_obj(new)
+        R.save_ledger(cfg, led)
+    return rec
 
 
 def code_files() -> list[Path]:
@@ -228,7 +282,13 @@ def configure() -> None:
 
 
 def main(argv=None) -> int:
+    import json
+    import sys
     configure()
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv == ["--extend-startup"]:
+        print(json.dumps(extend_startup(), indent=1))
+        return 0
     return B.main(argv)
 
 
