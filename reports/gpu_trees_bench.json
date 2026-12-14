@@ -1,0 +1,65 @@
+{
+ "commit": "cd71d87",
+ "note": "runs stopped after t57 seed 37 by the user's coordinator; t57 seed 38 cpu was interrupted in phase 1, no result",
+ "runs": {
+  "t57_s37_cpu": {
+   "trial": "t57",
+   "seed": 37,
+   "engine": "cpu",
+   "dtype": "float32",
+   "workers": 12,
+   "wall_s": 207.57807680001133,
+   "timing": {
+    "stage0_s": 1.3185353000008035,
+    "phase1_s": 95.29753839998739,
+    "pool_codes_s": 13.942966000002343,
+    "pool_gen_cpu_s": 144.59230159997242,
+    "rounds_s": 58.00647199997911
+   },
+   "rounds": 15,
+   "accepted": 14,
+   "gpu": null,
+   "vs_stored_v6": {
+    "accepted_equal": true,
+    "accepted_new": 14,
+    "accepted_stored": 14,
+    "accepted_overlap": 14,
+    "rounds_new": 15,
+    "rounds_stored": 15,
+    "first_round_best_differs": null,
+    "max_abs_score_diff_same_context": 0.0
+   }
+  },
+  "t57_s37_gpu": {
+   "trial": "t57",
+   "seed": 37,
+   "engine": "gpu",
+   "dtype": "float32",
+   "workers": 12,
+   "wall_s": 378.2190171999973,
+   "timing": {
+    "stage0_s": 1.4874424999870826,
+    "phase1_s": 97.65624680000474,
+    "pool_codes_s": 14.228085400012787,
+    "rounds_s": 230.55637860004208
+   },
+   "rounds": 14,
+   "accepted": 13,
+   "gpu": {
+    "device": "cuda",
+    "dtype": "torch.float32",
+    "max_memory_allocated_mb": 1005.20849609375
+   },
+   "vs_stored_v6": {
+    "accepted_equal": false,
+    "accepted_new": 13,
+    "accepted_stored": 14,
+    "accepted_overlap": 7,
+    "rounds_new": 14,
+    "rounds_stored": 15,
+    "first_round_best_differs": 3,
+    "max_abs_score_diff_same_context": 0.0059488553687757325
+   }
+  }
+ }
+}
