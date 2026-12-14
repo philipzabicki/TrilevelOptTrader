@@ -1651,3 +1651,16 @@ Kontrola w chmurze (4 rdzenie, dane syntetyczne, przed decyzją o liczeniu tylko
 
 Pomiar na laptopie: `benchmarks/oracle_lagrange_bench.py` (porównanie z zapisanymi dokładnymi referencjami
 meta v5/v6 i świeże pary czasów). Testy: `tests/test_oracle_lagrange.py`.
+
+Pomiar na laptopie (i7-13650HX, 14 rdzeni / 20 wątków, 64 GB, Python 3.14, rynek meta v5 847 512 wierszy,
+`reports/oracle_lagrange_bench*.json`, 2026-12-14):
+- 144 zapisane dokładne referencje: 69 bez wiążącego limitu (identyczne, ~0.4 s); 75 z wiążącym limitem:
+  67 z liczbą otwarć = K (65 ścieżek identycznych, 2 różne przy h_min 3: dlog -5.2e-7 i -3.8e-7, 1 i 4 transakcje
+  na ~41-52 tys., na początku okresu, gdzie zaokrąglenie lotu przy małym kapitale waży najwięcej), 8 z K-1
+  (luka liczby, akceptowana przez użytkownika).
+- Czas: 285 s łącznie wobec 27 767 s zapisanych rozwiązań dokładnych; K 40 908 h 4: 7 s wobec 4 298 s;
+  świeża para K 2000 h 4: 3.7 s wobec 157.7 s (20 wątków), ta sama ścieżka.
+- Wątki wyszukiwania: 8 wątków ~1.16x wobec 1 (przepustowość pamięci), 16 wątków wolniej niż 8.
+  Zalecane `threads=1` (pik RAM 0.87 GB) albo kilka niezależnych rozwiązań naraz.
+- Błąd przepełnienia przy wielu wątkach poprawiony w 89085d5 (górna granica kary, podpływ zniżki dozwolony).
+
