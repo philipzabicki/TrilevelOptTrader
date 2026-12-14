@@ -67,14 +67,20 @@ Search space and Oracle (f/mode, h_min, tau, W), label engine, BASE25 base-2.3-m
   hlsim replay of all (checkpoint, theta) pairs on the ES weeks -> pair by SQN -> validation replay of that pair ->
   SQN of the pooled validation trades. Trial value = mean of the 2 seeds; any inadmissible seed -> -1.
 - Seeds: search 37 and 38, final check 39, 40, 41 on the top 5 (`--final`).
-- Execution model of the replay = the one of `meta5_pnl_v2` (calibrated hyb table, central, replay_depth).
+- Execution model of the replay: the fill-price curves of PPO (see decision 2026-12-14 01:57 below).
 - Budget: `total_trials` is `null`; the run starts only with `--start --total N` after the user approves N.
 - Check: a stored `meta5_sqn_seeds_v1` run (t70, seed 38) reproduced with the driver's training, engine setup and
   SQN choice: early-stopping history, ES PnL / closes / trades of all pairs, chosen pairs, validation trades and
   SQN -0.3808 identical bit for bit (`--check-v5`).
 
-## Open (user)
+## Decision (user, 2026-12-14 01:57, decision card)
 
-1. Replay execution model: v6 now uses the model of `meta5_pnl_v2` (calibrated table). PPO switched to fill-price
-   curves on 2026-12-13. Keep the v2 model or switch? (switching needs hlsim rebuilt into the run environment)
-2. Budget: number of trials (about 100 proposed), to approve before the start.
+- First switch v6 to the fill-price curves PPO uses since 2026-12-13, then start v6 with 100 trials.
+- Done: hlsim built from `rust/hlsim` of main (no source change; `cargo test --no-default-features --release` 59 passed,
+  `tests/test_rl_env.py` 17 passed) into `.cache/pylib` of the main checkout, prepended to `PYTHONPATH` of the seed runs
+  (the PPO worktree's own build is not touched); `configs/meta6_v1.json` `execution_model` = `curve` (taker env of
+  7c08f67, table `data/results/fillcurve/curve_table_v1.f32` checked by sha256); the env equals the PPO env except the
+  comment key. The pyd and table hashes are part of the saved plan.
+- Fee schedule: the coordinator switches `src/hlhist/fee_schedule_history.json` to CRLF while it runs (the v5 exact
+  references were keyed with those bytes) and restores LF on exit; git keeps LF. After a crash: restore it with
+  `git checkout -- src/hlhist/fee_schedule_history.json` before committing.

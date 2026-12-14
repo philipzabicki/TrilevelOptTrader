@@ -117,7 +117,26 @@ def pnl_rules() -> dict:
 
 
 def execution_model() -> dict:
-    return {k: v for k, v in own()["execution_model"].items() if not k.startswith("_")}
+    return {k: v for k, v in own()["execution_model"].items() if not k.startswith("_") and k != "source"}
+
+
+# execution model of the meta5_pnl_v2 runs (taker env before 7c08f67): used only by the reproduction check
+CAL_V2 = {"exec_model": "cal", "exec_cal": "configs/rl_exec_table_hyb_v1.json", "exec_variant": "central",
+          "exec_beyond_best": "replay_depth",
+          "exec_simple": {"_comment": "not used in this study (spread + slippage baseline of the pilot)",
+                          "half_spread_bps": 0.0467, "slip_bps": 1.0}}
+
+
+def hlsim_files() -> dict:
+    """The simulator build the seed runs import (prepended to PYTHONPATH) and the fill-curve table, by sha256."""
+    d = C.ROOT / own()["execution"]["hlsim_pylib"] / "hlsim"
+    out = {C.rel(f): C.sha_file(f) for f in sorted(d.glob("*.pyd"))}
+    if not out:
+        raise FileNotFoundError(f"{d}: hlsim build missing (rust/hlsim -> maturin build)")
+    if execution_model().get("exec_model") == "curve":
+        t = C.ROOT / "data" / "results" / "fillcurve" / "curve_table_v1.json"
+        out[C.rel(t)] = C.sha_file(t)
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ startup / plan
@@ -174,6 +193,7 @@ def plan(cfg: dict, saved_startup=None) -> dict:
     code = dict(base["code"])
     code.pop("driver")
     code["meta5_driver"] = C.sha_file(Path(M.__file__))
+    code.update(hlsim_files())
     code.update({C.rel(p): C.sha_file(p) for p in code_files()})
     rl_inputs = ["configs/rl_env_taker_tpsl_v1.json", "configs/rl_exec_table_hyb_v1.json",
                  "configs/rl_ppo_n155_study_v2.json", "configs/rl_t136_ppo_cont_v1.json"]
@@ -397,14 +417,14 @@ def train_fold_all(cfg, grid, data, X, names, q, fold, seed: int, device) -> dic
 
 
 # ------------------------------------------------------------------------------------------------ PnL / SQN
-def pnl_engine():
+def pnl_engine(over: dict | None = None):
     """Configure the meta5_pnl engine in this process: environment = the PPO taker env with the execution model of
     the meta5_pnl_v2 runs; decision time -> feature row from the meta-study grid. Returns the meta5_pnl module."""
     from . import market5, meta5_pnl as MP         # first: it fixes the PPO study config of ppo_n155
     from ..rl import env as E, ppo_n155 as B
     if Path(B.CFG).as_posix() != "configs/rl_ppo_n155_study_v2.json":
         raise RuntimeError(f"PPO config {B.CFG}: expected the study v2 config of meta5_pnl_v2")
-    over = execution_model()
+    over = execution_model() if over is None else over
     exec_keys = ("exec_model", "exec_cal", "exec_variant", "exec_beyond_best", "exec_simple", "exec_curve",
                  "_exec_comment")
     if getattr(E.load_config, "_meta6", False) is False:
@@ -576,7 +596,7 @@ def child_env(kind: str) -> dict:
     ex = own()["execution"]
     nt = str(ex["oracle_threads"] if kind == "prepare" else ex["numba_threads_seed_run"])
     env = dict(os.environ)
-    env.update(PYTHONPATH="src", PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", NUMBA_NUM_THREADS=nt,
+    env.update(PYTHONPATH=os.pathsep.join([str(C.ROOT / ex["hlsim_pylib"]), "src"]), PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", NUMBA_NUM_THREADS=nt,
                OMP_NUM_THREADS=nt, POLARS_MAX_THREADS=nt, OPENBLAS_NUM_THREADS="1",
                TRILEVEL_RL_DATA=str(C.ROOT / ex["rl_data"]))
     return env
@@ -828,7 +848,7 @@ def check_v5(name: str, seed: int, device: str = "cuda") -> dict:
     grid, data = market5.Grid(), M.ExtDev5(cfg5)
     X, names, _ = F.assemble(lfc, sel, data.base_names, data.base_x, int(sel["generation_rows"]),
                              return_sources=True, market_data=data)
-    MP = pnl_engine()
+    MP = pnl_engine(CAL_V2)
     rules = pnl_rules()
     stored_dir = Path(os.environ.get("TRILEVEL_META5_PNL_V2_DIR", str(C.ROOT / "data/results/trilevel/meta5_pnl_v2"))) \
         / "meta5_sqn_seeds_v1" / name / f"s{seed}"

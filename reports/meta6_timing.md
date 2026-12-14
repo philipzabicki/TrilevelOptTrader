@@ -294,3 +294,19 @@ all stored v5 runs and seed runs.
 Estimate for the study: about 8 min per trial with cached paths -> 100 trials about 13-14 h, plus the Oracle solves of
 new points (20 Latin-hypercube points and the TPE trials; v5 mean about 6 min, tail up to about 45 min at 20 threads;
 a TPE trial waits for its own solve) -> about 15-22 h in total; final check 15 seed runs about 1 h.
+
+### 7.5 Switch to the PPO fill-price curves (user 2026-12-14 01:57) and second smoke run
+
+hlsim rebuilt from `rust/hlsim` of main (unchanged since 7c08f67; `cargo test --no-default-features --release`
+59 passed, `tests/test_rl_env.py` 17 passed) into `.cache/pylib`; `configs/meta6_v1.json` replays with
+`exec_model` `curve` (the PPO taker env; checked equal to `ppo_n155.env_cfg()` except the comment key). Same smoke
+setup as §7.4 (run directory `trilevel_meta_v6_smoke_curve`):
+
+| Trial | Calibrated table (§7.4) | Fill curves | Seeds (curves) |
+|---|---|---|---|
+| t00 = v5 t70 | +0.592 | +0.545 | s37 +0.530, s38 +0.559 |
+| t01 = v5 t09 | +0.632 | +0.640 | s37 +0.818, s38 +0.461 |
+
+Selections and Student trainings are the same (same accepted configurations, same chosen checkpoints and theta in
+the folds shown in the logs); only the execution costs differ (validation PnL within about 1 USDC per fold).
+Wall clock: 15.6 min for both trials (16.1 min before): about 8 min per trial with cached Oracle paths.
