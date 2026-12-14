@@ -94,26 +94,35 @@ def _hist(K: torch.Tensor, node: torch.Tensor, S: torch.Tensor, n_level: int, nb
     return H.view(B, n_level, k, nb, 6)
 
 
-def _search(H: torch.Tensor, lam: float, cap: float, min_rows: float):
-    """Best split per node: (col, thr, ml) [B, L] (col -1 = no split), same order and strict rule as gbdt5."""
+def _gains(H: torch.Tensor, GP: torch.Tensor, lam: float, cap: float, min_rows: float) -> torch.Tensor:
+    """[B, L, k * (nb-2) * 2] split gains in the order (column, threshold, missing side) for parent sums GP [B, L, 6]
+    (-inf where a child has fewer than min_rows rows)."""
     B, L, k, nb, _ = H.shape
-    cum = H[..., : nb - 2, :].cumsum(-2)                                          # thresholds t = 0 .. nb-3
+    cum = H[..., : nb - 2, :].cumsum(-2)
     miss = H[..., nb - 1 : nb, :]
-    left = torch.stack([cum, cum + miss], -2)                                     # [B, L, k, nb-2, 2, 6]
-    GP = H[:, :, 0].sum(-2)                                                       # [B, L, 6] from column 0
+    left = torch.stack([cum, cum + miss], -2)
     right = GP[:, :, None, None, None, :] - left
     _, _, il = _step(left, lam, cap)
     _, _, ir = _step(right, lam, cap)
     _, _, ip = _step(GP, lam, cap)
     gain = il + ir - ip[:, :, None, None, None]
     ok = (left[..., 5] >= min_rows) & (right[..., 5] >= min_rows)
-    gain = torch.where(ok, gain, torch.full_like(gain, -math.inf)).reshape(B, L, -1)
+    return torch.where(ok, gain, torch.full_like(gain, -math.inf)).reshape(B, L, -1)
+
+
+def _search(H: torch.Tensor, lam: float, cap: float, min_rows: float, full: bool = False):
+    """Best split per node: (col, thr, ml) [B, L] (col -1 = no split), same order and strict rule as gbdt5."""
+    B, L, k, nb, _ = H.shape
+    GP = H[:, :, 0].sum(-2)                                                       # [B, L, 6] from column 0
+    gain = _gains(H, GP, lam, cap, min_rows)
     best, arg = gain.max(-1)                                                      # first maximum in (col, thr, ml)
     split = best > 0
     per_col = (nb - 2) * 2
     col = torch.where(split, arg // per_col, torch.full_like(arg, -1))
     thr = torch.where(split, (arg % per_col) // 2, torch.full_like(arg, -1))
     ml = split & (arg % 2 == 1)
+    if full:
+        return col, thr, ml, torch.where(split, best, torch.zeros_like(best)), GP
     return col, thr, ml
 
 
@@ -130,10 +139,12 @@ def _route(K: torch.Tensor, node: torch.Tensor, col, thr, ml, nb: int) -> torch.
 
 # ------------------------------------------------------------------------------------------------ boosting
 def fit(K: torch.Tensor, F0: torch.Tensor, q: torch.Tensor, w: torch.Tensor, trees: int, depth: int, nb: int,
-        lam: float, lr: float, cap: float, min_rows: float, chunk_elems: int = 1 << 24) -> dict:
+        lam: float, lr: float, cap: float, min_rows: float, chunk_elems: int = 1 << 24, record: bool = False) -> dict:
     """B boosted fits at once on codes K [B, n, k] with offset F0 [B, n, 2], targets q [B, n, 3], row weights w
     [B, n] (1 real row, 0 padding). Returns trees (col/thr/ml [B, trees, 2^depth - 1], leaf [B, trees, 2^depth, 2])
-    and the final train correction D [B, n, 2]."""
+    and the final train correction D [B, n, 2]. record=True also keeps, per tree, the row statistics before the tree
+    (S [B, trees, n, 6]), the node of every row at every level (nodes [B, trees, depth, n]), and per node the best
+    gain (best [B, trees, NI]) and parent sums (GP [B, trees, NI, 6]): what `z_wins` needs (gbdt5.control_fit)."""
     B, n, k = K.shape
     dev, dt = K.device, F0.dtype
     NI, NL = 2 ** depth - 1, 2 ** depth
@@ -143,14 +154,26 @@ def fit(K: torch.Tensor, F0: torch.Tensor, q: torch.Tensor, w: torch.Tensor, tre
     T_leaf = torch.zeros((B, trees, NL, 2), dtype=dt, device=dev)
     D = torch.zeros((B, n, 2), dtype=dt, device=dev)
     bidx = torch.arange(B, device=dev)[:, None]
+    if record:
+        R_S = torch.empty((B, trees, n, 6), dtype=dt, device=dev)
+        R_node = torch.empty((B, trees, depth, n), dtype=torch.long, device=dev)
+        R_best = torch.zeros((B, trees, NI), dtype=dt, device=dev)
+        R_GP = torch.zeros((B, trees, NI, 6), dtype=dt, device=dev)
     for tr in range(trees):
         S = stats(F0 + D, q, w)
         node = torch.zeros((B, n), dtype=torch.long, device=dev)
+        if record:
+            R_S[:, tr] = S
         for d in range(depth):
             L = 2 ** d
             base = L - 1
             H = _hist(K, node, S, L, nb, chunk_elems)
-            col, thr, ml = _search(H, lam, cap, min_rows)
+            if record:
+                R_node[:, tr, d] = node
+                col, thr, ml, best, GP = _search(H, lam, cap, min_rows, full=True)
+                R_best[:, tr, base:base + L], R_GP[:, tr, base:base + L] = best, GP
+            else:
+                col, thr, ml = _search(H, lam, cap, min_rows)
             T_col[:, tr, base:base + L], T_thr[:, tr, base:base + L], T_ml[:, tr, base:base + L] = col, thr, ml
             node = _route(K, node, col, thr, ml, nb)
         LS = torch.zeros((B * NL, 6), dtype=dt, device=dev)
@@ -159,7 +182,10 @@ def fit(K: torch.Tensor, F0: torch.Tensor, q: torch.Tensor, w: torch.Tensor, tre
         leaf = torch.stack([dL, dS], -1) * lr
         T_leaf[:, tr] = leaf
         D = D + leaf[bidx, node]
-    return {"col": T_col, "thr": T_thr, "ml": T_ml, "leaf": T_leaf, "D": D, "depth": depth, "nb": nb}
+    out = {"col": T_col, "thr": T_thr, "ml": T_ml, "leaf": T_leaf, "D": D, "depth": depth, "nb": nb}
+    if record:
+        out.update(S=R_S, nodes=R_node, best=R_best, GP=R_GP)
+    return out
 
 
 def predict(K: torch.Tensor, model: dict, trees: int | None = None) -> torch.Tensor:
@@ -190,3 +216,28 @@ def pad_stack(arrays: list[np.ndarray], fill=0) -> tuple[np.ndarray, np.ndarray]
         out[i, : a.shape[0]] = a
         w[i, : a.shape[0]] = 1.0
     return out, w
+
+
+# ------------------------------------------------------------------------------------------------ candidates (fast)
+def z_wins(Kz: torch.Tensor, ctrl: dict, b: int, nb: int, lam: float, cap: float, min_rows: float,
+           chunk_elems: int = 1 << 24) -> torch.Tensor:
+    """gbdt5.z_wins for C candidates and every control tree at once: does some Z column beat the control's best split
+    at some node of tree tr (rows routed by the control splits, control gradients and parent sums, strict >)?
+    Kz [C, n, kz] codes of the candidates' Z columns (padding columns constant 0 never split); ctrl = fit(...,
+    record=True) of the control, problem index b. Returns the first winning tree per candidate [C] (trees = none),
+    i.e. gbdt5.candidate_fit's `start`."""
+    C, n, kz = Kz.shape
+    trees, depth = ctrl["S"].shape[1], ctrl["nodes"].shape[2]
+    win = torch.zeros((C, trees), dtype=torch.bool, device=Kz.device)
+    for tr in range(trees):
+        S = ctrl["S"][b, tr].expand(C, -1, -1)
+        for d in range(depth):
+            L = 2 ** d
+            base = L - 1
+            node = ctrl["nodes"][b, tr, d].expand(C, -1)
+            H = _hist(Kz, node, S, L, nb, chunk_elems)
+            GP = ctrl["GP"][b, tr, base:base + L].expand(C, -1, -1)
+            g = _gains(H, GP, lam, cap, min_rows).amax(-1)                       # [C, L]
+            win[:, tr] |= (g > ctrl["best"][b, tr, base:base + L][None, :]).any(-1)
+    first = torch.where(win.any(1), win.float().argmax(1), torch.full((C,), trees, device=Kz.device))
+    return first

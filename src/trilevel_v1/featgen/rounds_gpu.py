@@ -20,7 +20,7 @@ from . import gen3, metric5, rounds6, select5, stage_gpu
 VERSION = "rounds-gpu-0.1"
 
 
-def run_rounds(ctx, sel: dict, seed: int, out: Path, device=None, dtype=torch.float32) -> dict:
+def run_rounds(ctx, sel: dict, seed: int, out: Path, device=None, dtype=torch.float32, f0: str = "gpu") -> dict:
     top_k, thr = sel.get("top_k"), sel.get("threshold")
     if top_k is None or thr is None:
         raise ValueError("rounds selector: top_k and threshold must be agreed (config)")
@@ -33,7 +33,7 @@ def run_rounds(ctx, sel: dict, seed: int, out: Path, device=None, dtype=torch.fl
     teacher = ctx.teacher(dev, seed)
     c5 = ctx.v5(sel, seed)
     rec = {"phase1": {}, "rounds": [], "accepted": [], "engine": VERSION, "timing": {},
-           "gpu": {"device": str(device or stage_gpu.GG.device_default()), "dtype": str(dtype)}}
+           "gpu": {"device": str(device or stage_gpu.GG.device_default()), "dtype": str(dtype), "f0": f0}}
     pool_ex = ThreadPoolExecutor(max_workers=ctx.workers)
     t_all = time.perf_counter()
     try:
@@ -50,6 +50,9 @@ def run_rounds(ctx, sel: dict, seed: int, out: Path, device=None, dtype=torch.fl
         rec["timing"]["pool_codes_s"] = pc.build(pool)
         taken: set = set()
         bp = select5.BasePlusColumns(dev.base_x, list(dev.base_names))
+        keys = [c["key"] for c in pool if c["key"] in pc.codes]
+        row_of = {k: i for i, k in enumerate(keys)}
+        dev_codes = None                                   # pool codes uploaded once, on the first round's Stage
         while not rec.get("complete"):
             cands = [c for c in pool if c["key"] not in taken and c["key"] in pc.codes]
             if not cands:
@@ -59,10 +62,15 @@ def run_rounds(ctx, sel: dict, seed: int, out: Path, device=None, dtype=torch.fl
             r = len(rec["rounds"]) + 1
             t0 = time.perf_counter()
             stage = stage_gpu.GpuStage(teacher, bp, bp.names, c5, device=device, dtype=dtype, pool=pool_ex,
-                                       x_hashes=list(bp.hashes), log=ctx.log)
+                                       x_hashes=list(bp.hashes), log=ctx.log, f0=f0)
+            if dev_codes is None:
+                tu = time.perf_counter()
+                dev_codes = stage.upload([pc.codes[k] for k in keys])
+                rec["timing"]["upload_s"] = time.perf_counter() - tu
             stage.set_shifts({"base_seed": int(seed), "generation": 1, "generator": f"round{r}"})
             t1 = time.perf_counter()
-            res = stage.score_codes([pc.codes[c["key"]] for c in cands])
+            sel_idx = torch.as_tensor([row_of[c["key"]] for c in cands], device=stage.dev)
+            res = stage.score_gpu(dev_codes, sel_idx)
             stage._sync()
             scores = {c["key"]: x.get("score") for c, x in zip(cands, res)}
             valid = [c for c in cands if scores[c["key"]] is not None]

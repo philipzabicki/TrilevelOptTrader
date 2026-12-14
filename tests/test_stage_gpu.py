@@ -67,15 +67,16 @@ def _z(n, seed, hidden):
 # Not 1e-12 in float64: gbdt5 builds right-sibling histograms by subtraction (parent - left), so a node without
 # missing rows can carry a residual of ~1e-17 in its missing bin and break the exact tie between "missing left" and
 # "missing right" (seen on F0 fold 4: same train logits, different routing of the missing validation rows).
-@pytest.mark.parametrize("dt,tol", [(torch.float64, 1e-4), (torch.float32, 1e-4)])
-def test_scores_match_metric5_stage(dt, tol):
+@pytest.mark.parametrize("dt,tol,f0", [(torch.float64, 1e-4, "gpu"), (torch.float32, 1e-4, "gpu"),
+                                       (torch.float64, 1e-9, "cpu"), (torch.float32, 1e-4, "cpu")])
+def test_scores_match_metric5_stage(dt, tol, f0):
     cfg, n = small_cfg()
     rng = np.random.default_rng(11)
     hidden = rng.normal(size=n)
     t, X = synth_teacher(n, cfg, seed=11, hidden=hidden, strength=1.5)
     names = ["x0", "x1", "x2", "x3"]
     cpu = metric5.Stage(t, X, names, cfg, log=lambda *a: None)
-    gpu = stage_gpu.GpuStage(t, X, names, cfg, device="cpu", dtype=dt, log=lambda *a: None)
+    gpu = stage_gpu.GpuStage(t, X, names, cfg, device="cpu", dtype=dt, log=lambda *a: None, f0=f0)
     mat = {"base_seed": 37, "generation": 1, "generator": "round1"}
     cpu.set_shifts(mat)
     gpu.set_shifts(mat)

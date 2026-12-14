@@ -58,6 +58,7 @@ def main(argv=None) -> int:
     ap.add_argument("--engine", choices=("cpu", "gpu"), required=True)
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--dtype", choices=("float32", "float64"), default="float32")
+    ap.add_argument("--f0", choices=("cpu", "gpu"), default="gpu", help="engine of the per-round F0 (gpu engine only)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     from . import common as C, meta6 as M6
@@ -74,9 +75,9 @@ def main(argv=None) -> int:
             if not torch.cuda.is_available():
                 raise SystemExit("--engine gpu: CUDA is not available (no CPU fallback in a GPU benchmark)")
             rec = rounds_gpu.run_rounds(ctx, sel, a.seed, Path(a.out), device="cuda",
-                                        dtype=getattr(torch, a.dtype))
+                                        dtype=getattr(torch, a.dtype), f0=a.f0)
         wall = time.perf_counter() - t0
-    rep = {"trial": a.trial, "seed": a.seed, "engine": a.engine, "dtype": a.dtype, "workers": a.workers,
+    rep = {"trial": a.trial, "seed": a.seed, "engine": a.engine, "dtype": a.dtype, "f0": a.f0, "workers": a.workers,
            "wall_s": wall, "timing": rec.get("timing"), "rounds": len(rec["rounds"]),
            "accepted": len(rec["accepted"]), "gpu": rec.get("gpu")}
     if stored.exists():
