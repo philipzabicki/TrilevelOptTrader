@@ -1581,3 +1581,28 @@ Pomiar (8 ziaren × 1024 konta, akcje FLAT, `tmp/engine_scaling.py`): 1 wątek 9
 Porównanie ze starym modelem na tych samych losowych zleceniach (11 fragmentów × 2048 kont × 59 min, dźwignia 5×):
 cena wykonania różni się o −0,02 bps obrotu; `cal` wypełniał 93,8% żądanej wartości zleceń (resztę ucinał brak
 głębokości w danych), `curve` 100%, stąd 7% większy obrót i opłaty.
+
+## Meta-study v6: szybszy selektor rund i profil Wyroczni (2026-12-14)
+
+Sprzęt: i7-13650HX (20 wątków), RTX 4060 Laptop. Przebiegi z wyłączonym EcoQoS (`high_qos`), plik opłat tymczasowo
+w CRLF (procedura meta v5, po każdym przebiegu przywrócony LF, bajty identyczne), Wyrocznia i etykiety zablokowane
+strażnikiem. Wyniki robocze: `data/scratch/meta6_perf/` (poza gitem). Szczegóły i tabele:
+`reports/meta6_timing.md`, sekcja 7.
+
+**Selektor rund `featgen/rounds6.py`** (moduły v5 `select5`, `metric5`, `gbdt5` bez zmian):
+1. konfiguracje puli generowane raz; zapamiętane kody uint8 wierszy treningowych i bloków walidacyjnych 3 foldów
+   (to jedyne, co czyta `Stage.evaluate_fold`; foldy należą do nauczyciela, liczba koszy do stałych ustawień
+   korekty), w każdej rundzie tylko F0 nowego BASE+ i dopasowania korekty;
+2. faza 1: 9 badań generatorów naraz (płytka kopia Stage z własnym zestawem przesunięć, wspólna pula wątków).
+
+Zgodność: 6/6 zapisanych przebiegów (t72/t73/t50 × ziarna 37/38, próg 0,0002) identycznych co do bitu w każdym
+badaniu fazy 1, każdej rundzie i liście przyjętych konfiguracji; testy `tests/test_rounds6.py`. Czas: mediana
+około 505 → 164 s na dobór (3,1×); t72 s37 zmierzony ponownie w tych samych warunkach: 449 → 169 s. 18 zamiast 12
+wątków: −7% na jednym przebiegu (bez zmiany domyślnej).
+
+**Profil Wyroczni** (`oracle_budget.solve_family`, pełny rynek 847 512 wierszy, h_min 4, K 2000, tylko katalog
+roboczy): 4/8/14/20 wątków = 304/188/149/129 s, ten sam wynik. Koszt: jedno pełne przejście siatki na warstwę
+(1,67 mln zapytań Li Chao), potem drugie pełne przeliczenie przy odtwarzaniu ścieżki (~1,3× przejścia w przód).
+Skalowanie ograniczone przepustowością pamięci (5× wątków → 2,4×). 20 zamiast 14 wątków: −13%. Port na Rusta
+niewiele da (Numba = LLVM, ograniczenie pamięcią). Relaksacja Lagrange'a budżetu mogłaby dać 50–100×, ale zmienia
+metodę (zaokrąglenie lota, inny wybór wśród równych optimów → inne etykiety): decyzja użytkownika.

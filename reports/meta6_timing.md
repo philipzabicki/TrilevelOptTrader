@@ -178,3 +178,92 @@ Candidate speed-ups (not implemented; estimates only, each to be benchmarked):
    (as the v5 prefetch), the Student on the GPU one at a time, replay alongside.
 4. Oracle exact path for small h_min (mean 346 s, up to 72 min with 14 threads) becomes the largest remaining
    cost after 1-3; it needs its own profile before any decision about a Rust port.
+
+## 7. Speed-ups done and measured (2026-12-14)
+
+Hardware: i7-13650HX (6 P + 8 E cores, 20 threads), RTX 4060 Laptop. All runs with EcoQoS opt-out (`high_qos`),
+fee schedule temporarily CRLF per the meta v5 procedure (restored to LF, byte-identical, after each run), Oracle and
+label computation guarded off. Scratch outputs: `data/scratch/meta6_perf/` (not in git).
+
+### 7.1 Rounds selector `featgen/rounds6.py` (commit 6c20e87)
+
+1. Pool configurations: columns generated once, uint8 codes of the 3 folds' train rows and validation blocks kept;
+   each round runs only the Stage (F0 refit on the grown BASE+) and the correction fits.
+2. Phase 1: the 9 generator studies at once (shallow Stage copy each, own shift set, shared worker pool).
+
+Bit identity vs the stored `selbake_real` runs (threshold 0.0002 prefix): **6/6 runs identical** in every phase-1
+study (evaluations, batches, decision, study key), every round (scores of all candidates, best, context columns)
+and the accepted list (`check.json` per run). Unit tests `tests/test_rounds6.py`.
+
+| Run | Before (s) | After (s) | Phase 1 after | Pool codes | Rounds after | Rounds |
+|---|---|---|---|---|---|---|
+| t72 s37 | 449 (re-measured, same conditions) | 169 | 62 | 15 | 56 | 14 |
+| t72 s38 | 669 + overhead | 230 (214 with 18 workers) | 70 | 19 | 102 | 17 |
+| t73 s37 | 475 + overhead | 158 | 71 | 16 | 41 | 12 |
+| t73 s38 | 622 + overhead | 180 | 71 | 16 | 66 | 18 |
+| t50 s37 | 284 + overhead | 111 | 69 | 16 | 10 | 5 |
+| t50 s38 | 376 + overhead | 123 | 70 | 14 | 20 | 9 |
+
+"Before" for the other runs = stored phase 1 + rounds to the stop round (the re-measured t72 s37, 449 s, equals its
+stored value 448 s, so the stored timings were not throttled). Median per selection: **about 505 s -> 164 s (3.1x)**.
+The v5 greedy selection took 273 s; the rounds selector is now faster than it. 18 instead of 12 workers: -7 % on
+one run (not adopted as a rule yet). Remaining rounds time is the Stage F0 refit per round (grows with BASE+ width).
+
+### 7.2 Oracle exact path profile (no cache written)
+
+`oracle_budget.solve_family` on the full meta v5 market (847 512 rows), h_min 4 (as t52), K 2000 (budget binding;
+the unlimited optimum needs 64 860 openings), written only to a scratch spill directory:
+
+| Threads | Forward s | Reconstruction s | Total s | Queries/s forward |
+|---|---|---|---|---|
+| 4 | 145 | 159 | 304 | 23.0 M |
+| 8 | 87 | 100 | 188 | 38.1 M |
+| 14 | 66 | 83 | 149 | 50.8 M |
+| 20 | 56 | 73 | 129 | 60.0 M |
+
+Same objective and trades for all thread counts. Cost is one full pass over the grid per layer (1.67 M Li Chao
+queries per layer, one layer per opening), then a second full recomputation for the path (reconstruction from
+checkpoints, about 1.3x the forward). Scaling flattens (5x threads -> 2.4x speed): memory bandwidth, not compute.
+Extrapolated t52 (K 40 908): about 64 ms per layer at 20 threads = about 44 min (v5: 72 min with 4 threads); v5's
+14-thread solves match 74 ms per layer. Using 20 instead of 14 threads: about -13 %.
+
+What could help, and what it would cost:
+- **Rust port: little expected.** The kernel is already Numba (LLVM) and bandwidth-bound; a port would only pay
+  with a different memory layout, and float32 or other arithmetic changes are not allowed. Not recommended now.
+- **Algorithmic, Lagrangian relaxation of the budget** (penalty per opening, search over the penalty; each step costs
+  one unlimited solve, about 0.3-0.6 s, instead of K layers): potentially 50-100x. But (1) the lot rounding of the
+  position size breaks the pure multiplicative structure, so the penalised problem is not exactly the budget problem;
+  (2) among equal optima another path may be chosen, which changes labels. It changes the method: a research item and
+  a user decision, not a speed-up within the current rules.
+- Reuse: paths are cached by (K, h); seed trials from v5 and repeated TPE points cost nothing.
+- Avoid the tail by the search space (h_min / f bounds): a planning decision for the user.
+
+### 7.3 Trial pipeline design for the v6 driver (not written yet)
+
+Per trial: Oracle path (one process, 20 threads, cached by (K, h)) -> labels (seconds) -> for each of the 2 seeds:
+rounds selection (CPU) -> Student training with all checkpoints (GPU) -> hlsim replay of every (checkpoint, theta)
+pair on ES weeks and validation months (CPU, Rust) -> SQN. The seed-run of `meta5_sqn_seeds_v1` trained the Student
+twice (CE fit, then again for PnL); v6 trains once.
+
+Lanes and limits:
+- CPU lane A: selections. Both seeds of a trial at once and up to 2 trials ahead (prefetch, as v5 with 5): selection
+  CPU per run is about 900 CPU s (phase 1 about 730, pool codes about 115, rounds fits small).
+- CPU lane B: Oracle solves, one at a time with 20 threads; while one runs, selections continue at reduced speed
+  (both are bandwidth-heavy; to be measured in the first driver test).
+- GPU lane: Student trainings; `meta5_pnl_v2` ran about 3 processes sharing the GPU (8 GB) with near-linear
+  throughput (about 98 s per trial-seed for training + replay).
+- Replay: inside the Student process after training (as in `meta5_pnl`).
+- TPE needs the told value before proposing: prefetch of trials needs the "constant liar" or batch proposals, which
+  would change the sampler's sequence. Seed and Latin-hypercube trials (no TPE) can be prefetched freely; for the TPE
+  part only overlap within one trial is result-neutral. Decision for the user if TPE trials should be proposed ahead.
+
+Estimate per v6 trial after 7.1 (Oracle cached / v5 mean Oracle cost with 20 threads, about 300 s):
+
+| Scenario | Per trial | 100 trials |
+|---|---|---|
+| Sequential | 2 x (164 + 254) = 14 min / 19 min | 23 h / 32 h |
+| Overlap within the trial only (TPE unchanged) | about 8 min / 13 min | 13 h / 22 h |
+| Plus prefetch of seed/LHS trials | the first trials faster; TPE part as above | |
+
+Final check top 5 x 3 extra seeds = 15 seed runs (paths cached): about 15 x 7 min = 1.8 h sequential, about 0.6-1 h
+overlapped. All figures before a driver test: +-30 %.
