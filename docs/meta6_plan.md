@@ -1,6 +1,6 @@
 # Stage 1 rerun (meta-study v6): plan draft
 
-Status: driver written 2026-12-14; nothing runs until the user approves the budget and the open points below.
+Status: ZATRZYMANE 2026-12-14 20:18 (decyzja użytkownika) po 71 zakończonych próbach (t00–t70) ze 100 zatwierdzonych. t71 zaproponowana, nieliczona. Sprawdzenia końcowego nie wykonano. Najlepsze 10 prób to próby startowe następnego badania. Podsumowanie: [reports/meta6_summary.md](../reports/meta6_summary.md).
 
 ## Why
 

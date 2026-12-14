@@ -87,3 +87,18 @@ def test_scores_match_metric5_stage(dt, tol):
         want = cpu.evaluate(Z)
         assert g["status"] == want["status"]
         assert abs(g["score"] - want["score"]) < tol, (g["score"], want["score"])
+
+
+def test_gpu_stage_on_base_plus_columns():
+    """Rounds build the Stage on select5.BasePlusColumns (column list, not an array)."""
+    from trilevel_v1.featgen import select5
+    cfg, n = small_cfg()
+    rng = np.random.default_rng(2)
+    hidden = rng.normal(size=n)
+    t, X = synth_teacher(n, cfg, seed=2, hidden=hidden)
+    bp = select5.BasePlusColumns(X, ["x0", "x1", "x2", "x3"])
+    bp.append(_z(n, 9, hidden), ["a", "b", "c"])
+    g1 = stage_gpu.GpuStage(t, bp, bp.names, cfg, device="cpu", x_hashes=list(bp.hashes), log=lambda *a: None)
+    g2 = stage_gpu.GpuStage(t, np.column_stack([X, _z(n, 9, hidden)]), bp.names, cfg, device="cpu",
+                            log=lambda *a: None)
+    assert g1.bp_hash == g2.bp_hash and g1.L_control == g2.L_control
