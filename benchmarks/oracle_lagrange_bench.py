@@ -42,6 +42,7 @@ def main() -> None:
     ap.add_argument("--exact", default="", help="comma list K:h to solve exactly fresh at the returned count")
     ap.add_argument("--exact-threads", type=int, default=20)
     ap.add_argument("--max-cases", type=int, default=0, help="0 = every cached reference")
+    ap.add_argument("--only", default="", help="comma list K:h to run only these cached references")
     ap.add_argument("--spill", default=None, help="checkpoint spill directory for fresh exact solves")
     ap.add_argument("--out", default=str(ROOT / "reports" / "oracle_lagrange_bench.json"))
     a = ap.parse_args()
@@ -80,6 +81,9 @@ def main() -> None:
             continue
         cases.append((int(m[1]), int(m[2]), r, fj.with_suffix(".parquet")))
     cases.sort(key=lambda c: (c[1], c[0]))
+    if a.only:
+        want = {tuple(int(x) for x in it.split(":")) for it in a.only.split(",")}
+        cases = [c for c in cases if (c[0], c[1]) in want]
     if a.max_cases:
         cases = cases[:a.max_cases]
     print(f"{len(cases)} cached exact references", flush=True)
@@ -91,7 +95,7 @@ def main() -> None:
         s = lg.solve_lagrange(g, K, h, threads=a.threads)
         lag_s = time.perf_counter() - t
         t = time.perf_counter()
-        cert = lg.certificate(g, s) if s.lam > 0 else {"certified_gap_rel": 0.0}
+        cert = lg.certificate(g, s)
         cert_s = time.perf_counter() - t
         same = s.n_trades == len(ref_tr) and np.array_equal(s.trades[["entry", "exit", "side"]],
                                                             ref_tr[["entry", "exit", "side"]])
@@ -100,6 +104,7 @@ def main() -> None:
                "log_obj_lagrange": math.log(s.objective / g.equity0), "log_obj_exact": float(r["log_opt"]),
                "dlog_vs_exact_K": math.log(s.objective / g.equity0) - float(r["log_opt"]),
                "same_path": bool(same), "certified_gap_rel": cert["certified_gap_rel"],
+               "gap_to_K_rel": cert["gap_to_K_rel"],
                "lagrange_s": lag_s, "certificate_s": cert_s, "passes": s.stats.get("n_passes", 1),
                "exact_stored_s": r.get("seconds"),
                "exact_stored_threads": (r.get("solver_stats") or {}).get("threads"),

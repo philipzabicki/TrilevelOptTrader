@@ -108,7 +108,9 @@ def _forward_pen(L, h, exe, qpos, xs_l, xs_s, X, Y, pe, fo, lotf, rnd, lam, mtm,
                 ie[2 * li + 1] = q
                 sw[li] = q * disc
                 iw[li] = c_e * disc
-                if not (disc > 0.0) or not np.isfinite(iw[li]) or not np.isfinite(sw[li]):
+                # disc may underflow to 0 for huge lam * n: such a line is worth less than 1e-308 of the flat
+                # start and can never be optimal (E <= float max); only non-finite values are an error
+                if not np.isfinite(iw[li]) or not np.isfinite(sw[li]):
                     ctr[3] = 1
                 ntr[li] = e_n + 1
                 lj[li] = k
@@ -216,18 +218,21 @@ def solve_lagrange(g: ob.Grid, K: int, h_min: int, threads: int = 1, max_rounds:
         return LagrangeSolution(K, h_min, r0.E, r0.trades, r0.n, 0.0, "UNLIMITED_FITS", r0.detail, None,
                                 {"passes": passes, "seconds": time.perf_counter() - t0, "unlimited_trades": r0.n})
     lo, hi = r0, None              # lo: n > K, hi: n <= K
-    lam = 1e-5
+    # lam_max: any path with n >= 1 openings has log E <= log E_unl, so for lam > log(E_unl / E0) staying flat
+    # (n = 0) is the penalised optimum; the ramp never needs to go beyond it
+    lam_max = max(math.log(r0.E / g.equity0), 0.0) * (1.0 + 1e-9) + 1e-12
+    lam = min(1e-5, lam_max)
     while hi is None:
-        grid = [lam * 4.0 ** i for i in range(max(1, threads))]
+        grid = sorted({min(lam * 4.0 ** i, lam_max) for i in range(max(1, threads))})
         res = run(grid)
         for r in res:
             if r.n > K:
                 lo = r
             elif hi is None:
                 hi = r
+        if hi is None and grid[-1] >= lam_max:
+            raise RuntimeError("lam_max did not give a flat path")
         lam = grid[-1] * 4.0
-        if lam > 1e3:
-            raise RuntimeError("no lam reaches the budget")
     rounds = 0
     while hi.n != K and rounds < max_rounds and (hi.lam - lo.lam) > rel_tol * hi.lam:
         rounds += 1
@@ -250,11 +255,20 @@ def solve_lagrange(g: ob.Grid, K: int, h_min: int, threads: int = 1, max_rounds:
 
 
 def certificate(g: ob.Grid, sol: LagrangeSolution) -> dict:
-    """Upper bound on the exact optimum with at most n = sol.n_trades openings (real contract, lot rounding):
-    the rounding-free problem dominates the rounded one, and for it max_{n' <= n} E <= W_free(lam) * e^{lam n}.
-    Returns the bound and the certified relative gap of the path (0 = proven optimal for its count)."""
+    """Upper bounds on the exact optimum (real contract, lot rounding) with at most n openings: the rounding-free
+    problem dominates the rounded one, and for it max_{n' <= n} E <= W_free(lam) * e^{lam n} for every lam.
+
+    certified_gap_*: bound for the path's own count n = sol.n_trades (0 = proven optimal for its count; with lot
+    rounding a few 1e-5 remain from the rounding-free relaxation itself).
+    gap_to_K_*: bound for the target count K (also covers the count gap: the loss from returning n < K)."""
+    if sol.lam == 0.0:
+        return {"certified_gap_log": 0.0, "certified_gap_rel": 0.0, "gap_to_K_log": 0.0, "gap_to_K_rel": 0.0,
+                "lam": 0.0, "note": "unlimited optimum fits the budget: exact"}
     free = solve_penalized(g, sol.h_min, sol.lam, rounding=False)
-    ub = math.log(free.W) + sol.lam * sol.n_trades
+    lw = math.log(free.W)
     got = math.log(sol.objective)
+    ub = lw + sol.lam * sol.n_trades
+    ubk = lw + sol.lam * sol.K
     return {"log_upper_bound": ub, "log_objective": got, "certified_gap_log": ub - got,
-            "certified_gap_rel": math.expm1(ub - got), "free_n": free.n, "lam": sol.lam}
+            "certified_gap_rel": math.expm1(ub - got), "log_upper_bound_K": ubk, "gap_to_K_log": ubk - got,
+            "gap_to_K_rel": math.expm1(ubk - got), "free_n": free.n, "lam": sol.lam}

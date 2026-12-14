@@ -61,3 +61,27 @@ def test_unlimited_fits_budget():
     n0 = lg.solve_penalized(g, 4, 0.0).n
     s = lg.solve_lagrange(g, n0 + 5, 4)
     assert s.status == "UNLIMITED_FITS" and s.n_trades == n0 and s.lam == 0.0
+
+
+def test_huge_lam_and_tiny_budget_threads():
+    """The ramp is capped at lam_max (flat optimal beyond it); discount underflow is not an error."""
+    g = ob.prepare(horizon(market(4, 3000)), terminal="mtm_v2")
+    r = lg.solve_penalized(g, 4, 5e3)
+    assert r.n == 0 and r.E == g.equity0
+    for K in (0, 1, 2):
+        s = lg.solve_lagrange(g, K, 4, threads=16)
+        assert s.n_trades <= K
+        ex = ob.solve_family(g, s.n_trades, 4)
+        assert s.objective == ex.objective
+
+
+def test_certificate_covers_the_target_count():
+    g = ob.prepare(horizon(market(1, 3000)), terminal="mtm_v2")
+    n0 = lg.solve_penalized(g, 4, 0.0).n
+    for K in range(max(1, n0 // 3), max(2, n0 // 3) + 6):
+        s = lg.solve_lagrange(g, K, 4)
+        c = lg.certificate(g, s)
+        exK = ob.solve_family(g, K, 4)
+        import math
+        assert math.log(exK.objective) <= c["log_upper_bound_K"] + 1e-12
+        assert c["gap_to_K_log"] >= c["certified_gap_log"] - 1e-15
