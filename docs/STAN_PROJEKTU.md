@@ -164,3 +164,4 @@ ale przebudowa idzie dalej: kombinacje bloków).
 | 12-14 20:47 | projekt | Oracle z relaksacją Lagrange'a do następnego study; mniej otwarć niż K dopuszczalne; drzewa GPU odrzucone | dokładny Oracle |
 | 12-14 22:01 | projekt | Start meta v7: top 10 v6, Oracle Lagrange'a, 9 workerów na ziarno, lokalnie | v6 |
 | 12-15 14:22 | projekt | Meta v7: po 100 próbach (lider t20 +0,834) jeszcze 25 prób TPE, łącznie 125 | — |
+| 12-15 18:53 | projekt | Meta v7: sprawdzenie końcowe tylko top 3 na ziarnach 39–41; wynik: lider t00 +0,364, t20 i t01 niedopuszczalne | — |

@@ -35,6 +35,18 @@ sprawdzenie końcowe (top 5 × ziarna 39, 40, 41). Kod v6 (`meta6.py`) nie jest 
 - 2026-12-15 11:48: 100/100 prób zakończone, lider t20 (punkt losowy) +0,834 (f 103,9, h_min 526, τ 9,64e-04, W 5).
 - 2026-12-15 14:22: decyzja użytkownika: **jeszcze 25 prób TPE**, łącznie 125. Wznowienie z `--run --total 125`
   (log `meta7_run_20261215c.log`). Sprawdzenie końcowe (top 5 × ziarna 39–41) dopiero po nich.
+- 2026-12-15 18:48: 125/125 prób, top 5 bez zmian. Decyzja użytkownika 18:53: sprawdzenie końcowe tylko dla
+  **top 3** (`python -m trilevel_v1.extopt.meta7_final_top 3`, osobny moduł, zapisany plan bez zmian).
+- Przed wynikiem zapisano ranking modelu gaussowskiego (`scripts/meta7_gp_rank.py`, `reports/meta7_gp_rank.json`):
+  szum średniej z 2 ziaren ±0,49 przy rozrzucie prawdziwych wartości ±0,57; przewidywania t20 +0,01, t00 +0,06,
+  t01 −0,37.
+- Wynik sprawdzenia (`trilevel_meta_v7/final.json`, ziarna 37–41):
+
+  | próba | ziarna 37, 38 | 39 | 40 | 41 | wartość końcowa |
+  |---|---|---|---|---|---|
+  | t00 | +0,818, +0,461 | +0,024 | +0,583 | −0,064 | **+0,364** (lider) |
+  | t20 | +0,931, +0,737 | −1,235 | −0,634 | niedopuszczalne | −1 |
+  | t01 | +0,530, +0,559 | +1,001 | niedopuszczalne | −0,469 | −1 |
 
 ## Ponowne użycie przebiegów v6
 
