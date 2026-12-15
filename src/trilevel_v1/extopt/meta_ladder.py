@@ -19,9 +19,13 @@ Latin hypercube. Every study uses fresh seeds (user 2026-12-15 22:15).
 """
 from __future__ import annotations
 
+import json
+import math
 import os
 import time
 from pathlib import Path
+
+import numpy as np
 
 from . import common as C, gp_smooth as G, ladder as L, meta6 as B, meta7 as M7, run as R, space as S
 
@@ -76,6 +80,86 @@ def seed_trials(cfg: dict) -> list[dict]:
     return out
 
 
+def random_points(cfg: dict) -> list[dict]:
+    """Plain independent random start points (user 2026-12-16 00:36: 25 random, not LHS), a pure function of the
+    config: f log-uniform, h_min / W uniform integers, tau log-uniform over the search space; f_mode "unlimited"
+    with probability startup.random.unlimited_p (user decision)."""
+    r = own()["startup"].get("random")
+    if not r:
+        return []
+    n, p_unl = int(r["n"]), r["unlimited_p"]
+    if p_unl is None:
+        raise RuntimeError("startup.random.unlimited_p is not decided (null)")
+    s = cfg["space"]
+    rng = np.random.default_rng([int(r["seed"]), 8801])
+    lu = lambda lo, hi: float(math.exp(rng.uniform(math.log(lo), math.log(hi))))
+    out = []
+    for _ in range(n):
+        unl = bool(rng.random() < float(p_unl))
+        f = lu(s["f"]["finite"]["lo"], s["f"]["finite"]["hi"])          # drawn always: the stream does not
+        h = int(rng.integers(s["h_min"]["lo"], s["h_min"]["hi"] + 1))     # depend on the mode
+        tau = lu(s["tau"]["lo"], s["tau"]["hi"])
+        w = int(rng.integers(s["W"]["lo"], s["W"]["hi"] + 1))
+        q = {"f_mode": S.UNLIMITED if unl else S.FINITE, "f": None if unl else f, "h_min": h, "tau": tau, "W": w}
+        S.validate(cfg, q)
+        out.append(q)
+    return out
+
+
+def startup(cfg: dict) -> list[dict]:
+    """The Hall of Fame, then the random points (no Latin hypercube in ladder studies)."""
+    if own()["startup"].get("latin_hypercube"):
+        raise RuntimeError("ladder studies start without the Latin hypercube (user 2026-12-16)")
+    cands = seed_trials(cfg)
+    seen = {S.teacher_id(S.from_record(c["params"])) for c in cands}
+    for q in random_points(cfg):
+        if S.teacher_id(q) in seen:
+            raise ValueError("a random point repeats an earlier start trial")
+        seen.add(S.teacher_id(q))
+        cands.append({"origin": "random", "params": S.record(q)})
+    return cands
+
+
+def extend_startup() -> dict:
+    """Append the random points to the saved plan and ledger after every saved start trial was told (coordinator
+    stopped). As meta7.extend_startup: allowed plan changes are the start list (old list kept as prefix), its
+    length, the code hash of this driver and the config hash."""
+    cfg = B.config()
+    with C.coordinator_lock(cfg), B.fee_crlf():
+        path = C.run_dir(cfg) / "plan.json"
+        old, led = C.jread(path), R.load_ledger(cfg)
+        if old is None or led is None or led["plan_key"] != C.sha_obj(old):
+            raise RuntimeError("no saved plan / ledger of this run")
+        st = startup(cfg)
+        n0 = len(old["startup"])
+        if st[:n0] != old["startup"] or len(st) <= n0:
+            raise RuntimeError("the new start list does not extend the saved one")
+        if len(led["trials"]) != n0 or any(t["state"] != R.COMPLETE for t in led["trials"]):
+            raise RuntimeError("extend only after every saved start trial is told and before any TPE proposal")
+        new = plan(cfg, st)
+        diff = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
+        if not set(diff) <= {"startup", "startup_evaluations", "code", "v6_inputs"}:
+            raise RuntimeError(f"the extension would change more than the start list: {diff}")
+        me, cf = C.rel(Path(__file__)), C.rel(CONFIG)
+        if [k for k in set(old["code"]) | set(new["code"]) if old["code"].get(k) != new["code"].get(k)] not in ([], [me]):
+            raise RuntimeError("code other than the ladder driver changed")
+        if [k for k in set(old["v6_inputs"]) | set(new["v6_inputs"])
+                if old["v6_inputs"].get(k) != new["v6_inputs"].get(k)] not in ([], [cf]):
+            raise RuntimeError("inputs other than the study config changed")
+        for n, c in enumerate(st[n0:], start=n0):
+            led["trials"].append(R.new_trial(n, S.from_record(c["params"]), c["origin"]))
+        rec = {"t": C.now(), "added": len(st) - n0, "old_plan_key": led["plan_key"], "new_plan_key": C.sha_obj(new),
+               "changed": diff}
+        tag = C.now().replace(":", "").replace("-", "")[:15]
+        C.jwrite(old, C.run_dir(cfg) / f"plan_before_extension_{tag}.json")
+        C.jwrite(rec, C.run_dir(cfg) / f"plan_extension_{tag}.json")
+        C.jwrite(new, path)
+        led.setdefault("plan_key_history", []).append({"plan_key": led["plan_key"], "until": C.now()})
+        led["plan_key"] = C.sha_obj(new)
+        R.save_ledger(cfg, led)
+    return rec
+
+
 def code_files() -> list[Path]:
     src = C.ROOT / "src" / "trilevel_v1" / "extopt"
     return _M7_CODE_FILES() + [Path(__file__), src / "ladder.py", src / "gp_smooth.py"]
@@ -108,6 +192,8 @@ def configure() -> None:
     M7.own = own
     M7.CONFIG = CONFIG
     M7.seed_trials = seed_trials
+    M7.startup = startup
+    B.startup = startup
     B.code_files = code_files
     M7.code_files = code_files
     B.plan = plan
@@ -288,6 +374,9 @@ def main(argv=None) -> int:
     B.run = run
     B.final = final
     argv = sys.argv[1:] if argv is None else list(argv)
+    if argv == ["--extend-startup"]:
+        print(json.dumps(extend_startup(), indent=1))
+        return 0
     return B.main(argv)
 
 

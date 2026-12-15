@@ -159,3 +159,23 @@ def test_ladder_on_v7_values_drops_t20():
     assert not by["t01"]["admissible"]
     assert by["t00"]["admissible"] and abs(by["t00"]["Y"] - 0.4715) < 1e-3
     assert runs < 250
+
+
+def test_random_start_points(monkeypatch):
+    from trilevel_v1.extopt import meta_ladder as ML, space as S
+    space = {"f": {"modes": ["finite", "unlimited"], "finite": {"lo": 0.01, "hi": 512.0}},
+             "h_min": {"lo": 1, "hi": 720}, "tau": {"lo": 1e-5, "hi": 0.1}, "W": {"lo": 1, "hi": 60}}
+    cfg = {"space": space}
+    o = {"startup": {"random": {"n": 200, "seed": 7, "unlimited_p": 0.25}}}
+    monkeypatch.setattr(ML, "own", lambda: o)
+    a, b = ML.random_points(cfg), ML.random_points(cfg)
+    assert [S.record(p) for p in a] == [S.record(p) for p in b]
+    assert 25 <= sum(p["f_mode"] == "unlimited" for p in a) <= 75
+    # the mode share does not move the other draws (one stream, all values drawn for every point)
+    o["startup"]["random"]["unlimited_p"] = 0.0
+    c = ML.random_points(cfg)
+    assert all(p["f_mode"] == "finite" for p in c)
+    assert [(p["h_min"], p["tau"], p["W"]) for p in a] == [(p["h_min"], p["tau"], p["W"]) for p in c]
+    o["startup"]["random"]["unlimited_p"] = None
+    with pytest.raises(RuntimeError):
+        ML.random_points(cfg)
