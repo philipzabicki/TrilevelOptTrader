@@ -1,6 +1,7 @@
 # Usprawnienie study etapu 1: drabinka ziaren, model gaussowski, ograniczenia w TPE
 
-Stan: **projekt, nic nie uruchamiane** (decyzja użytkownika 2026-12-15 20:35 Warszawa: „Bierzemy t00 i idziemy
+Stan: **meta v8 w toku od 2026-12-15 22:53 Warszawa** (`configs/meta8_v1.json`, tylko Hall of Fame: 9 prób, ziarna
+drabinki 42–45, log `data/results/trilevel/meta8_run_20261215.log`); wcześniej projekt (decyzja użytkownika 2026-12-15 20:35 Warszawa: „Bierzemy t00 i idziemy
 z nim dalej, ale przed tym chcę dopracować study tego etapu bez puszczania nowego”).
 Podstawa: wyniki meta v7 ([meta7_plan.md](meta7_plan.md)), model gaussowski `scripts/meta7_gp_rank.py`
 (`reports/meta7_gp_rank.json`) i jego objaśnienie (strona „Jak działa model gaussowski na danych meta v7”).

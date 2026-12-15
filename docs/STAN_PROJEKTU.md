@@ -15,7 +15,7 @@ z tym plikiem, obowiązuje ten plik. Kalendarz i decyzje etapów są w `configs/
 | # | Etap | Co robi | Stan |
 |---|---|---|---|
 | 0 | Dane | Surowe dane HL + Binance spot; każda luka uzupełniona modelem | ZAKOŃCZONY 2026-12-07 |
-| 1 | Meta-study (Oracle) | Sampler → parametry Oracle’a (f/tryb, h_min, τ, W) → etykiety → szybka selekcja cech v5 (CE) → Student (proxy) na pełnym zestawie → cel | v5 (100 prób, CE) → v6 (SQN, zatrzymane po 71 próbach, lider t01 +0,640) → v7 zakończone (125 prób, Oracle Lagrange'a, [docs/meta7_plan.md](meta7_plan.md)): **lider t00** (+0,364 na 5 ziarnach), idzie dalej; usprawnienie study w projekcie ([docs/meta_ladder_plan.md](meta_ladder_plan.md)) |
+| 1 | Meta-study (Oracle) | Sampler → parametry Oracle’a (f/tryb, h_min, τ, W) → etykiety → szybka selekcja cech v5 (CE) → Student (proxy) na pełnym zestawie → cel | v5 (100 prób, CE) → v6 (SQN, zatrzymane po 71 próbach, lider t01 +0,640) → v7 zakończone (125 prób, Oracle Lagrange'a, [docs/meta7_plan.md](meta7_plan.md)): **lider t00** (+0,364 na 5 ziarnach), idzie dalej → **v8 w toku** (drabinka ziaren, start z Hall of Fame etapu 1, [docs/meta_ladder_plan.md](meta_ladder_plan.md)) |
 | 2 | Architektura sieci sygnałowej | Search architektury na generatorach wybranego Oracle’a | netsearch5_sqn_v1 nic lepszego niż Student t70; **przebudowa w toku (nets2)** |
 | 3 | PPO | Ostatnie study; sygnał z sieci wybranej wcześniej, aktor + krytyk | Pilot/study n155 zatrzymane (agent nie handlował); **PPO t70 = przebieg diagnostyczny**, nieuruchomiony |
 
@@ -169,3 +169,4 @@ ale przebudowa idzie dalej: kombinacje bloków).
 | 12-15 21:34 | projekt | Study etapu 1: drabinka ziaren 1 → 2 → 4, model gaussowski jako ocena (powiadomienia + wybór do sprawdzenia końcowego), niedopuszczalność jako ograniczenie TPE; sampler zostaje TPE ([meta_ladder_plan.md](meta_ladder_plan.md)) | reguła „najgorszy dopuszczalny − 1” |
 | 12-15 22:15 | projekt | Drabinka: „blisko lidera” = lider − 0,25; szczebel 4 = ziarna 39, 40; każde study startuje z nowymi ziarnami; wątki dopasować do jednego ziarna; Hall of Fame etapu 1 = lider każdego historycznego study z pełnym zestawem parametrów ([meta_ladder_plan.md](meta_ladder_plan.md)) | — |
 | 12-15 22:24 | projekt | Miara naruszenia dla TPE = niezaliczone foldy; w Hall of Fame lider każdej metryki study (v5: t77 i t70) | — |
+| 12-15 22:52 | projekt | TPE może proponować kolejną próbę bez wyniku poprzedniej (2 próby naraz); start meta v8 tylko na Hall of Fame (9 zestawów), ziarna 42–45 | — |
