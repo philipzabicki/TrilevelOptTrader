@@ -70,6 +70,29 @@ po niej) i v5 (t77 według CE, t70 według SQN). Pominięte: `oracle_external_op
 2 próby), przerwane restarty v5 oraz t258 z full_oracle_v4 (najwyższy przed regułą „Oracle bez transakcji w lipcu = −1”,
 ale to reguła dopuszczalności, a nie druga metryka).
 
+## Pomiar równoległości (2026-12-15, laptop, t122 ziarno 37, `scripts/bench_meta7_seed_run_workers.py`)
+
+| układ | czas jednego przebiegu ziarna | przepustowość |
+|---|---|---|
+| v7: 2 ziarna naraz × 9 workerów | 387 s każde | ~194 s na ziarno |
+| 1 ziarno × 18 workerów (Numba/replay 12) | 277 s | 277 s na ziarno |
+| 1 ziarno × 9 workerów (Numba/replay 6) | 309 s | 309 s na ziarno |
+
+Wynik (SQN −0,4408) identyczny z zapisanym w v7 we wszystkich układach. Selektor słabo skaluje się powyżej 9
+workerów, więc dwa ziarna naraz dają większą przepustowość niż jedno z 18. Szacunek fazy TPE (rozkład szczebli
+z symulacji v7: ~53 prób na 1 ziarnie, ~60 na 2, ~12 na 4; bez czasu Oracle):
+- jedna próba naraz, ziarna po kolei z 18 workerami: ~16,4 h na 125 prób (v7: ~13,4 h) — wolniej mimo mniejszej
+  liczby przebiegów;
+- dwie próby naraz (TPE proponuje następną, gdy poprzednia jeszcze się liczy): ~11,9 h (~89% v7).
+Decyzja o liczeniu dwóch prób naraz należy do użytkownika (TPE proponuje wtedy bez wyniku jednej próby).
+
+## Kod (2026-12-15)
+
+`src/trilevel_v1/extopt/ladder.py` (drabinka, wynik próby, naruszenie, TPE z ograniczeniem),
+`gp_smooth.py` (ocena modelem gaussowskim; odtwarza `reports/meta7_gp_rank.json`), `meta_ladder.py` (driver na bazie
+v7; config `configs/meta_ladder_template.json`, wartości study `null` do decyzji), testy `tests/test_meta_ladder.py`.
+Nic nie uruchomiono jako study.
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.

@@ -1,0 +1,90 @@
+{
+ "protocol_version": null,
+ "_comment": "Template of a stage-1 study with the seed ladder (docs/meta_ladder_plan.md). Driver trilevel_v1.extopt.meta_ladder = the v7 driver (Lagrangian Oracle, v6 seed run) + seed ladder 1-2-4, GP assessment, inadmissible trials as TPE constraints. Copy to configs/<study>.json and fill every null with the user's decisions (TRILEVEL_META_LADDER_CONFIG=configs/<study>.json); the driver refuses to run while a study value is null.",
+ "decisions": {
+  "inherited_from_v7": "objective (SQN of the Student's trades, meta5_pnl_v2 rule), search space, selector, Student, execution model (fill curves), Lagrangian Oracle, sampler TPE (multivariate, group)",
+  "ladder": "user 2026-12-15 21:34 / 22:15 Warsaw: seeds 1 -> 2 -> 4; 2nd seed when the 1-seed value is in the upper half of the earlier trials; seeds 3-4 when the 2-seed mean >= leader - 0.25",
+  "gp": "user 2026-12-15 21:34 Warsaw: GP assessment after each trial (shown) and top N of the final check by GP; TPE and the ladder use raw means",
+  "inadmissible": "user 2026-12-15 21:34 Warsaw: inadmissible trials are TPE-infeasible (constraint), stored value -1 and leader rule unchanged; violation measure: open question (proposal: folds not passed)",
+  "fresh_seeds": "user 2026-12-15 22:15 Warsaw: every study starts with new seeds (its start list is usually the Hall of Fame of earlier studies)",
+  "start_list": null,
+  "budget": null
+ },
+ "run": {
+  "root": "data/results/trilevel",
+  "run_label": null,
+  "shared_subdir": "trilevel_meta_v7",
+  "_note": "shared_subdir trilevel_meta_v7: the Lagrangian Oracle paths of v7 are reused (same solver, same key); run_label = the study's own directory"
+ },
+ "seeds": {
+  "ladder": null,
+  "final_extra": null,
+  "_note": "ladder = 4 seeds (slots s1..s4), final_extra = the final-check seeds; all new for every study (user 2026-12-15); e.g. 42-45 and 46-48 after v7 (37-41 used)"
+ },
+ "startup": {
+  "seed_trials": null,
+  "latin_hypercube": null,
+  "_note": "seed_trials = {\"measures\": \"reports/stage1_hall_of_fame.json\"} (one leader per earlier study, repeated parameter sets once); latin_hypercube = {\"n\": .., \"seed\": ..} or null"
+ },
+ "total_trials": null,
+ "final": {
+  "top": null
+ },
+ "oracle": {
+  "solver": "lagrange",
+  "module": "src/trilevel_v1/oracle_lagrange.py",
+  "function": "solve_lagrange (largest reachable count <= K; K None = the lam 0 pass, the exact unlimited optimum)",
+  "threads": 4,
+  "references": "references_lagrange",
+  "_threads_note": "lam values evaluated in parallel per search round; never changes the path (the search result is the same function of the passes); laptop measurement: 16 threads ~1.2x of 1"
+ },
+ "selector": {
+  "bakeoff_config": "configs/feature_selector_bakeoff_v1.json",
+  "name": "rounds",
+  "top_k": 8,
+  "threshold": 0.0002
+ },
+ "objective": {
+  "pnl_config": "configs/meta5_pnl_v2.json",
+  "measure": "trade_t",
+  "inadmissible_value": -1.0
+ },
+ "execution_model": {
+  "_note": "user 2026-12-14 01:57 (decision card): v6 replays with the fill-price curves PPO uses since 2026-12-13 (configs/rl_env_taker_tpsl_v1.json at 7c08f67, hlsim exec_model curve, table data/results/fillcurve/curve_table_v1.f32 checked by sha256); the meta5_pnl_v2 runs used the calibrated hyb table (kept in the driver only for the reproduction check)",
+  "source": "7c08f67 configs/rl_env_taker_tpsl_v1.json",
+  "exec_model": "curve"
+ },
+ "oracle_code_hash": "eb17bd8b6755c740",
+ "_oracle_code_hash_note": "the v5 exact references were keyed with src/hlhist/fee_schedule_history.json in CRLF bytes; the coordinator switches the file to CRLF while it runs and restores LF (byte-identical) at the end",
+ "execution": {
+  "_note": "resources only, never change a result; selector workers per seed run set from the 2026-12-15 measurement (docs/meta_ladder_plan.md)",
+  "python_cpu": ".venv/Scripts/python.exe",
+  "python_seed_run": ".worktrees/rl-hyperliquid-env/.venv-rl/Scripts/python.exe",
+  "rl_data": ".worktrees/rl-hyperliquid-env/data/rl",
+  "oracle_threads": 20,
+  "seed_runs": 2,
+  "selector_workers": 9,
+  "numba_threads_seed_run": 6,
+  "replay_threads": 6,
+  "hlsim_pylib": ".cache/pylib",
+  "_hlsim_note": "hlsim built from rust/hlsim of main (cargo test --no-default-features --release: 59 passed; maturin build --release) into .cache/pylib, prepended to PYTHONPATH of the seed runs; its sha256 is part of the plan"
+ },
+ "ladder": {
+  "rungs": [
+   1,
+   2,
+   4
+  ],
+  "rung2_gate": "upper half of the earlier trials (>= median, inadmissible lowest)",
+  "near_leader": 0.25,
+  "leader": "highest value among the earlier admissible trials with >= 2 seeds",
+  "violation": "folds not passed by the failing seed (>= 1); refused labels = folds + 1"
+ },
+ "gp": {
+  "starts_during": 5,
+  "starts_final": 20,
+  "_note": "L-BFGS starts of the GP fit (technical: assessment only); fewer during the study so the coordinator is not held up"
+ },
+ "reuse_v6_seed_runs": null,
+ "_reuse_note": "null: the meta7 copying of v6 seed runs is off in ladder studies (fresh seeds)"
+}
