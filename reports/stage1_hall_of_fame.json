@@ -6,6 +6,7 @@
    "objective": null,
    "leader": "t06",
    "value": -0.9025463968133209,
+   "raw_Y": -0.9025463968133209,
    "how_chosen": "pareto.select (X-Y front, knee rule), extopt/run_20261115_causal/winner_check.json",
    "complete_trials": 8,
    "full_current_params": true,
@@ -26,6 +27,7 @@
    "objective": "student_log_equity_ratio",
    "leader": "t13",
    "value": -3.3003793650545954,
+   "raw_Y": -3.3003793650545954,
    "how_chosen": "first metric (16 trials): X-Y Pareto knee, trilevel_single_selection_v2/pareto.json",
    "complete_trials": 37,
    "full_current_params": true,
@@ -46,6 +48,7 @@
    "objective": "student_log_equity_ratio",
    "leader": "t19",
    "value": -0.12737675893254521,
+   "raw_Y": -0.12737675893254521,
    "how_chosen": "metric after the change: highest student_log_equity_ratio, trilevel_single_selection_v2/student_selection.json",
    "complete_trials": 37,
    "full_current_params": true,
@@ -66,6 +69,7 @@
    "objective": "student_mean_ninefold_log_equity_ratio",
    "leader": "t24",
    "value": -0.27913527445644093,
+   "raw_Y": -0.27913527445644093,
    "how_chosen": "highest student_mean_ninefold_log_equity_ratio (no selection file; highest stored value)",
    "complete_trials": 58,
    "full_current_params": true,
@@ -86,6 +90,7 @@
    "objective": "student_log_equity_ratio",
    "leader": "t221",
    "value": -0.07486144789845296,
+   "raw_Y": -0.07486144789845296,
    "how_chosen": "highest student_log_equity_ratio with the July zero-Oracle penalty, trilevel_full_oracle_v4/student_selection.json",
    "complete_trials": 295,
    "full_current_params": true,
@@ -102,10 +107,32 @@
    "how": "highest student_log_equity_ratio with the July zero-Oracle penalty, trilevel_full_oracle_v4/student_selection.json"
   },
   {
+   "study": "trilevel_full_oracle_v4",
+   "objective": "student_log_equity_ratio",
+   "leader": "t258",
+   "value": -1.0,
+   "raw_Y": -0.05270494906704825,
+   "how_chosen": "highest student_log_equity_ratio before the July zero-Oracle rule (penalised to -1 by that rule; user 2026-12-15 22:27: in the Hall of Fame anyway, the new study re-evaluates it)",
+   "complete_trials": 295,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.021906680186653735,
+    "f_hex": "0x1.66eb46bdcc899p-6",
+    "h_min": 338,
+    "tau": 0.007107237756105189,
+    "tau_hex": "0x1.d1c7a9ba34cd9p-8",
+    "W": 53
+   },
+   "same_params_as": null,
+   "how": "highest student_log_equity_ratio before the July zero-Oracle rule (penalised to -1 by that rule; user 2026-12-15 22:27: in the Hall of Fame anyway, the new study re-evaluates it)"
+  },
+  {
    "study": "trilevel_meta_v5",
    "objective": "student_relative_ce_drop_mean_3_months",
    "leader": "t77",
    "value": 0.16608971217559862,
+   "raw_Y": 0.16608971217559862,
    "how_chosen": "CE drop, leader by seed averaging (docs/STAN_PROJEKTU.md journal 12-09)",
    "complete_trials": 80,
    "full_current_params": true,
@@ -126,6 +153,7 @@
    "objective": "student_relative_ce_drop_mean_3_months",
    "leader": "t70",
    "value": 0.16217244061065045,
+   "raw_Y": 0.16217244061065045,
    "how_chosen": "SQN rescoring of v5 with seeds 38-41 (docs/STAN_PROJEKTU.md journal 12-12)",
    "complete_trials": 80,
    "full_current_params": true,
@@ -146,6 +174,7 @@
    "objective": "mean SQN of the search seeds",
    "leader": "t01",
    "value": 0.639590448686582,
+   "raw_Y": 0.639590448686582,
    "how_chosen": "highest mean SQN of 2 seeds (study stopped after 71 trials, no final check)",
    "complete_trials": 71,
    "full_current_params": true,
@@ -166,6 +195,7 @@
    "objective": "mean SQN of the search seeds",
    "leader": "t00",
    "value": 0.639590448686582,
+   "raw_Y": 0.639590448686582,
    "how_chosen": "final check of the top 3 on seeds 39-41 (trilevel_meta_v7/final.json)",
    "complete_trials": 125,
    "full_current_params": true,
@@ -182,17 +212,12 @@
    "how": "final check of the top 3 on seeds 39-41 (trilevel_meta_v7/final.json)"
   }
  ],
- "unique_param_sets": 8,
+ "unique_param_sets": 9,
  "excluded": [
   {
    "study": "oracle_external_opt_v1",
    "where": "extopt/run_20261115",
    "reason": "TECHNICAL_INVALID (protocol_invalid.json: future rows in the feature-study hash), 2 trials; rerun as oracle_external_opt_v1_1"
-  },
-  {
-   "study": "trilevel_full_oracle_v4 t258",
-   "where": "trilevel/trilevel_full_oracle_v4",
-   "reason": "highest value before the July zero-Oracle rule, but that rule (no Oracle trade in July -> -1) is an admissibility rule applied to every trial, not a second metric; t258 is penalised"
   },
   {
    "study": "trilevel_meta_v5 superseded runs",

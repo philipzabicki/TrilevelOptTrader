@@ -25,6 +25,9 @@ STUDIES = [
      "highest student_mean_ninefold_log_equity_ratio (no selection file; highest stored value)"),
     ("trilevel_full_oracle_v4", "trilevel/trilevel_full_oracle_v4/trials.json", "t221",
      "highest student_log_equity_ratio with the July zero-Oracle penalty, trilevel_full_oracle_v4/student_selection.json"),
+    ("trilevel_full_oracle_v4", "trilevel/trilevel_full_oracle_v4/trials.json", "t258",
+     "highest student_log_equity_ratio before the July zero-Oracle rule (penalised to -1 by that rule; user "
+     "2026-12-15 22:27: in the Hall of Fame anyway, the new study re-evaluates it)"),
     ("trilevel_meta_v5", "trilevel/trilevel_meta_v5/trials.json", "t77",
      "CE drop, leader by seed averaging (docs/STAN_PROJEKTU.md journal 12-09)"),
     ("trilevel_meta_v5", "trilevel/trilevel_meta_v5/trials.json", "t70",
@@ -37,9 +40,6 @@ STUDIES = [
 EXCLUDED = [
     ("oracle_external_opt_v1", "extopt/run_20261115", "TECHNICAL_INVALID (protocol_invalid.json: future rows in the "
      "feature-study hash), 2 trials; rerun as oracle_external_opt_v1_1"),
-    ("trilevel_full_oracle_v4 t258", "trilevel/trilevel_full_oracle_v4",
-     "highest value before the July zero-Oracle rule, but that rule (no Oracle trade in July -> -1) is an "
-     "admissibility rule applied to every trial, not a second metric; t258 is penalised"),
     ("trilevel_meta_v5 superseded runs", "trilevel/trilevel_meta_v5/superseded_20261208_*",
      "restarts of v5 replaced on 2026-12-08 (protocol changed), not separate studies"),
 ]
@@ -58,7 +58,7 @@ def main() -> None:
         full = all(k in p for k in CURRENT if not (k == "f" and p.get("f_mode") != "finite"))
         k = key(p)
         rows.append({"study": study, "objective": led.get("objective"), "leader": leader,
-                     "value": t.get("objective_Y", t["Y"]), "how_chosen": how,
+                     "value": t.get("objective_Y", t["Y"]), "raw_Y": t["Y"], "how_chosen": how,
                      "complete_trials": sum(1 for x in led["trials"] if x["state"] == "COMPLETE"),
                      "full_current_params": full, "params": p,
                      "same_params_as": seen.get(k), "how": how})

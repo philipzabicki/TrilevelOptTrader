@@ -64,11 +64,12 @@ a t01 odpada (ziarno 40 niedopuszczalne).
 
 Decyzja użytkownika 22:15: zebrać wszystkie historyczne study tego etapu, po jednym liderze na study, według metryki
 obowiązującej w danym study; jedyny filtr: lider ma pełny obecny zestaw parametrów (tryb f, f, h_min, τ, W).
-Lista: `scripts/stage1_hall_of_fame.py` → `reports/stage1_hall_of_fame.json`: 7 study, 9 liderów, 8 różnych zestawów
+Lista: `scripts/stage1_hall_of_fame.py` → `reports/stage1_hall_of_fame.json`: 7 study, 10 liderów, 9 różnych zestawów
 (lider v6 t01 = lider v7 t00). Dwóch liderów mają single_selection_v2 (t13 z frontu Pareto przed zmianą metryki, t19
-po niej) i v5 (t77 według CE, t70 według SQN). Pominięte: `oracle_external_opt_v1` (unieważnione technicznie,
-2 próby), przerwane restarty v5 oraz t258 z full_oracle_v4 (najwyższy przed regułą „Oracle bez transakcji w lipcu = −1”,
-ale to reguła dopuszczalności, a nie druga metryka).
+po niej) i v5 (t77 według CE, t70 według SQN); full_oracle_v4 ma t221 i t258 (najwyższy przed regułą „Oracle bez
+transakcji w lipcu = −1”, która go ukarała; decyzja użytkownika 22:27: do Hall of Fame mimo to, bo Hall of Fame idzie
+do nowego study jako start i tam zostanie oceniony od nowa). Pominięte: `oracle_external_opt_v1` (unieważnione
+technicznie, 2 próby) i przerwane restarty v5.
 
 ## Pomiar równoległości (2026-12-15, laptop, t122 ziarno 37, `scripts/bench_meta7_seed_run_workers.py`)
 
