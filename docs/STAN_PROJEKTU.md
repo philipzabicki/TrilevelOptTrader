@@ -15,7 +15,7 @@ z tym plikiem, obowiązuje ten plik. Kalendarz i decyzje etapów są w `configs/
 | # | Etap | Co robi | Stan |
 |---|---|---|---|
 | 0 | Dane | Surowe dane HL + Binance spot; każda luka uzupełniona modelem | ZAKOŃCZONY 2026-12-07 |
-| 1 | Meta-study (Oracle) | Sampler → parametry Oracle’a (f/tryb, h_min, τ, W) → etykiety → szybka selekcja cech v5 (CE) → Student (proxy) na pełnym zestawie → cel | v5 (100 prób, CE) → v6 (SQN, zatrzymane po 71 próbach, lider t01 +0,640) → v7 zakończone (125 prób, Oracle Lagrange'a, [docs/meta7_plan.md](meta7_plan.md)): **lider t00** (+0,364 na 5 ziarnach), idzie dalej → **v8 w toku** (drabinka ziaren, start z Hall of Fame etapu 1, [docs/meta_ladder_plan.md](meta_ladder_plan.md)) |
+| 1 | Meta-study (Oracle) | Sampler → parametry Oracle’a (f/tryb, h_min, τ, W) → etykiety → szybka selekcja cech v5 (CE) → Student (proxy) na pełnym zestawie → cel | v5 (100 prób, CE) → v6 (SQN, zatrzymane po 71 próbach, lider t01 +0,640) → v7 zakończone (125 prób, Oracle Lagrange'a, [docs/meta7_plan.md](meta7_plan.md)): **lider t00** (+0,364 na 5 ziarnach), idzie dalej → **v8: Hall of Fame policzony** (lider t02 = single_selection_v2 t19, +0,574 na 4 ziarnach; dalszy budżet do decyzji; start z Hall of Fame etapu 1, [docs/meta_ladder_plan.md](meta_ladder_plan.md)) |
 | 2 | Architektura sieci sygnałowej | Search architektury na generatorach wybranego Oracle’a | netsearch5_sqn_v1 nic lepszego niż Student t70; **przebudowa w toku (nets2)** |
 | 3 | PPO | Ostatnie study; sygnał z sieci wybranej wcześniej, aktor + krytyk | Pilot/study n155 zatrzymane (agent nie handlował); **PPO t70 = przebieg diagnostyczny**, nieuruchomiony |
 

@@ -95,6 +95,18 @@ Decyzja o liczeniu dwóch prób naraz należy do użytkownika (TPE proponuje wte
 v7; config `configs/meta_ladder_template.json`, wartości study `null` do decyzji), testy `tests/test_meta_ladder.py`.
 Nic nie uruchomiono jako study.
 
+## Wynik v8, część Hall of Fame (2026-12-15 22:53 → 23:22 Warszawa, 29 min, 18 przebiegów ziaren)
+
+| próba | źródło | ziarna | wynik (SQN, średnia) | f | h_min | τ | W |
+|---|---|---|---|---|---|---|---|
+| t02 | single_selection_v2 t19 | 4 | **+0,574** (+0,67 / +0,38 / +0,78 / +0,47) | 0,704 | 71 | 3,23e-3 | 12 |
+| t08 | v6 t01 = v7 t00 | 2 | +0,272 (+0,12 / +0,42) | 0,244 | 594 | 1,48e-3 | 52 |
+| t00 | oracle_external_opt_v1_1 t06 | 4 | +0,101 | 5,996 | 103 | 1,35e-3 | 57 |
+| t04 | full_oracle_v4 t221 | 2 | +0,082 | 0,545 | 174 | 4,48e-3 | 52 |
+| t01, t03, t05, t06, t07 | t13, t24, t258, t77, t70 | 1–2 | od −0,76 do −2,32 | | | | |
+
+Wszystkie próby dopuszczalne. Lider t02. Decyzje o ciągu dalszym (punkty losowe, TPE, sprawdzenie końcowe) — u użytkownika.
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
