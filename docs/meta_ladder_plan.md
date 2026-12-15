@@ -53,18 +53,22 @@ a t01 odpada (ziarno 40 niedopuszczalne).
 3. Równoległość: liczbę wątków dopasować tak, żeby jedno ziarno liczyło się szybko; pomiar 18 vs 9 workerów
    (`scripts/bench_meta7_seed_run_workers.py`, t122 ziarno 37, wynik musi równać się zapisanemu).
 
-## Otwarte pytania (czekają na użytkownika)
+## Decyzje użytkownika (2026-12-15 22:24 Warszawa)
 
-1. Miara naruszenia: przebieg ziarna przerywa się na pierwszym niedopuszczalnym foldzie (z 3 miesięcy walidacji),
-   więc liczba foldów bez zamknięcia jest ucięta. Propozycja: 3 − liczba zaliczonych foldów w ziarnie, które zawiodło;
-   odrzucone etykiety = maksymalne naruszenie.
+4. Miara naruszenia dla TPE: liczba z 3 miesięcy walidacyjnych (foldów), których ziarno nie zaliczyło (przebieg
+   przerywa się na pierwszym niezaliczonym, więc niezaliczone = 3 − zaliczone, co najmniej 1); odrzucone etykiety = 4.
+5. Hall of Fame: gdy metryka study się zmieniła albo study przeliczono później inną metryką, wchodzi lider każdej
+   metryki (jak v5: t77 według CE i t70 według SQN).
 
 ## Hall of Fame etapu 1 (2026-12-15)
 
 Decyzja użytkownika 22:15: zebrać wszystkie historyczne study tego etapu, po jednym liderze na study, według metryki
 obowiązującej w danym study; jedyny filtr: lider ma pełny obecny zestaw parametrów (tryb f, f, h_min, τ, W).
-Lista: `scripts/stage1_hall_of_fame.py` → `reports/stage1_hall_of_fame.json` (7 study, 6 różnych zestawów: lider v6 t01
-= lider v7 t00). Pominięte: `oracle_external_opt_v1` (unieważnione technicznie, 2 próby) i przerwane restarty v5.
+Lista: `scripts/stage1_hall_of_fame.py` → `reports/stage1_hall_of_fame.json`: 7 study, 9 liderów, 8 różnych zestawów
+(lider v6 t01 = lider v7 t00). Dwóch liderów mają single_selection_v2 (t13 z frontu Pareto przed zmianą metryki, t19
+po niej) i v5 (t77 według CE, t70 według SQN). Pominięte: `oracle_external_opt_v1` (unieważnione technicznie,
+2 próby), przerwane restarty v5 oraz t258 z full_oracle_v4 (najwyższy przed regułą „Oracle bez transakcji w lipcu = −1”,
+ale to reguła dopuszczalności, a nie druga metryka).
 
 ## Na przyszłość
 

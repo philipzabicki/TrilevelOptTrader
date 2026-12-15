@@ -118,7 +118,6 @@ ale przebudowa idzie dalej: kombinacje bloków).
 5. Czy zamrożenie enkodera w PPO (12-11) zastępuje na stałe wspólny trening z 12-07.
 6. Selektor cech: porównanie z 2026-12-13 (`reports/selector_bakeoff/`) — próg szumu i korekta 32 drzew nie biją v5,
    selekcja daje ok. +0,9 pkt ponad losowe konfiguracje, reguła przyjęcia nie odsiewa śmieci; co dalej — decyzja użytkownika.
-7. Usprawnienie study etapu 1: miara naruszenia dla TPE ([meta_ladder_plan.md](meta_ladder_plan.md)).
 
 ## 9. Niepewne lub sprzeczne punkty
 
@@ -169,3 +168,4 @@ ale przebudowa idzie dalej: kombinacje bloków).
 | 12-15 20:35 | projekt | Z etapu 1 dalej idzie t00; przedtem dopracować study etapu 1 bez nowego przebiegu | — |
 | 12-15 21:34 | projekt | Study etapu 1: drabinka ziaren 1 → 2 → 4, model gaussowski jako ocena (powiadomienia + wybór do sprawdzenia końcowego), niedopuszczalność jako ograniczenie TPE; sampler zostaje TPE ([meta_ladder_plan.md](meta_ladder_plan.md)) | reguła „najgorszy dopuszczalny − 1” |
 | 12-15 22:15 | projekt | Drabinka: „blisko lidera” = lider − 0,25; szczebel 4 = ziarna 39, 40; każde study startuje z nowymi ziarnami; wątki dopasować do jednego ziarna; Hall of Fame etapu 1 = lider każdego historycznego study z pełnym zestawem parametrów ([meta_ladder_plan.md](meta_ladder_plan.md)) | — |
+| 12-15 22:24 | projekt | Miara naruszenia dla TPE = niezaliczone foldy; w Hall of Fame lider każdej metryki study (v5: t77 i t70) | — |
