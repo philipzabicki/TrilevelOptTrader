@@ -1,0 +1,151 @@
+{
+ "rule": "user 2026-12-15: one leader per stage-1 study by that study's own metric; only leaders with the full current parameter set (f_mode, f, h_min, tau, W)",
+ "hall_of_fame": [
+  {
+   "study": "oracle_external_opt_v1_1",
+   "objective": null,
+   "leader": "t06",
+   "value": -0.9025463968133209,
+   "how_chosen": "pareto.select (X-Y front, knee rule), extopt/run_20261115_causal/winner_check.json",
+   "complete_trials": 8,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 5.995542783779131,
+    "f_hex": "0x1.7fb6f91486692p+2",
+    "h_min": 103,
+    "tau": 0.0013545232516754028,
+    "tau_hex": "0x1.631484453d811p-10",
+    "W": 57
+   },
+   "same_params_as": null
+  },
+  {
+   "study": "trilevel_single_selection_v2",
+   "objective": "student_log_equity_ratio",
+   "leader": "t19",
+   "value": -0.12737675893254521,
+   "how_chosen": "highest student_log_equity_ratio, trilevel_single_selection_v2/student_selection.json",
+   "complete_trials": 37,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.7038777862436769,
+    "f_hex": "0x1.6862ab50984e2p-1",
+    "h_min": 71,
+    "tau": 0.0032339125727862124,
+    "tau_hex": "0x1.a7e01979fa97fp-9",
+    "W": 12
+   },
+   "same_params_as": null
+  },
+  {
+   "study": "trilevel_ninefold_student_v3",
+   "objective": "student_mean_ninefold_log_equity_ratio",
+   "leader": "t24",
+   "value": -0.27913527445644093,
+   "how_chosen": "highest student_mean_ninefold_log_equity_ratio (no selection file; highest stored value)",
+   "complete_trials": 58,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.25119533959910284,
+    "f_hex": "0x1.013959e1f16b3p-2",
+    "h_min": 43,
+    "tau": 0.00017364776471009015,
+    "tau_hex": "0x1.6c2a6f0df429cp-13",
+    "W": 33
+   },
+   "same_params_as": null
+  },
+  {
+   "study": "trilevel_full_oracle_v4",
+   "objective": "student_log_equity_ratio",
+   "leader": "t221",
+   "value": -0.07486144789845296,
+   "how_chosen": "highest student_log_equity_ratio with the July zero-Oracle penalty, trilevel_full_oracle_v4/student_selection.json",
+   "complete_trials": 295,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.5445099574341961,
+    "f_hex": "0x1.16ca02570d6d4p-1",
+    "h_min": 174,
+    "tau": 0.004478041561782098,
+    "tau_hex": "0x1.2579120ed7f73p-8",
+    "W": 52
+   },
+   "same_params_as": null
+  },
+  {
+   "study": "trilevel_meta_v5",
+   "objective": "student_relative_ce_drop_mean_3_months",
+   "leader": "t77",
+   "value": 0.16608971217559862,
+   "how_chosen": "CE drop, leader by seed averaging (docs/STAN_PROJEKTU.md journal 12-09); later SQN rescoring chose t70",
+   "complete_trials": 80,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 35.568467373103715,
+    "f_hex": "0x1.1c8c389f42968p+5",
+    "h_min": 14,
+    "tau": 5.1283734081390845e-05,
+    "tau_hex": "0x1.ae32faf818f49p-15",
+    "W": 30
+   },
+   "same_params_as": null
+  },
+  {
+   "study": "trilevel_meta_v6",
+   "objective": "mean SQN of the search seeds",
+   "leader": "t01",
+   "value": 0.639590448686582,
+   "how_chosen": "highest mean SQN of 2 seeds (study stopped after 71 trials, no final check)",
+   "complete_trials": 71,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.2438026367439861,
+    "f_hex": "0x1.f34ecbfbf3b02p-3",
+    "h_min": 594,
+    "tau": 0.0014823275982488577,
+    "tau_hex": "0x1.84955239caa3bp-10",
+    "W": 52
+   },
+   "same_params_as": null
+  },
+  {
+   "study": "trilevel_meta_v7",
+   "objective": "mean SQN of the search seeds",
+   "leader": "t00",
+   "value": 0.639590448686582,
+   "how_chosen": "final check of the top 3 on seeds 39-41 (trilevel_meta_v7/final.json)",
+   "complete_trials": 125,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.2438026367439861,
+    "f_hex": "0x1.f34ecbfbf3b02p-3",
+    "h_min": 594,
+    "tau": 0.0014823275982488577,
+    "tau_hex": "0x1.84955239caa3bp-10",
+    "W": 52
+   },
+   "same_params_as": "trilevel_meta_v6/t01"
+  }
+ ],
+ "unique_param_sets": 6,
+ "excluded": [
+  {
+   "study": "oracle_external_opt_v1",
+   "where": "extopt/run_20261115",
+   "reason": "TECHNICAL_INVALID (protocol_invalid.json: future rows in the feature-study hash), 2 trials; rerun as oracle_external_opt_v1_1"
+  },
+  {
+   "study": "trilevel_meta_v5 superseded runs",
+   "where": "trilevel/trilevel_meta_v5/superseded_20261208_*",
+   "reason": "restarts of v5 replaced on 2026-12-08 (protocol changed), not separate studies"
+  }
+ ]
+}

@@ -44,16 +44,27 @@ Ziarna 39/40 znane tylko dla t00, t20, t01; dla pozostałych prób na szczeblu 3
 Około 53 ze 125 prób kończy na 1 ziarnie. W każdym wariancie t20 na 4 ziarnach spada do ok. −0,05 (ziarna 39, 40),
 a t01 odpada (ziarno 40 niedopuszczalne).
 
+## Decyzje użytkownika (2026-12-15 22:15 Warszawa)
+
+1. „Blisko lidera” = średnia z 2 ziaren ≥ lider − 0,25 SQN (δ ≈ 0,5 × 0,49; symulacja v7: 88% przebiegów ziaren v7,
+   kilkanaście prób na 4 ziarnach).
+2. Szczebel 4 ziaren: ziarna 39 i 40. **Każde study zaczyna z nowymi ziarnami** (zwykle start nowego study to Hall of
+   Fame poprzedniego, więc ziarna, na których liderzy zostali wybrani, nie mogą być ziarnami nowego study).
+3. Równoległość: liczbę wątków dopasować tak, żeby jedno ziarno liczyło się szybko; pomiar 18 vs 9 workerów
+   (`scripts/bench_meta7_seed_run_workers.py`, t122 ziarno 37, wynik musi równać się zapisanemu).
+
 ## Otwarte pytania (czekają na użytkownika)
 
-1. Próg „blisko lidera” (δ).
-2. Które ziarna na szczeblu 4: 39 i 40 (wtedy końcowe sprawdzenie potrzebuje nowych ziaren, np. 41–43), czy nowe.
-3. Równoległość: v7 liczyło 2 ziarna jednej próby naraz (2 × 9 workerów). Na szczeblu 1 jest jedno ziarno, więc
-   oszczędność przebiegów nie przechodzi sama w oszczędność czasu. Możliwości: jedno ziarno z 18 workerami
-   (wymaga pomiaru skalowania selektora) albo równoległe liczenie kolejnej próby (zmienia to, co TPE wie przy propozycji).
-4. Miara naruszenia: przebieg ziarna przerywa się na pierwszym niedopuszczalnym foldzie, więc liczba foldów bez
-   zamknięcia jest ucięta. Propozycja: 3 − liczba zaliczonych foldów w ziarnie, które zawiodło; odrzucone etykiety =
-   maksymalne naruszenie.
+1. Miara naruszenia: przebieg ziarna przerywa się na pierwszym niedopuszczalnym foldzie (z 3 miesięcy walidacji),
+   więc liczba foldów bez zamknięcia jest ucięta. Propozycja: 3 − liczba zaliczonych foldów w ziarnie, które zawiodło;
+   odrzucone etykiety = maksymalne naruszenie.
+
+## Hall of Fame etapu 1 (2026-12-15)
+
+Decyzja użytkownika 22:15: zebrać wszystkie historyczne study tego etapu, po jednym liderze na study, według metryki
+obowiązującej w danym study; jedyny filtr: lider ma pełny obecny zestaw parametrów (tryb f, f, h_min, τ, W).
+Lista: `scripts/stage1_hall_of_fame.py` → `reports/stage1_hall_of_fame.json` (7 study, 6 różnych zestawów: lider v6 t01
+= lider v7 t00). Pominięte: `oracle_external_opt_v1` (unieważnione technicznie, 2 próby) i przerwane restarty v5.
 
 ## Na przyszłość
 
