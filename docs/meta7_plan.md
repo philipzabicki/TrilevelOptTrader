@@ -32,6 +32,9 @@ sprawdzenie końcowe (top 5 × ziarna 39, 40, 41). Kod v6 (`meta6.py`) nie jest 
 - 2026-12-14 22:32: po 10 próbach startowych **20 losowych punktów**, potem TPE, **łącznie 100 prób**. Punkty losowe
   to hiperkostka łacińska jak w v6, ze świeżym ziarnem 39, bo losowanie v6 (ziarno 38) zawiera 4 próby startowe.
   Dopisane do zapisanego planu poleceniem `--extend-startup` (t10–t29), a potem wznowienie z `--run --total 100`.
+- 2026-12-15 11:48: 100/100 prób zakończone, lider t20 (punkt losowy) +0,834 (f 103,9, h_min 526, τ 9,64e-04, W 5).
+- 2026-12-15 14:22: decyzja użytkownika: **jeszcze 25 prób TPE**, łącznie 125. Wznowienie z `--run --total 125`
+  (log `meta7_run_20261215c.log`). Sprawdzenie końcowe (top 5 × ziarna 39–41) dopiero po nich.
 
 ## Ponowne użycie przebiegów v6
 
