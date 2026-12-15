@@ -5,7 +5,9 @@ The v7 driver (meta7: Lagrangian Oracle, v6 seed run) with three changes, nothin
   2. Gaussian-process assessment (extopt/gp_smooth.py): smoothed value logged after each told trial; the final
      check takes the top N by the GP mean (raw means and TPE are unchanged by it);
   3. inadmissible trials told to TPE as infeasible (Optuna constraint "folds_not_passed") instead of
-     "worst admissible minus 1".
+     "worst admissible minus 1";
+  4. TPE proposals with a fixed lag (ladder.tpe_lag = 1): proposal n knows trials 0..n-2, trial n-1 is pending, so
+     two trials run at a time (user 2026-12-15 22:52).
 Start list: a Hall of Fame file (one leader per earlier study; scripts/stage1_hall_of_fame.py) and an optional
 Latin hypercube. Every study uses fresh seeds (user 2026-12-15 22:15).
 
@@ -80,8 +82,7 @@ def code_files() -> list[Path]:
 
 
 def plan(cfg: dict, saved_startup=None) -> dict:
-    for k in ("protocol_version", "run.run_label", "seeds.ladder", "seeds.final_extra", "startup.seed_trials",
-              "final.top"):
+    for k in ("protocol_version", "run.run_label", "seeds.ladder", "startup.seed_trials"):
         required(k)
     ladder_seeds()
     p = M7.plan(cfg, saved_startup)
@@ -91,6 +92,8 @@ def plan(cfg: dict, saved_startup=None) -> dict:
     p["inadmissible_to_tpe"] = "constraint folds_not_passed (extopt/ladder.py)"
     p["gp"] = {k: v for k, v in o["gp"].items() if not k.startswith("_")}
     p.pop("reuse_v6_seed_runs", None)
+    p.pop("final", None)                     # the final check (seeds, top N) is decided after the search
+    p["seeds"] = {"ladder": o["seeds"]["ladder"]}
     p.pop("tell_amendments", None)
     return p
 
@@ -148,9 +151,11 @@ def tell(cfg: dict, led: dict, t: dict, seeds: list[int], rules: dict) -> None:
 def propose(cfg: dict, led: dict) -> None:
     import optuna
     n = len(led["trials"])
-    p = L.propose(cfg, led["trials"], n, exclude={t["teacher_id"] for t in led["trials"]})
+    lag = int(own()["ladder"]["tpe_lag"])
+    p = L.propose(cfg, led["trials"], n, lag, exclude={t["teacher_id"] for t in led["trials"]})
     t = R.new_trial(n, p, "tpe", {"sampler": {"objective": led["objective"], "optuna": optuna.__version__,
-                                              "sampler_seed": S.sampler_seed(cfg, n), "n_told": n,
+                                              "sampler_seed": S.sampler_seed(cfg, n), "n_told": n - lag,
+                                              "n_pending": lag,
                                               "constraint": L.CONSTRAINT}})
     led["trials"].append(t)
     R.save_ledger(cfg, led)
@@ -216,7 +221,9 @@ def run(start: bool = False, total: int | None = None) -> None:
                     B.publish(cfg, led)
                 if R.n_evaluated(led) >= n_auth and not lanes.busy():
                     break
-                if all(t["state"] == R.COMPLETE for t in led["trials"]) and len(led["trials"]) < n_auth:
+                lag = int(own()["ladder"]["tpe_lag"])
+                n = len(led["trials"])
+                if n < n_auth and all(t["state"] == R.COMPLETE for t in led["trials"][:max(0, n - lag)]):
                     propose(cfg, led)
                 time.sleep(3)
         finally:

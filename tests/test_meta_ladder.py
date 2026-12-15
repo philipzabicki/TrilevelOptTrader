@@ -91,9 +91,15 @@ def test_constrained_proposal_is_deterministic_and_marks_infeasible():
     from optuna.samplers._tpe.sampler import _get_infeasible_trial_score
     assert _get_infeasible_trial_score(obs) == 2.0
     assert _get_infeasible_trial_score(L.observation(cfg, trials[0])) == 0.0
-    p1 = L.propose(cfg, trials, 40)
-    p2 = L.propose(cfg, trials, 40)
+    p1 = L.propose(cfg, trials, 40, 0)
+    p2 = L.propose(cfg, trials, 40, 0)
     assert S.record(p1) == S.record(p2)
+    # lag 1: trial 39 is pending whatever its state -> the same proposal whether it is told or still running
+    q1 = L.propose(cfg, trials, 40, 1)
+    q2 = L.propose(cfg, trials[:39] + [dict(trials[39], state="RUNNING", Y=None)], 40, 1)
+    assert S.record(q1) == S.record(q2)
+    with pytest.raises(ValueError):
+        L.propose(cfg, trials[:38] + [dict(trials[38], state="RUNNING")] + trials[39:], 40, 1)
     with pytest.raises(ValueError):
         L.observation(cfg, dict(trials[0], admissible=False, violation=0))
     assert optuna.__version__.startswith("5.")

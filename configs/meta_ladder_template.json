@@ -8,7 +8,8 @@
   "inadmissible": "user 2026-12-15 21:34 Warsaw: inadmissible trials are TPE-infeasible (constraint), stored value -1 and leader rule unchanged; violation measure: open question (proposal: folds not passed)",
   "fresh_seeds": "user 2026-12-15 22:15 Warsaw: every study starts with new seeds (its start list is usually the Hall of Fame of earlier studies)",
   "start_list": null,
-  "budget": null
+  "budget": null,
+  "tpe_lag": "user 2026-12-15 22:52 Warsaw: accepted that TPE proposes the next trial without the result of the previous one"
  },
  "run": {
   "root": "data/results/trilevel",
@@ -78,7 +79,9 @@
   "rung2_gate": "upper half of the earlier trials (>= median, inadmissible lowest)",
   "near_leader": 0.25,
   "leader": "highest value among the earlier admissible trials with >= 2 seeds",
-  "violation": "folds not passed by the failing seed (>= 1); refused labels = folds + 1"
+  "violation": "folds not passed by the failing seed (>= 1); refused labels = folds + 1",
+  "tpe_lag": 1,
+  "_tpe_lag_note": "user 2026-12-15 22:52: TPE proposes the next trial without the value of the previous one (2 trials at a time; measured throughput 2 x 9 workers > 1 x 18)"
  },
  "gp": {
   "starts_during": 5,

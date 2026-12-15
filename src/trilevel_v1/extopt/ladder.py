@@ -123,16 +123,33 @@ def make_sampler(cfg: dict, number: int):
                                           multivariate=True, group=True)
 
 
-def propose(cfg: dict, told: list[dict], number: int, exclude=frozenset()) -> dict:
-    """Proposal `number` from the told trials (all trials before it, in order): a pure function of them and the seed."""
+def pending(cfg: dict, t: dict):
+    """A trial TPE does not know the value of: RUNNING (Optuna constant liar: treated as one of the worst)."""
+    from optuna.trial import TrialState, create_trial
+    from . import space as S
+    params = S._optuna_params(S.from_record(t["params"]))
+    dist = S.distributions(cfg)
+    return create_trial(state=TrialState.RUNNING, params=params, distributions={k: dist[k] for k in params})
+
+
+def propose(cfg: dict, trials: list[dict], number: int, lag: int, exclude=frozenset()) -> dict:
+    """Proposal `number` with a fixed lag (user 2026-12-15 22:52: two trials at a time): trials 0 .. number-lag-1
+    are told with their values, trials number-lag .. number-1 are given as running, whatever their state at the
+    time of the call. So a proposal is a pure function of the trials and the seed, never of the timing."""
     import optuna
     from . import space as S
-    if number != len(told) or any(t["state"] != "COMPLETE" for t in told):
-        raise ValueError("a proposal is made only after every earlier trial is told")
+    before = trials[:number]
+    if number != len(before) or lag < 0 or lag > number:
+        raise ValueError("proposal number / lag out of range")
+    known, unknown = before[:number - lag], before[number - lag:]
+    if any(t["state"] != "COMPLETE" for t in known):
+        raise ValueError("a proposal is made only after every trial before the lag is told")
     optuna.logging.set_verbosity(optuna.logging.ERROR)
     study = optuna.create_study(direction="maximize", sampler=make_sampler(cfg, number))
-    for t in told:
+    for t in known:
         study.add_trial(observation(cfg, t))
+    for t in unknown:
+        study.add_trial(pending(cfg, t))
     for _ in range(100):
         trial = study.ask()
         p = S.suggest(cfg, trial)
