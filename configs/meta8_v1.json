@@ -8,8 +8,9 @@
   "inadmissible": "user 2026-12-15 21:34 Warsaw: inadmissible trials are TPE-infeasible (constraint), stored value -1 and leader rule unchanged; violation measure: open question (proposal: folds not passed)",
   "fresh_seeds": "user 2026-12-15 22:15 Warsaw: every study starts with new seeds (its start list is usually the Hall of Fame of earlier studies)",
   "start_list": "user 2026-12-15 22:52 Warsaw: start the new study now, for now only on the Hall of Fame seed configurations",
-  "budget": "user 2026-12-15 22:52 Warsaw: the Hall of Fame configurations only (9 distinct parameter sets)",
-  "tpe_lag": "user 2026-12-15 22:52 Warsaw: accepted that TPE proposes the next trial without the result of the previous one"
+  "budget": "user 2026-12-15 22:52: Hall of Fame (9); 2026-12-16 00:36: +25 random (total 34)",
+  "tpe_lag": "user 2026-12-15 22:52 Warsaw: accepted that TPE proposes the next trial without the result of the previous one",
+  "random_start": "user 2026-12-16 00:36/00:44 Warsaw: continue v8 with 25 random points (not LHS), unlimited f with probability 1/25"
  },
  "run": {
   "root": "data/results/trilevel",
@@ -32,7 +33,13 @@
    "measures": "reports/stage1_hall_of_fame.json"
   },
   "latin_hypercube": null,
-  "_note": "user 2026-12-15 22:52: for now only the Hall of Fame configurations (10 leaders, 9 distinct parameter sets)"
+  "_note": "user 2026-12-15 22:52: for now only the Hall of Fame configurations (10 leaders, 9 distinct parameter sets)",
+  "random": {
+   "n": 25,
+   "seed": 20261216,
+   "unlimited_p": 0.04,
+   "_note": "user 2026-12-16 00:36 Warsaw: 25 random points, not LHS; 00:44: unlimited f rarely, p = 1/25; plain independent draws over the search space (meta_ladder.random_points); seed is a technical choice"
+  }
  },
  "total_trials": null,
  "final": {

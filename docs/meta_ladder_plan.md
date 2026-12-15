@@ -107,6 +107,13 @@ Nic nie uruchomiono jako study.
 
 Wszystkie próby dopuszczalne. Lider t02. Decyzje o ciągu dalszym (punkty losowe, TPE, sprawdzenie końcowe) — u użytkownika.
 
+## v8: 25 prób losowych (start 2026-12-16 00:45 Warszawa)
+
+Decyzja użytkownika 00:36: dalej 25 prób losowych, nie LHS; 00:44: tryb „bez limitu” rzadko, z prawdopodobieństwem 1/25.
+Losowanie zwykłe, niezależne (`meta_ladder.random_points`): f log-równomiernie 0,01–512, h_min równomiernie 1–720,
+τ log-równomiernie 1e-5–0,1, W równomiernie 1–60. Dołożone do planu przez `--extend-startup` (9 prób Hall of Fame bez
+zmian), budżet 34, log `data/results/trilevel/meta8_run_20261216.log`.
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
