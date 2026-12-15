@@ -15,7 +15,7 @@ z tym plikiem, obowiązuje ten plik. Kalendarz i decyzje etapów są w `configs/
 | # | Etap | Co robi | Stan |
 |---|---|---|---|
 | 0 | Dane | Surowe dane HL + Binance spot; każda luka uzupełniona modelem | ZAKOŃCZONY 2026-12-07 |
-| 1 | Meta-study (Oracle) | Sampler → parametry Oracle’a (f/tryb, h_min, τ, W) → etykiety → szybka selekcja cech v5 (CE) → Student (proxy) na pełnym zestawie → cel | v5 (100 prób, CE) → v6 (SQN, zatrzymane po 71 próbach, lider t01 +0,640) → **v7 w toku** (Oracle Lagrange'a, start z top 10 v6, [docs/meta7_plan.md](meta7_plan.md)) |
+| 1 | Meta-study (Oracle) | Sampler → parametry Oracle’a (f/tryb, h_min, τ, W) → etykiety → szybka selekcja cech v5 (CE) → Student (proxy) na pełnym zestawie → cel | v5 (100 prób, CE) → v6 (SQN, zatrzymane po 71 próbach, lider t01 +0,640) → v7 zakończone (125 prób, Oracle Lagrange'a, [docs/meta7_plan.md](meta7_plan.md)): **lider t00** (+0,364 na 5 ziarnach), idzie dalej; usprawnienie study w projekcie ([docs/meta_ladder_plan.md](meta_ladder_plan.md)) |
 | 2 | Architektura sieci sygnałowej | Search architektury na generatorach wybranego Oracle’a | netsearch5_sqn_v1 nic lepszego niż Student t70; **przebudowa w toku (nets2)** |
 | 3 | PPO | Ostatnie study; sygnał z sieci wybranej wcześniej, aktor + krytyk | Pilot/study n155 zatrzymane (agent nie handlował); **PPO t70 = przebieg diagnostyczny**, nieuruchomiony |
 
@@ -118,6 +118,8 @@ ale przebudowa idzie dalej: kombinacje bloków).
 5. Czy zamrożenie enkodera w PPO (12-11) zastępuje na stałe wspólny trening z 12-07.
 6. Selektor cech: porównanie z 2026-12-13 (`reports/selector_bakeoff/`) — próg szumu i korekta 32 drzew nie biją v5,
    selekcja daje ok. +0,9 pkt ponad losowe konfiguracje, reguła przyjęcia nie odsiewa śmieci; co dalej — decyzja użytkownika.
+7. Usprawnienie study etapu 1: próg „blisko lidera”, ziarna szczebla 4, równoległość, miara naruszenia
+   ([meta_ladder_plan.md](meta_ladder_plan.md)).
 
 ## 9. Niepewne lub sprzeczne punkty
 
@@ -165,3 +167,5 @@ ale przebudowa idzie dalej: kombinacje bloków).
 | 12-14 22:01 | projekt | Start meta v7: top 10 v6, Oracle Lagrange'a, 9 workerów na ziarno, lokalnie | v6 |
 | 12-15 14:22 | projekt | Meta v7: po 100 próbach (lider t20 +0,834) jeszcze 25 prób TPE, łącznie 125 | — |
 | 12-15 18:53 | projekt | Meta v7: sprawdzenie końcowe tylko top 3 na ziarnach 39–41; wynik: lider t00 +0,364, t20 i t01 niedopuszczalne | — |
+| 12-15 20:35 | projekt | Z etapu 1 dalej idzie t00; przedtem dopracować study etapu 1 bez nowego przebiegu | — |
+| 12-15 21:34 | projekt | Study etapu 1: drabinka ziaren 1 → 2 → 4, model gaussowski jako ocena (powiadomienia + wybór do sprawdzenia końcowego), niedopuszczalność jako ograniczenie TPE; sampler zostaje TPE ([meta_ladder_plan.md](meta_ladder_plan.md)) | reguła „najgorszy dopuszczalny − 1” |
