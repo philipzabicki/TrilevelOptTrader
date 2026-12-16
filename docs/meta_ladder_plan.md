@@ -128,6 +128,12 @@ t09, t10, t24, t31). Najlepsze surowo:
 
 Szum między ziarnami (model): 0,77. Dalszy budżet (TPE) i sprawdzenie końcowe — decyzja użytkownika.
 
+## v8: 100 prób TPE (start 2026-12-16 04:18 Warszawa)
+
+Decyzja użytkownika 04:18: dokładamy 100 prób (budżet 134); kiedy i na ilu najlepszych sprawdzenie końcowe — później.
+TPE z opóźnieniem o jedną próbę (dwie naraz), niedopuszczalne jako ograniczenie. Log
+`data/results/trilevel/meta8_run_20261216b.log`.
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
