@@ -134,6 +134,14 @@ Decyzja użytkownika 04:18: dokładamy 100 prób (budżet 134); kiedy i na ilu n
 TPE z opóźnieniem o jedną próbę (dwie naraz), niedopuszczalne jako ograniczenie. Log
 `data/results/trilevel/meta8_run_20261216b.log`.
 
+Przerwa 19:44–21:50: kopia zapasowa rclone użytkownika trzymała otwarty plik próby t85 (`RP.json`) podczas wysyłania
+na Dysk Google, więc podmiana pliku się nie udała. Wznowione za zgodą użytkownika, log `meta8_run_20261216c.log`.
+
+## v8: kolejne 100 prób TPE (decyzja 2026-12-17 00:25 Warszawa)
+
+Decyzja użytkownika: po skończeniu budżetu 134 dokładamy kolejne 100 prób (budżet 234). Start automatycznie po zakończeniu
+poprzedniego przebiegu (`--run --total 234`), log `data/results/trilevel/meta8_run_20261217.log`.
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
