@@ -114,6 +114,20 @@ Losowanie zwykłe, niezależne (`meta_ladder.random_points`): f log-równomierni
 τ log-równomiernie 1e-5–0,1, W równomiernie 1–60. Dołożone do planu przez `--extend-startup` (9 prób Hall of Fame bez
 zmian), budżet 34, log `data/results/trilevel/meta8_run_20261216.log`.
 
+Wynik (koniec 2026-12-16 04:16 Warszawa, 3,5 h, 34/34 prób, 61 przebiegów ziaren łącznie; 4 próby niedopuszczalne:
+t09, t10, t24, t31). Najlepsze surowo:
+
+| próba | ziarna | wynik | f | h_min | τ | W | model gaussowski (20 startów) |
+|---|---|---|---|---|---|---|---|
+| t02 (HoF, ss_v2 t19) | 4 | **+0,574** | 0,704 | 71 | 3,2e-3 | 12 | +0,17 (2.) |
+| t29 (losowa) | 4 | +0,521 (+1,02 / −0,10 / −0,20 / +1,37) | bez limitu | 443 | 2,7e-2 | 59 | **+0,28 (1.)** |
+| t21 (losowa) | 2 | +0,312 | 0,297 | 695 | 2,9e-2 | 10 | +0,15 (3.) |
+| t08 (HoF, v7 t00) | 2 | +0,271 | 0,244 | 594 | 1,5e-3 | 52 | −0,08 (6.) |
+| t11 (losowa) | 2 | +0,183 | 0,592 | 557 | 6,4e-5 | 39 | |
+| t33 (losowa) | 2 | +0,119 | 0,030 | 520 | 8,6e-3 | 16 | +0,05 (4.) |
+
+Szum między ziarnami (model): 0,77. Dalszy budżet (TPE) i sprawdzenie końcowe — decyzja użytkownika.
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
