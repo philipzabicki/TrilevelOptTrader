@@ -166,7 +166,7 @@ surowo (t187, t02, t87) + top 3 modelu gaussowskiego (t02, t177, t152) = 5 prób
 | t152 (f 0,628, h_min 687, τ 8,2e-3, W 4) | model | −1,35 / +0,27 / −0,01 | −0,134 |
 | t02 (f 0,704, h_min 71, τ 3,2e-3, W 12) | oba | niedopuszczalna / +0,28 / +0,03 | odpada (−1) |
 
-Lider testu: **t187**. Czy t187 przechodzi do etapu 2 — decyzja użytkownika.
+Lider testu: **t187**. Decyzja użytkownika 2026-12-17 21:58 Warszawa: **t187 przechodzi do etapu 2** jako wybrany Oracle etapu 1.
 
 ## Na przyszłość
 
