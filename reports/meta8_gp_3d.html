@@ -45,6 +45,11 @@ canvas:active{cursor:grabbing}
 #cuts input{grid-column:span 2;width:100%;margin:5px 0 0;accent-color:#087870;cursor:pointer}
 #cuts output{color:#046962}
 #estimate{align-self:center;color:#046962;font-size:17px}
+#filter{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;background:white;border:1px solid #d9e3ed;border-radius:10px;margin:12px 0}
+#filter input{accent-color:#087870;cursor:pointer;flex:1;min-width:120px}
+#filter output{font-weight:700;color:#046962;display:inline-block;min-width:54px}
+#filter button{padding:5px 10px}
+#filter span{color:#53677d;font-size:13px}
 @media(max-width:850px){#cuts{grid-template-columns:1fr 1fr}#estimate{grid-column:span 2}}
 #preview img{display:block;width:100%;height:auto;margin:8px 0}
 #preview a{color:#046962}
@@ -58,8 +63,9 @@ main.ready #preview{display:none}
 </style>
 <main>
 <section id="preview">
-<p class="muted">Podgląd statyczny · <a href="#model">Model 3D</a> · <a href="#rzuty">Wykonane próby</a> · <a href="#powierzchnie">SQN na osi Z</a></p>
+<p class="muted">Podgląd statyczny · <a href="#bryly">Bryły 3D</a> · <a href="#model">Przekroje</a> · <a href="#rzuty">Wykonane próby</a> · <a href="#powierzchnie">SQN na osi Z</a></p>
 <noscript>Obracanie wykresów wymaga obsługi JavaScript.</noscript>
+<a href="meta8_gp_solids.png"><img id="bryly" src="meta8_gp_solids.png" alt="Cztery bryły obszarów z prognozą SQN od zera przy czwartym parametrze z t187"></a>
 <a href="meta8_gp_parameters.png"><img id="model" src="meta8_gp_parameters.png" alt="Trzy parametry na osiach, prognoza SQN w kolorze. Cztery przekroje modelu przez t187."></a>
 <a href="meta8_gp_3d.png"><img id="rzuty" src="meta8_gp_3d.png" alt="Cztery rzuty wyników modelu gaussowskiego dla 202 prób"></a>
 <a href="meta8_gp_surfaces_t187.png"><img id="powierzchnie" src="meta8_gp_surfaces_t187.png" alt="Sześć powierzchni modelu dla parametrów t187"></a>
@@ -78,7 +84,8 @@ main.ready #preview{display:none}
 </header>
 <div class="bar">
 <div class="tabs">
-<button id="volume" aria-pressed="true">Model 3D</button>
+<button id="solid" aria-pressed="true">Bryły 3D</button>
+<button id="volume" aria-pressed="false">Przekroje</button>
 <button id="points" aria-pressed="false">Wykonane próby</button>
 <button id="slices" aria-pressed="false">SQN na osi Z</button>
 <select aria-label="Wartość w kolorze" id="metric"><option>Model</option><option>Surowy wynik</option><option>Niepewność modelu</option></select>
@@ -88,6 +95,13 @@ main.ready #preview{display:none}
 <button id="reset">Przywróć widok</button>
 </div>
 <p class="muted" id="guide"></p>
+<div id="filter" hidden>
+<label for="threshold">Pokaż SQN ≥ <output id="level" for="threshold">0,000</output></label>
+<input id="threshold" type="range" min="-1.600" max="0.260" step="0.001" value="0">
+<button id="zero">Od zera</button>
+<button id="all">Cały zakres</button>
+<span id="anchor"></span>
+</div>
 <div id="cuts" hidden>
 <label>f<output></output><input type="range" min="0" max="1" step="any"></label>
 <label>h_min (min)<output></output><input type="range" min="1" max="720" step="1"></label>
@@ -109,7 +123,8 @@ main.ready #preview{display:none}
 </div>
 <p><b>Jak czytać wynik.</b> Surowy SQN to średnia z 1, 2 lub 4 ziaren. Model uwzględnia też wyniki podobnych konfiguracji i szum między ziarnami. Niepewność to odchylenie standardowe oszacowania modelu. Skala barw jest nieliniowa.</p>
 <p><b>Co pokazują powierzchnie.</b> W tym dopasowaniu wynik zmienia się głównie wraz z f i h_min. Przy ich wartościach z t187 zmiany τ i W na pokazanej siatce zmieniają prognozę o mniej niż 0,002 SQN. Tam, gdzie próby są rzadkie, kształt powierzchni jest słabiej potwierdzony danymi.</p>
-<p><b>Co oznacza skala długości 20?</b> Model mierzy odległości po przeskalowaniu parametrów. Dla τ cały zakres logarytmiczny ma długość 1, a dla W jednostka odpowiada 60 minutom. Obie skale osiągnęły górną granicę dopasowania 20. Dlatego nawet przejście od jednego końca osi do drugiego to zaledwie około 5% skali długości.</p>
+<p><b>Jak czytać bryły?</b> Widać obszary, gdzie prognoza osiąga wybrany próg. Kolor pokazuje najwyższą prognozę wzdłuż linii wzroku, a cieniowanie podkreśla kształt. Obrys jest przybliżony, bo powstaje przez interpolację siatki. Wskaż bryłę, aby odczytać wynik modelu w wybranym punkcie. Widok obejmuje skończone f. Próg zmienia tylko to, co widać.</p>
+<p><b>Co ogranicza liczba 20?</b> Podczas dopasowania model wybiera dla każdej osi skalę długości od 0,02 do 20. Im większa skala, tym bardziej podobne są dla niego odległe ustawienia. Przy identycznych f, h_min i τ podobieństwo W = 1 i W = 60 w jądrze modelu wynosi 0,534 dla skali 1 i 0,998 dla skali 20 (maksimum podobieństwa wynosi 1). Dla W i τ model wybrał największą dostępną skalę. Przy pozostałych parametrach t187 zmiana W z 1 na 60 zmienia prognozę z +0,04025 na +0,04008 SQN.</p>
 <p><b>Źródło.</b> trilevel_meta_v8 / trials.json · 11 prób niedopuszczalnych i 2 przerwane poza modelem · proces Gaussa z jądrem Matérna 5/2, 20 startów dopasowania · bez końcowego sprawdzenia na nowych ziarnach.</p>
 </div>
 </main>
@@ -357,7 +372,8 @@ const stops=[[-1.6,-.8,-.25,-.08,0,.08,.3],[-3.5,-1.5,-.7,-.25,0,.25,.6],[0,.08,
 const palette=["#361967","#5846af","#627ed6","#9bbce7","#90ded9","#14a991","#005541"];
 const colors=palette.map(s=>s.slice(1).match(/../g).map(t=>parseInt(t,16)));
 let surface=location.hash==="#powierzchnie",mode=0,charts=[],hover=null;
-let volume=!surface&&location.hash!=="#rzuty";
+let solid=!surface&&!["#model","#rzuty"].includes(location.hash);
+let volume=solid||location.hash==="#model";
 function color(x){
   const s=stops[mode];
   let i=0;
@@ -394,19 +410,21 @@ function pointTip(t){
     "<br>Model "+fmt(t.mean,4)+" &nbsp;·&nbsp; odch. std. "+short(t.sd)+
     "<br>Surowy SQN "+fmt(t.raw,4)+" &nbsp;·&nbsp; liczba ziaren "+t.n;
 }
-function resetCamera(c){c.yaw=.59;c.pitch=.39;c.zoom=1}
+function resetCamera(c){c.yaw=solid?.71:.59;c.pitch=solid?.50:.39;c.zoom=1}
 function build(){
   const points=!surface&&!volume;
   mode=points?$("metric").selectedIndex:0;
-  $("metric").hidden=!points;$("base").hidden=points;$("cuts").hidden=!volume;
-  $("volume").setAttribute("aria-pressed",volume);
+  $("metric").hidden=!points;$("base").hidden=points;$("cuts").hidden=!volume||solid;
+  $("filter").hidden=!solid;$("solid").setAttribute("aria-pressed",solid);
+  $("volume").setAttribute("aria-pressed",volume&&!solid);
   $("points").setAttribute("aria-pressed",points);$("slices").setAttribute("aria-pressed",surface);
   $("unit").textContent=mode===2?"Odch. std.":"SQN";
   $("ramp").style.background="linear-gradient(90deg,"+palette.join(",")+")";
   $("ramp").innerHTML=stops[mode].map((s,k)=>'<span style="left:'+100*k/6+'%">'+String(s).replace(".",",").replace("-","−")+"</span>").join("");
-  if(!volume&&$("base").value==="custom")$("base").value="t187";
+  if((!volume||solid)&&$("base").value==="custom")$("base").value="t187";
   const ref=find($("base").value)||cursor;
-  $("guide").textContent=volume?
+  $("guide").textContent=solid?
+    "Przeciągnij bryłę, aby obrócić ją o 360°. Kolor pokazuje najwyższy przewidywany SQN wzdłuż linii wzroku. Zwiększ próg, żeby odsłonić najlepsze obszary.":volume?
     "Trzy osie pokazują parametry, kolor oznacza przewidywany SQN. Suwaki przesuwają trzy przecinające się płaszczyzny. Czwarty parametr jest stały na całym wykresie.":surface?
     "Wysokość i kolor pokazują SQN przewidywany przez model. Dwa pozostałe parametry mają wartości z "+ref.name+". Na powierzchniach f obejmuje tylko wartości skończone.":
     "Każdy punkt to jedna próba. Kolor pokazuje "+["wynik modelu","surowy wynik","niepewność modelu"][mode]+". Poza osiami zostaje jeden parametr, który w każdej próbie zachowuje swoją wartość.";
@@ -415,14 +433,17 @@ function build(){
     const card=document.createElement("article");
     const title=ids.map(i=>axes[i]).join(" × ");
     const other=[0,1,2,3].filter(i=>!ids.includes(i));
-    const extra=surface?other.map(i=>reading(i,ref.v[i])).join(" · "):volume?"Stały parametr "+axes[other[0]]:"Pominięta oś "+axes[other[0]];
+    const extra=solid?"Stałe "+reading(other[0],ref.v[other[0]]):surface?other.map(i=>reading(i,ref.v[i])).join(" · "):volume?"Stały parametr "+axes[other[0]]:"Pominięta oś "+axes[other[0]];
     card.innerHTML='<div class="row"><h2>'+title+'</h2><span>'+extra+'</span></div><canvas tabindex="0" aria-label="'+title+' · '+extra+'"></canvas>';
     $("grid").append(card);
     const canvas=card.querySelector("canvas");
     const c={canvas,ctx:canvas.getContext("2d"),ids:surface?[...ids,4]:ids,grid:surface?mesh(ids,ref):null,ref,omitted:other[0]};
     resetCamera(c);bind(c);return c;
   });
-  if(volume)updateCuts(ref);
+  if(solid){
+    for(const c of charts)c.field=sampleVolume(c);
+    redrawSolids();
+  }else if(volume)updateCuts(ref);
   else drawAll();
 }
 // Coordinates in the plot run from the first to the last legal parameter value.
@@ -464,7 +485,7 @@ inputs.forEach((slider,i)=>slider.oninput=()=>{
   if(frame)return;
   frame=requestAnimationFrame(()=>{
     frame=0;
-    if(!volume||$("base").value!=="custom")return;
+    if(!volume||solid||$("base").value!=="custom")return;
     const changed=cursor.v.map((v,k)=>encode(k,v)!==cursor.x[k]?k:-1).filter(k=>k>=0);
     updateCuts(cursor,changed.length===1?changed[0]:-1);
   });
@@ -531,6 +552,138 @@ function planeHit(c,mx,my){
   }
   if(values)return {v:values,z:predict(values.map((v,i)=>encode(i,v)))};
 }
+// Sample the same posterior as the sections. The two axes with very long
+// length scales need fewer samples. Keep all model evaluations in float64.
+const fieldCache=new Map();
+function sampleVolume(c){
+  const key=c.ref.name+":"+c.omitted;
+  if(fieldCache.has(key))return fieldCache.get(key);
+  const [i,j,k]=c.ids,[nx,ny,nz]=c.ids.map(i=>[192,72,6,6][i]);
+  const q=c.ref.x.slice(),data=new Float64Array((nx+1)*(ny+1)*(nz+1));
+  let n=0,peak=-Infinity;
+  for(let z=0;z<=nz;z++){
+    q[k]=encode(k,actual(k,z/nz));
+    for(let y=0;y<=ny;y++){
+      q[j]=encode(j,actual(j,y/ny));
+      for(let x=0;x<=nx;x++){
+        q[i]=encode(i,actual(i,x/nx));
+        const score=predict(q);
+        peak=Math.max(peak,score);
+        data[n++]=score;
+      }
+    }
+  }
+  const field={nx,ny,nz,data,peak};
+  fieldCache.set(key,field);
+  return field;
+}
+function interpolate(field,x,y,z){
+  const {nx,ny,nz,data:d}=field;
+  x=Math.max(0,Math.min(nx,x*nx));y=Math.max(0,Math.min(ny,y*ny));z=Math.max(0,Math.min(nz,z*nz));
+  const i=Math.min(nx-1,x|0),j=Math.min(ny-1,y|0),k=Math.min(nz-1,z|0);
+  const row=nx+1,plane=row*(ny+1),p=i+row*j+plane*k;
+  x-=i;y-=j;z-=k;
+  const a=d[p]+x*(d[p+1]-d[p]),b=d[p+row]+x*(d[p+row+1]-d[p+row]);
+  const l=p+plane;
+  const u=d[l]+x*(d[l+1]-d[l]),v=d[l+row]+x*(d[l+row+1]-d[l+row]);
+  return (a+y*(b-a))*(1-z)+(u+y*(v-u))*z;
+}
+// Intersect a parallel ray with the unit cube. Keep the first hit for
+// lighting, and the strongest signal along the ray for colour and picking.
+function trace(cam,u,v,out){
+  const {field,dx,dy,dz,ax,ay,bx,by,bz,level}=cam;
+  const x=.5+ax*u+bx*v,y=.5+ay*u+by*v,z=.5+bz*v;
+  const x0=-x/dx,x1=(1-x)/dx,y0=-y/dy,y1=(1-y)/dy,z0=-z/dz,z1=(1-z)/dz;
+  const front=Math.min(Math.max(x0,x1),Math.max(y0,y1),z1);
+  const back=Math.max(Math.min(x0,x1),Math.min(y0,y1),z0);
+  if(front<=back)return false;
+  const steps=Math.ceil((front-back)*cam.samples),step=(front-back)/steps;
+  let best=-Infinity,at=0,first=-Infinity,last=0;
+  for(let s=0;s<=steps;s++){
+    const t=front-step*s;
+    const value=interpolate(field,x+dx*t,y+dy*t,z+dz*t);
+    if(value>=level&&first===-Infinity){
+      first=s===0?t:t+step*(value-level)/(value-last||1);
+    }
+    if(value>best){best=value;at=t}
+    last=value;
+  }
+  if(best<level)return false;
+  out.x=x+dx*at;out.y=y+dy*at;out.z=z+dz*at;out.best=best;
+  const X=x+dx*first,Y=y+dy*first,Z=z+dz*first;
+  let light;
+  if(first===front){
+    light=front===z1?1.08:front===Math.max(x0,x1)?.77:.94;
+  }else{
+    const h=.006;
+    const gx=interpolate(field,X-h,Y,Z)-interpolate(field,X+h,Y,Z);
+    const gy=interpolate(field,X,Y-h,Z)-interpolate(field,X,Y+h,Z);
+    const gz=(interpolate(field,X,Y,Z-h)-interpolate(field,X,Y,Z+h))/.62;
+    const mag=Math.sqrt(gx*gx+gy*gy+gz*gz)||1;
+    light=.75+.34*Math.max(0,(-.58*(gx*ax+gy*ay)+.45*(gx*dx+gy*dy)+.77*gz)/mag);
+  }
+  out.light=light*(.97+.1*first);
+  return true;
+}
+const heat=["#372563","#4656ac","#338dc5","#39c9c8","#00a37d","#91d443","#ffb729"];
+const heatValues=[-1.6,-.6,-.15,0,.05,.12,.26];
+const lookup=Array.from({length:1861},(_,n)=>{
+  const value=n/1000-1.6;
+  let k=0;
+  while(k<5&&value>heatValues[k+1])k++;
+  const w=(value-heatValues[k])/(heatValues[k+1]-heatValues[k]);
+  return [1,3,5].map(i=>parseInt(heat[k].slice(i,i+2),16)*(1-w)+parseInt(heat[k+1].slice(i,i+2),16)*w);
+});
+function drawSolid(c,side,span,sin,cos,a,b,turn,w,h){
+  const level=+$("threshold").value;
+  const centerX=w/2+6,centerY=h/2-10;
+  const fast=c.dragging||sliding;
+  const maxSize=fast?155:460;
+  const width=Math.min(w,side*span+3),height=Math.min(h,side*(span*sin+.62*cos)+3);
+  const scale=Math.min(maxSize/Math.max(width,height),window.devicePixelRatio||1);
+  const cols=Math.ceil(width*scale),rows=Math.ceil(height*scale);
+  const tile=c.tile||(c.tile=document.createElement("canvas"));
+  tile.width=cols;tile.height=rows;
+  const ctx=tile.getContext("2d"),image=ctx.createImageData(cols,rows),out={};
+  const cam=c.cam={field:c.field,ax:a,ay:b,bx:b*sin,by:-a*sin,bz:-cos/.62,
+    dx:b*cos,dy:-a*cos,dz:sin/.62,level,side,centerX,centerY,turn,samples:fast?44:144};
+  if(level>cam.field.peak){
+    c.ctx.fillStyle="#233953";c.ctx.textAlign="center";c.ctx.font="600 14px Segoe UI";
+    c.ctx.fillText("Brak wyników powyżej progu",centerX,centerY);
+    return;
+  }
+  for(let j=0;j<rows;j++){
+    const v=((j+.5)/rows-.5)*height/side;
+    for(let i=0;i<cols;i++){
+      const u=((i+.5)/cols-.5)*width/side;
+      if(!trace(cam,u,v,out))continue;
+      const rgb=lookup[Math.max(0,Math.min(1860,Math.round((out.best+1.6)*1000)))];
+      const p=4*(j*cols+i);
+      image.data[p]=rgb[0]*out.light;
+      image.data[p+1]=rgb[1]*out.light;
+      image.data[p+2]=rgb[2]*out.light;
+      image.data[p+3]=255;
+    }
+  }
+  ctx.putImageData(image,0,0);
+  c.ctx.drawImage(tile,centerX-width/2,centerY-height/2,width,height);
+}
+function solidHit(c,x,y){
+  const cam=c.cam,p={};
+  if(!cam||!trace(cam,(x-cam.centerX)/cam.side,(y-cam.centerY)/cam.side,p))return;
+  const v=c.ref.v.slice();
+  c.ids.forEach((i,k)=>v[i]=actual(i,Math.max(0,Math.min(1,[p.x,p.y,p.z][k]))));
+  return {v,z:predict(v.map((val,i)=>encode(i,val)))};
+}
+let sliding=false;
+function redrawSolids(){
+  const ref=charts[0].ref,level=+$("threshold").value;
+  $("level").textContent=fmt(level);
+  $("anchor").textContent=ref.name+" · model "+fmt(ref.mean,4)+(level>ref.mean?" · poniżej progu":"");
+  $("ramp").style.background="linear-gradient(90deg,"+heat.join(",")+")";
+  $("ramp").innerHTML=heatValues.map((s,k)=>'<span style="left:'+100*k/6+'%">'+String(s).replace(".",",").replace("-","−")+"</span>").join("");
+  drawAll();
+}
 function drawAll(){charts.forEach(draw)}
 function draw(c){
   const {canvas,ctx:g,ids,grid}=c;
@@ -539,7 +692,11 @@ function draw(c){
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   }
   g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
-  const a=Math.cos(c.yaw),b=Math.sin(c.yaw),sin=Math.sin(c.pitch),cos=Math.cos(c.pitch);
+  const quadrant=Math.PI/2,turn=((Math.floor(c.yaw/quadrant)%4)+4)%4;
+  const angle=Math.max(.00001,Math.min(quadrant-.00001,c.yaw-Math.floor(c.yaw/quadrant)*quadrant));
+  const a=Math.cos(angle),b=Math.sin(angle),sin=Math.sin(c.pitch),cos=Math.cos(c.pitch);
+  const viewIds=turn%2?[ids[1],ids[0],ids[2]]:ids;
+  const flip=[turn>=2,turn===1||turn===2,false];
   const span=a+b;
   const side=Math.min((w-105)/span,(h-70)/(span*sin+.62*cos))*c.zoom;
   const tall=side*.62;
@@ -548,7 +705,7 @@ function draw(c){
     const depth=side*(x*b-y*a);
     return [w/2+6+side*(x*a+y*b),h/2-10+sin*depth-tall*z*cos,depth*cos+tall*z*sin];
   }
-  const pos=t=>ids.map(i=>volume?unit(i,t.v[i]):i===4?encode(4,t.mean):t.x[i]/(i===0&&!grid?1.1:1));
+  const pos=t=>viewIds.map((i,k)=>volume?(flip[k]?1-unit(i,t.v[i]):unit(i,t.v[i])):i===4?encode(4,t.mean):t.x[i]/(i===0&&!grid?1.1:1));
   function path(ps,line,fill,width=1){
     g.beginPath();ps.forEach(([x,y],k)=>k?g.lineTo(x,y):g.moveTo(x,y));
     if(fill){g.closePath();g.fillStyle=fill;g.fill()}
@@ -567,11 +724,13 @@ function draw(c){
     [[0,1,0],[1,1,0],[1,1,1],[0,1,1]]
   ])path(corners.map(project),"#cbd7e2","#f6f9fc");
   for(let k=0;k<3;k++){
-    const i=ids[k],ticks=axisTicks[i].slice();
+    const i=viewIds[k],ticks=axisTicks[i].slice();
     if(!grid&&!volume&&i===0)ticks.splice(5,1,[null,"∞"]);
     if((grid||volume)&&i===0)ticks.splice(4,1);
     for(const [v,lab] of ticks){
-      const f=volume?unit(i,v):encode(i,v)/(i===0&&!grid?1.1:1);
+      const f=volume?(flip[k]?1-unit(i,v):unit(i,v)):encode(i,v)/(i===0&&!grid?1.1:1);
+      const cramped=solid&&((k===0&&a<.32)||(k===1&&b<.32));
+      if(cramped&&ticks[0][0]!==v&&ticks.at(-1)[0]!==v)continue;
       const zero=i===4&&v===0?"#788ca4":"#cfdae5";
       if(k===0){
         line([f,0,0],[f,1,0]);line([f,1,0],[f,1,1]);
@@ -588,11 +747,14 @@ function draw(c){
   const origin=[0,0,0],front=[1,0,0];
   line(origin,front,"#8a9eb2",1.3);line(front,[1,1,0],"#8a9eb2",1.3);line(origin,[0,0,1],"#8a9eb2",1.3);
   const [xx,xy]=project([.5,0,0]),[yx,yy]=project([1,.5,0]),[zx,zy]=project([0,0,1]);
-  text(titles[ids[0]],[xx-10,xy+32],"center",true);
-  text(titles[ids[1]],[Math.min(w-46,yx+54),yy+31],"center",true);
-  text(titles[ids[2]],[Math.max(46,zx),zy-19],"center",true);
+  text(titles[viewIds[0]],[xx-10,xy+32],"center",true);
+  text(titles[viewIds[1]],[Math.min(w-46,yx+54),yy+31],"center",true);
+  text(titles[viewIds[2]],[Math.max(46,zx),zy-19],"center",true);
   c.hits=[];
-  if(volume){
+  if(solid){
+    drawSolid(c,side,span,sin,cos,Math.cos(turn*quadrant+angle),Math.sin(turn*quadrant+angle),turn,w,h);
+    if(c.ref.mean<+$("threshold").value)return;
+  }else if(volume){
     drawPlanes(c,project,path);
   }else if(grid){
     const map=grid.map(col=>col.map(p=>{
@@ -621,7 +783,7 @@ function draw(c){
       g.lineWidth=.85;g.strokeStyle="#ffffffeb";g.stroke();
     }
   }
-  const marked=volume?[cursor]:grid?[c.ref]:leaders.slice();
+  const marked=solid?[c.ref]:volume?[cursor]:grid?[c.ref]:leaders.slice();
   if(!grid&&hover&&!leaders.includes(hover))marked.push(hover);
   for(const t of marked){
     const uvw=pos(t),pt=project(uvw),[x,y]=pt;
@@ -637,7 +799,7 @@ function draw(c){
     if(orange)g.arc(x,y,7.3,0,2*Math.PI);
     else {g.moveTo(x,y-8);g.lineTo(x+8,y);g.lineTo(x,y+8);g.lineTo(x-8,y);g.closePath()}
     g.strokeStyle="white";g.lineWidth=6;g.stroke();
-    g.fillStyle=color([t.mean,t.raw,t.sd][mode]);g.fill();
+    g.fillStyle=solid?"white":color([t.mean,t.raw,t.sd][mode]);g.fill();
     g.strokeStyle=ink;g.lineWidth=2.6;g.stroke();
     g.beginPath();g.roundRect(tx-23,ty-10,46,20,5);g.fillStyle=ink;g.fill();
     g.fillStyle="white";g.textAlign="center";g.font="bold 13px Segoe UI, sans-serif";g.fillText(t.name,tx,ty);
@@ -676,7 +838,7 @@ function inspect(c,e){
     }
   }
   if(volume&&!hit){
-    const p=planeHit(c,mx,my);
+    const p=solid?solidHit(c,mx,my):planeHit(c,mx,my);
     if(p)hit={p};
   }
   if(!hit){hide();return}
@@ -692,12 +854,12 @@ function bind(c){
   const el=c.canvas;
   let drag;
   function move(dx,dy,scale=1){
-    c.yaw=Math.max(.22,Math.min(1.34,c.yaw+dx));
+    c.yaw=solid?c.yaw+dx:Math.max(.22,Math.min(1.34,c.yaw+dx));
     c.pitch=Math.max(.12,Math.min(1.25,c.pitch+dy));
     c.zoom=Math.max(.65,Math.min(3,c.zoom*scale));draw(c);
   }
   el.onpointerdown=e=>{
-    hide();el.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,d:0};
+    hide();el.setPointerCapture(e.pointerId);c.dragging=true;drag={x:e.clientX,y:e.clientY,d:0};
   };
   el.onpointermove=e=>{
     if(!drag){inspect(c,e);return}
@@ -705,8 +867,8 @@ function bind(c){
     drag.x=e.clientX;drag.y=e.clientY;drag.d+=Math.abs(dx)+Math.abs(dy);
     move(dx*.008,dy*.008);
   };
-  el.onpointerup=e=>{if(drag&&drag.d<4)inspect(c,e);drag=null};
-  el.onpointercancel=()=>{drag=null;hide()};
+  el.onpointerup=e=>{c.dragging=false;if(solid)draw(c);if(drag&&drag.d<4)inspect(c,e);drag=null};
+  el.onpointercancel=()=>{drag=null;c.dragging=false;if(solid)draw(c);hide()};
   el.onpointerleave=hide;
   el.ondblclick=()=>{resetCamera(c);draw(c)};
   el.onwheel=e=>{if(document.activeElement!==el)return;e.preventDefault();hide();move(0,0,Math.exp(-e.deltaY*.001))};
@@ -715,9 +877,14 @@ function bind(c){
     if(d){e.preventDefault();move(...d)}
   };
 }
-$("volume").onclick=()=>{volume=true;surface=false;build()};
-$("points").onclick=()=>{volume=false;surface=false;build()};
-$("slices").onclick=()=>{volume=false;surface=true;build()};
+$("solid").onclick=()=>{solid=true;volume=true;surface=false;build()};
+$("volume").onclick=()=>{solid=false;volume=true;surface=false;build()};
+$("points").onclick=()=>{solid=false;volume=false;surface=false;build()};
+$("slices").onclick=()=>{solid=false;volume=false;surface=true;build()};
+$("threshold").oninput=()=>{sliding=true;redrawSolids()};
+$("threshold").onchange=()=>{sliding=false;redrawSolids()};
+$("zero").onclick=()=>{$("threshold").value=0;$("threshold").onchange()};
+$("all").onclick=()=>{$("threshold").value=$("threshold").min;$("threshold").onchange()};
 $("base").onchange=$("metric").onchange=build;
 $("reset").onclick=()=>{charts.forEach(resetCamera);hide();drawAll()};
 window.addEventListener("resize",drawAll);
