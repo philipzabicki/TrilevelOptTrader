@@ -168,6 +168,21 @@ surowo (t187, t02, t87) + top 3 modelu gaussowskiego (t02, t177, t152) = 5 prób
 
 Lider testu: **t187**. Decyzja użytkownika 2026-12-17 21:58 Warszawa: **t187 przechodzi do etapu 2** jako wybrany Oracle etapu 1.
 
+## Bogatszy fit cech t187, krok 1 — stage1_richer_fit_1 (decyzja 2026-12-17 23:15 Warszawa)
+
+Budżet fazy 1 selektora ×4 (1024 → 4096, każdy generator ×4), próbka, pula 8 i próg bez zmian; ziarna 46–48 w parach
+ze zwykłym fitem (`src/trilevel_v1/extopt/stage1_richer_fit.py`, `configs/stage1_richer_fit_1.json`).
+
+| Ziarno | Bogatszy (×4) | Zwykły | Kolumny bogatszy / zwykły | Czas przebiegu |
+| --- | --- | --- | --- | --- |
+| 46 | −0,234 | +0,582 | 184 / 192 | 18,4 min |
+| 47 | −0,230 | +0,197 | 309 / 231 | 28,5 min (równolegle) |
+| 48 | +0,639 | +0,637 | 152 / 245 | 16,3 min |
+| średnio | +0,058 | +0,472 | | |
+
+Większy budżet fazy 1 nie pomógł (2 z 3 ziaren gorzej, trzecie równo). Krok 2 — decyzja użytkownika.
+Następnie (zgoda 23:31): rozdzielenie ziarna próbki od reszty, `stage1_seed_split_1`.
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
