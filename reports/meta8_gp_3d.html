@@ -40,12 +40,23 @@ canvas:active{cursor:grabbing}
 #details{padding:10px 0 4px;line-height:1.7;color:#364f65;font-size:14px}
 .keys{column-gap:23px;margin-bottom:4px}
 .foot{gap:8px}
+#preview img{display:block;width:100%;height:auto;margin:8px 0}
+#preview a{color:#046962}
+main:not(.ready) header,main:not(.ready) .bar,main:not(.ready) .foot,main:not(.ready) #guide{display:none}
+main:not(.ready) #grid{position:absolute;visibility:hidden;inset:0}
+main.ready #preview{display:none}
 [hidden]{display:none!important}
 @media(max-width:940px){main{padding:18px}#ramp{width:280px}.row{align-items:flex-start;flex-direction:column}canvas{height:300px}}
 @media(max-width:740px){#grid{grid-template-columns:1fr}#ramp{width:min(60vw,320px)}td,th{padding-left:10px}main{padding:12px}button,select{padding:7px 9px}.legend{gap:12px}.row{flex-direction:row;align-items:center}body{font-size:14px}}
 @media(max-width:430px){.row{flex-direction:column;align-items:flex-start}table{font-size:13px}th{font-size:11px}canvas{height:270px}}
 </style>
 <main>
+<section id="preview">
+<p class="muted">Podgląd statyczny · <a href="#rzuty">4 rzuty prób</a> · <a href="#powierzchnie">6 powierzchni</a></p>
+<noscript>Obracanie wykresów wymaga obsługi JavaScript.</noscript>
+<a href="meta8_gp_3d.png"><img id="rzuty" src="meta8_gp_3d.png" alt="Cztery rzuty wyników modelu gaussowskiego dla 202 prób"></a>
+<a href="meta8_gp_surfaces_t187.png"><img id="powierzchnie" src="meta8_gp_surfaces_t187.png" alt="Sześć powierzchni modelu dla parametrów t187"></a>
+</section>
 <header>
 <div>
 <div class="kicker">ETAP 1 &nbsp; / &nbsp; META V8 &nbsp; · &nbsp; 17.12.2026</div>
@@ -88,6 +99,7 @@ canvas:active{cursor:grabbing}
 </main>
 <div id="tip"></div>
 <script>
+(()=>{
 "use strict";
 // Snapshot of gp_smooth.assess(meta_ladder.gp_points(...), starts=20).
 // Each row contains name, f, h_min, tau, W, raw SQN, posterior mean, posterior SD, rank, seed count, K^-1(y-mu).
@@ -569,8 +581,16 @@ $("points").onclick=()=>{surface=false;build()};
 $("slices").onclick=()=>{surface=true;build()};
 $("base").onchange=$("metric").onchange=build;
 $("reset").onclick=()=>{charts.forEach(resetCamera);hide();drawAll()};
-window.onresize=drawAll;
-window.onscroll=hide;
-build();
+window.addEventListener("resize",drawAll);
+window.addEventListener("scroll",hide);
+const main=document.querySelector("main");
+try{
+  main.classList.add("ready");
+  build();
+}catch(error){
+  main.classList.remove("ready");
+  console.error(error);
+}
+})();
 </script>
 </html>
