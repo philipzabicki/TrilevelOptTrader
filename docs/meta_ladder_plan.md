@@ -142,6 +142,11 @@ na Dysk Google, więc podmiana pliku się nie udała. Wznowione za zgodą użytk
 Decyzja użytkownika: po skończeniu budżetu 134 dokładamy kolejne 100 prób (budżet 234). Start automatycznie po zakończeniu
 poprzedniego przebiegu (`--run --total 234`), log `data/results/trilevel/meta8_run_20261217.log`.
 
+Zatrzymane przez użytkownika 2026-12-17 17:49 Warszawa („wystarczy”) po 205 zapisanych próbach (t00–t204);
+t205 (w trakcie ziaren 44–45) i t206 przerwane, w rejestrze jako RUNNING. Lider surowy t187 +0,576 (4 ziarna:
+f 0,481, h_min 637, τ 5,0e-4, W 6), tuż przed t02 +0,574; lider modelu gaussowskiego t02 (~+0,24).
+Sprawdzenie końcowe (ziarna, top N) — decyzja użytkownika.
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
