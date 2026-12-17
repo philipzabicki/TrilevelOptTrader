@@ -71,13 +71,13 @@ def main(argv=None) -> int:
                         done.add(t["name"])
                         rs = [B.seed_result(cfg, t["teacher_id"], s) for s in seeds]
                         C.log(f"{fc['name']}: {t['name']} final seeds " + ", ".join(
-                            f"s{r['seed']} {r['value']:+.3f}" + ("" if r["admissible"] else " (inadmissible)")
+                            f"s{r['seed']} " + (f"{r['value']:+.3f}" if r["admissible"] else "inadmissible")
                             for r in rs))
                 todo = [(t, s) for t in picks for s in seeds if B.seed_result(cfg, t["teacher_id"], s) is None]
                 if not todo and not lanes.busy():
                     break
                 for t, s in todo:
-                    if lanes.seed(t["name"], t["teacher_id"], s):
+                    if (t["teacher_id"], s) not in lanes.runs and lanes.seed(t["name"], t["teacher_id"], s):
                         C.log(f"{fc['name']}: {t['name']} s{s} started")
                 time.sleep(3)
         finally:
