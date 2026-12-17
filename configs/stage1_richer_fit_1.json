@@ -1,0 +1,17 @@
+{
+ "name": "stage1_richer_fit_1",
+ "title": "Bogatszy fit cech wybranego Oracle'a etapu 1 (t187), krok 1",
+ "decisions": {
+  "2026-12-17 23:09": "user: richer fit for t187 before stage 2 = more phase-1 tries for the feature generators; checked on several seeds",
+  "2026-12-17 23:15": "user accepted step 1: phase-1 budget x4 (1024 -> 4096, the same per-generator split x4), selector sample, pool top_k 8 and threshold 0.0002 unchanged; seeds 46, 47, 48 paired with the normal fit of the final check; step 2 (x10 and/or sample x4) only if x4 helps"
+ },
+ "source_study": {
+  "config": "configs/meta8_v1.json",
+  "note": "Oracle path, labels, selector, Student, scoring and execution model of the source study; only the phase-1 budget differs. Results in data/results/trilevel/stage1_richer_fit_1/runs/<teacher>/s<seed>."
+ },
+ "trial": "t187",
+ "budget_factor": 4,
+ "seeds": [46, 47, 48],
+ "baseline": "the normal fit of the same trial and seeds (stage1_final_check_1)",
+ "parallel_seed_runs": 2
+}
