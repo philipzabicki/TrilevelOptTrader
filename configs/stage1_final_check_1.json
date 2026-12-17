@@ -1,0 +1,22 @@
+{
+ "name": "stage1_final_check_1",
+ "title": "Test końcowy etapu 1, nr 1 (źródło: meta-study v8)",
+ "decisions": {
+  "2026-12-17 20:26": "user: own name, not 'v8'; top 3 by the raw ladder mean + top 3 by the GP mean; 3 new seeds",
+  "overlap": "t02 is in both top 3 -> 5 distinct trials; whether to add a 6th is the user's call (null = no refill)",
+  "seeds": "46, 47, 48 = the next seeds never used in stage 1 (v6/v7 final 38-41, v8 ladder 42-45)"
+ },
+ "source_study": {
+  "config": "configs/meta8_v1.json",
+  "note": "seed runs are written into the source study's run folder (children are meta_ladder --seed-run on that plan)"
+ },
+ "selection": {
+  "raw_top": 3,
+  "gp_top": 3,
+  "gp_starts": 20,
+  "refill_on_overlap": null,
+  "candidates": "told trials of the source study, state COMPLETE and admissible (stopped study: RUNNING trials ignored)"
+ },
+ "final_seeds": [46, 47, 48],
+ "value": "mean SQN over the ladder seeds + the final seeds; any inadmissible seed -> the inadmissible value; leader = highest"
+}
