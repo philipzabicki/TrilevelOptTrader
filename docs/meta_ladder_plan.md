@@ -147,6 +147,10 @@ t205 (w trakcie ziaren 44–45) i t206 przerwane, w rejestrze jako RUNNING. Lide
 f 0,481, h_min 637, τ 5,0e-4, W 6), tuż przed t02 +0,574; lider modelu gaussowskiego t02 (~+0,24).
 Sprawdzenie końcowe (ziarna, top N) — decyzja użytkownika.
 
+Dokończenie t205 na prośbę użytkownika (17:51): t205 +0,249 na 4 ziarnach. Skrypt zatrzymujący nie zadziałał (zakończył
+się razem z sesją), więc study liczyło dalej do 19:04 Warszawa: t206–t212 zapisane, t213 i t214 przerwane (RUNNING).
+Łącznie 213 zapisanych prób; liderzy bez zmian (surowo t187, model t02).
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
