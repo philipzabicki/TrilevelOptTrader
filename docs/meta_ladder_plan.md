@@ -183,6 +183,19 @@ ze zwykłym fitem (`src/trilevel_v1/extopt/stage1_richer_fit.py`, `configs/stage
 Większy budżet fazy 1 nie pomógł (2 z 3 ziaren gorzej, trzecie równo). Krok 2 — decyzja użytkownika.
 Następnie (zgoda 23:31): rozdzielenie ziarna próbki od reszty, `stage1_seed_split_1`.
 
+### Rozdzielenie ziarna — stage1_seed_split_1 (wynik 2026-12-18 00:09)
+
+Ziarno próbki selektora osobno od reszty ziarna (TPE fazy 1, przesunięcia walidacji, Student); t187, budżet 1024.
+
+| Reszta \ próbka | 46 | 47 | 48 |
+| --- | --- | --- | --- |
+| 46 | +0,582 (192 kol.) | +0,795 (368) | +0,923 (223) |
+| 47 | +0,483 (125) | +0,197 (231) | — |
+| 48 | +0,449 (161) | — | +0,637 (245) |
+
+Zmiana samej próbki (reszta 46): rozstęp 0,34; zmiana samej reszty (próbka 46): rozstęp 0,13. Po 3 punkty na stronę —
+wskazanie, nie dowód: próbka wydaje się większym źródłem rozrzutu. Dalsze kroki — decyzja użytkownika.
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
