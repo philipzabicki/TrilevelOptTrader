@@ -151,6 +151,23 @@ Dokończenie t205 na prośbę użytkownika (17:51): t205 +0,249 na 4 ziarnach. S
 się razem z sesją), więc study liczyło dalej do 19:04 Warszawa: t206–t212 zapisane, t213 i t214 przerwane (RUNNING).
 Łącznie 213 zapisanych prób; liderzy bez zmian (surowo t187, model t02).
 
+## Test końcowy etapu 1, nr 1 — stage1_final_check_1 (decyzja 2026-12-17 20:26 Warszawa)
+
+Osobna nazwa (nie „v8”): `configs/stage1_final_check_1.json`, `src/trilevel_v1/extopt/stage1_final.py`, wynik
+`data/results/trilevel/stage1_final_check_1/result.json`. Źródło: 213 zapisanych prób meta-study v8. Wybór: top 3
+surowo (t187, t02, t87) + top 3 modelu gaussowskiego (t02, t177, t152) = 5 prób; nowe ziarna 46, 47, 48. Wartość =
+średnie SQN po wszystkich ziarnach (drabinka + nowe), jedno niedopuszczalne ziarno → −1.
+
+| Próba | Wybrana przez | Nowe ziarna 46/47/48 | Wynik końcowy |
+| --- | --- | --- | --- |
+| **t187** (f 0,481, h_min 637, τ 5,0e-4, W 6) | surowo | +0,58 / +0,20 / +0,64 | **+0,531** (7/7 dodatnie) |
+| t87 (f 0,752, h_min 611, τ 4,5e-3, W 5) | surowo | +0,29 / +0,21 / +0,13 | +0,403 |
+| t177 (f 0,561, h_min 653, τ 5,2e-4, W 3) | model | +0,34 / +0,59 / +0,08 | +0,282 |
+| t152 (f 0,628, h_min 687, τ 8,2e-3, W 4) | model | −1,35 / +0,27 / −0,01 | −0,134 |
+| t02 (f 0,704, h_min 71, τ 3,2e-3, W 12) | oba | niedopuszczalna / +0,28 / +0,03 | odpada (−1) |
+
+Lider testu: **t187**. Czy t187 przechodzi do etapu 2 — decyzja użytkownika.
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
