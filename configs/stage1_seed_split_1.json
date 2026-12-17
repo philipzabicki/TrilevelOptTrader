@@ -1,0 +1,18 @@
+{
+ "name": "stage1_seed_split_1",
+ "title": "Rozdzielenie wpływu ziarna próbki selektora od reszty ziarna (TPE fazy 1, przesunięcia walidacji, Student) na t187",
+ "decisions": {
+  "2026-12-17 23:31": "user: run it after the richer fit step 1 finishes"
+ },
+ "source_study": {"config": "configs/meta8_v1.json"},
+ "trial": "t187",
+ "sample_seed_meaning": "the seed of the selector's sample (mcmp sequence sample of the inner folds); everything else that the seed run seeds (phase-1 TPE, v5 validation shifts, Student training) uses the rest seed",
+ "runs": [
+  {"rest": 46, "sample": 47},
+  {"rest": 46, "sample": 48},
+  {"rest": 47, "sample": 46},
+  {"rest": 48, "sample": 46}
+ ],
+ "existing": "rest 46 / sample 46 = the normal fit of t187 on seed 46 (stage1_final_check_1); rest 47/47 and 48/48 likewise",
+ "parallel_seed_runs": 2
+}
