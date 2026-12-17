@@ -1,0 +1,11 @@
+{
+ "name": "stage1_sample_x4_1",
+ "title": "Etap 1, t187, czterokrotnie większa próbka selektora",
+ "source_study": {"config": "configs/meta8_v1.json"},
+ "trial": "t187",
+ "budget_factor": 1,
+ "sample_factor": 4,
+ "seeds": [46, 47, 48],
+ "baseline": "stage1_final_check_1",
+ "parallel_seed_runs": 2
+}

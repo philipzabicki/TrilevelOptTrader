@@ -1,8 +1,8 @@
 """Richer feature fit of the chosen stage-1 Oracle (user 2026-12-17): the source study's seed run with a larger
 phase-1 budget of the rounds selector, paired against the normal fit on the same seeds.
 
-Only cfg["features"]["budget_per_study"] changes (every generator's budget x budget_factor); the Oracle path, labels,
-selector settings (sample, top_k, threshold), Student, scoring and execution model are the source study's. The source
+Scale each generator's budget by budget_factor. For the sample experiment, keep budget_factor at 1 and
+scale only train and validation sample counts by sample_factor. The source
 study's files are only read; seed runs are written to data/results/trilevel/<name>/runs/<teacher>/s<seed>.
 
     python -m trilevel_v1.extopt.stage1_richer_fit configs/stage1_richer_fit_1.json
@@ -31,7 +31,7 @@ def out_dir(fc: dict):
 
 
 def patch(fc: dict):
-    """meta6 with the larger phase-1 budget and this run's seed directory (child process only)."""
+    """Apply the experiment settings and isolate seed outputs in the child process."""
     from . import meta6 as B, meta_ladder as ML
     ML.configure()
     ML.M7.reuse_v6 = ML.reuse_none
@@ -41,6 +41,11 @@ def patch(fc: dict):
     def config() -> dict:
         cfg = base_config()
         cfg["features"]["budget_per_study"] = {g: int(v) * k for g, v in cfg["features"]["budget_per_study"].items()}
+        if "sample_factor" in fc:
+            sample = cfg["features"]["inner_cv"]["sample"].copy()
+            for split in ("train", "val"):
+                sample[split] *= fc["sample_factor"]
+            cfg["features"]["inner_cv"] = dict(cfg["features"]["inner_cv"], sample=sample)
         return cfg
 
     def seed_dir(cfg, tid, seed):
@@ -54,7 +59,8 @@ def child(fc: dict, seed: int) -> None:
     B = patch(fc)
     cfg = B.config()
     C.log(f"{fc['name']}: {fc['trial']} s{seed}, phase-1 budget {cfg['features']['budget_per_study']} "
-          f"(total {sum(cfg['features']['budget_per_study'].values())})")
+          f"(total {sum(cfg['features']['budget_per_study'].values())}), "
+          f"sample {cfg['features']['inner_cv']['sample']} with seed {seed}")
     B.seed_run(fc["trial"], int(seed))
 
 
@@ -109,6 +115,7 @@ def coordinator(path: str, fc: dict) -> None:
                          "richer_columns": r["selection"]["columns"], "normal_columns": b["selection"]["columns"],
                          "richer_timing": r["timing"]})
         C.jwrite({"name": fc["name"], "trial": fc["trial"], "teacher_id": tid, "budget_factor": fc["budget_factor"],
+                  **({"sample_factor": fc["sample_factor"]} if "sample_factor" in fc else {}),
                   "seeds": rows, "t": C.now()}, out / "result.json")
         C.log(f"{fc['name']}: done " + " | ".join(
             f"s{x['seed']} {x['richer']} vs {x['normal']}" for x in rows))
