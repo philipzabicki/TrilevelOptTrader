@@ -1664,3 +1664,67 @@ Pomiar na laptopie (i7-13650HX, 14 rdzeni / 20 wątków, 64 GB, Python 3.14, ryn
   Zalecane `threads=1` (pik RAM 0.87 GB) albo kilka niezależnych rozwiązań naraz.
 - Błąd przepełnienia przy wielu wątkach poprawiony w 89085d5 (górna granica kary, podpływ zniżki dozwolony).
 
+## Pierwsza runda selekcji na pełnych danych (2026-12-18)
+
+Pomiar na bazie `9ba3565`, Windows, i7-13650HX, RTX 4060 Laptop 8 GiB, Python 3.14.5,
+NumPy 2.5.4, Numba 0.68.1, SciPy 1.18.1, CuPy 14.2.0. Odtworzenie z katalogu projektu
+w PowerShell po przygotowaniu planu meta8 i zapisanych pul t187:
+
+```powershell
+$env:TMP=$env:TEMP=$env:TMPDIR=(New-Item -ItemType Directory -Force .cache/stage1_tmp).FullName
+$env:PYTHONPATH="$pwd\src"
+$env:NUMBA_CACHE_DIR="$pwd\.cache\numba"
+$env:CUDA_CACHE_PATH="$pwd\.cache\cuda"
+$env:CUPY_CACHE_DIR="$pwd\.cache\cupy"
+$env:TRILEVEL_RL_DATA="$pwd\.worktrees\rl-hyperliquid-env\data\rl"
+$env:NUMBA_NUM_THREADS='10'
+$env:OMP_NUM_THREADS=$env:OPENBLAS_NUM_THREADS='1'
+.venv/Scripts/python.exe -u scripts/bench_selector_round.py --config configs/meta8_v1.json --trial t187 --seeds 46 47 48 --shortlist 16 --workers 10
+# Osobno dopisać --gpu-root-only dla testu histogramu.
+```
+
+Dla każdego ziarna wykorzystano jego 72 zapisane konfiguracje po pierwszej fazie.
+Pełna ocena obejmuje wszystkie dopuszczalne wiersze z dotychczasową maską i granicami czasu.
+Trening ma kolejno 671 517, 716 145 i 759 337 wierszy, walidacja 44 628, 43 192 i 44 630.
+Holdout pozostaje zamknięty. Brak nowego wyszukiwania TPE i treningu Studenta.
+Skrypt czyta wynik zwykłej próbki z dysku. W kontroli na ziarnie 46 ponowne obliczenie
+dało identyczne wyniki wszystkich kandydatów.
+
+Wariant eksperymentalny ocenia wszystkich na oryginalnych 24 576 wierszach treningowych
+na podział i pełnej walidacji. Zachowuje w RAM kolumny bieżących liderów, po czym liczy
+dla nich pełną ocenę z nowymi progami wyznaczonymi wyłącznie na pełnym treningu.
+Remisy rozstrzyga kolejność w puli. Kontrola liczy niezależnie wszystkie 72 pełne oceny.
+W obu wariantach pełny model bazowy i korekta kontrolna dla tych samych etykiet i BASE25
+są przygotowywane raz (25,0 s w osobnym pomiarze). Zmieniają się przesunięcia walidacji.
+W dalszych rundach po przyjęciu różnych cech nie można zakładać wspólnego modelu.
+
+| Ziarno | Pełne 72 (s) | Lista 16 (s) | Miejsce zwykłego wyboru w pełnym rankingu | Miejsce po liście 16 | Korelacja rang zwykła / pełna walidacja względem pełnej oceny |
+|---|---:|---:|---:|---:|---:|
+| 46 | 80,68 | 56,45 | 65 | 1 | 0,490 / 0,796 |
+| 47 | 53,56 | 38,85 | 1 | 1 | 0,643 / 0,664 |
+| 48 | 50,54 | 25,16 | 23 | 3 | 0,264 / 0,584 |
+
+Suma 184,78 → 120,46 s (−34,8%). Czasy obejmują tworzenie cech i ocenę po wczytaniu danych.
+W obu sumach uwzględniono ten sam jednorazowy koszt przygotowania 33,74 s, częściowo
+równoległy z końcem poprzedniego testu. Bez przygotowania 151,04 → 86,72 s.
+Pik pamięci roboczej całego procesu porównawczego 7,23 GB. Po jednym pomiarze na pulę,
+lista zawsze pierwsza. Numby użyto z istniejącym cache. Nie mierzono zimnej kompilacji od zera.
+Wszystkie 48 powtórzonych ocen było zgodnych dokładnie. Wynik najlepszego kandydata
+na ziarnie 48 wynosił 0,021020, po skróceniu listy 0,019461. Najlepsi w pełnej ocenie
+zajmowali w rankingu wstępnym miejsca 6, 12 i 20. Wstępny eksperyment z ośmioma
+miejscami i ponownym generowaniem cech dał miejsca 1, 2 i 9 w pełnej ocenie.
+Rozmiar 16 sprawdzono po obejrzeniu wyników, więc jest to analiza eksploracyjna.
+Nie zmieniono konfiguracji study. Nie ma pomiaru czasu wszystkich rund ani wpływu na SQN.
+
+Histogram pierwszego węzła F0, 671 517 × 25, 65 koszyków, FP64. Pierwsze wywołanie
+i mediana [min–max] z siedmiu kolejnych w ms, z synchronizacją przez odczyt wyniku:
+
+- Numba CPU 34,58 i 11,77 [10,34–12,12].
+- CuPy CUDA z transferami 109,93 i 24,88 [23,14–27,61].
+- CUDA z wejściami już na GPU 19,03 i 17,37 [16,36–20,79].
+
+Pula CuPy 43,7 MB (bez kontekstu sterownika, brak pomiaru całkowitego szczytu VRAM).
+Liczności identyczne, maksymalna różnica sum 5,04 × 10⁻⁷ lub mniej przy limicie 10⁻⁵.
+To mikrobenchmark z atomowym dodawaniem, bez oceny późniejszych podziałów.
+Wariant GPU pozostaje wyłącznie w skrypcie diagnostycznym.
+
