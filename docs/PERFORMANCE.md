@@ -1754,3 +1754,89 @@ Każdy wariant zapisuje własne klucze ocen i liczebności w katalogu
 `result.json` powstaje w katalogu eksperymentu po zakończeniu obu procesów.
 To próba na jednym ziarnie, bez decyzji o zmianie selektora lub budżecie nowego study.
 
+## Sprawdzenie listy kandydatów i przyrostowej aktualizacji F0 (2026-12-18)
+
+Baza `8303f2b`, Windows, i7-13650HX, Python 3.14.5, NumPy 2.5.4, Numba 0.68.1, CPU float64.
+Dane pochodzą z `stage1_coverage_1`, t187, ziarno 46. Dwie różne pule po 72 konfiguracje:
+`full` po TPE na pełnym treningu, `sample` po TPE na próbce. Pełny przebieg źródłowy dał
+SQN −0,129 (78 min 11 s), mieszany −0,164 (67 min 23 s). W obu po TPE użyto pełnych
+danych we wszystkich rundach. To osobne wyniki dla jednego ziarna.
+
+### Co mierzy powtórzenie rund
+
+Przed każdą decyzją odtwarzamy wcześniejsze wybory **z zapisanego przebiegu**.
+Porównujemy decyzje lokalnie przy identycznym zbiorze dostępnych kandydatów. Po pierwszej
+różnicy swobodny przebieg poszedłby inną drogą. Zgodność z pełnym doborem mierzy wierność
+przybliżenia. Nie określa SQN, jakości poza próbą ani stabilności względem innych Oracle’i.
+Nie uruchamiano nowego TPE, Studenta ani holdoutu. Metody są wyłącznie eksperymentalne.
+Wszystkie podziały mają pełną walidację, oryginalną maskę, granice i przesunięcia.
+
+### Wstępny wybór na 24 576 wierszach treningowych
+
+Sprawdzono próbki 46 i 47 przy stałych pozostałych ziarnach. Końcową ocenę dla każdej
+krótkiej listy odczytano z zapisanych pełnych ocen w tej samej rundzie. W 31 rundach
+było 29 przyjęć i dwa zatrzymania. Każde przyjęcie sprawdzono dwa razy (58 porównań).
+
+| Pula | Próbka | Trafiony zwycięzca przy limicie 16 | Przedwczesne zatrzymania | Czas samej wstępnej selekcji |
+| --- | ---: | ---: | ---: | ---: |
+| pełna | 46 | 4/14 | 6 | 226 s |
+| pełna | 47 | 2/14 | 6 | 217 s |
+| mieszana | 46 | 3/15 | 3 | 172 s |
+| mieszana | 47 | 6/15 | 2 | 173 s |
+
+Zmiana próbki zmieniła decyzję w 9/15 i 11/16 rund. Obie próbki poprawnie zatrzymywały się
+w obu ostatnich rundach. Przy limitach 16, 32, 48, 64 zgodność wyboru wyniosła kolejno
+15, 29, 38, 52 na 58. Przy limicie 64 trzeba wykonać około 96% pełnych ocen.
+Dodatkowe sprawdzenie wszystkich pozostałych przed zatrzymaniem daje przy limicie 16
+32/58 trafień i 18/31 różnic między próbkami, przy 1956/4014 pełnych ocenach.
+Sam wstępny wybór trwał 172–226 s, szczyt pamięci roboczej procesu 2,76 GB.
+To koszt dodatkowy. Nie mierzono łącznego czasu z ponownym pełnym treningiem krótkiej listy.
+Wcześniejszy pomiar pierwszej rundy na innych pulach nie uogólnił się.
+
+### Przyrostowe F0 na pełnym treningu
+
+Pula po pełnym TPE, wszystkie 15 rund. Pierwszą rundę liczono od zera. Jej 72 wyniki
+były identyczne z referencją. W kolejnych rundach do logitów z poprzedniej rundy
+dodano predykcje korekty wybranej konfiguracji z referencji. Dla każdej części
+treningowej odtworzono drzewa korekty tylko dla zwycięzcy i zastosowano je też
+na odpowiedniej walidacji. Kontrolę przeliczono na poszerzonym zestawie cech.
+Nie dobierano nowej liczby drzew. Test syntetyczny sprawdza zgodność bitową tej
+aktualizacji z niezależnym dopasowaniem korekty na połączonych kolumnach. To zmienia
+model względem ponownego trenowania całego F0, więc wynik następnej rundy może się różnić.
+
+- Przygotowanie 15 rund 143,66 s (łącznie z pierwszym F0), oceny 764,12 s.
+  Razem 907,78 s wobec 3624,16 s w historycznych rundach, w tym 2378,7 s na
+  przygotowanie modelu, kontroli i przedziałów w starej wersji według logu.
+- Całe odtworzenie od zainicjowania kolumn 1003,98 s, w tym 37,22 s budowania puli,
+  oraz regeneracja przyjmowanych kolumn i pozostałe koszty. Szczyt procesu 8,03 GB.
+  Bez wczytania etykiet, fazy TPE i Studenta. Historyczne czasy rund pomijają
+  generowanie przyjętych kolumn, tak jak suma 907,78 s.
+- Ta sama najlepsza konfiguracja w rundach 1, 3 i 4 (3/14 przyjęć).
+  W rundach 7–12 propozycje przyrostowe uzyskały ujemne oceny pełnego modelu.
+  W rundzie 14 wariant zatrzymałby się, w osobnej próbie na prefiksie rundy 15
+  zaakceptowałby cechę mimo zatrzymania referencji. Łącznie 7 wyborów poniżej progu.
+- Zawężenie przyrostowych ocen do 16 pozycji wskazanych przez wstępny wybór dało
+  odpowiednio 1/14 i 2/14 zgodnych zwycięzców dla próbek 46 i 47.
+  Jest to przeliczenie z zapisanych ocen, bez dodatkowego pomiaru czasu.
+
+Przebiegi obciążały CPU równolegle przez część czasu, końcówka przyrostowego
+pracowała samodzielnie. Pomiar historyczny też miał zmienne obciążenie. Każdy długi
+przebieg wykonano raz z istniejącym cache Numba. Bez osobnego pomiaru zimnego JIT,
+bez GPU. Porównanie czasu jest orientacyjne. Nie wprowadzono nowego domyślnego
+selektora. Brak danych, że większa zgodność z referencją poprawia wynik Studenta.
+
+### Odtworzenie
+
+Środowisko, ścieżki i ograniczenia BLAS jak przy pomiarze pierwszej rundy powyżej.
+Dwa pierwsze polecenia uruchomiono w oddzielnych procesach (drugi około 79 s później).
+Raport korzysta z małych lokalnych plików w `.cache/selector_replay/stage1_coverage_1`.
+Zmiana limitu listy w raporcie nie wymaga ponownego liczenia drzew.
+
+```powershell
+$env:NUMBA_NUM_THREADS='10'
+.venv/Scripts/python.exe -u scripts/bench_selector_replay.py --experiment stage1_coverage_1 --workers 10 --modes full sample --method screen --sample-seeds 46 47
+$env:NUMBA_NUM_THREADS='6'
+.venv/Scripts/python.exe -u scripts/bench_selector_replay.py --experiment stage1_coverage_1 --workers 9 --modes full --method incremental
+.venv/Scripts/python.exe scripts/selector_replay_report.py --experiment stage1_coverage_1 --limit 16
+```
+
