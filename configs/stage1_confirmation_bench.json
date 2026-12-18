@@ -1,0 +1,10 @@
+{
+ "name": "stage1_confirmation_bench",
+ "source": "configs/meta8_v1.json",
+ "purpose": "Sprawdzenie 132 kolumn na pierwszych sześciu Oracle’ach ocenionych przez meta8 także na ziarnach 44 i 45.",
+ "trials": ["t00", "t02", "t29", "t35", "t46", "t60"],
+ "seeds": [44, 45],
+ "feature_recipe": "market_scales_v1",
+ "diagnostic": "mean_logits",
+ "periods_minutes": [5, 15, 60, 240, 1440]
+}

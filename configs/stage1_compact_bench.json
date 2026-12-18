@@ -1,0 +1,10 @@
+{
+ "name": "stage1_compact_bench",
+ "source": "configs/meta8_v1.json",
+ "purpose": "Porównanie 76 wspólnych kolumn z wariantem 132 kolumn i zapisanymi wynikami selekcji meta8.",
+ "trials": ["t11", "t12", "t14", "t16", "t17", "t19"],
+ "seeds": [42, 43],
+ "feature_recipe": "market_scales_compact_v1",
+ "diagnostic": "mean_logits",
+ "periods_minutes": [5, 15, 60, 240, 1440]
+}

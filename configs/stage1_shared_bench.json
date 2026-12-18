@@ -1,0 +1,9 @@
+{
+ "name": "stage1_shared_bench",
+ "source": "configs/meta8_v1.json",
+ "purpose": "Porównanie stałego zestawu cech z zapisanymi wynikami selekcji. Bez nowych propozycji i bez zmiany planu meta8.",
+ "trials": ["t11", "t12", "t14", "t16", "t17", "t19"],
+ "seeds": [42, 43],
+ "feature_recipe": "market_scales_v1",
+ "periods_minutes": [5, 15, 60, 240, 1440]
+}

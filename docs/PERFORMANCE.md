@@ -1840,3 +1840,169 @@ $env:NUMBA_NUM_THREADS='6'
 .venv/Scripts/python.exe scripts/selector_replay_report.py --experiment stage1_coverage_1 --limit 16
 ```
 
+## Wspólne cechy w etapie 1 (2026-12-18)
+
+Eksperyment na bazie `6185b96`. Sprawdzamy, czy można porównywać Oracle’e szybko i powtarzalnie,
+jeśli podczas tego porównania każdy Student dostaje identyczne dane rynkowe. Zmienia się metoda
+wyboru cech. To osobny test, ustawienia meta8 i ścieżka treningu w study pozostają bez zmian.
+Nie powstały nowe propozycje Oracle’a ani nowe etykiety. Listopad 2026 nadal jest zamknięty.
+
+W 153 próbach meta8 zachowały się wyniki dla ziaren 42 i 43. W 149 przypadkach oba były dopuszczalne.
+Mediana bezwzględnej różnicy SQN po kosztach wyniosła 0,438. Korelacja rang Spearmana między
+ziarnami wyniosła 0,010 dla SQN i 0,796 dla średniego z trzech miesięcy minimum błędu entropii
+krzyżowej na dwóch tygodniach poprzedzających walidację. Tylko 21 z 447 par wybrało ten sam
+punkt treningu i ten sam próg transakcji. Drugie ziarno zależało od wyniku pierwszego, a poza
+próbką zmieniały się m.in. TPE i trening Studenta. Dane te nie rozdzielają przyczyn rozrzutu.
+
+### Metoda i zakres
+
+- 25 kolumn podstawowych oraz 51 kolumn z generatorów MA, BB, ADX, MACD i Chaikin dla skal
+  5, 15, 60, 240 i 1440 minut dają 76 kolumn. Dodanie profili RP i VP daje 132 kolumny.
+  To stałe przepisy do porównania. Bez losowania wierszy i bez TPE generatorów cech.
+- Każdy z dwóch procesów oblicza macierz raz i zachowuje ją w pamięci. Dziewięć wątków
+  niezależnie wypełnia bloki kolumn. Każdy z trzech okresów ma własne skalowanie dopasowane
+  wyłącznie na wierszach treningowych. Ponowne użycie wymaga tych samych wierszy i tego samego
+  prefiksu macierzy. Podmiana funkcji skalowania działa tylko na czas treningu w procesie testu.
+- Student, reguła wcześniejszego zatrzymania, szukanie progu, symulator i kalendarz pochodzą
+  z meta8. Każdy trening kończy się przed dwoma tygodniami wyboru punktu treningu i progu.
+  Wynik to SQN ze wszystkich transakcji z walidacji w sierpniu, wrześniu i październiku 2026.
+  Zmiana liczby wejść zmienia też wymiary części wag sieci.
+- Dodatkowy wariant uśrednia przed przeliczeniem na prawdopodobieństwa prognozy ze wszystkich
+  zapisanych punktów danego treningu. Wybiera tylko próg na tych samych dwóch tygodniach.
+  Nie łączy prognoz różnych ziaren. Obie metody mogą niezależnie zakończyć ocenę po nieudanym
+  miesiącu. Koszt dodatkowej symulacji jest wydzielony.
+- Pierwsza grupa to sześć pierwszych losowych propozycji z oboma wynikami w archiwum,
+  w kolejności propozycji. W drugiej grupie są pierwsze sześć propozycji, które miały też
+  wyniki na ziarnach 44 i 45. Porównujemy tylko te dwa późniejsze ziarna. Druga grupa
+  sprawdza przeniesienie wyniku na inne parametry Oracle’a i ziarna w tych samych miesiącach.
+  Nie jest to test na nowym okresie.
+
+### Pomocnicza próba predykcji etykiet
+
+Dla wszystkich 25 losowych propozycji z meta8 (t09–t33), w tym odrzuconych po pierwszym ziarnie,
+rozwiązano regresję liniową ze wspólną macierzą Grama i osobnymi współczynnikami dla każdego
+Oracle’a. Każdy model korzysta z bieżącego wiersza cech i wyrazu wolnego. Mierzymy średnią sumę
+kwadratów różnic trzech wyjść i miękkich etykiet na 132 479 minutach z dostępną etykietą.
+Wyjścia regresji nie są ograniczone do rozkładów prawdopodobieństwa.
+
+| Kolumny | Mniejszy błąd niż dla 25 kolumn | Mediana względnego spadku błędu |
+|---|---:|---:|
+| 81, podstawowe i profile | 20/25 | 2,63% |
+| 76, podstawowe i wskaźniki | 21/25 | 9,80% |
+| 132, wszystkie powyższe | 20/25 | 8,62% |
+
+Wariant 76 wyprzedził 132 w 19 z 25 przypadków łącznie, ale tylko w 7 z 25 w październiku.
+Ta obserwacja skłoniła do testu 76 kolumn ze Studentem. Błąd liniowej rekonstrukcji etykiet
+nie mierzy wyniku transakcji. Pomiar CPU trwał 22,52 s, szczyt pamięci procesu 5,19 GB.
+
+### Ocena Studenta po kosztach
+
+48 nowych ocen na poziomie ziarna, 24 archiwalne. Każda grupa ma sześć innych Oracle’ów.
+Ocena w tabeli jest średnią sześciu wyników według reguły meta8 dla pary ziaren. Jeśli oba
+są dopuszczalne, liczy się ich średni SQN, w przeciwnym razie do zestawienia trafia −1.
+Niedopuszczalność jest osobnym ograniczeniem przy wyborze lidera. Kolumna „Oba dodatnie”
+wymaga dodatniego SQN na każdym ziarnie. W ostatniej kolumnie jest korelacja rang SQN
+między ziarnami tylko wśród kompletnych par danego wariantu.
+
+| Grupa | Metoda | Ocena | Kompletne pary | Oba dodatnie | Korelacja rang |
+|---|---|---:|---:|---:|---:|
+| 42 i 43 | meta8 | −0,554 | 6 | 0 | 0,60 |
+| 42 i 43 | 132 | −0,318 | 5 | 3 | 0,70 |
+| 42 i 43 | 76 | −0,164 | 6 | 1 | 0,54 |
+| 42 i 43 | 76, średnia prognoz | +0,012 | 6 | 4 | −0,03 |
+| 44 i 45 | meta8 | +0,093 | 5 | 1 | −0,10 |
+| 44 i 45 | 132 | −0,242 | 4 | 2 | 0,40 |
+| 44 i 45 | 132, średnia prognoz | −0,564 | 5 | 1 | 0,50 |
+| 44 i 45 | 76 | −0,477 | 5 | 3 | 0,70 |
+| 44 i 45 | 76, średnia prognoz | −0,062 | 5 | 3 | 0,40 |
+
+Porównanie rozrzutu na **tych samych** Oracle’ach, z pełną parą po obu stronach.
+Każdy wpis pokazuje medianę bezwzględnej różnicy SQN między ziarnami w starej i nowej metodzie.
+
+| Metoda | Pierwsza grupa | Druga grupa |
+|---|---:|---:|
+| 132 | 0,716 → 0,198 (5) | 0,308 → 0,169 (3) |
+| 76 | 1,000 → 0,550 (6) | 0,350 → 0,572 (4) |
+| 76, średnia prognoz | 1,000 → 0,550 (6) | 0,350 → 0,239 (4) |
+
+Najlepszą łączną ocenę spośród wariantów testowanych w obu grupach dało 76 kolumn
+z uśrednianiem, −0,025 wobec −0,231 w meta8. Każda metoda miała po jednej niepełnej parze,
+dla różnych Oracle’ów. Z dziesięciu wspólnych par osiem poprawiło średni SQN, siedem zmniejszyło
+rozrzut. Mediana rozrzutu na tych dziesięciu spadła z 0,554 do 0,460. Zysk pochodzi głównie
+z pierwszej grupy, w której stara metoda miała szczególnie słabe wyniki na drugim ziarnie.
+W drugiej grupie na czterech wspólnych parach średni SQN spadł z +0,322 do +0,027.
+
+W pierwszej grupie obie metody wskazały t11. W drugiej uśrednienie na 76 kolumnach wskazało
+t35 (+0,648 i +0,384), który w starej metodzie nie uzyskał pełnej pary. Zwycięzca starej metody
+t02 (+0,779 i +0,470) był w tym wariancie czwarty (−0,388 i +0,334). Nie wiadomo, który
+wybór utrzymałby się w kolejnych próbach. Małe grupy i dobór warunkowany wcześniejszymi
+wynikami nie uzasadniają odrzucania kandydatów na podstawie takiego testu. Uśrednianie
+przy 76 kolumnach warto sprawdzić jako osobną metodę oceny. Nie zmieniono selektora w study.
+
+### Koszt obliczeń
+
+Czasy dotyczą oceny pojedynczego ziarna na gotowych etykietach. Mediana i zakres w sekundach.
+Suma to suma czasów 12 przebiegów z doliczeniem budowy macierzy w obu procesach, bez dodatkowego
+sprawdzenia uśredniania. Suma różni się od czasu zegarowego przy równoległej pracy.
+
+| Grupa | Metoda | Mediana | Zakres | Suma | Szczyt RAM / rezerwacja PyTorch na GPU na proces |
+|---|---|---:|---:|---:|---:|
+| 42 i 43 | meta8 | 549,8 | 322–919 | 6702 | brak pomiaru |
+| 42 i 43 | 132 | 112,1 | 86–172 | 1432 | 8,67 / 1,93 GB |
+| 42 i 43 | 76 | 111,6 | 67–170 | 1322 | 6,45 / 1,70 GB |
+| 44 i 45 | meta8 | 453,3 | 394–637 | 5918 | brak pomiaru |
+| 44 i 45 | 132 | 99,3 | 48–187 | 1265 | 8,89 / 1,93 GB |
+| 44 i 45 | 76 | 124,4 | 26–166 | 1411 | 6,64 / 1,70 GB |
+
+W meta8 mediana samej selekcji wyniosła 379 i 312 s. Wspólne cechy wymagały 0,96–0,98 s
+dla 76 kolumn oraz 3,09–4,30 s dla 132 na proces na całą grupę. Dodatkowa ocena uśredniania
+z tych samych treningów kosztowała w sumie 481 i 535 s dla 76 kolumn oraz 509 s dla 132
+w drugiej grupie. Łącznie oba sposoby oceny przy 76 kolumnach zajęły 3749 s wobec 12 619 s
+w archiwum, około 3,4 razy krócej. Nie zmierzono osobno czasu wyłącznie wariantu uśrednionego.
+Czas zegarowy od startu koordynatora do końca grupy wyniósł w przybliżeniu 12 i 16 minut
+w pierwszej grupie oraz 15 i 17 minut w drugiej, w kolejności 132 i 76 kolumn.
+
+W obu grupach porównano po jednym wykonaniu danej konfiguracji z archiwum, przy różnym obciążeniu
+maszyny i zmiennej liczbie kroków treningu. Niektóre oceny kończą się wcześniej po nieudanym
+miesiącu. Nowy pomiar pomija inicjalizację rynku i wczytanie gotowych etykiet, które stary
+wlicza w czas ziarna. Użyto istniejących cache Numba bez osobnego pomiaru zimnego JIT.
+Czas GPU obejmuje synchronizację i przeniesienie prognoz na CPU. Podano szczyt pamięci
+zarezerwowanej przez PyTorch, bez pozostałych alokacji sterownika. Próba liniowa częściowo
+pokrywała się z pierwszym pomiarem. Współczynniki przyspieszenia są orientacyjne.
+Testy sprawdzają m.in. zgodność bitową z obliczeniami szeregowymi, niezmienność prefiksu
+i zgodność skalowania. Dla pierwszego pomiaru 132 kolumn po wydzieleniu klasy FoldCache
+ponownie sprawdzono zgodność skrótów wszystkich trzech zestawów parametrów skalowania.
+
+### Odtworzenie pomiarów
+
+Windows, i7-13650HX, RTX 4060 Laptop 8 GiB. Koordynator i regresja liniowa używają Pythona 3.14.5,
+NumPy 2.5.4, Numba 0.68.1 i SciPy 1.18.1. Dwa procesy Studenta używają środowiska wskazanego przez
+meta8, Pythona 3.14.5, PyTorch 2.14.1+cu130, NumPy 2.5.5, Polars 2.1.0, Numba 0.68.1.
+Student korzysta z CUDA, generatory i symulator z CPU. Na każdy proces Studenta przypada
+6 wątków symulacji, limity 6 dla Numba, Polars i OpenMP oraz 1 dla OpenBLAS.
+Dane wejściowe to zapisany plan, wyniki, etykiety i fragmenty symulatora meta8.
+Każdy test Studentów wymaga nowego katalogu wyników. Do powtórki na tej samej maszynie należy
+w kopii konfiguracji podać inną wartość pola `name`. Same raporty można przeliczyć ponownie.
+
+~~~powershell
+$env:TMP=$env:TEMP=$env:TMPDIR=(New-Item -ItemType Directory -Force .cache/stage1_tmp).FullName
+$env:PYTHONPATH="$pwd\src"
+$env:PYTHONUTF8='1'
+$env:NUMBA_CACHE_DIR="$pwd\.cache\numba"
+$env:CUDA_CACHE_PATH="$pwd\.cache\cuda"
+$env:TORCHINDUCTOR_CACHE_DIR="$pwd\.cache\torchinductor"
+$env:TRITON_CACHE_DIR="$pwd\.cache\triton"
+$env:TRILEVEL_RL_DATA="$pwd\.worktrees\rl-hyperliquid-env\data\rl"
+$env:NUMBA_NUM_THREADS='6'
+$env:OMP_NUM_THREADS=$env:OPENBLAS_NUM_THREADS='1'
+$env:TRILEVEL_META_LADDER_CONFIG='configs/meta8_v1.json'
+.venv/Scripts/python.exe -u -m trilevel_v1.extopt.shared_bench configs/stage1_shared_bench.json
+$env:POLARS_MAX_THREADS='3'
+.venv/Scripts/python.exe -u scripts/bench_shared_signal.py configs/stage1_shared_bench.json --workers 3
+.venv/Scripts/python.exe -u -m trilevel_v1.extopt.shared_bench configs/stage1_compact_bench.json
+.venv/Scripts/python.exe -u -m trilevel_v1.extopt.shared_bench configs/stage1_confirmation_bench.json
+.venv/Scripts/python.exe -u -m trilevel_v1.extopt.shared_bench configs/stage1_confirmation_compact_bench.json
+.venv/Scripts/python.exe scripts/report_shared_bench.py configs/stage1_shared_bench.json configs/stage1_compact_bench.json
+.venv/Scripts/python.exe scripts/report_shared_bench.py configs/stage1_confirmation_bench.json configs/stage1_confirmation_compact_bench.json
+~~~
+
