@@ -1728,3 +1728,29 @@ Liczności identyczne, maksymalna różnica sum 5,04 × 10⁻⁷ lub mniej przy 
 To mikrobenchmark z atomowym dodawaniem, bez oceny późniejszych podziałów.
 Wariant GPU pozostaje wyłącznie w skrypcie diagnostycznym.
 
+## Porównanie całych przebiegów t187 (2026-12-18)
+
+Decyzja użytkownika obejmuje dwa przebiegi dla ziarna 46, po 1024 nowe oceny TPE,
+wszystkie rundy selekcji i Studenta. Konfiguracja `configs/stage1_coverage_1.json`.
+Polecenie w środowisku jak wyżej, bez automatycznego wznawiania:
+
+```powershell
+.venv/Scripts/python.exe -u -m trilevel_v1.extopt.stage1_coverage configs/stage1_coverage_1.json
+```
+
+Wariant `full` wykorzystuje pełne zbiory treningowe w TPE. Wariant `sample` zachowuje
+24 576 wierszy w sekwencjach po 128 minut. Oba warianty mają pełną walidację, a po TPE
+pełny trening we wszystkich rundach, bez skracania listy do 16. Nadal obowiązuje wybór
+8 konfiguracji z każdej rodziny oraz próg z meta8. Każdy wariant ma oddzielny proces
+i model bazowy. Selekcja działa na CPU (9 wątków puli na przebieg, 6 wątków Numba).
+Parametry Studenta, kalendarz i zamknięty holdout bez zmian.
+
+Standardowa funkcja wyznaczania ziarna generatora uwzględnia skrót próbki.
+Do porównania użyto zweryfikowanych ziaren rodzin z pierwotnego przebiegu t187.
+W zapisach wszystkich 9 rodzin potwierdzono identyczne pierwsze partie propozycji
+i przesunięcia walidacji względem oryginału. Późniejsze propozycje mogą zależeć od ocen.
+Każdy wariant zapisuje własne klucze ocen i liczebności w katalogu
+`data/results/trilevel/stage1_coverage_1/<wariant>/s46/selection`. Zbiorczy
+`result.json` powstaje w katalogu eksperymentu po zakończeniu obu procesów.
+To próba na jednym ziarnie, bez decyzji o zmianie selektora lub budżecie nowego study.
+

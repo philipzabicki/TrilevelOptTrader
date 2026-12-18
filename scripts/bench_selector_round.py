@@ -4,7 +4,6 @@ Run in a separate process with the source study's environment (docs/PERFORMANCE.
 The isolated GPU histogram probe is optional and never contributes to a score.
 """
 import argparse
-import copy
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -145,6 +144,7 @@ def main():
     os.environ["TRILEVEL_META_LADDER_CONFIG"] = args.config
     from trilevel_v1.extopt import common as C, meta6 as B, meta_ladder as ML, run as R
     ML.configure()
+    from trilevel_v1.extopt.selector_coverage import full_teacher, with_full_validation
     from trilevel_v1.extopt import market5, meta5 as M, teacher as T
     from trilevel_v1.featgen import metric5, rounds6
 
@@ -168,11 +168,7 @@ def main():
             shifts = {"base_seed": seed, "generation": 1, "generator": "round1"}
             t0 = time.perf_counter()
             if full is None:
-                from trilevel_v1.extopt import features
-                alt = copy.deepcopy(cfg)
-                n = len(ctx.q)
-                alt["features"]["inner_cv"]["sample"] = dict(seed=seed, train=n, val=n)
-                teacher = features.fold_teacher(alt, dev, tid, 0, ctx.q, ctx.warm, ctx.labels_key, edges=ctx.edges)
+                teacher = full_teacher(ctx, dev, seed)
                 print("full folds", [(len(f["train"]), len(f["val"])) for f in teacher.folds])
                 if args.gpu_root_only:
                     return bench_root(teacher, dev.base_x, c5["reference"])
@@ -183,17 +179,7 @@ def main():
             full.set_shifts(shifts)
             prep = time.perf_counter() - t0
             print("seed", seed, "full preparation", prep)
-            sample = ctx.teacher(dev, seed)
-            for f, target in zip(sample.folds, teacher.folds, strict=True):
-                if f["val_block"] != target["val_block"]:
-                    raise ValueError("fold mismatch")
-                f["val"] = target["val"]
-            for meta, full_meta in zip(sample.inner, teacher.inner, strict=True):
-                for field in ("val_rows", "first_val_row", "last_val_row"):
-                    meta[field] = full_meta[field]
-                meta.pop("val_sequences", None)
-            sample.signature["sample"] = C.sha_obj([[metric5.col_hash(f[k].astype(np.float64))
-                                                     for k in ("train", "val")] for f in sample.folds])
+            sample = with_full_validation(ctx.teacher(dev, seed), teacher)
             screen = metric5.Stage(sample, dev.base_x, list(dev.base_names), c5, cache_dir=None,
                                    log=print, pool=executor)
             screen.set_shifts(shifts)

@@ -1,0 +1,11 @@
+{
+ "name": "stage1_coverage_1",
+ "source": "configs/meta8_v1.json",
+ "trial": "t187",
+ "seed": 46,
+ "budget_per_variant": 1024,
+ "tpe_training": ["full", "sample"],
+ "validation": "full",
+ "rounds": "full",
+ "parallel": 2
+}
