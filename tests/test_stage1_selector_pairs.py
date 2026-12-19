@@ -77,7 +77,7 @@ def test_report_reads_partial_control_and_final_pairs(tmp_path, monkeypatch, cap
     for seed in [42, 43]:
         for kind, value in [("control", .1), ("new", .3)]:
             save(f"{kind}/t34/s{seed}/result.json", dict(name="t34", seed=seed, teacher_id="test", params={},
-                 selection=dict(columns=42), timing=dict(selection_s=12), folds=[], admissible=True, value=value))
+                 selection=dict(columns=42, accepted=4), timing=dict(selection_s=12), folds=[], admissible=True, value=value))
     report.main()
     assert "wygrała 2 z 2" in capsys.readouterr().out
 

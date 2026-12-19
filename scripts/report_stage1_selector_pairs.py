@@ -8,6 +8,8 @@ from scipy.stats import spearmanr
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN = ROOT / "data/results/trilevel/stage1_selector_pairs_1"
+# The two concurrent controls include the Windows sleep of 16 Dec 2026 (see PERFORMANCE.md).
+SLEEP_CONTROLS = {"t42_43", "t43_42"}
 
 
 def read(path):
@@ -61,6 +63,7 @@ def main():
 
     exp = plan["experiment"]
     times, scores, losses, complete, accepted = [], [], [], [], []
+    uninterrupted, columns, sets = [], [], []
     for name in exp["trials"]:
         both = []
         for seed in exp["seeds"]:
@@ -79,6 +82,10 @@ def main():
             pair = (old, new)
             accepted.append([r["admissible"] for r in pair])
             times.append([r["timing"]["selection_s"] for r in pair])
+            if key not in SLEEP_CONTROLS or key not in plan["controls"]:
+                uninterrupted.append(times[-1])
+            columns.append([r["selection"]["columns"] for r in pair])
+            sets.append([r["selection"]["accepted"] for r in pair])
             loss = [validation_ce(r) for r in pair]
             if None not in loss:
                 losses.append(loss)
@@ -97,13 +104,20 @@ def main():
         gain = after - before
         print("Nowa metoda wygrała", int((gain > 0).sum()), "z", len(gain),
               "par, mediana zmiany SQN", np.median(gain))
-    for label, rows in [("Czas selekcji w sekundach", times), ("SQN", scores), ("Błąd predykcji", losses)]:
+    print("Czas selekcji w sekundach, mediany wszystkich par", np.median(times, axis=0))
+    if len(uninterrupted) != len(times):
+        print("Pary z uśpieniem komputera pominięte tylko w dodatkowym pomiarze czasu",
+              len(times)-len(uninterrupted))
+    for label, rows in [("Czas bez par z uśpieniem w sekundach", uninterrupted), ("Liczba zestawów", sets),
+                        ("Liczba kolumn", columns), ("SQN", scores), ("Błąd predykcji", losses)]:
         if rows:
             print(label, "par", len(rows), "średnie", np.mean(rows, axis=0), "mediany", np.median(rows, axis=0))
     if complete:
         x = np.array([pair for _, pair, _ in complete])
         print("Oracle z dwoma porównywalnymi ziarnami", len(x))
-        print("Mediana bezwzględnej zmiany SQN między ziarnami", np.median(abs(x[:, 0]-x[:, 1]), axis=0))
+        spread = abs(x[:, 0]-x[:, 1])
+        print("Różnica SQN między ziarnami, mediany", np.median(spread, axis=0), "średnie", spread.mean(0))
+        print("Mniejsza różnica w nowej metodzie", int((spread[:, 1] < spread[:, 0]).sum()), "z", len(x))
         for i, method in enumerate(("stara", "nowa")):
             means = x[:, :, i].mean(1)
             best = int(means.argmax())

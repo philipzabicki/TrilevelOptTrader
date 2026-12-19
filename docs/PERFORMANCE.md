@@ -2550,3 +2550,86 @@ plik z oceną. Przy wznowieniu można wykorzystać obie części bez ponawiania 
 Raport oznacza stan jako niepotwierdzony, gdy kolejka pokazywała aktywne zadania,
 ale koordynator nie zapisał nowego stanu od ponad minuty.
 
+### Wynik 27 z 27 przebiegów, 2026-12-19, godz. 07:00:50 czasu polskiego
+
+Koordynator zakończył pracę z kodem 0. Zapisano 24 nowe wyniki i trzy brakujące kontrole.
+Sprawdzono 27 × 1024 = 27 648 ocen konfiguracji, w tym zachowane selekcje t34.
+W nowych przebiegach sprawdzono przydziały na podstawie historii dostępnej przed daną
+turą oraz zgodność list finalistów z ocenami wstępnymi. Wszystkie zapisane tablice
+odtworzonego pierwszego miesiąca t34 na ziarnie 43 (w tym transakcje) zgadzają się
+bitowo z plikiem sprzed przerwy. Zbadano kompletność ocen i transakcji dla każdego
+zapisanego miesiąca. Szczyt RAM pojedynczego procesu wyniósł 15,59 GB, maksymalna
+rezerwacja pamięci przez PyTorch na GPU 4,68 GB. Testy powiązanych ścieżek przeszły
+w 50 przypadkach.
+
+Poniżej SQN po kosztach. Brak wyniku oznacza niespełnienie wymogu zamknięcia
+transakcji w każdym miesiącu walidacji. Zestawienia jakości pomijają parę
+z niepoliczalnym SQN tylko w miarach, które go wymagają. Nie podstawiano sztucznego wyniku.
+
+| Oracle | Stara, ziarno 42 | Nowa, ziarno 42 | Stara, ziarno 43 | Nowa, ziarno 43 |
+|---|---:|---:|---:|---:|
+| t34 | −1,479 | −1,438 | +0,516 | +0,802 |
+| t35 | +0,267 | +0,471 | +0,803 | +0,817 |
+| t36 | −0,220 | +0,667 | −1,346 | +0,198 |
+| t37 | +0,240 | −3,214 | +0,381 | −0,266 |
+| t38 | +0,164 | −0,744 | −0,272 | −0,905 |
+| t39 | −1,691 | −2,093 | +0,088 | −0,068 |
+| t40 | +0,030 | −0,363 | +0,360 | −0,545 |
+| t41 | +0,395 | −0,285 | −1,350 | +0,266 |
+| t42 | −0,385 | −0,979 | −0,217 | −0,301 |
+| t43 | +0,601 | −0,386 | −0,473 | +0,255 |
+| t44 | −0,609 | −0,655 | −0,379 | brak |
+| t45 | brak | +0,846 | +0,660 | −0,091 |
+
+| Miara | Stara metoda | Nowa metoda |
+|---|---:|---:|
+| Policzalny SQN | 23/24 | 23/24 |
+| Średni SQN w 22 parach | −0,161 | −0,403 |
+| Mediana SQN w 22 parach | +0,059 | −0,293 |
+| Dodatni SQN w 22 parach | 12 | 7 |
+| Średni błąd predykcji, entropia krzyżowa w 3 parach | 0,8134 | 0,8012 |
+| Mediana liczby przyjętych zestawów, 24 pary | 13,5 | 5 |
+| Mediana liczby kolumn, 24 pary | 241,5 | 103,5 |
+| Mediana czasu selekcji, 24 pary | 360,5 s | 225,1 s |
+| Średni czas selekcji bez par z uśpieniem, 22 pary | 372,4 s | 234,8 s |
+| Średni czas do końca wyszukiwania parametrów w tych 22 parach | 170,5 s | 169,1 s |
+| Średni pozostały czas selekcji w tych 22 parach | 202,0 s | 65,7 s |
+
+Nowa metoda wygrała w 8 z 22 porównań SQN, w tym 3 razy na ziarnie 42 i 5 razy na
+ziarnie 43. Mediana różnicy w parach to −0,275. Największy spadek to t37 na ziarnie 42.
+Po pominięciu tylko tej pary średnia zmiana nadal wynosi −0,089. Błąd predykcji zmalał
+w 2 z 3 par, dla których można było go porównać. Wyniki dotyczą konkretnych targetów
+wybranych wcześniej przez meta8, w tym większości archiwalnych powtórzeń na drugim
+ziarnie wybranych na podstawie pierwszego. Nie jest to losowa próba Oracle’ów.
+
+Dla 10 Oracle’ów z wynikami obu metod na obu ziarnach nowa metoda uzyskała
+lepszą średnią z ziaren u 4 Oracle’ów. U 6 różnica SQN między ziarnami zmalała.
+Mediana bezwzględnej różnicy spadła z 0,805 do 0,596, a średnia wzrosła z 0,933
+do 1,024. Korelacja rang Spearmana między ziarnami wzrosła z −0,261 do +0,309.
+To mieszane wyniki przy dwóch ziarnach. W obu metodach najlepszą średnią w tej grupie
+uzyskał t35 (f = 0,19429346, h_min = 662, tau = 0,03473568, W = 12), odpowiednio
++0,535 i +0,644. To wynik diagnostyczny, bez zmiany wyboru Oracle’a do etapu 2.
+
+W dwóch zapisach meta8 czas rundy obejmuje uśpienie komputera 16 grudnia od 05:44:22
+do 13:23:20 czasu polskiego (dziennik Windows, Power-Troubleshooter, zdarzenie 1).
+Runda 18 dla t42 na ziarnie 43 trwała według zapisu 27 555 s, runda 23 dla t43 na
+ziarnie 42 trwała 27 559 s. Zachowano wszystkie wyniki w medianach czasu i analizie
+jakości. Dodatkowe średnie czasów pomijają obie strony tych dwóch par. W starym
+wariancie do czasu poszukiwania parametrów wliczono przygotowanie modelu bazowego,
+które nowy wariant już uwzględnia. Pozostały czas obejmuje przygotowanie puli i rundy.
+Nowa metoda skończyła selekcję wcześniej w każdej z 22 par bez uśpienia. Niemal cała
+oszczędność pochodzi z części po wyszukaniu parametrów. Pomiar nie oddziela wpływu
+mniejszej liczby rund od niższego kosztu oceny pojedynczej rundy.
+
+W 20 z 24 ostatnich rund na małej próbce przynajmniej jeden zestaw przekroczył próg,
+ale po dokładniejszej ocenie żaden z finalistów go nie utrzymał. Nie znamy ocen reszty
+puli na większej próbce. Przy wygranych mediana liczby przyjętych zestawów wynosiła 6,
+przy przegranych 5. Korelacja rang między liczbą przyjętych zestawów nowej metody
+a zmianą SQN wyniosła +0,27. To za mało, żeby przypisać spadek jakości wyłącznie
+wczesnemu zakończeniu selekcji. Zmieniono też generowanie kandydatów i próbkowanie.
+
+**Wniosek.** Nie rekomendujemy wdrożenia całej badanej wersji. Najbliższym testem
+może być ocena pominiętych zestawów z ostatnich rund na większej próbce z zachowaniem
+tego samego kontekstu. Pozwoliłoby to sprawdzić, czy lista 16 finalistów zbyt wcześnie
+kończy selekcję. Nie uruchomiono kolejnego wyszukiwania ani study Oracle’a.
+
