@@ -1,0 +1,17 @@
+{
+  "name": "stage1_selector_pairs_1",
+  "source": "configs/meta8_v1.json",
+  "trials": ["t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45"],
+  "seeds": [42, 43],
+  "missing_controls": [["t34", 43], ["t39", 43], ["t45", 43]],
+  "budget": 1024,
+  "pilot": 40,
+  "startup": 32,
+  "batch": 8,
+  "top": 8,
+  "train_small": 8192,
+  "train_large": 24576,
+  "validation": 4096,
+  "finalists": 16,
+  "threshold": 0.0002
+}
