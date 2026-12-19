@@ -2195,3 +2195,261 @@ foreach ($mode in @('original','fast')) {
 .venv/Scripts/python.exe scripts/report_selector_sampling.py --initial sampling1 --rounds sampling_rounds1 --isolate sampling_isolate --replicas sampling_replicas --batches sampling_separate sampling_shared sampling_fast --audit --phases phase_original phase_fast
 ```
 
+## 2026-12-19. Przydział prób i stabilność rund selektora
+
+Diagnostyka na bazie `d5e0406`, z archiwum meta8. Każdy Oracle ma własne etykiety, oceny,
+konfiguracje generatorów i decyzje. Nie zmieniono ustawień study i nie wygenerowano nowych propozycji
+TPE. Weryfikacja obejmuje sierpień, wrzesień i październik 2026. Listopad pozostaje zamknięty.
+
+### Czy wyrównywanie czasu daje sensowny podział 1024 prób?
+
+Proporcje pochodzą ze starszego pomiaru czasu pracy generatorów. Optymalizator rozpoczyna
+od 32 ocen startowych. Dopiero potem proponuje konfiguracje TPE na podstawie wyników.
+Poniżej 25 losowych Oracle’ów meta8 (t09–t33), ziarno 42. Ostatnia kolumna zlicza wszystkie
+konfiguracje przyjęte w rundach, także kilka z tej samej rodziny u jednego Oracle’a.
+
+| Rodzina | Próby na Oracle’a | W tym TPE | Przyjęte łącznie |
+|---|---:|---:|---:|
+| Profil reakcji ceny (RP) | 21 | 0 | 75 |
+| Profil wolumenu (VP) | 39 | 7 | 71 |
+| ADX | 76 | 44 | 61 |
+| MACD | 121 | 89 | 34 |
+| Chaikin | 143 | 111 | 65 |
+| Kanały Keltnera | 146 | 114 | 29 |
+| Wstęgi Bollingera | 145 | 113 | 27 |
+| Stochastic | 156 | 124 | 52 |
+| Średnie ruchome | 177 | 145 | 19 |
+
+Sam fakt częstego wyboru nie mówi, ile da następna próba. Dlatego porównano pięć sposobów
+przydziału przy tej samej sumie ocen. W każdym przypadku odczytano początek zapisanej historii
+każdej rodziny. Sprawdzono zgodność list ośmiu najlepszych różnych wyników z archiwum
+przy oryginalnym limicie. Ostatnia partia przy ucięciu historii może być niepełna.
+Nie symulowano brakujących propozycji. W 25 przypadkach wystarczało historii dla siedmiu rodzin
+bez RP i VP, po 392 oceny na Oracle’a. Punkt odniesienia zachowuje stare proporcje w tej grupie.
+
+W wariantach adaptacyjnych każda rodzina dostała 40 ocen (32 startowe i pierwszą partię 8 TPE).
+Poziom to średnia ośmiu najlepszych ocen. Postęp to zmiana tej średniej po ostatnich 16 próbach.
+W dwóch wariantach jednorazowych podział pozostałych partii jest proporcjonalny do rang poziomu
+lub postępu po 40 ocenach. W wariancie wielokrotnym po każdej turze przeliczamy postęp.
+Lepsza połowa rodzin, zaokrąglona w górę, dostaje po jednej partii 8 prób, aż zabraknie budżetu.
+Remis rozstrzyga mniejsza liczba dotychczasowych ocen, potem kolejność rodzin.
+Rodzina pominięta w danej turze może wrócić w kolejnej. Funkcja `next_batches` przyjmuje
+wyłącznie dotychczasowe oceny. Dla 9 rodzin i limitu 1024 oznaczałoby to 360 prób na start
+i 83 dalsze partie. To propozycja do sprawdzenia.
+
+Po podziale ponownie oceniono lidera każdej rodziny na dwóch próbkach treningu po 24 576
+rozproszonych minut i pełnych miesiącach walidacji, ziarna 49 i 50. Średnia obejmuje obie
+kontrole i wszystkie rodziny z równą wagą. Wynik to względny spadek entropii krzyżowej
+po karze za przesunięcia. Porównanie wygranych dotyczy średniej dla każdego Oracle’a.
+
+| Podział | Kontrola 49 | Kontrola 50 | Średnia | Lepszy / remis / gorszy od starych proporcji |
+|---|---:|---:|---:|---:|
+| Stare proporcje | 0,0155363 | 0,0153219 | 0,0154291 | 0 / 25 / 0 |
+| Po równo | 0,0155732 | 0,0153864 | 0,0154798 | 14 / 1 / 10 |
+| Poziom po 40 | 0,0155610 | 0,0153465 | 0,0154538 | 15 / 0 / 10 |
+| Postęp po 40 | 0,0156615 | 0,0154505 | 0,0155560 | 14 / 1 / 10 |
+| Postęp po każdej turze | 0,0157450 | 0,0155427 | 0,0156438 | 15 / 1 / 9 |
+
+Wariant wielokrotny wygrywa z równym 13 razy, remisuje raz i przegrywa 11 razy.
+Po usunięciu Oracle’a, na którym najwięcej zyskał względem starych proporcji, różnica
+średnich pozostaje dodatnia (+0,000156). Odtworzenie dawnych wyborów daje inną kolejność.
+Na listach najlepszych ósemek zostało 61 z 287 historycznie przyjętych konfiguracji
+przy równym podziale, 50 przy przydziale co turę i 37 przy starych proporcjach.
+Zbieżność z dawną decyzją nie mierzy jakości predykcji.
+
+Dodatkowa kontrola na jednym Oracle’u z dłuższą historią (t187, ziarna 46–48) pozwala
+porównać wszystkie dziewięć rodzin przy 504 ocenach. W kolejności wierszy tabeli średnie
+wynoszą 0,010104, 0,011089, 0,011625, 0,010624 i 0,010675. Tu najlepszy był poziom po 40.
+To trzy powtórzenia jednego targetu. Brakuje danych do wyboru zwycięzcy przy 1024 ocenach.
+Zmiana proporcji może zmienić czas nawet przy stałym limicie prób, zwłaszcza przez koszt RP.
+
+### Trzy przyczyny zmienności
+
+Dla ośmiu pierwszych losowych Oracle’ów (t09–t16) odtworzono pierwszą, środkową i ostatnią
+rundę. W każdej zamrożono wcześniejsze wybory, pulę i przesunięcia z ziarna 42.
+Przebadano 1496 ocen kandydatów na losowanie. Dwie kontrole używają całej walidacji
+oraz dwóch różnych próbek treningu po 24 576 minut (ziarna 46 i 47).
+Potwierdzenie oznacza przekroczenie progu 0,0002 przez tę samą konfigurację w obu kontrolach.
+Zgodność lidera liczymy przed sprawdzeniem progu. Pokazane mediany dotyczą ośmiu Oracle’ów.
+
+| Miejsce | Korelacja rang Spearmana | Ten sam lider | Liczba potwierdzonych kandydatów (mediana) | Rundy bez potwierdzenia | Najwyższa średnia z kontroli (mediana) |
+|---|---:|---:|---:|---:|---:|
+| Początek | 0,995 | 7/8 | 66 | 0/8 | 0,033803 |
+| Środek | 0,522 | 2/8 | 4 | 1/8 | 0,001057 |
+| Koniec | 0,351 | 1/8 | 0 | 5/8 | 0,000291 |
+
+- **Wrażliwość na trening.** Obie kontrole widzą te same minuty walidacyjne. Zmiana
+  wierszy treningowych wystarcza do zmiany kolejności, zwłaszcza w późniejszych rundach.
+- **Malejący wkład.** Entropia krzyżowa modelu kontrolnego spadła od pierwszej do środkowej
+  rundy o 6,54% (mediana), a dalej o 0,35%. Spadek wystąpił odpowiednio u 8 i 7 Oracle’ów.
+  W trzech końcowych rundach wciąż były dostępne potwierdzone konfiguracje. Ostatni punkt
+  wyznacza zatrzymanie dawnej metody, co wpływa na porównanie.
+- **Podobieństwo.** Na pierwszym treningu z 8192 minut dla każdej kolumny kandydata
+  obliczono część wariancji jej kodu wyjaśnianą liniowo przez aktualny zestaw, po czym
+  uśredniono po kolumnach. Mediana dla zwycięzcy rośnie z 0,42 przez 0,67 do 0,79.
+  Dodatkowo dla każdego zestawu szukano dla każdej kolumny najbardziej skorelowanej kolumny
+  drugiego zestawu i uśredniano kwadraty korelacji w obie strony. Przy różnych liderach
+  dwóch małych próbek (42 i 43) mediana podobieństwa liderów na początku to 0,87 wobec
+  0,24 dla typowej pary (4 przypadki). Później to 0,32 wobec 0,29 (13 przypadków).
+  Zbieżność z już wybranymi cechami rośnie, ale nie ma podstaw, żeby uznać zmieniających się
+  późnych zwycięzców za zamienniki. Pomiar liniowy nie wykrywa wszystkich zależności.
+
+### Próby ograniczenia przypadkowych decyzji
+
+Mała próbka zawiera 8192 minuty treningu, większa 24 576. Każda zawiera 4096 minut
+walidacji na miesiąc. Losujemy pojedyncze minuty z kolejnych przedziałów czasu.
+Pierwsze porównanie obejmuje 16 środkowych i końcowych decyzji, ziarno 42, powtórzenie 43.
+Przy ponownej ocenie 16 najlepszych na większym treningu te same pozostają minuty walidacji.
+Wariant powtórzenia na mniejszej próbce uśrednia dwie oceny każdego finalisty.
+Kolumny z potwierdzeniem i wynikiem niedodatnim opisują podzbiory decyzji o dodaniu.
+Pominięcie oznacza zatrzymanie mimo dostępnego potwierdzonego kandydata. Średnia obejmuje
+wszystkie decyzje, z zerem przy zatrzymaniu.
+
+| Reguła | Dodano | Potwierdzono | Średnia z kontroli ≤ 0 | Pominięcia | Średnia ocena |
+|---|---:|---:|---:|---:|---:|
+| Mała próbka | 13 | 6 | 6 | 3 | −0,000077 |
+| Duża próbka | 14 | 5 | 6 | 1 | +0,000132 |
+| 16 najlepszych ponownie na dużej | 10 | 5 | 2 | 4 | +0,000359 |
+| 16 najlepszych ponownie na małej | 8 | 6 | 2 | 4 | +0,000299 |
+| Średnia dwóch małych dla całej puli | 10 | 6 | 4 | 3 | −0,000365 |
+| Powtórzenie tylko lidera z wymogiem przekroczenia progu | 5 | 4 | 1 | 6 | +0,000207 |
+| Obniżenie oceny o część wyjaśnianą przez obecne cechy | 13 | 4 | 8 | 3 | −0,000178 |
+| Wymóg przekroczenia progu przez dolny kwantyl | 0 | 0 | 0 | 10 | 0 |
+
+Wariant adaptacyjny zwiększa próbkę, gdy dolny kwantyl 5% różnicy między dwoma najlepszymi
+ocenami nie przekracza zera albo przedział 5–95% oceny lidera zawiera próg. Wymagało tego
+24/24 decyzji, również przy zmianie długości bloku z 3 dni na 1 lub 7. Wyniki odpowiadają
+stałej ponownej ocenie krótkiej listy. Osobna reguła stopu wymaga dolnego kwantyla lidera
+powyżej progu. Odrzuciła wszystkie późniejsze decyzje, w tym 10 z potwierdzonym kandydatem.
+Zastosowano 1000 losowań bloków kolejnych dni z zawijaniem wewnątrz miesiąca i wspólnymi
+wagami dla całej puli. Kontrola odtworzenia sum strat dziennych ma tolerancje względną
+1e−12 i bezwzględną 1e−10, a odtworzenia ocen bezwzględną 1e−12.
+
+Losowanie dni przy zamrożonym modelu nie obejmuje zmienności treningu ani wyboru spośród
+wielu kandydatów. Te kwantyle są diagnostyczne. Ponowne używanie tych samych miesięcy
+ogranicza wnioskowanie o generalizacji, zgodnie z analizą
+[obciążenia przy wyborze modelu](https://www.jmlr.org/papers/v11/cawley10a.html).
+Żaden test pojedynczych decyzji nie uwzględnia zmian kolejnych pul po innym wcześniejszym wyborze.
+
+### Student po skróceniu listy
+
+Dla każdego Oracle’a ponownie wytrenowano Studenta na bazie i pierwszej połowie przyjętych
+zestawów, zaokrąglając ich liczbę w dół. Ziarno 42, trening, wybór punktu kontrolnego,
+koszty i warunek zamknięcia transakcji jak w meta8. Porównanie z oryginalnym Studentem
+obejmuje wszystkie trzy miesiące. „Brak” oznacza, że w jednym z miesięcy nie było zamknięcia.
+
+| Oracle | Zestawy zachowane / wszystkie | Kolumny po skróceniu / wszystkie | SQN po skróceniu | SQN oryginalny |
+|---|---:|---:|---:|---:|
+| t09 | 7 / 14 | 139 / 154 | −0,088 | brak |
+| t10 | 15 / 31 | 189 / 347 | −0,317 | brak |
+| t11 | 9 / 18 | 131 / 199 | −0,293 | +0,541 |
+| t12 | 6 / 12 | 45 / 158 | +0,574 | +0,008 |
+| t13 | 7 / 15 | 114 / 185 | −0,852 | −2,647 |
+| t14 | 12 / 25 | 219 / 352 | +0,387 | −0,078 |
+| t15 | 13 / 26 | 233 / 452 | −0,290 | −2,387 |
+| t16 | 7 / 15 | 182 / 305 | −0,323 | −0,387 |
+
+W sześciu parach z wynikiem obu modeli krótsza lista wygrała pięć razy. Mediana zmiany
+w parach to +0,516. Średnia wzrosła z −0,825 do −0,133, głównie dzięki t13 i t15.
+Mediany liczone osobno dla obu grup wynoszą −0,232 i −0,291. Dwa brakujące wyniki
+wyłączono wyłącznie z porównania SQN, bez wstawiania kary w miejsce nieistniejącej miary.
+Łącznie modele używają 1252 zamiast 2152 kolumn. Najlepszy po skróceniu był t12
+(f = 0,0902583, h_min = 288, tau = 0,0794285, W = 4). Jest to jedno ziarno.
+Liczbę zaakceptowanych zestawów znamy dopiero na końcu, więc „połowa” sprawdza skutki
+późnych wyborów i nie nadaje się bezpośrednio na regułę zatrzymania. Zmiana liczby
+wejść zmienia też inicjalizację sieci mimo zachowania ziarna.
+
+### Powtórzenie decyzji po zmianie ziarna
+
+Dwie serie wyborów, 42 i 43, korzystają z tych samych historii oraz przesunięć. Dodatkowe
+małe losowania przy uśrednianiu mają ziarna odpowiednio 44 i 45. Obie kontrole 46 i 47 są
+odłożone do oceny. Wariant zmieniający też walidację dobiera większy trening i walidację
+z drugiej serii. Zbiory minut mogą się pokrywać. Nie jest to niezależny test na nowych miesiącach.
+
+W pierwszej rundzie większa rozproszona próbka dla całej puli dała identycznego zwycięzcę
+w 6 z 8 par i 16 potwierdzeń na 16 wyborów. Średnia kontrolna 0,031525 była najwyższa.
+Oryginalne bloki dały 1 zgodną parę, 15 potwierdzeń i średnią 0,024749.
+
+Poniższa tabela obejmuje **16 par** decyzji w połowie i na końcu, czyli **32 decyzje**.
+Zgodne dodania oznaczają ten sam zestaw cech. W kolumnie „oba stop” oba losowania wstrzymały
+dodanie. Kolumna „różny stop” oznacza, że tylko jedno losowanie zakończyło wybór.
+
+| Metoda | Zgodne dodania | Oba stop | Różny stop | Dodano | Potwierdzono | Wynik ≤ 0 | Pominięcia | Średnia kontrolna |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Oryginalne bloki | 0 | 0 | 8 | 24 | 4 | 13 | 3 | −0,000645 |
+| Mała rozproszona | 3 | 1 | 4 | 26 | 10 | 15 | 4 | −0,000506 |
+| Duża rozproszona | 4 | 0 | 2 | 30 | 11 | 12 | 1 | +0,000203 |
+| Mała, potem 16 najlepszych na dużej | 3 | 5 | 2 | 20 | 12 | 3 | 7 | +0,000395 |
+| Jak wyżej, z ponownym losowaniem walidacji | 3 | 3 | 5 | 21 | 12 | 4 | 5 | +0,000401 |
+| Mała, potem średnia dla 16 najlepszych | 2 | 4 | 5 | 19 | 11 | 4 | 6 | +0,000041 |
+| Średnia dwóch małych dla całej puli | 2 | 4 | 5 | 19 | 11 | 4 | 6 | +0,000041 |
+
+Wariant z 16 finalistami na większym treningu i niezmienioną walidacją ograniczył liczbę
+nietrafionych dodań kosztem częstszych pominięć. Liczba potwierdzeń przy listach długości
+8, 16 i 24 wyniosła odpowiednio 11, 12 i 12. Wszystkie trzy długości dały trzy zgodne
+dodania. W 16 późniejszych rundach było 920 kandydatów na losowanie. Taka reguła potrzebuje
+920 ocen na małej próbce i 256 na dużej. Koszt drugiego przygotowania modelu bazowego
+pozostaje. Diagnostyka obliczała całą pulę w każdym wariancie, żeby dało się porównać
+reguły na identycznych ocenach. Z tych liczb nie wynika czas wykonania nowej selekcji.
+
+### Kandydat do porównania całego etapu
+
+Proponowany eksperyment łączy rozproszone 8192 minuty przy poszukiwaniu parametrów,
+przydział według postępu po każdej turze, pełną pulę na 24 576 rozproszonych minutach
+w pierwszej rundzie, potem ocenę wszystkich na 8192 i ponowną ocenę 16 najlepszych
+na 24 576 z zachowaniem 4096 minut walidacji. Zostaje dotychczasowy próg 0,0002
+stosowany do końcowej oceny. Użycie tej reguły od drugiej rundy jest hipotezą,
+bo odtworzono tylko trzy punkty na przebieg. Nie wprowadzono tego do konfiguracji.
+
+Dla t34–t45, poza grupami wykorzystanymi w tej diagnostyce, istnieje 21 z 24 archiwalnych
+wyników dla ziaren 42 i 43. Brakuje drugiego ziarna t34, t39 i t45. Po zatwierdzeniu
+budżetu można porównać 24 nowe przebiegi z dotychczasowymi i uzupełnić 3 brakujące
+kontrole. Porównanie czasu wymaga identycznych warunków sprzętowych i wykonania,
+a pomiar jakości predykcji wymaga zachowania wyników walidacyjnych Studenta lub
+odtworzenia ich dla starych modeli. W archiwalnych plikach transakcji brakuje predykcji
+potrzebnych do obliczenia walidacyjnej entropii krzyżowej.
+
+### Odtworzenie diagnostyki
+
+Windows, i7-13650HX, 64 GiB RAM. Python 3.14.5, NumPy 2.5.4, Numba 0.68.1, SciPy 1.18.1.
+Skrypty używają ustawień środowiska z poprzedniej sekcji. Wątki BLAS i OpenMP ograniczone do
+jednego, Polars do trzech, Numba do dziesięciu dla rund i sześciu dla porównania budżetów.
+Oceny na CPU, Student w środowisku projektu z PyTorch 2.14.1+cu130 na RTX 4060 Laptop 8 GB.
+Wyniki Studentów trafiają do `data/results/trilevel`, diagnostyka do `.cache/selector_replay`.
+Wymagane są oryginalne dane, etykiety, zapisane propozycje, plany i wyniki. Każdy pomiar
+wymaga nowej nazwy katalogu. Po przerwaniu procesu zachowano zakończone przypadki,
+a dla brakujących użyto kolejnego katalogu. Poniższe polecenia wykonują każdy przypadek raz.
+
+```powershell
+$env:CUDA_CACHE_PATH="$pwd\.cache\cuda"
+$env:CUPY_CACHE_DIR="$pwd\.cache\cupy"
+$env:TORCHINDUCTOR_CACHE_DIR="$pwd\.cache\torchinductor"
+$env:TRITON_CACHE_DIR="$pwd\.cache\triton"
+$env:NUMBA_NUM_THREADS='6'
+foreach ($s in 49,50) {
+    .venv/Scripts/python.exe -u scripts/bench_generator_budget.py --config configs/meta8_v1.json --rich configs/stage1_richer_fit_1.json --seed 42 --check $s --pilot 40 --batch 8 --per-family 56 --workers 6 --output "budget_$s"
+}
+$env:NUMBA_NUM_THREADS='10'
+$cases = @('--config','configs/meta8_v1.json','--trials','t09','t10','t11','t12','t13','t14','t15','t16')
+.venv/Scripts/python.exe -u scripts/bench_selector_decisions.py @cases --seeds 42 43 46 47 --workers 9 --output rounds_check
+.venv/Scripts/python.exe -u scripts/bench_selector_decisions.py @cases --seeds 42 43 44 45 --workers 9 --replicate --output rounds_repeat
+.venv/Scripts/python.exe -u scripts/bench_selector_midpoint.py @cases --seed 42 --output student_half
+.venv/Scripts/python.exe scripts/report_selector_decisions.py --budgets budget_49 budget_50 --decisions rounds_check --replication rounds_repeat --seed 42 --days 3 --draws 1000 --limit 16 --midpoint student_half
+```
+
+Czasy pojedynczych zakończonych przypadków odczytano z raportów. Procesy częściowo działały
+równolegle. Czasy uwzględniają pierwsze wywołania kerneli w przypadkach rozpoczynających
+dany proces, bez osobnego pomiaru JIT, inicjalizacji programu ani czasu przerwanych prób.
+Nie służą do wyznaczania przyspieszenia.
+
+| Diagnostyka | Liczba | Suma czasów | Mediana i zakres [s] | Szczyt RAM procesu [GB] |
+|---|---:|---:|---:|---:|
+| Budżety, dwie kontrole | 56 | 366 s | 6,5 [3,7–11,9] | 2,48 |
+| Pierwsza seria rund z kontrolami | 8 | 1078 s | 122,8 [78,0–220,4] | 7,31 |
+| Dalsze losowania | 8 | 693 s | 92,6 [51,7–115,0] | 7,34 |
+| Student po skróceniu | 8 | 1301 s | 158,3 [117,5–239,4] | 11,36 |
+
+Szczyt pamięci zarezerwowanej przez PyTorch na GPU wyniósł 6,19 GB. Porównanie z wcześniejszym
+pomiarem dla t09–t12 potwierdziło zgodność wszystkich 6016 wspólnych ocen. Ponowne obliczenie
+przydziałów z archiwów odtworzyło liczbę prób i identyfikatory liderów dla wszystkich 28 historii.
+
