@@ -2528,3 +2528,25 @@ z przygotowaniem danych zajęło 211,25 s, przygotowanie do rund 20,63 s.
 Pierwsza runda oceniła 72 zestawy, druga powtórzyła ocenę dla 16 najwyżej ocenionych.
 To kontrola wykonania, bez wniosku o przyspieszeniu lub jakości całego etapu.
 
+### Wznowienie z 19 grudnia 2026
+
+Pierwszy proces przestał aktualizować stan o 05:29 czasu polskiego. W dziennikach
+nie było przyczyny zakończenia. Po zgodzie użytkownika o 05:38 uruchomiono ponownie
+koordynator, niezależnie od sesji terminala. Opcja `--resume` w module
+`trilevel_v1.extopt.stage1_selector_pairs` porównuje pierwotny plan i kontrolne
+ścieżki z bieżącą konfiguracją. Pomija gotowe wyniki. Wykorzystuje zakończone selekcje
+i ich zapisany czas. Przy niepełnym zapisie selekcji odmawia ponownego uruchomienia
+prób, żeby uniknąć przekroczenia budżetu. Nie ma automatycznego restartu.
+
+Dwie selekcje t34 pozostały bez zmian. Nowa metoda, ziarno 42, wybrała 11 zestawów
+w 331,79 s. Kontrola, ziarno 43, wybrała 12 w 304,50 s. Są to dwa różne ziarna.
+Porównanie należy wykonywać w parach dla tego samego ziarna. Czas odtworzony
+z `wall_s_session` nie obejmuje ostatniego zapisu pliku selekcji. Wznowienie
+zachowuje czas sesji osobno w `resumed_session_s`. Czas całkowity tych dwóch
+przebiegów nie obejmuje przerwy ani niedokończonego wcześniej treningu.
+
+Od wersji `09c7c28` zakończony miesiąc Studenta ma osobny zapis transakcji oraz
+plik z oceną. Przy wznowieniu można wykorzystać obie części bez ponawiania treningu.
+Raport oznacza stan jako niepotwierdzony, gdy kolejka pokazywała aktywne zadania,
+ale koordynator nie zapisał nowego stanu od ponad minuty.
+

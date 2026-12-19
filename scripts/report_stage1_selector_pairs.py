@@ -1,5 +1,6 @@
 """Read-only progress and paired results for stage1_selector_pairs_1."""
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +12,11 @@ RUN = ROOT / "data/results/trilevel/stage1_selector_pairs_1"
 
 def read(path):
     return json.loads(path.read_bytes()) if path.exists() else None
+
+
+def stale(status, now):
+    """The coordinator normally writes its heartbeat every five seconds."""
+    return bool(status["running"]) and (now-datetime.fromisoformat(status["updated"])).total_seconds() > 60
 
 
 def validation_ce(record):
@@ -31,20 +37,27 @@ def main():
     plan, status = read(RUN / "plan.json"), read(RUN / "status.json")
     if not plan or not status:
         raise SystemExit("Brak wyników eksperymentu")
-    print(f"Gotowe {len(status['done'])} z {len(plan['jobs'])}. Aktualizacja {status['updated']}")
+    updated = datetime.fromisoformat(status["updated"]).astimezone()
+    print(f"Gotowe {len(status['done'])} z {len(plan['jobs'])}. Aktualizacja {updated:%Y-%m-%d %H:%M:%S %z}")
+    delayed = stale(status, datetime.now(timezone.utc))
+    if delayed:
+        print("Brak aktualizacji od ponad minuty. Ostatni zapis może być nieaktualny.")
     for kind, name, seed in status["failed"] + status["running"]:
         directory = RUN / kind / name / f"s{seed}"
         rounds = read(directory / "selection/rounds.json")
         search = read(directory / "selection/search.json")
         method = "nowa" if kind == "new" else "dotychczasowa"
         state = "błąd" if [kind, name, seed] in status["failed"] else "w toku"
+        if delayed and state == "w toku":
+            state = "nie potwierdzono działania"
         print(name, "ziarno", seed, method, state)
         if search:
             print("  oceniono", sum(search["waves"][-1].values()), search["waves"][-1])
         if rounds:
             print("  rundy", len(rounds["rounds"]), "przyjęte zestawy", len(rounds["accepted"]))
             if rounds.get("complete"):
-                print("  zapisane miesiące Studenta", len(list(directory.glob("fold*.npz"))))
+                print("  miesiące z zapisem transakcji i oceny", sum(
+                    path.with_suffix(".json").exists() for path in directory.glob("fold*.npz")))
 
     exp = plan["experiment"]
     times, scores, losses, complete, accepted = [], [], [], [], []

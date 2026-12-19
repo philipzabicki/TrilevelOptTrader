@@ -1,14 +1,15 @@
 import json
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from scripts.bench_selector_sampling import sampling_config
-from scripts.report_stage1_selector_pairs import validation_ce
+from scripts.report_stage1_selector_pairs import stale, validation_ce
 from tests.test_feature_generators_soft_v5 import small_cfg, synth_teacher
 from tests.test_selector_sampling import candles
-from trilevel_v1.extopt.stage1_selector_pairs import CONFIG, output, schedule
+from trilevel_v1.extopt.stage1_selector_pairs import CONFIG, output, recovery, schedule
 from trilevel_v1.featgen import adaptive_rounds as ar, gen3
 
 
@@ -28,6 +29,38 @@ def test_validation_requires_three_months_and_weights_by_minutes():
     assert validation_ce(dict(folds=[{}, *rows[:2]])) is None
 
 
+def test_stale_running_status():
+    now = datetime.now(timezone.utc)
+    status = dict(updated=now.isoformat(), running=[["new", "t34", 42]])
+    assert not stale(status, now)
+    assert stale(status, now + timedelta(minutes=2))
+    assert not stale(dict(status, running=[]), now + timedelta(minutes=2))
+
+
+def test_recovery_checks_plan_skips_complete_and_never_restarts_selection(tmp_path):
+    exp = json.loads(CONFIG.read_bytes())
+    jobs = schedule(exp)
+    (tmp_path / "plan.json").write_text(json.dumps(dict(jobs=jobs, experiment=exp, controls={})))
+    ended = output(tmp_path, jobs[0])
+    ended.mkdir(parents=True)
+    (ended / "result.json").write_text(json.dumps(dict(complete=True, name="t34", seed=42)))
+    interrupted = output(tmp_path, jobs[1]) / "selection"
+    interrupted.mkdir(parents=True)
+    with pytest.raises(ValueError, match="unfinished"):
+        recovery(exp, tmp_path, {})
+    rec = dict(complete=True, engine="rounds6-1.0", wall_s_session=304.49, rounds=[dict(best="a")],
+               accepted=[dict(key="a")])
+    path = interrupted / "rounds.json"
+    path.write_text(json.dumps(rec))
+    assert recovery(exp, tmp_path, {}) == (jobs[:1], jobs[1:])
+    with pytest.raises(ValueError, match="changed"):
+        recovery(dict(exp, finalists=10), tmp_path, {})
+    rec["rounds"][0]["best"] = "b"
+    path.write_text(json.dumps(rec))
+    with pytest.raises(ValueError, match="does not match"):
+        recovery(exp, tmp_path, {})
+
+
 def test_report_reads_partial_control_and_final_pairs(tmp_path, monkeypatch, capsys):
     from scripts import report_stage1_selector_pairs as report
     monkeypatch.setattr(report, "RUN", tmp_path)
@@ -36,7 +69,8 @@ def test_report_reads_partial_control_and_final_pairs(tmp_path, monkeypatch, cap
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(value), encoding="utf-8")
     save("plan.json", dict(experiment=dict(trials=["t34"], seeds=[42, 43]), jobs=[], controls={}))
-    save("status.json", dict(updated="now", done=[], running=[["control", "t34", 43]], failed=[]))
+    save("status.json", dict(updated=datetime.now(timezone.utc).isoformat(), done=[],
+                             running=[["control", "t34", 43]], failed=[]))
     save("control/t34/s43/selection/rounds.json", dict(rounds=[{}], accepted=[{}]))
     report.main()
     assert "rundy 1" in capsys.readouterr().out
