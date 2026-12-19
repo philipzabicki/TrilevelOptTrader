@@ -2453,3 +2453,78 @@ Szczyt pamięci zarezerwowanej przez PyTorch na GPU wyniósł 6,19 GB. Porównan
 pomiarem dla t09–t12 potwierdziło zgodność wszystkich 6016 wspólnych ocen. Ponowne obliczenie
 przydziałów z archiwów odtworzyło liczbę prób i identyfikatory liderów dla wszystkich 28 historii.
 
+## 2026-12-19. Porównanie całego selektora na 12 Oracle’ach
+
+Użytkownik zatwierdził 27 przebiegów. Kod `8aef0ce`, konfiguracja
+[`stage1_selector_pairs_1.json`](../configs/stage1_selector_pairs_1.json). Każdy Oracle
+otrzymuje 1024 oceny konfiguracji generatorów **na każde ziarno i metodę**. Nowa metoda
+wykorzystuje 24 przebiegi dla t34–t45 na ziarnach 42 i 43. Metoda z meta8 ma już
+21 wyników, uzupełniamy ziarno 43 dla t34, t39 i t45. Zapis wyłącznie w osobnym
+katalogu wyników. Bez wznowienia meta8 i bez użycia listopada.
+
+### Kiedy pierwszy raz zmieniać przydział?
+
+32 losowe konfiguracje na rodzinę pochodzą z ustawień optymalizatora meta8.
+Osiem to wielkość jednej partii propozycji TPE. Po 40 ocenach porównujemy średnią
+ośmiu najlepszych po 40 i po 24 ocenach. Ta różnica obejmuje ostatnie 8 losowych
+prób i pierwsze 8 TPE. Mierzy przyrost jakości listy danej rodziny, bez rozdzielenia
+wpływu obu sposobów generowania propozycji. Wariant z 48 ocenami porównuje
+stan po 48 i 32, więc przyrost obejmuje już tylko propozycje TPE.
+
+Powtórzenie diagnostyki z poprzedniej sekcji z `--pilot 48` zamiast `--pilot 40`,
+osobne katalogi `pilot48_49` i `pilot48_50`. Porównano wariant `rolling` na
+tych samych pulach, z tymi samymi przesunięciami i próbkami kontrolnymi.
+Na 25 losowych Oracle’ach przy 392 ocenach siedmiu rodzin późniejszy podział
+poprawił średnią dla 9 Oracle’ów, pogorszył dla 10, dał remis dla 6.
+Średnia z kontroli wyniosła 0,015568 wobec 0,015644 dla 40. Zmieniło się 32 ze
+175 liderów rodzin. Na dodatkowym pojedynczym targecie z dziewięcioma rodzinami
+przy 504 ocenach było po jednej wygranej, przegranej i remisie, średnie odpowiednio
+0,011162 i 0,010675. Nie wykazano jednoznacznej przewagi czekania. Żaden z tych
+pomiarów nie rozstrzyga, czy 32 jest najlepszą liczbą początkowych prób losowych.
+Sprzęt i wersje jak wyżej. Czas 28 przypadków dla ziarna kontrolnego 49 wyniósł
+103 s, mediana 3,69 s [2,39–7,06], szczyt RAM 2,29 GB. Dla 50 odpowiednio
+155 s, 3,94 s [2,68–17,18], 2,35 GB. Pod koniec równolegle działało porównanie selektorów.
+
+### Uruchomienie i odczyt
+
+Zachowano wariant z pierwszym przydziałem po 40 ocenach. Wszystkie dziewięć
+rodzin dostaje po 40, następnie 664 oceny rozdzielamy po 8 zależnie od postępu
+dla danego Oracle’a. Przerwana na granicy przydziału partia propozycji pozostaje
+w pamięci do kolejnej tury tej rodziny. Powtórzone konfiguracje i odrzucenia
+nie zużywają limitu ocen. Zapis po każdej turze zawiera historię przydziałów
+i ocen, a po każdej rundzie zapisujemy wybrane zestawy. Pierwsza runda ocenia
+całą pulę na 24 576 minutach treningu. W kolejnych oceniamy wszystkich na 8192
+minutach, a 16 najlepszych ponownie na 24 576. Losowanie 4096 minut walidacji
+jest wspólne dla obu ocen. Końcowy próg pozostaje równy 0,0002.
+
+Środowisko jak wyżej, dwie selekcje równolegle, po 9 wątków do oceny kandydatów,
+po 6 dla Numby, BLAS po jednym. Student używa GPU pojedynczo, gdyż jeden proces
+zarezerwował w poprzednim pomiarze do 6,19 GB z 8 GB. Oczekiwanie na GPU mierzymy
+osobno. Nie wchodzi do czasu selekcji. Porównanie czasów z archiwum ma ograniczenia
+ze względu na obciążenie komputera. Dla nowych przebiegów zapisujemy również
+entropię krzyżową na walidacji dla punktu kontrolnego wybranego na wcześniejszym
+okresie. Tę miarę można porównać w najwyżej trzech parach, bo 21 archiwalnych
+wyników nie zawiera potrzebnych predykcji. SQN, liczbę kolumn, czas selekcji
+i zmienność między ziarnami można odczytać z obu wersji. Odrzucone przebiegi
+nie mają SQN. Ranking między ziarnami porównujemy na wspólnej grupie Oracle’ów
+z kompletem czterech poprawnych wyników.
+
+Polecenie startowe tworzy nowy katalog i nie nadpisuje istniejącego.
+Raport działa również w trakcie obliczeń. Błąd zatrzymuje uruchamianie kolejnych
+przebiegów po zakończeniu bieżących. Brak automatycznego wznowienia.
+
+```powershell
+.venv/Scripts/python.exe -m trilevel_v1.extopt.stage1_selector_pairs --check
+.venv/Scripts/python.exe -u -m trilevel_v1.extopt.stage1_selector_pairs --start
+.venv/Scripts/python.exe scripts/report_stage1_selector_pairs.py
+```
+
+Weryfikacja uruchomienia na t34 z ziarnem 42 potwierdziła 1024 różne oceny w obrębie
+rodzin. Każda zaczęła od 32 konfiguracji losowych. Wszystkie 17 kolejnych przydziałów
+odtworzono z wyników znanych przed daną turą. Profil reakcji ceny otrzymał 120 ocen,
+profil wolumenu 88, ADX 160, MACD 104, Chaikin 88, kanały Keltnera 136, wstęgi
+Bollingera 112, Stochastic 96, średnie ruchome 120. Wyszukiwanie parametrów wraz
+z przygotowaniem danych zajęło 211,25 s, przygotowanie do rund 20,63 s.
+Pierwsza runda oceniła 72 zestawy, druga powtórzyła ocenę dla 16 najwyżej ocenionych.
+To kontrola wykonania, bez wniosku o przyspieszeniu lub jakości całego etapu.
+

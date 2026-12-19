@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from scripts.bench_selector_sampling import sampling_config
+from scripts.report_stage1_selector_pairs import validation_ce
 from tests.test_feature_generators_soft_v5 import small_cfg, synth_teacher
 from tests.test_selector_sampling import candles
 from trilevel_v1.extopt.stage1_selector_pairs import CONFIG, output, schedule
@@ -18,6 +19,33 @@ def test_approved_schedule(tmp_path):
     assert [(n, s) for method, n, s in jobs if method == "control"] == [("t34", 43), ("t39", 43), ("t45", 43)]
     with pytest.raises(ValueError):
         schedule(dict(exp, budget=1025))
+
+
+def test_validation_requires_three_months_and_weights_by_minutes():
+    rows = [dict(validation_ce=ce, validation_rows=n) for ce, n in [(1., 30), (2., 30), (1., 20)]]
+    assert validation_ce(dict(folds=rows)) == 1.375
+    assert validation_ce(dict(folds=rows[:2])) is None
+    assert validation_ce(dict(folds=[{}, *rows[:2]])) is None
+
+
+def test_report_reads_partial_control_and_final_pairs(tmp_path, monkeypatch, capsys):
+    from scripts import report_stage1_selector_pairs as report
+    monkeypatch.setattr(report, "RUN", tmp_path)
+    def save(name, value):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(value), encoding="utf-8")
+    save("plan.json", dict(experiment=dict(trials=["t34"], seeds=[42, 43]), jobs=[], controls={}))
+    save("status.json", dict(updated="now", done=[], running=[["control", "t34", 43]], failed=[]))
+    save("control/t34/s43/selection/rounds.json", dict(rounds=[{}], accepted=[{}]))
+    report.main()
+    assert "rundy 1" in capsys.readouterr().out
+    for seed in [42, 43]:
+        for kind, value in [("control", .1), ("new", .3)]:
+            save(f"{kind}/t34/s{seed}/result.json", dict(name="t34", seed=seed, teacher_id="test", params={},
+                 selection=dict(columns=42), timing=dict(selection_s=12), folds=[], admissible=True, value=value))
+    report.main()
+    assert "wygrała 2 z 2" in capsys.readouterr().out
 
 
 def test_proposals_straddling_grants():
