@@ -2006,3 +2006,192 @@ $env:POLARS_MAX_THREADS='3'
 .venv/Scripts/python.exe scripts/report_shared_bench.py configs/stage1_confirmation_bench.json configs/stage1_confirmation_compact_bench.json
 ~~~
 
+## Indywidualna selekcja cech dla różnych Oracle’ów (2026-12-19)
+
+Kod bazowy `0d8b94a`. Eksperyment odtwarza zapisane propozycje z meta8 bez aktualizacji
+study, tworzenia nowych propozycji TPE, treningu Studenta ani użycia listopada.
+Dotychczasowe ustawienia i pliki objęte skrótem planu meta8 pozostają bez zmian.
+
+### Gdzie powtarza się praca
+
+Na 25 losowych Oracle’ach t09–t33 z archiwum meta8, ziarno 42, mediana czasu wyszukiwania
+parametrów generatorów wyniosła 151,9 s, przygotowania puli 20,9 s, a kolejnych rund 176,3 s.
+Mediany policzono osobno. Na 25 600 ocen znaleziono 25 462 różne pary (rodzina, klucz
+konfiguracji). Powtórzyło się 137 propozycji MA i jedna Chaikin. Tylko 0,047% sumy
+zapisanych czasów generowania przypada na powtórki. To czasy zadań wykonywanych równolegle.
+Nie ma tu podstaw do zapisywania wyników wszystkich prób na dysku.
+
+[Dokumentacja scikit-learn](https://scikit-learn.org/stable/modules/compose#caching-transformers-avoid-repeated-computation)
+opisuje warunki ponownego użycia transformacji. [Opis TPE w Optunie](https://optuna.readthedocs.io/en/stable/reference/samplers/generated/optuna.samplers.TPESampler.html)
+rozróżnia początkowe losowanie i późniejsze propozycje zależne od ocen. Stąd pomysł wspólnych
+**pierwszych propozycji**. Ich wygenerowane kolumny i podziały na przedziały można obliczyć
+raz na tych samych świecach i wierszach treningowych. Każdy Oracle ma własne etykiety, model
+bazowy, korekty, oceny i ranking. Dalsza optymalizacja może iść inną drogą dla każdego targetu.
+Wspólny start zmienia rozkład zależności między wyszukiwaniami. Nie testowano dalszego biegu
+TPE po takiej zmianie. Korzyść wymaga równoczesnej dostępności kilku targetów. Nie wolno
+czekać na przyszłą propozycję zależną od wyniku bieżącej.
+
+### Co zmienia rozmieszczenie próbki
+
+Próba 24 576 minut treningu i 4096 walidacji to w meta8 odpowiednio 192 i 32 sekwencje
+po 128 minut. Sam wybór sekwencji już jest rozwarstwiony w czasie. Alternatywa używa
+istniejącej funkcji `mcmp.strat_sample`. Dzieli uporządkowane dopuszczalne wiersze na
+tyle części, ile jest miejsc w próbce, i z każdej losuje jedną minutę. Generatory nadal
+przetwarzają po kolei cały przebieg rynku. Drzewa selektora korzystają z gotowych wierszy.
+Nie zmieniamy sekwencji wejściowych GRU. To istotne przy skorelowanych sąsiednich obserwacjach,
+zgodnie z rozróżnieniem losowania grupowego i warstwowego w [podręczniku Statistics Canada,
+rozdział 6](https://www150.statcan.gc.ca/n1/en/pub/12-587-x/12-587-x2003001-eng.pdf#page=117).
+
+Użyto czterech pierwszych losowych propozycji meta8 (t09–t12) i pierwszej zapisanej partii
+po osiem konfiguracji z każdej z dziewięciu rodzin dla t09, ziarno 42. Wszystkie 72 oryginalne
+oceny dla t09 odtworzono dokładnie. Na kolejnych targetach zmieniają się też przesunięcia
+kontrolne zgodnie z regułą meta8. **W obrębie tego samego targetu** zmieniamy tylko wiersze,
+zostawiając przesunięcia, parametry generatorów, kolumny bazowe, etykiety i kalendarz bez zmian.
+Ziarna losowania 42 i 43. Progi wyznaczane wyłącznie na treningu danego podziału.
+Po trzy walidacje od sierpnia do października, z dotychczasową maską i modelowaniem luk.
+
+Zgodnie z [pracą Nogueiry, Sechidisa i Browna](https://www.jmlr.org/papers/volume18/17-514/17-514.pdf)
+stabilność wyboru mierzymy osobno od trafności predykcji. Poniżej podajemy własne statystyki
+opisowe. Pierwsza korelacja to mediana korelacji rang Spearmana między próbkami dla czterech
+targetów. Druga to mediana względem pełnej oceny wszystkich 72 konfiguracji dla ośmiu par
+(target, próbka). Trafienia w rodzinach oznaczają zgodność pojedynczego lidera w porównaniach
+4 × 2 × 9. Pełna ocena mierzy ten sam błąd entropii krzyżowej z karą za przesunięcia.
+Nie jest wzorcem jakości transakcji.
+
+| Trening | Walidacja | Między próbkami | Względem pełnej oceny | Trafienia w rodzinach | Czas 4 targetów na jedno losowanie |
+|---|---|---:|---:|---:|---:|
+| 24 576, bloki | 4096, bloki | 0,531 | 0,701 | 32/72 | 8,59–8,62 s |
+| 24 576, pojedyncze minuty | 4096, bloki | 0,722 | 0,838 | 42/72 | 9,77–9,80 s |
+| 24 576, bloki | 4096, pojedyncze minuty | 0,778 | 0,778 | 35/72 | 8,89–8,90 s |
+| 24 576, pojedyncze minuty | 4096, pojedyncze minuty | 0,965 | 0,947 | 55/72 | 9,16–9,17 s |
+| 24 576, pojedyncze minuty | pełna | 0,969 | 0,951 | 56/72 | 10,64–10,88 s |
+| 8192, pojedyncze minuty | 4096, pojedyncze minuty | 0,918 | 0,928 | 49/72 | 4,45–4,49 s |
+
+Pełne obliczenie tej samej partii zajęło 215,32 s. W tabeli zliczamy przygotowanie modeli,
+wyznaczenie przedziałów oraz ocenę. Surowe kolumny powstały raz poza tym czasem.
+Pełna ocena wskazała wśród 72 propozycji kolejno STOCH, VP, MACD i RP dla t09, t10, t11 i t12.
+To informacja o zróżnicowaniu, a nie reguła wyboru pomiędzy rodzinami w fazie TPE.
+Przy pełnej walidacji i rozproszonym treningu poprawa nad 4096 rozproszonymi minutami walidacji
+to jeden dodatkowy trafiony lider w rodzinie. Na podstawie tak małego testu nie ma powodu
+dążyć do pełnego pokrycia za wszelką cenę.
+
+### Koszt generowania i oceny wspólnych propozycji
+
+W każdym wariancie identyczne 72 propozycje, 24 576 i 4096 rozproszonych minut, ziarno 42.
+Czas łączny obejmuje przygotowanie próbek, modeli bazowych i korekt, generowanie, kodowanie,
+obliczanie skrótów kodów i ocenę. Bez wczytania rynku i etykiet. Przetwarzanie Oracle’ów po kolei.
+
+| Wariant | Generowanie i kodowanie | Łącznie | Szczyt RAM procesu |
+|---|---:|---:|---:|
+| Cztery osobne obliczenia tej samej partii | 63,08 s | 72,21 s | 2,98 GB |
+| Jedno obliczenie partii | 16,13 s | 25,29 s | 3,10 GB |
+| Jedno obliczenie z nowym RP | 8,11 s | 17,99 s | 3,47 GB |
+
+`SharedCodes` przechowuje w RAM 133 622 136 bajtów kodów tej partii. Pełne surowe
+kolumny w diagnostyce zajmowały 4 393 497 024 bajty. Nie są potrzebne po zakodowaniu.
+Przy identycznych wierszach treningowych, przedziałach czasu i liczbie koszyków uzyskano
+identyczne skróty tablic kodów i dokładnie te same 288 ocen w każdym wariancie.
+Test pierwszej partii nie określa przyspieszenia całego study.
+
+W RP obliczamy siłę reakcji świecy i indeksy poziomów cen raz dla czterech horyzontów.
+Wagi zależne wyłącznie od odległości pochodzą z tablicy obliczonej raz na konfigurację.
+Każdy horyzont aktualizuje własny stan na każdej minucie. Sumy lokalne potrzebne wyłącznie
+na wyjściu liczymy na żądanych wierszach treningu i **całych** blokach walidacji. Dzięki temu
+wszystkie przesunięcia kontrolne nadal mają źródła. Testy obejmują puste i częściowe partie,
+luki, wznowienie ze stanu, renormalizację, skróconą listę wyjść i porównanie bitowe.
+Numba na CPU zachowuje kolejność sumowania. Nie użyto GPU. Dla zależnego w czasie stanu
+równoległość dotyczy niezależnych parametrów. Przyspieszenia GPU tu nie zweryfikowano.
+
+### Pomiar 1024 indywidualnych propozycji
+
+W osobnym teście dla t09, ziarno 42, na oryginalnych blokach po 128 minut, odtworzono
+wszystkie zapisane partie dziewięciu generatorów w kolejności propozycji wewnątrz rodziny.
+Obie implementacje zwróciły dokładnie wszystkie 1024 zapisane oceny. Warianty różniły się
+tylko przygotowaniem wejścia RP. Czas równoległego wykonania wszystkich rodzin spadł
+ze 107,73 s do 86,86 s (o 19,4%). Szczyt RAM procesu wzrósł z 4,01 do 4,38 GB.
+Czas obejmuje obliczenie kolumn, kodowanie i ocenę. Nie obejmuje tworzenia propozycji TPE,
+zapisywania checkpointów, przygotowania początkowego modelu, późniejszych rund ani Studenta.
+Oba warianty używają tej samej organizacji pracy w teście. To oddzielny pomiar bez wspólnej
+partii kilku Oracle’ów. Przyspieszeń z tych doświadczeń nie sumujemy.
+
+Pomiary długich przebiegów wykonano raz dla każdego wariantu. Wykorzystano istniejący cache
+Numba, bez oddzielnego pomiaru zimnego JIT. Podczas części testu rund działały też testy
+jednostkowe. Porównania czasów są orientacyjne. Proces porównujący próbki na pierwszej
+partii wraz z pełnym treningiem osiągnął 8,28 GB RAM.
+
+### Późniejsze decyzje o dodaniu cech
+
+Każdy z czterech Oracle’ów ma **własną** zapisaną pulę po optymalizacji parametrów.
+Odtworzyliśmy pierwszą, środkową i ostatnią rundę z jego historycznego przebiegu na ziarnie 42.
+Wejściowe zestawy to kolumny wybrane wcześniej w tym przebiegu. Kandydatów ocenia się od nowa
+w każdym wariancie. Brak zmian w karze za przesunięcia i progu 0,0002. Kontrola na oryginalnym
+losowaniu sprawdza każdą ocenę względem archiwum. Drugie losowanie ma ziarno 43. W wariancie
+z uśrednianiem porównano średnie z par 42 i 44 oraz 43 i 45, nadal na tych samych przesunięciach.
+Uśredniane są **oceny konfiguracji przed wyborem**, bez łączenia wierszy między podziałami.
+Pojedyncze losowanie ma 4096 minut walidacji. Średnia z dwóch próbek ma też dwa losowania walidacji.
+
+| Wariant treningu | Mediana korelacji rang | Ten sam wybrany kandydat | Zgodny stop | Tylko jeden stop | Wybór przekroczył próg na drugiej próbce | Suma czasów |
+|---|---:|---:|---:|---:|---:|---:|
+| 24 576, bloki w obu zbiorach | 0,249 | 0/12 | 0 | 4 | 6/20 | 124,44 s |
+| 24 576, rozproszone w obu zbiorach | 0,668 | 4/12 | 0 | 2 | 14/22 | 131,18 s |
+| 8192, rozproszone w obu zbiorach | 0,532 | 2/12 | 0 | 3 | 10/21 | 52,53 s |
+| Średnia z 2 × 8192 rozproszonych | 0,711 | 2/12 | 3 | 2 | 11/16 | 105,34 s |
+
+Test progu w obie strony liczy tylko przypadki, gdy próbka wskazała kandydata do dodania.
+Czasy obejmują przygotowanie modeli i ocenę puli w 12 rundach dla obu losowań, w ostatnim
+wariancie sumę czterech wykonań. Mediany i zakresy dla pojedynczej oceny rundy odpowiednio
+5,68 [1,73–12,89], 6,33 [1,89–12,77], 2,40 [0,79–5,34] i 4,87 [1,60–10,32] s.
+Generowanie i kodowanie puli są poza tymi czasami. Proces testu rund osiągnął 6,85 GB RAM.
+
+Rozproszenie 24 576 minut powtórzyło wybór w trzech z czterech pierwszych rund i tylko
+w jednej z ośmiu pozostałych. Dodatkowo ostatnia runda pierwotnego przebiegu została wybrana
+właśnie dlatego, że pierwotny selektor wtedy się zatrzymał. To wpływa na porównanie.
+Nie odtworzono całych rozchodzących się ścieżek selekcji. Próba rozproszona ogranicza
+jeden rodzaj losowości, ale nie rozstrzyga, czy różne cechy wybrane późno są wymienne.
+
+### Wnioski badawcze
+
+Najbardziej obiecujący podział pracy do dalszej weryfikacji to 8192 rozproszone minuty
+przy wyszukiwaniu parametrów, potem 24 576 w rundach, w obu przypadkach 4096 rozproszonych
+minut walidacji. To dwa osobne pomiary. Użycie ich razem może zmienić propozycje, pulę
+i liczbę rund. Nie zmierzono przyspieszenia takiego połączenia ani wpływu na SQN Studenta.
+Ten kierunek jest zbliżony do [wielopoziomowej alokacji budżetu w Hyperband](https://www.jmlr.org/papers/v18/16-558.html).
+Nie wprowadzono dodatkowego odcinania listy. Zapisane procedury meta8 nadal obowiązują.
+Rozważono też [GOSS z LightGBM](https://proceedings.neurips.cc/paper_files/paper/2017/file/6449f44a102fde848669bdd9eb6b76fa-Paper.pdf)
+oraz [próbkowanie o minimalnej wariancji](https://proceedings.neurips.cc/paper/2019/hash/5c8cb735a1ce65dac514233cbd5576d6-Abstract.html).
+Uzależniają wybór wierszy od modelu i wymagają osobnego sprawdzenia wag oraz warunków podziałów.
+Nie testowano tych algorytmów. Wspólne rozmieszczenie wierszy ułatwia ponowne użycie
+zakodowanych cech bez uzależniania ich od etykiet.
+
+### Jak odtworzyć
+
+Windows, i7-13650HX, 64 GiB RAM, Python 3.14.5, NumPy 2.5.4, Numba 0.68.1, SciPy 1.18.1.
+Procesor, bez zmian precyzji. Dziewięć wątków przy generowaniu i ocenie kandydatów,
+dziesięć w modelu bazowym, jeden w BLAS. Każdy pomiar wymaga nowej nazwy katalogu pod
+`.cache/selector_replay`. Tylko małe raporty trafiają na dysk. Polecenia korzystają z lokalnego
+planu, etykiet, zapisanych propozycji i wyników meta8. Pliki źródłowe study pozostają bez zmian.
+
+```powershell
+$env:TMP=$env:TEMP=$env:TMPDIR=(New-Item -ItemType Directory -Force .cache/stage1_tmp).FullName
+$env:PYTHONPATH="$pwd\src"
+$env:PYTHONUTF8='1'
+$env:NUMBA_CACHE_DIR="$pwd\.cache\numba"
+$env:TRILEVEL_RL_DATA="$pwd\.worktrees\rl-hyperliquid-env\data\rl"
+$env:NUMBA_NUM_THREADS='10'
+$env:POLARS_MAX_THREADS='3'
+$env:OMP_NUM_THREADS=$env:OPENBLAS_NUM_THREADS='1'
+$env:TRILEVEL_META_LADDER_CONFIG='configs/meta8_v1.json'
+$common = @('--config','configs/meta8_v1.json','--workers','9','--trials','t09','t10','t11','t12','--seeds','42','43')
+.venv/Scripts/python.exe -u scripts/bench_selector_sampling.py @common --output sampling1
+.venv/Scripts/python.exe -u scripts/bench_selector_sampling.py @common --output sampling_rounds1 --rounds
+foreach ($mode in @('separate','shared','fast')) {
+    .venv/Scripts/python.exe -u scripts/bench_selector_sampling.py @common --output "sampling_$mode" --batch $mode
+}
+.venv/Scripts/python.exe -u scripts/bench_selector_sampling.py @common --output sampling_isolate --isolate
+.venv/Scripts/python.exe -u scripts/bench_selector_sampling.py @common --output sampling_replicas --replicas 44 45
+foreach ($mode in @('original','fast')) {
+    .venv/Scripts/python.exe -u scripts/bench_selector_sampling.py --config configs/meta8_v1.json --trials t09 --seeds 42 --workers 9 --output "phase_$mode" --phase $mode
+}
+.venv/Scripts/python.exe scripts/report_selector_sampling.py --initial sampling1 --rounds sampling_rounds1 --isolate sampling_isolate --replicas sampling_replicas --batches sampling_separate sampling_shared sampling_fast --audit --phases phase_original phase_fast
+```
+
