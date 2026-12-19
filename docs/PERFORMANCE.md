@@ -2633,3 +2633,123 @@ może być ocena pominiętych zestawów z ostatnich rund na większej próbce z 
 tego samego kontekstu. Pozwoliłoby to sprawdzić, czy lista 16 finalistów zbyt wcześnie
 kończy selekcję. Nie uruchomiono kolejnego wyszukiwania ani study Oracle’a.
 
+### Rozdzielenie zmian w selektorze (eksperymenty 1–3), 2026-12-19
+
+Po zgodzie użytkownika rozdzielono wpływ trzech zmian wprowadzonych jednocześnie
+w `stage1_selector_pairs_1`, bez uruchamiania nowych wyszukiwań TPE i bez nowego study
+Oracle’a. Wykorzystano zapisane pule z Fazy 1 wszystkich 24 par (`t34–t45`, ziarna 42 i 43)
+oraz dwie metody rund Fazy 2, a następnie oceniono zmienione zestawy cech pełnym Studentem
+na GPU (RTX 4060 Laptop, identyczna ścieżka co w `stage1_selector_pairs.py`).
+
+- **Eksperyment 1 (pominięci kandydaci):** dla ostatniej rundy każdego z 24 przebiegów nowej
+  metody oceniono na 24 576 rozproszonych minutach wszystkich pozostałych kandydatów (nie
+  tylko 16 finalistów). Zgodność bitowa z zapisanymi ocenami 16 finalistów wyniosła `0,0`
+  we wszystkich 24 parach.
+- **Eksperyment 2 (pełne rundy na nowej puli):** na zapisanych pulach z nowej Fazy 1
+  (dynamiczny budżet + rozproszone 8192 min) przeprowadzono pełne rundy na 24 576
+  rozproszonych minutach bez filtra 16 finalistów. Runda 1 była identyczna bitowo (`0,0`)
+  z zapisanym przebiegiem `new` we wszystkich 24 parach.
+- **Eksperyment 3 (stara pula + nowe pełne rundy):** na zapisanych pulach ze starej Fazy 1
+  (stary stały budżet + bloki 128 min) przeprowadzono dokładnie te same pełne rundy na 24 576
+  rozproszonych minutach co w Eksperymencie 2.
+- **Niezależna kontrola GBDT (ziarno 46, pełna walidacja):** dla każdej z 24 par oceniono
+  obie pule z Fazy 1 (wszystkie 72 konfiguracje) oraz wszystkie cztery końcowe zestawy cech
+  na niezależnej próbce rozproszonej z pełną walidacją (`spread_full`, ziarno 46, bez
+  pokrywania z losowaniem walidacji z ziaren 42 i 43).
+
+#### Wyniki Eksperymentu 1 (pominięci kandydaci w ostatniej rundzie wersji dwuetapowej)
+
+- W **20 z 24** przebiegów poza listą 16 finalistów zostali kandydaci przekraczający próg
+  `0,0002` na 24 576 minutach (mediana `1,5`, średnia `2,46`, maks. `7` kandydatów na
+  przebieg; najlepszy pominięty wynik: mediana `+0,00060`, maks. `+0,00478`).
+- Mediana pozycji najlepszego pominiętego zwycięzcy w rankingu małej próbki (8192 min)
+  wyniosła aż **45.** miejsce (zakres 18–65). Usunięcie filtra 16 finalistów w Eksperymencie 2
+  zmieniło wybrany zestaw cech w **24 z 24** przebiegów (pierwsze rozbieżności od rundy 2–7,
+  liczba zestawów wzrosła ze średnio `5,3` do `8,7`, kolumn ze `120` do `220`).
+
+#### Porównanie wszystkich czterech wariantów (CPU + Student GPU)
+
+| Miara | Stara (stara pula + bloki) | Nowa 2-etap (nowa pula + 16 fin.) | Eksp. 2 (nowa pula + pełne 24 576) | Eksp. 3 (stara pula + pełne 24 576) |
+|---|---:|---:|---:|---:|
+| Średnia / mediana zestawów cech (24) | 15,4 / 13,5 | 5,3 / 5,0 | 8,7 / 8,5 | 8,1 / 7,5 |
+| Średnia / mediana kolumn (24) | 246 / 241,5 | 120 / 103,5 | 220 / 204,0 | 182 / 162,0 |
+| Średni czas Fazy 2 (przygot. + rundy, 22 pary bez uśpienia) | 155,4 s | 65,6 s | 107,6 s | 96,3 s |
+| Niezależny błąd GBDT (ziarno 46, niżej = lepiej) | 0,79740 | 0,77447 | 0,77479 | **0,76331** |
+| Poprawa GBDT vs BASE25 (ziarno 46, wyżej = lepiej) | +3,72% | +6,30% | +6,27% | **+7,72%** |
+| Dopuszczalni Studenci (zamknięcie w każdym mies.) | 23/24 | 23/24 | **24/24** | 21/24 |
+| Średni SQN Studenta (wszystkie dopuszczalne) | −0,170 | −0,348 | −0,428 | **−0,169** |
+| Mediana SQN Studenta (wszystkie dopuszczalne) | **+0,030** | −0,285 | −0,304 | −0,215 |
+| Najgorszy SQN (skrajna strata) | −1,691 | −3,214 | −4,567 | **−1,115** |
+| Średni SQN na 19 wspólnych parach (wszystkie 4 dopuszczalne) | **−0,125** | −0,485 | −0,518 | −0,159 |
+| Błąd predykcji Studenta na walidacji (Val CE, niżej = lepiej) | 0,8134 (n=3) | 0,8744 (n=24) | 0,8826 (n=24) | **0,8008** (n=21) |
+| Liczba foldów z eksplozją Val CE > 1,10 | — | 5 | 7 | **3** |
+| Średni PnL walidacji na miesiąc (dopuszczalne) | −4,7 USDC | −6,5 USDC | −11,2 USDC | **−3,1 USDC** |
+| Stabilność ziaren 42–43 (8 wspólnych Oracle’ów): średnia różnica SQN | 0,891 | 1,141 | 1,097 | **0,512** |
+| Stabilność ziaren 42–43 (8 wspólnych Oracle’ów): Spearman | −0,119 | +0,190 | +0,310 | **+0,786** |
+
+Na wszystkich parach dopuszczalnych dla danej metody stabilność ziaren wyniosła: Stara
+(`n=11`) Spearman `−0,236` (średni rozrzut `0,869`), Nowa 2-etap (`n=11`) `+0,227` (`1,016`),
+Eksp. 2 (`n=12`) `+0,140` (`1,071`), Eksp. 3 (`n=9`) **`+0,533`** (`0,559`). Na 21 wspólnych
+parach z policzalnym `Val CE` Eksperyment 3 obniżył błąd walidacyjny Studenta względem
+Eksperymentu 2 i względem Nowej dwuetapowej w **16 z 21** par (`p = 0,065` i `p = 0,070`).
+Na niezależnej pełnej walidacji GBDT Eksperyment 3 pokonał Starą w **21 z 24** par (`p < 0,0001`).
+
+#### Paradoks nowej puli z Fazy 1: lepsza w 1. rundzie, ale utrata różnorodności
+
+Na niezależnej kontroli (ziarno 46, runda 1) nowa pula (dynamiczny budżet + rozproszone
+8192 min) wyraźnie wygrała ze starą w **każdej z 9 rodzin** (najlepszy kandydat `20/24`,
+średnia top-5 i top-10 `23/24`; np. profil reakcji ceny `+0,0333` vs `+0,0243`, ADX
+`+0,0186` vs `+0,0102`, Stochastic `+0,0252` vs `+0,0163`, Chaikin `+0,00124` vs `+0,00016`).
+
+Jednak zwiększenie budżetu TPE dla profilu reakcji ceny (`21 → śr. 130` prób) i profilu
+wolumenu (`39 → śr. 114` prób) na mniej zaszumionej próbce spowodowało silne zawężenie
+8 najlepszych konfiguracji trafiających do puli — odchylenie standardowe parametrów w top-8
+spadło **2× do 5×** względem starej puli (profil reakcji ceny: `short_half_life` do `21%`,
+`medium_half_life` do `27%`, `long_half_life` do `31%`, `bin_size` do `59%`; profil wolumenu:
+`short_half_life` do `44%`, `long_half_life` do `48%`, `neighbor_bins` do `44%`). W efekcie
+po 1. rundzie selektor dobierał niemal identyczne warianty tego samego maksimum, co poprawiało
+dopasowanie Studenta do okna wczesnego zatrzymania (`best_es_ce` `0,6788`/`0,6866` vs `0,6900`,
+`es_pnl` `+85,9`/`+82,4` vs `+76,1`), ale pogarszało generalizację na miesiącach walidacji
+(`Val CE` `0,874`/`0,883` vs `0,801` w Eksp. 3) i wywoływało częstsze skrajne straty.
+
+Dodatkowo przebiegi `t34–t45` były pierwszymi 12 propozycjami TPE ze starego `meta8` (wybranymi
+w wąskim obszarze parametrów: mediana `h_min = 628`, `tau = 0,0156`, wobec losowych `t09–t33`:
+`h_min = 370`, `tau = 0,0012`, gdzie stara metoda na ziarnie 42 miała średni SQN `−0,534` wobec
+`−0,244` na `t34–t45`). Mimo tej przewagi startowej starego study, samo przejście Fazy 2 na
+rozproszone 24 576 min (Eksp. 3) wyrównało średni SQN starej metody i znacznie poprawiło
+stabilność oraz błąd predykcji — głównym źródłem spadku SQN w `new_2stage` i `exp2` była utrata
+różnorodności puli z Fazy 1 oraz pojedyncze przypadki nadmiernego handlu wybranego po ES PnL
+(`corr(val_trades, SQN)` od `−0,47` do `−0,76`).
+
+#### Odtworzenie i zasoby (eksperymenty 1–3)
+
+Środowisko jak w poprzedniej sekcji (Windows, i7-13650HX, 64 GiB RAM, RTX 4060 Laptop 8 GB).
+Obliczenia CPU uruchomiono w dwóch równoległych procesach (`workers=9`, `NUMBA_NUM_THREADS=6`,
+`OMP/MKL/OPENBLAS=1`, `POLARS_MAX_THREADS=3`) po próbie kontrolnej dla `t34` (`NUMBA_NUM_THREADS=10`).
+Studenci GPU liczyli się pojedynczo w `.worktrees/rl-hyperliquid-env/.venv-rl/Scripts/python.exe`.
+Zapis diagnostyki CPU w `.cache/selector_replay/stage1_ablation_1`, wyników Studentów w
+`data/results/trilevel/stage1_selector_ablation_1`.
+
+```powershell
+$env:TEMP="$pwd\.cache\tmp"; $env:TMP="$pwd\.cache\tmp"
+$env:OMP_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; $env:OPENBLAS_NUM_THREADS='1'; $env:POLARS_MAX_THREADS='3'
+$env:NUMBA_NUM_THREADS='10'
+.venv/Scripts/python.exe -u scripts/bench_stage1_selector_ablation.py --output stage1_ablation_1 --trials t34 --seeds 42 43 --workers 9 --probe-seed 46
+$env:NUMBA_NUM_THREADS='6'
+.venv/Scripts/python.exe -u scripts/bench_stage1_selector_ablation.py --output stage1_ablation_1 --trials t35 t36 t37 t38 t39 t40 --seeds 42 43 --workers 9 --probe-seed 46 --resume
+.venv/Scripts/python.exe -u scripts/bench_stage1_selector_ablation.py --output stage1_ablation_1 --trials t41 t42 t43 t44 t45 --seeds 42 43 --workers 9 --probe-seed 46 --resume
+.venv/Scripts/python.exe -u scripts/bench_stage1_ablation_students.py --ablation-dir stage1_ablation_1 --output stage1_selector_ablation_1 --variants exp2_new_full
+.venv/Scripts/python.exe -u scripts/bench_stage1_ablation_students.py --ablation-dir stage1_ablation_1 --output stage1_selector_ablation_1 --variants exp3_old_pool_new_phase2
+.venv/Scripts/python.exe scripts/report_stage1_selector_ablation.py
+```
+
+| Etap | Przebiegi | Czas całkowity | Mediana i zakres [s] | Szczyt RAM [GB] | Szczyt rezerwacji CUDA [GB] |
+|---|---:|---:|---:|---:|---:|
+| CPU ablacje (`t34` + 2 równoległe procesy `t35–t45`) | 24 pary | 319 s + max(3372 s, 3404 s) | 266,9 [113,0–609,2] | 11,52 | — |
+| Studenci GPU — Eksperyment 2 (`exp2_new_full`) | 24 | 3071 s | 122,6 [78,9–228,6] | 26,29 | 12,83* |
+| Studenci GPU — Eksperyment 3 (`exp3_old_pool_new_phase2`) | 24 | 2431 s | 98,7 [43,9–160,4] | 21,49 | 13,88* |
+
+\* Skumulowane `torch.cuda.max_memory_reserved()` w jednym długotrwałym procesie PyTorch na
+Windows WDDM (obejmuje współdzieloną pamięć systemową GPU dla największych modeli z ponad 400 kolumnami).
+
+
