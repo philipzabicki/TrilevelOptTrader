@@ -199,3 +199,4 @@ wskazanie, nie dowód: próbka wydaje się większym źródłem rozrzutu. Dalsze
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
+- Bezpiecznik wyboru pary `(checkpoint, próg θ)` na early-stopping Studenta (2026-12-21): ochrona przed wyborem przeuczonego punktu po samym PnL na ES (np. `t43` ziarno 43 w `stage1_v2_rp22_1`, gdzie `ES CE = 1,45` przy minimum `0,47`) oraz przed skrajnym overtradingiem na niskim progu `θ = 0,4`.
