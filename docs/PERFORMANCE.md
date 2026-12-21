@@ -2933,6 +2933,64 @@ $env:TEMP="$pwd\.cache\tmp"; $env:TMP="$pwd\.cache\tmp"
 | Studenci GPU — `D1 + global_plus_local_imb` | 19 / 24 (5 reuse) | 1802,6 | 95,3 [71,8–117,6] | 13,38 | 6,29 |
 | Studenci GPU — `D1 + no_all` (21 kol.) | 19 / 24 (5 reuse) | 1753,2 | 90,1 [72,1–120,9] | 12,91 | 5,98 |
 
+### Zintegrowany kandydat Etapu 1 v2 (`stage1_v2_rp22_1`, pełne 24 przebiegi od zera), 2026-12-21
+
+Po zatwierdzeniu przez użytkownika przyjęcia **`rp-2.2`** (`global_plus_local_imb`) i uruchomienia
+**Wariantu A** zaimplementowano jednoprzebiegowy kernel [`ReactionBatchV2`](../src/trilevel_v1/featgen/rp_norm.py)
+(zgodny bitowo z `rp-2.1` w horyzontach `short`/`medium`/`long`, z przyczynową normalizacją `all`,
+z szybkością `26,1 ms` vs `27,1 ms` w `rp-2.1` na 100 tys. minut / 10 tys. wybranych wierszy) oraz
+zintegrowany silnik [`stage1_v2.py`](../src/trilevel_v1/featgen/stage1_v2.py) łączący:
+1. **`rp-2.2`** od początku Fazy 1 (osobna przestrzeń kluczy `rp4-3.1(rp-2.2)` — zero kolizji z `rp-2.1`),
+2. **dynamiczny budżet 1024 prób** (`40` startowych = `32` losowe + `8` TPE, fale po `8` dla top-5 rodzin),
+3. **zróżnicowane top-8 (`D1`, `diverse_top`, `alpha = 1,0`)** w przestrzeni parametrów rodziny,
+4. **w 100% rozłączne próbki walidacyjne między Fazą 1 a Fazą 2** (`4096` rozproszonych minut w Fazie 1 i `4096` rozłącznych rozproszonych minut w Fazie 2 na każdy miesiąc, `overlap = 0` w każdym foldzie),
+5. **pełne rundy Fazy 2 na 24 576 rozproszonych minutach** (wszyscy kandydaci z puli, bez obcięcia do 16 finalistów).
+
+Wszystkie 24 przebiegi (`t34–t45`, ziarna 42 i 43) — pełna selekcja CPU + trening Studenta GPU +
+replay `hlsim` — wykonały się bezbłędnie w **1 h 14 min 7 s** (`24/24`, 2 równoległe procesy z
+blokadą GPU, commit kodu `4946b2e`). Wszystkie zamrożone moduły v5/v8 pozostały nietknięte.
+
+#### 1. Zbiorcze porównanie 6 wariantów na 24 parach (`t34–t45`, ziarna 42 i 43)
+
+| Miara | Stara (bloki) | Nowa 2-etap (`rp-2.1`) | Eksp. 3 (stara pula + 24 576) | D1 surowy (`rp-2.1`) | D1 + `rp-2.2` (post-hoc) | **Stage-1 v2 (pełny od zera)** |
+|---|---:|---:|---:|---:|---:|---:|
+| Czas selekcji (22 pary bez snu) śr. / med. | 372,4 / 349,6 s | 232,5 / 225,1 s | — | — | — | **242,5 / 225,8 s (−34,9%)** |
+| Zestawy / kolumny (śr. / med.) | 15,4 / 246 | 5,3 / 120 | 8,1 / 182 | 9,1 / 184 | 9,1 / 184 | **7,5 / 154 (med. 118)** |
+| Niezależny GBDT CE (`seed 46`, pełna wal.) | 0,79740 | 0,77447 | 0,76331 | 0,77542 | — | **0,75348** |
+| Poprawa GBDT vs `BASE25` (`seed 46`) | +3,72% | +6,30% | +7,72% | +6,40% | — | **+8,83%** (luka opt. +0,47%) |
+| Dopuszczalni Studenci GPU | 23/24 | 23/24 | 21/24 | 23/24 | **24/24** | **24/24** |
+| Najlepszy błąd early-stopping (`ES CE`) | 0,6900 | 0,6842 | 0,6858 | 0,6882 | 0,6869 | **0,6765** |
+| Średni błąd walidacji Studenta (`Val CE`) | 0,8134 (n=3) | 0,8744 | 0,8008 (n=21) | 0,8923 | 0,7934 | **0,7827** (`p=0,0425` vs D1) |
+| Miesiące `Val CE > 1,10` (z dryfu OOD) | — | 5 (5) | 3 (3) | 7 (5) | 4 (0) | **1 (0 z dryfu)** |
+| Średni SQN (wszystkie dop.) / wspólne 23 vs Stara | −0,170 | −0,348 | −0,169 | −0,267 | **−0,164** | −0,212 / **−0,162** (13/23 vs Stara) |
+| Średni SQN (wspólne 8 Oracle’ów) | −0,134 | −0,553 | −0,138 | −0,206 | −0,228 | **−0,108** |
+| Rozrzut SQN (wszystkie / wspólne 8) | 0,869 / 0,891 | 1,016 / 1,141 | 0,559 / 0,512 | 0,772 / 0,937 | 0,826 / 1,036 | **0,573 (n=12) / 0,378 (n=8)** |
+| **Korelacja rankingu Oracle’ów (wszystkie / wsp. 8)** | −0,236 / −0,119 | +0,227 / +0,190 | +0,533 (n=9) / +0,786 | +0,100 / −0,119 | −0,238 / −0,167 | **`+0,643` (n=12) / `+0,810` (n=8)** |
+
+Najważniejsze obserwacje:
+- **Skok powtarzalności rankingu Oracle’ów:** korelacja Spearmana między ziarnami wzrosła z `−0,236` w Starej metodzie do **`+0,643` na pełnych 12 Oracle’ach** (`24/24` dopuszczalne) oraz z `−0,119` do **`+0,810` na wspólnych 8 Oracle’ach** przy **2,4× mniejszym rozrzucie SQN** (`0,378` vs `0,891`).
+- **Rekordowa jakość cech i predykcji:** niezależny GBDT (`seed 46`) poprawił się z `+3,72%` (`Stara`) i `+7,72%` (`Eksp. 3`) do **`+8,83%` ponad `BASE25`** (`CE = 0,75348`), a Student GPU osiągnął najniższy średni `Val CE = 0,7827` (istotnie lepszy od `D1 surowy`, `16/24`, `p = 0,0425`) i `ES CE = 0,6765` przy **0/72 eksplozjach dryfu** (jedyny miesiąc `> 1,10` to `t43 s43 m1 = 1,509`, gdzie już `es_ce = 1,445` przy `es_min = 0,470`).
+- **Wyraźna separacja dobrych i słabych Oracle’ów:** czołowe 4 Oracle’e (`t40 +0,426`, `t37 +0,403`, `t36 +0,375`, `t38 +0,306`) były dodatnie na obu ziarnach i wypracowały średnio **`+29,3 USDC / miesiąc`** (`+702,5 USDC` łącznie w 24 miesiącach). Dwa najsłabsze (`t34 −1,149`, `t43 −1,181`) były spójnie ujemne na obu ziarnach (`−835,1 USDC` łącznie), co odpowiada za ujemną średnią PnL po całej dwunastce (`−7,7 USDC / mies.`).
+- **Profil reakcji ceny (`rp-2.2`):** dynamiczny budżet przydzielił `RP` średnio `130,7` prób (`80–176`), a Faza 2 przyjęła go w **20/24 przebiegach** (średnio `1,79` zestawu/przebieg — najczęściej ze wszystkich 9 rodzin) przy 0 eksplozjach dryfu.
+
+#### 2. Odtworzenie, czasy i zasoby (`stage1_v2_rp22_1`)
+
+```powershell
+$env:PYTHONPATH="src"; $env:TEMP="$pwd\.cache\tmp"; $env:TMP="$pwd\.cache\tmp"
+.venv/Scripts/python.exe -m pytest tests/test_stage1_v2.py tests/test_rp_norm.py tests/test_featgen_state.py tests/test_perf_policy.py --basetemp=.cache/pytest_tmp -v
+.venv/Scripts/python.exe -m trilevel_v1.extopt.stage1_v2_runner --check
+.venv/Scripts/python.exe -u -m trilevel_v1.extopt.stage1_v2_runner --start
+.venv/Scripts/python.exe scripts/report_stage1_v2_rp22.py
+```
+
+| Etap (`stage1_v2_rp22_1`, i7-13650HX + RTX 4060 8 GB, 2 równoległe procesy) | Przebiegi | Czas całkowity | Mediana i zakres [s] | Szczyt RAM [GB] | Szczyt CUDA [GB] |
+|---|---:|---:|---:|---:|---:|
+| Pełna kolejka: selekcja CPU + Studenci GPU + replay `hlsim` | 24 / 24 | 4447 s (1h 14m) | — | 15,13 (med. 7,66) | 4,51 (med. 1,87) |
+| W tym selekcja CPU (Faza 1 + setup + pełna Faza 2) | 24 | śr. 242,5 s | 225,8 [166,6–400,4] | — | — |
+| Rozbicie selekcji: Faza 1 / Setup / Rundy Fazy 2 | 24 | śr. 164,9 / 12,2 / 65,4 s | med. 164,6 / — / 43,5 s | — | — |
+| Niezależna kontrola GBDT (`seed 46`, pełna walidacja) | 24 | 420,9 s | — | — | — |
+
+
 
 
 
