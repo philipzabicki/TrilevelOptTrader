@@ -170,7 +170,7 @@ def main():
     p.add_argument("--ablation-dir", default="stage1_ablation_1")
     p.add_argument("--output", default="stage1_selector_ablation_1")
     p.add_argument("--variants", nargs="+", default=["exp2_new_full", "exp3_old_pool_new_phase2"],
-                   choices=["exp2_new_full", "exp3_old_pool_new_phase2"])
+                   choices=["exp2_new_full", "exp3_old_pool_new_phase2", "d1_diverse_mult", "d2_rand_start"])
     p.add_argument("--trials", nargs="+")
     p.add_argument("--seeds", nargs="+", type=int)
     p.add_argument("--worker", action="store_true")

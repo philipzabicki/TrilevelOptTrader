@@ -2752,4 +2752,97 @@ $env:NUMBA_NUM_THREADS='6'
 \* Skumulowane `torch.cuda.max_memory_reserved()` w jednym długotrwałym procesie PyTorch na
 Windows WDDM (obejmuje współdzieloną pamięć systemową GPU dla największych modeli z ponad 400 kolumnami).
 
+### Zróżnicowane top-8 w Fazie 1 (`D1`, `D2`) i audyt niestacjonarności Profilu reakcji ceny, 2026-12-21
+
+Po zgodzie użytkownika sprawdzono bezparametrową selekcję zróżnicowanego top-8 z już
+zapisanych historii 1024 ocen (`search.json` nowej Fazy 1, bez nowych wyszukiwań TPE):
+moduł [`pool_diversity.py`](../src/trilevel_v1/featgen/pool_diversity.py) zachowuje
+najlepszą konfigurację z TPE na miejscu 1, a kolejne 7 miejsc dobiera zachłannie przez
+maksymalizację iloczynu `znormalizowana_jakość × minimalna_odległość_od_wybranych` w
+kanonicznej przestrzeni parametrów rodziny (`D1`). Jako dodatkową kontrolę CPU policzono
+również wybór top-8 wyłącznie z 32 losowych prób startowych (`D2`, bez TPE).
+
+Obie pule poddano identycznym pełnym rundom Fazy 2 na 24 576 rozproszonych minutach
+(zgodność bitowa punktów bazowych `base_probe_diff = 0,0` i `base_large_diff = 0,0` we
+wszystkich 24 parach), a dla `D1` przeprowadzono pełne 24 przebiegi Studenta na GPU.
+
+#### Wyniki CPU (`D1`, `D2`) i Studenta GPU (`D1`) na tle dotychczasowych wariantów
+
+| Miara | Stara | Nowa 2-etap | Eksp. 2 (klony) | **D1 (zróżnicowane)** | Eksp. 3 (stara pula) | D2 (32 losowe, CPU) |
+|---|---:|---:|---:|---:|---:|---:|
+| Średnia / mediana zestawów (24) | 15,4 / 13,5 | 5,3 / 5,0 | 8,7 / 8,5 | 9,1 / 9,0 | 8,1 / 7,5 | 8,0 / 8,0 |
+| Średnia / mediana kolumn (24) | 246 / 241,5 | 120 / 103,5 | 220 / 204,0 | 184 / 195,5 | 182 / 162,0 | 176 / 163,5 |
+| Niezależny GBDT CE (ziarno 46) | 0,79740 | 0,77447 | 0,77479 | 0,77542 | **0,76331** | 0,77269 |
+| Poprawa GBDT vs BASE25 (ziarno 46) | +3,72% | +6,30% | +6,27% | +6,40% | **+7,72%** | +6,51% |
+| Dopuszczalni Studenci GPU | 23/24 | 23/24 | **24/24** | 23/24 | 21/24 | — |
+| Średni SQN Studenta | −0,170 | −0,348 | −0,428 | −0,267 | **−0,169** | — |
+| Mediana SQN Studenta | **+0,030** | −0,285 | −0,304 | −0,094 | −0,215 | — |
+| Najgorszy SQN | −1,691 | −3,214 | −4,567 | −2,763 | **−1,115** | — |
+| Średni PnL walidacji / mies. | −4,7 USDC | −6,5 USDC | −11,2 USDC | −5,9 USDC | **−3,1 USDC** | — |
+| Rozrzut SQN między ziarnami (wszystkie pary) | 0,869 (n=11) | 1,016 (n=11) | 1,071 (n=12) | 0,772 (n=11) | **0,559** (n=9) | — |
+| Błąd walidacji Studenta (Val CE) | 0,8134 (n=3) | 0,8744 (n=24) | 0,8826 (n=24) | 0,8923 (n=24) | **0,8008** (n=21) | — |
+| Liczba miesięcy z eksplozją Val CE > 1,10 | — | 5 | 7 | 7 | **3** | — |
+
+Usunięcie klonów w `D1` poprawiło średni i medianowy SQN względem wersji z klonami
+(`−0,428 → −0,267`, mediana `−0,304 → −0,094`, w 20 wspólnych parach z Eksp. 3 remis
+10/20 i mediana różnicy `+0,013`) oraz zmniejszyło liczbę kolumn (`220 → 184`) i rozrzut
+między ziarnami (`1,071 → 0,772`), ale **nie zmniejszyło liczby eksplozji `Val CE > 1,10`** (7).
+
+#### Odkrycie: niestacjonarny horyzont `all` w Profilu reakcji ceny (`profiles.py`)
+
+Analiza wszystkich 96 przebiegów Studenta z zapisanym `Val CE` (`new2`, `exp2`, `exp3`, `d1`)
+wykazała, że **100% (22 z 22) eksplozji `Val CE > 1,10` wystąpiło wyłącznie w przebiegach
+zawierających Profil reakcji ceny (`RP`)**:
+
+| Podzbiór (96 przebiegów: `new2`, `exp2`, `exp3`, `d1`) | Przebiegi | Średni Val CE | Mediana Val CE | Eksplozje `Val CE > 1,10` |
+|---|---:|---:|---:|---:|
+| Bez Profilu reakcji ceny (`no_RP`) | 25 | **0,7800** | **0,7704** | **0** (0/75 mies.) |
+| Z Profilem reakcji ceny (`has_RP`) | 71 | 0,894 | 0,795 | **22** |
+
+W podziale na warianty `no_RP` miało **0** eksplozji w każdym z nich (`new2` 6/24, `exp2` 4/24,
+`exp3` 10/24, `d1` 5/24). Ponieważ nowy dynamiczny budżet zwiększył liczbę prób dla `RP` z 21
+do średnio 130, selektor włączał `RP` w 18–20/24 przebiegów (wobec 14/24 w `exp3`).
+
+Audyt kodu [`profiles.py`](../src/trilevel_v1/featgen/profiles.py) i dryfu czasowego wszystkich
+9 rodzin ujawnił przyczynę matematyczną:
+- W **Profilu wolumenu (`VP`)** wszystkie wyjścia są ilorazami (`log(buf/curr)`, `log(above/below)`,
+  `curr/lsum`, `curr/lmax`), więc pozostają stacjonarne także dla horyzontu `all` (`decay = 1,0`).
+- W **Profilu reakcji ceny (`RP`)** horyzont `all` (`decay = 1,0`, brak zapominania) wypisuje
+  **surowe, nieznormalizowane sumy skumulowane** (`all_support_below`, `all_support_above`,
+  `all_resistance_above`, `all_resistance_below`, `all_imbalance`), które rosną monotonicznie
+  z wiekiem danych (`max |corr(czas)| = 0,752`, średnie przesunięcie w walidacji `+2,16σ`, maks.
+  `+5,1σ`). Wszystkie pozostałe 8 rodzin są stacjonarne (`VP`: `0,233`, 7 wskaźników `0,000–0,073`).
+- W `t35` ziarno 42 (`D1`, runda 1) aż `63%` zysku GBDT `RP` pochodziło z kolumn `all_*`
+  (`+0,03540` łącznie vs `+0,01323` bez `all_*`). W `t38` ziarno 43 (`Eksp. 2`) same kolumny
+  `all_*` miały wynik ujemny (`−0,00282`), lecz były dokładane razem z pozostałymi 21 kolumnami.
+
+**Dowód przyczynowy na GPU (bez zmian innych cech ani ziarna):** usunięcie wyłącznie kolumn
+`rp_*_all_*` z dwóch największych eksplozji `D1` natychmiast zlikwidowało zapaść:
+- `t35`, ziarno 42 (`130 → 123` kolumny, −7): błąd 1. miesiąca `4,179 → 0,902`, **SQN `−2,763 → +0,404`**.
+- `t38`, ziarno 43 (`261 → 240` kolumn, −21): błąd 3. miesiąca `2,839 → 0,979`, **SQN `−1,121 → +0,298`**.
+
+Wykryto też lukę optymizmu (double-dipping) między Fazą 1 a Fazą 2: w `Eksp. 3` Faza 1
+(bloki 128 min) i Faza 2 (rozproszone 4096 min) miały w ~91% rozłączne próbki walidacyjne
+(luka między zyskiem Fazy 2 a niezależną kontrolą ziarna 46 wyniosła `−0,11%`), podczas gdy
+w `D1` i `Eksp. 2` obie fazy dzieliły dokładnie te same 4096 minut walidacji (`+0,79%` i `+0,40%`).
+Nie zmieniano jeszcze semantyki `rp-2.1` w `profiles.py` — wymaga to decyzji użytkownika.
+
+#### Odtworzenie i zasoby (`D1`, `D2`)
+
+```powershell
+$env:TEMP="$pwd\.cache\tmp"; $env:TMP="$pwd\.cache\tmp"
+$env:OMP_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; $env:OPENBLAS_NUM_THREADS='1'; $env:POLARS_MAX_THREADS='3'; $env:NUMBA_NUM_THREADS='6'
+.venv/Scripts/python.exe -u scripts/bench_stage1_diverse_pool.py --output stage1_diverse_pool_1 --trials t34 t35 t36 t37 t38 t39 --seeds 42 43 --workers 9 --probe-seed 46 --resume
+.venv/Scripts/python.exe -u scripts/bench_stage1_diverse_pool.py --output stage1_diverse_pool_1 --trials t40 t41 t42 t43 t44 t45 --seeds 42 43 --workers 9 --probe-seed 46 --resume
+.venv/Scripts/python.exe -u scripts/bench_stage1_ablation_students.py --ablation-dir stage1_diverse_pool_1 --output stage1_diverse_pool_students_1 --variants d1_diverse_mult
+.venv/Scripts/python.exe scripts/report_stage1_diverse_pool.py
+```
+
+| Etap | Przebiegi | Czas całkowity | Mediana i zakres [s] | Szczyt RAM [GB] | Szczyt CUDA [GB] |
+|---|---:|---:|---:|---:|---:|
+| CPU ablacje `D1` + `D2` (2 równoległe procesy) | 24 pary | max(2800 s, 2559 s) | 207,7 [78,0–345,7] | 7,35 | — |
+| Studenci GPU — `D1` (`d1_diverse_mult`) | 24 | 2892 s | 123,0 [71,8–154,3] | 13,38 | 6,29 |
+| Kontrola GPU bez `rp_*_all_*` (`t35 s42`, `t38 s43`) | 2 | 232 s | — | — | RTX 4060 |
+
+
 
