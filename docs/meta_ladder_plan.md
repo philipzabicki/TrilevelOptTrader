@@ -196,6 +196,28 @@ Ziarno próbki selektora osobno od reszty ziarna (TPE fazy 1, przesunięcia wali
 Zmiana samej próbki (reszta 46): rozstęp 0,34; zmiana samej reszty (próbka 46): rozstęp 0,13. Po 3 punkty na stronę —
 wskazanie, nie dowód: próbka wydaje się większym źródłem rozrzutu. Dalsze kroki — decyzja użytkownika.
 
+## Wynik v9, część Hall of Fame (2026-12-21 06:33 → 08:11 UTC, 1 h 38 min, 26 przebiegów ziaren, wstrzymane do przeglądu)
+
+`configs/meta9_v1.json`, driver `trilevel_v1.extopt.meta9`, selektor Etapu 1 v2 (`rp-2.2`, dynamiczny budżet 1024,
+zróżnicowane top-8, rozłączna walidacja Faza 1/Faza 2, pełne rundy Fazy 2 na 24 576 rozproszonych minutach), świeże
+ziarna drabinki `49–52`, Hall of Fame v2 (`reports/stage1_hall_of_fame_v2.json`, 10 unikalnych liderów łącznie z `v8/t187`).
+Wstrzymane automatycznie po `--total 10` (25 prób losowych `t10–t34` z `unlimited_p = 0,1` czeka na sygnał wznowienia).
+
+| próba | źródło | ziarna | wynik meta9 (SQN) | PnL / mies. | Val CE | wynik meta8 | f | h_min | τ | W |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **t03** | ninefold_student_v3 t24 | 4 | **+0,376** (−0,16 / −0,03 / +0,76 / +0,93) | **+23,5 USDC** | 0,967 | −0,784 (1s) | 0,251 | 43 | 1,74e-4 | 33 |
+| t02 | single_selection_v2 t19 | 4 | +0,155 (+0,40 / +0,25 / −0,16 / +0,13) | +14,6 USDC | 0,831 | +0,574 (4s) | 0,704 | 71 | 3,23e-3 | 12 |
+| t09 | meta v8 t187 | 2 | +0,010 (−0,07 / +0,09) | +3,9 USDC | 0,951 | +0,576 (4s) | 0,481 | 637 | 4,98e-4 | 6 |
+| t04 | full_oracle_v4 t221 | 4 | −0,007 (+0,61 / +0,08 / +0,28 / −0,99) | +6,7 USDC | 0,786 | +0,082 (2s) | 0,545 | 174 | 4,48e-3 | 52 |
+| t05 | full_oracle_v4 t258 | 2 | −0,226 (+0,65 / −1,10) | +5,6 USDC | 1,818 | −0,878 (1s) | 0,022 | 338 | 7,11e-3 | 53 |
+| t00 | oracle_external_opt_v1_1 t06 | 4 | −0,308 (−1,14 / −0,44 / +0,16 / +0,19) | −7,5 USDC | 0,709 | +0,101 (4s) | 5,996 | 103 | 1,35e-3 | 57 |
+| t08 | v6 t01 = v7 t00 | 2 | −0,392 (+0,23 / −1,01) | −17,4 USDC | 0,778 | +0,271 (2s) | 0,244 | 594 | 1,48e-3 | 52 |
+| t01 | single_selection_v2 t13 | 2 | niedop. (−1,00; s49 +0,18, s50 0 zamkn.) | — | 0,741 | −2,317 (1s) | bez lim. | 53 | 2,08e-4 | 7 |
+| t07 | meta v5 t70 | 1 | −2,896 | −86,7 USDC | 0,738 | −1,702 (2s) | 59,02 | 6 | 6,58e-5 | 51 |
+| t06 | meta v5 t77 | 1 | −4,740 | −108,1 USDC | 0,650 | −0,759 (1s) | 35,57 | 14 | 5,13e-5 | 30 |
+
+Dopuszczalne 9/10 (model gaussowski uruchomi się od 10. dopuszczalnej próby, tj. zaraz po wznowieniu).
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
