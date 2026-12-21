@@ -1,0 +1,19 @@
+{
+  "name": "stage1_v2_rp22_1",
+  "source": "configs/meta8_v1.json",
+  "trials": ["t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45"],
+  "seeds": [42, 43],
+  "budget": 1024,
+  "pilot": 40,
+  "startup": 32,
+  "batch": 8,
+  "top": 8,
+  "diverse_alpha": 1.0,
+  "train_small": 8192,
+  "train_large": 24576,
+  "validation": 4096,
+  "split_validation": true,
+  "full_pool_rounds": true,
+  "rp_semantics": "rp4-3.1(rp-2.2)",
+  "threshold": 0.0002
+}
