@@ -78,7 +78,7 @@ def main():
         adm = [t for t in done if t.get("admissible")]
         print(f"\nAdmissible: {len(adm)}/{len(done)} | Total seed runs: {sum(len(t.get('seeds') or {}) for t in done)}")
         if gp:
-            print(f"GP noise sd (between seeds): {gp.get('noise_sd', float('nan')):.3f}")
+            print(f"GP seed_sd={gp.get('seed_sd', float('nan')):.3f} | signal_sd={gp.get('signal_sd', float('nan')):.3f}")
 
 
 if __name__ == "__main__":

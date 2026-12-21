@@ -218,6 +218,28 @@ Wstrzymane automatycznie po `--total 10` (25 prób losowych `t10–t34` z `unlim
 
 Dopuszczalne 9/10 (model gaussowski uruchomi się od 10. dopuszczalnej próby, tj. zaraz po wznowieniu).
 
+## v9: 25 prób losowych (`t10–t34`, 2026-12-21 08:18 → 11:00 UTC, 2 h 41 min, łącznie 35/35 prób, 76 przebiegów ziaren)
+
+Zatwierdzone 25 prób losowych (`--total 35`, `unlimited_p = 1/10`, 6 prób w trybie `bez limitu`).
+Łącznie 29/35 prób dopuszczalnych (6 niedopuszczalnych: `t01`, `t15`, `t26`, `t28`, `t31`, `t32`).
+Model gaussowski (20 startów): **szum między ziarnami `seed_sd = 0,616`** (w `meta8`: `0,77`, w `meta7`: `0,69`),
+**siła sygnału między Oracle’ami `signal_sd = 1,029`** (ponad 2× wyższy stosunek sygnału do szumu niż w `meta7`),
+kluczowa oś przestrzeni: `log_f` (`length_scale = 0,047`).
+
+Czołówka po 35 próbach (wszystkie 7 prób na 4 ziarnach z dodatnim SQN):
+
+| próba | źródło | ziarna | wynik SQN (surowy) | model GP (20 startów) | PnL / mies. | Val CE | f | h_min | τ | W |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **t10** | losowa | 4 | **+0,390** (+0,25 / +0,03 / +0,77 / +0,52) | +0,136 (#4) | **+31,1 USDC** | 0,797 | 14,77 | 711 | 2,50e-4 | 17 |
+| **t03** | HoF (`v3/t24`) | 4 | +0,376 (−0,16 / −0,03 / +0,76 / +0,93) | **+0,216 (#1)** | +23,5 USDC | 0,967 | 0,251 | 43 | 1,74e-4 | 33 |
+| t34 | losowa | 4 | +0,311 (+0,08 / +0,43 / +0,19 / +0,55) | +0,145 (#2) | +25,9 USDC | 0,963 | 0,224 | 526 | 9,11e-2 | 57 |
+| t29 | losowa | 4 | +0,270 (+0,06 / +0,48 / +0,26 / +0,27) | +0,081 (#8) | +19,5 USDC | 0,793 | 0,290 | 114 | 3,73e-2 | 10 |
+| t16 | losowa | 4 | +0,242 (+0,20 / +0,46 / +0,56 / −0,26) | +0,081 (#9) | +21,1 USDC | 0,745 | 0,515 | 296 | 5,57e-3 | 60 |
+| t33 | losowa | 4 | +0,164 (+0,02 / +0,60 / +0,36 / −0,32) | +0,141 (#3) | +14,9 USDC | 0,746 | 0,646 | 300 | 5,08e-2 | 51 |
+| t02 | HoF (`v2/t19`) | 4 | +0,155 (+0,40 / +0,25 / −0,16 / +0,13) | +0,127 (#5) | +14,6 USDC | 0,831 | 0,704 | 71 | 3,23e-3 | 12 |
+
+Dalszy budżet TPE — decyzja użytkownika.
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
