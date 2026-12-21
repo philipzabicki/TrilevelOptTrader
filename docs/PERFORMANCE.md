@@ -2844,5 +2844,95 @@ $env:OMP_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; $env:OPENBLAS_NUM_THREADS='1
 | Studenci GPU — `D1` (`d1_diverse_mult`) | 24 | 2892 s | 123,0 [71,8–154,3] | 13,38 | 6,29 |
 | Kontrola GPU bez `rp_*_all_*` (`t35 s42`, `t38 s43`) | 2 | 232 s | — | — | RTX 4060 |
 
+### Normalizacja horyzontu `all` w Profilu reakcji ceny (`rp-2.2` kandydat) vs usunięcie `all`, 2026-12-21
+
+Zgodnie z decyzją użytkownika zbadano przyczynowe, stacjonarne normalizacje horyzontu `all`
+(`decay = 1,0`) w Profilu reakcji ceny (`RP`) zamiast natychmiastowego usuwania tego horyzontu.
+Kontrakt historyczny `rp-2.1` w [`profiles.py`](../src/trilevel_v1/featgen/profiles.py) pozostał
+nietknięty; eksperymentalny wariant `rp-2.2` zaimplementowano w osobnym module
+[`rp_norm.py`](../src/trilevel_v1/featgen/rp_norm.py) z testami zgodności
+[`test_rp_norm.py`](../tests/test_rp_norm.py).
+
+#### 1. Audyt stacjonarności i sygnału GBDT (7 kandydatów normalizacji)
+
+Na 8 rzeczywistych konfiguracjach `RP` (okres dev bez holdoutu) zmierzono korelację z czasem
+`max |corr(czas)|` oraz średnie przesunięcie walidacyjne `|z|` względem treningu w kolumnach 0–4
+horyzontu `all`, a dla czołowych kandydatów niezależny sygnał GBDT (`seed 46`, pełna walidacja)
+na 6 parach Oracle’ów z eksplozjami `D1`:
+
+| Wariant normalizacji kolumn `all` (0–4) | `max \|corr(czas)\|` | F1 (VIII) `\|z\|` | F2 (IX) `\|z\|` | F3 (X) `\|z\|` | F3 p99,5 `\|z\|` | GBDT tylko 7 kol. `all` | GBDT pełne 28 kol. (vs 21 kol.) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `raw` (surowy `rp-2.1`) | 0,814 | 2,15 | 2,35 | 1,73 | 3,41 | −0,00616 | +0,03406 (+0,00756)* |
+| `local_share` (udział lokalny w oknie) | 0,342 | **0,31** | **0,28** | **0,23** | 1,23 | −0,00510 | +0,02607 (−0,00044) |
+| `per_minute` (średnia na minutę) | **0,333** | 0,68 | 0,34 | 0,35 | 1,27 | — | — |
+| `global_share` (udział w łącznej masie) | 0,336 | 0,47 | **0,28** | 0,35 | **1,13** | +0,00242 | +0,02802 (+0,00151) |
+| **`global_plus_local_imb`** (udział globalny + lokalna nierównowaga) | **0,336–0,342** | **0,31–0,47** | **0,28** | **0,23–0,35** | **1,13–1,23** | **+0,00425** | **+0,02822 (+0,00171)** |
+| `active_bin_mean` | 0,520 | 1,16 | 0,98 | 0,64 | 2,03 | — | — |
+| `active_bin_log1p` | 0,548 | 1,11 | 0,95 | 0,65 | 1,77 | — | — |
+| `peak_norm` | 0,560 | 1,37 | 1,23 | 0,90 | 2,60 | — | — |
+| `peak_log1p_local_imb` | 0,566 | 1,34 | 1,21 | 0,90 | 2,44 | — | — |
+
+\* Wyższy wynik GBDT `raw` w 28 kolumnach pochodzi z przecieku indeksu czasu w treningu drzew.
+Kontrola `no_all_21` (`short+medium+long`) osiągnęła `+0,02650`.
+
+Zwycięski wariant **`global_plus_local_imb`** wymaga wyłącznie **1 dodatkowego skalara stanu**
+(`total_mass: float64` — suma całej zakumulowanej masy wsparć i oporów do bieżącej minuty),
+dzięki czemu jest w pełni przyczynowy, ściśle ograniczony i zgodny bitowo przy dzieleniu na chunki:
+- `all_support_below`, `all_resistance_above`, `all_support_above`, `all_resistance_below` dzielone przez `total_mass + eps` (zakres `[0, 1]` — mierzy gęstość reakcji przy bieżącej cenie na tle całej historii);
+- `all_imbalance` dzielone przez lokalną sumę `sb + ra + sa + rb + eps` (zakres `[−1, 1]` — mierzy kierunkową przewagę wsparć nad oporami w bieżącym oknie);
+- `all_support_center_dist`, `all_resistance_center_dist` bez zmian (już względne odległości).
+
+#### 2. Porównanie Studenta GPU na wszystkich 24 parach (`t34–t45`, ziarna 42 i 43)
+
+Na zarchiwizowanych zestawach cech z `D1` uruchomiono kompletne 48 ocen Studenta GPU:
+24 przebiegi dla `global_plus_local_imb` oraz 24 dla kontroli `no_all` (usunięte 7 kolumn
+`rp_*_all_*`). W 5 z 24 przebiegów bez `RP` (`t39 s42/s43`, `t41 s42/s43`, `t45 s42`) macierz cech
+jest bitowo identyczna z `D1`, więc wynik `D1` przejęto bezpośrednio; w pozostałych 19 parach
+wykonano pełny trening 3 miesięcy na GPU RTX 4060.
+
+| Miara (24 pary: `t34–t45`, ziarna 42 i 43) | Stara (bloki) | Eksp. 3 (stara pula + 24k) | D1 surowy (`rp-2.1`) | **D1 + RP znormalizowany (`global+local_imb`)** | D1 + RP bez `all` (`no_all`, 21 kol.) |
+|---|---:|---:|---:|---:|---:|
+| Dopuszczalni Studenci GPU | 23/24 | 21/24 | 23/24 | **24/24** | **24/24** |
+| Dodatnie SQN | 12/23 (52%) | 7/21 (33%) | 9/23 (39%) | **14/24 (58%)** | 13/24 (54%) |
+| Średni SQN (wszystkie dop.) | −0,170 | −0,169 | −0,267 | **−0,164** | −0,190 |
+| Mediana SQN | +0,030 | −0,215 | −0,094 | +0,032 | **+0,065** |
+| Najgorszy SQN | −1,691 | **−1,115** | −2,763 | −3,380 (`t40 s43`*) | −1,797 |
+| Średni PnL walidacji / mies. (72 mies.) | −4,7 USDC | −3,1 USDC | −5,9 USDC | **+1,4 USDC (+100,0)** | −2,6 USDC (−186,4) |
+| Średni błąd walidacji (`Val CE`) | 0,8134 (n=3) | 0,8008 (n=21) | 0,8923 | **0,7934** | 0,8111 |
+| Mediana błędu walidacji (`Val CE`) | 0,8270 (n=3) | 0,7806 (n=21) | 0,7952 | **0,7701** | 0,7857 |
+| Najlepszy błąd early-stopping (`ES CE`) | 0,6900 | **0,6858** | 0,6882 | 0,6869 | 0,6898 |
+| Miesiące `Val CE > 1,10` (prawdziwe `> baza+0,05`) | — | 3 (3) | 7 (5) | **4 (2 — 0 z dryfu)** | 4 (2) |
+| Rozrzut SQN między ziarnami (śr. / med.) | 0,869 / 0,536 (n=11) | **0,559 / 0,491** (n=9) | 0,772 / 0,528 (n=11) | 0,826 / 0,524 (n=12) | 0,730 / 0,809 (n=12) |
+| Korelacja rankingu Oracle’ów (Spearman) | −0,236 | **+0,533** | +0,100 | −0,238 | +0,126 |
+
+Porównania parowe na 19 parach zawierających `RP` (test Wilcoxona):
+- **`RP znormalizowany` vs `D1 surowy`**: `Val CE 0,7940 vs 0,9189` (wygrane **16/19, `p = 0,0230`** — jedyna istotna statystycznie poprawa błędu predykcji; `no_all` vs `D1`: `0,8163 vs 0,9189`, 12/19, `p = 0,1819`). SQN `−0,156 vs −0,278` (mediana różnicy `+0,152`, wygrane 10/18).
+- **`RP znormalizowany` vs `no_all`**: SQN `−0,148 vs −0,181` (różnica `+0,033`, wygrane 10/19), `Val CE 0,7940 vs 0,8163` (10/19), `Val PnL/mies. +3,00 vs −2,02 USDC` (łącznie `+100,0` vs `−186,4 USDC`).
+- **`RP znormalizowany` vs `Eksp. 3`** (16 wspólnych par z `RP`): SQN `−0,128 vs −0,230`, mediana różnicy **`+0,239`**, wygrane **11/16** (`p = 0,1439`). Dla `no_all` vs `Eksp. 3`: `−0,238 vs −0,230`, mediana `−0,195`, wygrane 7/16.
+- **`RP znormalizowany` vs `Stara`** (23 wspólne pary): wygrane **15/23**, mediana różnicy **`+0,185`** (w 19 parach z `RP`: 13/19). Dla `no_all` vs `Stara`: 11/23, mediana `−0,071`.
+
+Szczegóły eksplozji i obserwacji odstających:
+1. Wszystkie 6/6 miesięcy z dryfem `Val CE > 1,10` z `D1 surowy` zeszło poniżej `1,10` po normalizacji (`t35 s42 m1: 4,179 → 1,043`, `t38 s43 m3: 2,839 → 0,835`, `t35 s42 m3: 1,498 → 1,096`, `t40 s43 m3: 1,414 → 0,707`, `t44 s43 m3: 1,145 → 1,003`, `t42 s43 m1: 1,103 → 0,656`). W `no_all` miesiąc `t35 s42 m3` nadal skoczył do `1,767`.
+2. Dwa miesiące `> baza+0,05` w `RP znormalizowany` (`t35 s43 m2: 1,490` przy `es_ce = 1,550`; `t36 s42 m3: 1,238` przy `es_ce = 1,224`) nie wynikały z dryfu cech, lecz z wyboru przeuczonego checkpointu przez kryterium PnL na zbiorze early-stopping.
+3. \* Pojedyncza skrajna strata `t40 s43` (`SQN = −3,380`) miała dobry błąd predykcji (`Val CE = 0,7741`, lepiej niż `0,9188` w `D1 surowy`), ale niski próg `theta = 0,4` w miesiącu 2 wygenerował 141 zamknięć i `−142,5 USDC` (w tym `59 USDC` prowizji). Bez tej jednej pary `RP znormalizowany` ma średni SQN `−0,024` (mediana `+0,038`), a rozrzut między ziarnami (n=11 bez `t40`) spada do `0,547` (mediana `0,478` vs `0,716` / `0,771` dla `no_all`).
+4. **Ograniczenie tego testu:** zamiana `all` była wykonana *post-hoc* na zestawach cech wybranych wcześniej pod surowym `rp-2.1` oraz ze wspólną próbką walidacyjną Fazy 1 i Fazy 2 (w przeciwieństwie do `Eksp. 3`, który zachował najwyższą korelację rankingu Oracle’ów `+0,533` dzięki ~91% rozłącznej walidacji między fazami).
+
+#### 3. Odtworzenie i zasoby (`rp_norm` vs `no_all`)
+
+```powershell
+$env:TEMP="$pwd\.cache\tmp"; $env:TMP="$pwd\.cache\tmp"
+.venv/Scripts/python.exe -u scripts/bench_stage1_rp_norm.py --modes global_plus_local_imb --pairs t35_42 t38_43 t40_43 t42_43 t44_42 t44_43
+.venv/Scripts/python.exe -u scripts/bench_stage1_rp_norm.py --modes global_plus_local_imb
+.venv/Scripts/python.exe -u scripts/bench_stage1_rp_norm.py --modes no_all
+.venv/Scripts/python.exe scripts/report_stage1_rp_norm.py
+.venv/Scripts/python.exe -m pytest tests/test_rp_norm.py tests/test_pool_diversity.py tests/test_stage1_selector_ablation.py tests/test_stage1_selector_pairs.py tests/test_selector_sampling.py tests/test_selector_decisions.py tests/test_perf_policy.py --basetemp=.cache/pytest_tmp -v
+```
+
+| Etap (RTX 4060 Laptop 8 GB, `rp_norm.py`) | Świeże / łącznie | Suma czasu [s] | Mediana i zakres [s] | Szczyt RAM [GB] | Szczyt CUDA [GB] |
+|---|---:|---:|---:|---:|---:|
+| Studenci GPU — `D1 + global_plus_local_imb` | 19 / 24 (5 reuse) | 1802,6 | 95,3 [71,8–117,6] | 13,38 | 6,29 |
+| Studenci GPU — `D1 + no_all` (21 kol.) | 19 / 24 (5 reuse) | 1753,2 | 90,1 [72,1–120,9] | 12,91 | 5,98 |
+
+
 
 
