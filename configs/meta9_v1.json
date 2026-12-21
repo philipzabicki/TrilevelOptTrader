@@ -1,0 +1,111 @@
+{
+ "protocol_version": "trilevel_meta_v9",
+ "_comment": "Meta-study v9 (stage 1, SQN objective, seed ladder + Stage-1 v2 selector with rp-2.2). Driver trilevel_v1.extopt.meta9 (TRILEVEL_META9_CONFIG=configs/meta9_v1.json). User decisions 2026-12-21: HoF v2 (10 unique incl. v8 t187), then 25 random trials (unlimited_p=0.1), fresh ladder seeds 49-52, pause after HoF (total=10) for review before resuming.",
+ "decisions": {
+  "inherited_from_v8": "objective (SQN of the Student's trades, meta5_pnl_v2 rule), Oracle search space, Student architecture, execution model (fill curves), Lagrangian Oracle, ladder 1->2->4 (near_leader=0.25), GP parallel assessment, constrained TPE (folds_not_passed), tpe_lag=1",
+  "selector_v2": "user 2026-12-21: Stage-1 v2 selector (rp-2.2 global_plus_local_imb, dynamic budget 1024, diverse_top alpha=1.0, strictly disjoint Phase-1/Phase-2 4096-min validation samples, full-pool Phase-2 rounds on 24576 scattered train minutes)",
+  "start_list": "user 2026-12-21: Hall of Fame v2 (10 unique leaders incl. meta8 t187), followed by 25 random points (unlimited_p = 1/10)",
+  "fresh_seeds": "user 2026-12-21: fresh ladder seeds 49, 50, 51, 52",
+  "first_pause": "user 2026-12-21: pause right after the 10 Hall of Fame trials (initial grant --total 10) for summary and review before resuming random trials"
+ },
+ "run": {
+  "root": "data/results/trilevel",
+  "run_label": "trilevel_meta_v9",
+  "shared_subdir": "trilevel_meta_v7",
+  "_note": "shared_subdir trilevel_meta_v7 reuses the already-solved Lagrangian Oracle paths and prepared teachers"
+ },
+ "seeds": {
+  "ladder": [
+   49,
+   50,
+   51,
+   52
+  ],
+  "final_extra": null,
+  "_note": "fresh seeds approved 2026-12-21; final_extra decided after search"
+ },
+ "startup": {
+  "seed_trials": {
+   "measures": "reports/stage1_hall_of_fame_v2.json"
+  },
+  "latin_hypercube": null,
+  "random": {
+   "n": 25,
+   "seed": 20261221,
+   "unlimited_p": 0.1,
+   "_note": "user 2026-12-21: 25 random trials after HoF, unlimited mode with probability 1/10"
+  }
+ },
+ "total_trials": null,
+ "final": {
+  "top": null
+ },
+ "oracle": {
+  "solver": "lagrange",
+  "module": "src/trilevel_v1/oracle_lagrange.py",
+  "function": "solve_lagrange (largest reachable count <= K; K None = the lam 0 pass, the exact unlimited optimum)",
+  "threads": 4,
+  "references": "references_lagrange"
+ },
+ "selector": {
+  "bakeoff_config": "configs/feature_selector_bakeoff_v1.json",
+  "name": "rounds",
+  "top_k": 8,
+  "threshold": 0.0002,
+  "stage1_v2": {
+   "name": "trilevel_meta_v9",
+   "engine": "stage1_v2_rp22-1.0",
+   "budget": 1024,
+   "pilot": 40,
+   "startup": 32,
+   "batch": 8,
+   "top": 8,
+   "diverse_alpha": 1.0,
+   "train_small": 8192,
+   "train_large": 24576,
+   "validation": 4096,
+   "split_validation": true,
+   "full_pool_rounds": true,
+   "rp_semantics": "rp4-3.1(rp-2.2)",
+   "threshold": 0.0002
+  }
+ },
+ "objective": {
+  "pnl_config": "configs/meta5_pnl_v2.json",
+  "measure": "trade_t",
+  "inadmissible_value": -1.0
+ },
+ "execution_model": {
+  "source": "7c08f67 configs/rl_env_taker_tpsl_v1.json",
+  "exec_model": "curve"
+ },
+ "oracle_code_hash": "eb17bd8b6755c740",
+ "execution": {
+  "python_cpu": ".venv/Scripts/python.exe",
+  "python_seed_run": ".worktrees/rl-hyperliquid-env/.venv-rl/Scripts/python.exe",
+  "rl_data": ".worktrees/rl-hyperliquid-env/data/rl",
+  "oracle_threads": 20,
+  "seed_runs": 2,
+  "selector_workers": 9,
+  "numba_threads_seed_run": 6,
+  "replay_threads": 6,
+  "hlsim_pylib": ".cache/pylib"
+ },
+ "ladder": {
+  "rungs": [
+   1,
+   2,
+   4
+  ],
+  "rung2_gate": "upper half of the earlier trials (>= median, inadmissible lowest)",
+  "near_leader": 0.25,
+  "leader": "highest value among the earlier admissible trials with >= 2 seeds",
+  "violation": "folds not passed by the failing seed (>= 1); refused labels = folds + 1",
+  "tpe_lag": 1
+ },
+ "gp": {
+  "starts_during": 5,
+  "starts_final": 20
+ },
+ "reuse_v6_seed_runs": null
+}
