@@ -240,6 +240,31 @@ Czołówka po 35 próbach (wszystkie 7 prób na 4 ziarnach z dodatnim SQN):
 
 Dalszy budżet TPE — decyzja użytkownika.
 
+## v9: 50 prób TPE (`t35–t84`, 2026-12-21 11:11 → 16:50 UTC, 5 h 39 min, łącznie 85/85 prób, 178 przebiegów ziaren)
+
+Zatwierdzone 50 prób TPE (`--total 85`, `tpe_lag = 1`, niedopuszczalne jako ograniczenie `folds_not_passed`).
+Łącznie `74/85` (87,1%) dopuszczalnych (`45/50` w TPE), `18` prób przeszło pełne 4 ziarna, w tym **`8` z 4/4 dodatnimi ziarnami** (`t46`, `t61`, `t69`, `t10`, `t37`, `t34`, `t29`, `t42`).
+Średni czas selekcji na 178 przebiegach ziaren: **`238,6 s`** (mediana `230,4 s`), mediana `Val CE = 0,7830`.
+Model GP (20 startów): `seed_sd = 0,726`, `signal_sd = 0,640`, skale długości `log_f = 0,280`, `h_min = 0,721`, `log_tau = 0,687`, `W = 20,0`.
+
+Po 85 próbach zarysowały się dwa wyraźne bieguny:
+- **Surowa czołówka TPE (wysokie `f = 5–46`, długie `h_min = 575–682`):** najwyższe wyniki (`+0,625` do `+0,656`, `+43..+47 USDC/mies.`), ale obok nich pojawiło się kilka słabych sąsiadów (`t48 −1,21`, `t71–t77 −0,41..−2,13`, `t84` niedop. na 4. ziarnie po `+0,65 / +1,03 / +0,64`), przez co GP obniżyło cały ten klaster.
+- **Czołówka modelu GP (niskie `f = 0,25–0,70`, krótsze `h_min = 71–409`, głównie `71–300`):** mniejsze szczyty (`+0,16..+0,40`), ale niemal brak załamań wśród sąsiadów.
+
+| Ranking | Próba | Źródło | Ziarna | SQN (surowy) | Model GP (20 startów) | PnL / mies. | Val CE | f | h_min | τ | W |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Surowy #1 | **t46** | TPE | 4/4 + | **+0,656** (+0,08 / +1,23 / +0,94 / +0,38) | −0,117 (#35) | +42,7 USDC | 0,797 | 5,24 | 575 | 3,34e-3 | 20 |
+| Surowy #2 | **t61** | TPE | 4/4 + | **+0,635** (+0,50 / +0,71 / +0,75 / +0,58) | −0,113 (#32) | +46,0 USDC | 0,785 | 9,82 | 650 | 5,55e-2 | 11 |
+| Surowy #3 | **t69** | TPE | 4/4 + | **+0,625** (+0,85 / +0,55 / +0,36 / +0,74) | −0,123 (#36) | **+47,3 USDC** | **0,749** | 45,6 | 682 | 1,91e-2 | 20 |
+| GP #1 | **t29** | losowa | 4/4 + | +0,270 (+0,06 / +0,48 / +0,26 / +0,27) | **+0,242 (#1)** | +19,5 USDC | 0,793 | 0,290 | 114 | 3,73e-2 | 10 |
+| GP #2 / Sur. #4 | **t60** | TPE | 2/2 + | +0,400 (+0,54 / +0,26) | **+0,238 (#2)** | +30,0 USDC | 0,904 | 0,248 | 122 | 4,97e-2 | 14 |
+| GP #3 | t04 | HoF (`v4/t221`) | 4 | −0,007 (+0,61 / +0,08 / +0,28 / −0,99) | +0,145 (#3) | +6,7 USDC | 0,786 | 0,545 | 174 | 4,48e-3 | 52 |
+| GP #4 | t02 | HoF (`v2/t19`) | 4 | +0,155 (+0,40 / +0,25 / −0,16 / +0,13) | +0,108 (#4) | +14,6 USDC | 0,831 | 0,704 | 71 | 3,23e-3 | 12 |
+| GP #5 | t62 | TPE | 2/2 + | +0,177 (+0,18 / +0,17) | +0,104 (#5) | +10,9 USDC | 0,822 | 0,257 | 409 | 3,15e-2 | 21 |
+| GP #6 | t16 | losowa | 4 | +0,242 (+0,20 / +0,46 / +0,56 / −0,26) | +0,103 (#6) | +21,1 USDC | 0,745 | 0,515 | 296 | 5,57e-3 | 60 |
+
+Decyzja o dalszym budżecie TPE lub teście końcowym — u użytkownika.
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
