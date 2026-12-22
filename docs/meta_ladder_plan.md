@@ -294,6 +294,28 @@ Kluczowy wynik dodatkowej setki:
 
 Study zatrzymane na 185/185 próbach — decyzja o teście końcowym na świeżych ziarnach (lub dalszych krokach) u użytkownika.
 
+## Test końcowy `stage1_final_check_2` (`configs/stage1_final_check_2.json`, 2026-12-22 22:44 → 23:54 UTC, 1 h 10 min)
+
+Zatwierdzone 7 kandydatów (`raw_top = 4`: `t46`, `t61`, `t69`, `t105` + `gp_top = 3`: `t29`, `t60`, `t04`) × 3 świeże ziarna (`53, 54, 55`, `21` przebiegów, wynik w `data/results/trilevel/stage1_final_check_2/result.json`).
+
+| Miejsce | Próba | Wybór | Drabinka (49–52) | Świeże ziarna (53 / 54 / 55) | Śr. świeżych | **Wynik łączny** | GP przed testem | f | h_min | τ | W |
+|---:|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| **1** | **t60** | GP #2 | +0,400 (2s) | +0,203 / −0,793 / +0,671 | **+0,027** | **+0,176** (5s) | +0,235 (#2) | 0,248 | 122 | 4,97e-2 | 14 |
+| **2** | **t105** | Sur. #4 | +0,422 (4s) | +0,002 / +0,214 / −0,684 | −0,156 | **+0,175** (7s) | −0,048 (#19) | 0,521 | 694 | 6,06e-3 | 18 |
+| **3** | **t29** | GP #1 | +0,270 (4s) | −0,290 / −0,190 / +0,531 | **+0,017** | **+0,161** (7s) | +0,236 (#1) | 0,290 | 114 | 3,73e-2 | 10 |
+| 4 | t04 | GP #3 | −0,007 (4s) | −0,042 / −0,333 / −0,188 | −0,188 | −0,084 (7s) | +0,132 (#3) | 0,545 | 174 | 4,48e-3 | 52 |
+| 5 | t69 | Sur. #3 | +0,625 (4s) | −0,667 / −0,610 / −2,188 | −1,155 | −0,138 (7s) | −0,263 (#126) | 45,6 | 682 | 1,91e-2 | 20 |
+| 6 | t46 | Sur. #1 | +0,656 (4s) | −0,665 / −0,512 / niedop. | niedop. | −1,000 | −0,181 (#104) | 5,24 | 575 | 3,34e-3 | 20 |
+| 7 | t61 | Sur. #2 | +0,635 (4s) | −0,487 / −0,740 / niedop. | niedop. | −1,000 | −0,143 (#85) | 9,82 | 650 | 5,55e-2 | 11 |
+
+Wnioski i diagnoza (`1 150` foldów całego `meta9` + `stage1_final_check_2`):
+1. **Model GP w pełni się potwierdził:** cała surowa trójka `t46`, `t61`, `t69` (ostrzegana przez GP: `#85`, `#104`, `#126`) załamała się kompletnie na świeżych ziarnach, a jedynymi kandydatami z dodatnią średnią na świeżych ziarnach okazał się duet liderów GP (`t60 +0,027`, `t29 +0,017`). Mimo to żaden z nich nie zbliżył się do wyniku `meta8/t187` w `stage1_final_check_1` (`+0,531` na 7 ziarnach, świeże `+0,472`).
+2. **Główna przyczyna rozrzutu i załamań leży dziś po stronie reguły wyboru `(checkpoint, θ)` na ES (`choose_pair` po `es_sqn`), nie selektora cech:**
+   - **`19 / 19` (`100%`) niedopuszczalnych foldów** w całym `meta9` (w tym `t46 s55` i `t61 s55`) wybrało parę z zaledwie **`es_closes = 1`** na 2 tygodniach ES — ani jeden fold z `es_closes >= 2` nie miał 0 zamknięć w walidacji.
+   - **Overtrading na niskim `θ`:** na wszystkich `1 150` foldach wybór `θ ∈ {0,0..0,3}` (`n = 188`, śr. `104,6` trans./mies.) daje średni PnL **`−54,3 USDC`** (mediana `−71,5`; Fold 2: **`−95,1 USDC`**), `θ ∈ {0,4..0,5}` (`n = 165`) daje **`−29,0 USDC`**, a `θ ∈ {0,6..0,8}` (`n = 797`, śr. `32,0` trans./mies.) daje **`+15,4 USDC`** (Fold 2: **`+9,4`**).
+   - **Przeuczone późne checkpointy (`Val CE >= 1,2`, `n = 60`):** średni PnL **`−23,2 USDC`** (mediana `−53,1`), np. `t105 s53 F3` (`ce = 3,58`, `−155`), `t105 s55 F1` (`ce = 3,38`, `−47`), `t04 s55 F3` (`ce = 3,17`, `−147`).
+3. **Ogólny poziom `meta9` vs `meta8`:** mediana SQN wszystkich dopuszczalnych przebiegów w `meta9` (`+0,002`, `n = 373`) jest wyższa niż w `meta8` (`−0,069`, `n = 413`), ale TPE zafiksowało się na głośnym pasie `h_min >= 550` (`97/100` prób `t85–t184`), a szum reguły ES (`choose_pair`) zdominował ocenę pojedynczych ziaren. Decyzja o dalszym kroku u użytkownika.
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
