@@ -1,0 +1,22 @@
+{
+ "name": "stage1_final_check_2",
+ "title": "Test końcowy etapu 1, nr 2 (źródło: meta-study v9, selektor Etapu 1 v2 z rp-2.2)",
+ "decisions": {
+  "2026-12-22 22:41": "user: 7 candidates, 3 fresh seeds (53, 54, 55); strict algorithmic selection from stage1_final_check_1 extended to raw_top=4 + gp_top=3 (zero overlap -> 7 distinct trials: t46, t61, t69, t105 + t29, t60, t04)",
+  "seeds": "53, 54, 55 = next seeds never used in stage 1 (v6/v7 final 38-41, v8 ladder 42-45, stage1_final_check_1 46-48, v9 ladder 49-52)"
+ },
+ "source_study": {
+  "driver": "meta9",
+  "config": "configs/meta9_v1.json",
+  "note": "seed runs are written into trilevel_meta_v9/runs (children are meta9 --seed-run on the v9 plan with Stage-1 v2 selector and rp-2.2)"
+ },
+ "selection": {
+  "raw_top": 4,
+  "gp_top": 3,
+  "gp_starts": 20,
+  "refill_on_overlap": null,
+  "candidates": "told trials of the source study, state COMPLETE and admissible (168/185)"
+ },
+ "final_seeds": [53, 54, 55],
+ "value": "mean SQN over the ladder seeds + the final seeds; any inadmissible seed -> the inadmissible value; leader = highest"
+}

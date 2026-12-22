@@ -79,3 +79,41 @@ with B.fee_crlf():
 print("OK")
 """
     assert "OK" in _run_py(code)
+
+
+def test_stage1_final_check_2_configures_meta9_and_matches_plan():
+    code = """
+import json
+from trilevel_v1.extopt import common as C, stage1_final as SF
+fc = C.jread(C.ROOT / "configs/stage1_final_check_2.json")
+G, B, ML, R = SF.configure_source(fc)
+assert B.MODULE == "trilevel_v1.extopt.meta9"
+cfg = B.config()
+with B.fee_crlf():
+    B.require_plan(cfg)
+led = R.load_ledger(cfg)
+pool = [t for t in led["trials"] if t["state"] == R.COMPLETE and t.get("admissible")]
+raw = [t["name"] for t in sorted(pool, key=lambda t: -t["Y"])[:int(fc["selection"]["raw_top"])]]
+a = G.assess(ML.gp_points(led["trials"]), starts=int(fc["selection"]["gp_starts"]))
+gp = [n for n, _ in sorted(a["trials"].items(), key=lambda kv: kv[1]["rank"])[:int(fc["selection"]["gp_top"])]]
+picks = list(dict.fromkeys(raw + gp))
+print(json.dumps({"raw": raw, "gp": gp, "picks": picks, "seeds": fc["final_seeds"]}))
+"""
+    d = json.loads(_run_py(code))
+    assert d["raw"] == ["t46", "t61", "t69", "t105"]
+    assert d["gp"] == ["t29", "t60", "t04"]
+    assert d["picks"] == ["t46", "t61", "t69", "t105", "t29", "t60", "t04"]
+    assert d["seeds"] == [53, 54, 55]
+
+
+def test_stage1_final_check_1_backward_compat():
+    code = """
+from trilevel_v1.extopt import common as C, stage1_final as SF
+fc = C.jread(C.ROOT / "configs/stage1_final_check_1.json")
+G, B, ML, R = SF.configure_source(fc)
+assert B.MODULE == "trilevel_v1.extopt.meta_ladder"
+with B.fee_crlf():
+    B.require_plan(B.config())
+print("OK")
+"""
+    assert "OK" in _run_py(code)

@@ -15,7 +15,28 @@ import sys
 import time
 from pathlib import Path
 
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 from . import common as C
+
+
+def configure_source(fc: dict):
+    """Configure the source study driver (`meta_ladder` default, or `meta9`) without touching frozen plans."""
+    src = fc["source_study"]
+    driver = src.get("driver", "meta_ladder")
+    if driver == "meta_ladder":
+        os.environ["TRILEVEL_META_LADDER_CONFIG"] = src["config"]
+        from . import gp_smooth as G, meta6 as B, meta_ladder as ML, run as R
+        ML.configure()
+        ML.M7.reuse_v6 = ML.reuse_none
+        return G, B, ML, R
+    if driver == "meta9":
+        os.environ["TRILEVEL_META9_CONFIG"] = src["config"]
+        from . import gp_smooth as G, meta6 as B, meta9 as M9, meta_ladder as ML, run as R
+        M9.CONFIG = C.ROOT / src["config"]
+        M9.configure()
+        return G, B, ML, R
+    raise SystemExit(f"unknown source_study.driver: {driver!r}")
 
 
 def main(argv=None) -> int:
@@ -26,10 +47,7 @@ def main(argv=None) -> int:
     fc = C.jread(fc_path)
     if fc is None:
         raise SystemExit(f"missing {fc_path}")
-    os.environ["TRILEVEL_META_LADDER_CONFIG"] = fc["source_study"]["config"]     # before meta_ladder is imported
-    from . import gp_smooth as G, meta6 as B, meta_ladder as ML, run as R
-    ML.configure()
-    ML.M7.reuse_v6 = ML.reuse_none
+    G, B, ML, R = configure_source(fc)
     sel_cfg = fc["selection"]
     if sel_cfg.get("refill_on_overlap") is not None:
         raise SystemExit("refill_on_overlap is not implemented: the user has not decided it")
