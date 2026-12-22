@@ -265,6 +265,35 @@ Po 85 próbach zarysowały się dwa wyraźne bieguny:
 
 Decyzja o dalszym budżecie TPE lub teście końcowym — u użytkownika.
 
+## v9: kolejne 100 prób TPE (`t85–t184`, 2026-12-21 17:58 → 2026-12-22 17:16 UTC, 11,5 h aktywnego liczenia + ~11,7 h uśpienia w nocy, łącznie 185/185 prób, 371 przebiegów ziaren)
+
+Zatwierdzone `+100` prób TPE (`--total 185`). Łącznie **`168/185` (90,8%)** dopuszczalnych (`94/100` w nowej setce), `29` prób przeszło pełne 4 ziarna, w tym **`9` z 4/4 dodatnimi ziarnami** (doszła `t105`: `+0,422`).
+Mediana czasu selekcji na 371 przebiegach ziaren: **`239,8 s`** (średnia 358,7 s zawyżona przez nocne uśpienie w trakcie selekcji `t115`), mediana `Val CE = 0,7752` (średnia `0,8295`).
+Model GP (20 startów, `n = 168`): `seed_sd = 0,724`, `signal_sd = 0,581`, poziom bazowy `−0,409`, skale długości `log_f = 0,277`, `h_min = 0,795`, `log_tau = 0,810`, `W = 20,0`.
+
+Kluczowy wynik dodatkowej setki:
+- **Obaj liderzy bez zmian:** żaden nowy punkt z `t85–t184` nie pobił surowej trójki `t46 (+0,656)` / `t61 (+0,635)` / `t69 (+0,625)` ani liderów GP `t29 (+0,236)` / `t60 (+0,235)`. Najlepsza nowa próba to **`t105` (`+0,422`, surowy #4, 4/4 +)**.
+- **Zafiksowanie TPE na pasie `h_min >= 550`:** aż **`97/100`** nowych prób TPE trafiło w `h_min >= 550`, a **`0/100`** w strefę GP (`f < 1, h_min <= 400`).
+- **Wyraźny kontrast średnich w obu strefach:**
+  - strefa wysokiego `f` i długiego `h_min` (`f >= 2`, `h_min >= 550`, `n = 74`): średni SQN **`−0,372`**, mediana **`−0,301`**, tylko `35%` dodatnich i `34%` poniżej `−0,50` — gęste wpadki jeszcze mocniej obniżyły ocenę GP liderów surowych (`t46` do `−0,181`, #104; `t61` do `−0,143`, #85; `t69` do `−0,263`, #126);
+  - strefa niskiego `f` i krótszego `h_min` (`0,15 <= f <= 1,2`, `h_min <= 410`, `n = 11`): średni SQN **`+0,040`**, mediana **`+0,164`**, `64%` dodatnich i tylko `9%` poniżej `−0,50`.
+
+| Ranking | Próba | Źródło | Ziarna | SQN (surowy) | Model GP (20 startów) | PnL / mies. | Val CE | f | h_min | τ | W |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Surowy #1 | **t46** | TPE | 4/4 + | **+0,656** (+0,08 / +1,23 / +0,94 / +0,38) | −0,181 (#104) | +42,7 USDC | 0,797 | 5,24 | 575 | 3,34e-3 | 20 |
+| Surowy #2 | **t61** | TPE | 4/4 + | **+0,635** (+0,50 / +0,71 / +0,75 / +0,58) | −0,143 (#85) | +46,0 USDC | 0,785 | 9,82 | 650 | 5,55e-2 | 11 |
+| Surowy #3 | **t69** | TPE | 4/4 + | **+0,625** (+0,85 / +0,55 / +0,36 / +0,74) | −0,263 (#126) | **+47,3 USDC** | 0,749 | 45,6 | 682 | 1,91e-2 | 20 |
+| Surowy #4 | **t105** | TPE (nowa) | 4/4 + | +0,422 (+0,58 / +0,46 / +0,13 / +0,52) | −0,048 (#19) | +27,8 USDC | 0,820 | 0,521 | 694 | 6,06e-3 | 18 |
+| GP #2 / Sur. #5 | **t60** | TPE | 2/2 + | +0,400 (+0,54 / +0,26) | **+0,235 (#2)** | +30,0 USDC | 0,904 | 0,248 | 122 | 4,97e-2 | 14 |
+| Surowy #6 | t123 | TPE (nowa) | 4 | +0,398 (+0,78 / +0,06 / +0,78 / −0,03) | −0,356 (#147) | +32,1 USDC | 0,827 | 263 | 703 | 9,07e-3 | 6 |
+| GP #1 | **t29** | losowa | 4/4 + | +0,270 (+0,06 / +0,48 / +0,26 / +0,27) | **+0,236 (#1)** | +19,5 USDC | 0,793 | 0,290 | 114 | 3,73e-2 | 10 |
+| GP #3 | t04 | HoF (`v4/t221`) | 4 | −0,007 (+0,61 / +0,08 / +0,28 / −0,99) | +0,132 (#3) | +6,7 USDC | 0,786 | 0,545 | 174 | 4,48e-3 | 52 |
+| GP #4 | **t16** | losowa | 4 | +0,242 (+0,20 / +0,46 / +0,56 / −0,26) | +0,106 (#4) | +21,1 USDC | **0,745** | 0,515 | 296 | 5,57e-3 | 60 |
+| GP #5 | t62 | TPE | 2/2 + | +0,177 (+0,18 / +0,17) | +0,096 (#5) | +10,9 USDC | 0,822 | 0,257 | 409 | 3,15e-2 | 21 |
+| GP #6 | t33 | losowa | 4 | +0,164 (+0,02 / +0,60 / +0,36 / −0,32) | +0,087 (#6) | +14,9 USDC | 0,746 | 0,646 | 300 | 5,08e-2 | 51 |
+
+Study zatrzymane na 185/185 próbach — decyzja o teście końcowym na świeżych ziarnach (lub dalszych krokach) u użytkownika.
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
