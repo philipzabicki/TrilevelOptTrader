@@ -222,6 +222,13 @@ def _cleanup_gpu() -> None:
         torch.cuda.empty_cache()
 
 
+def _should_compile(genome: dict, compile_: bool) -> bool:
+    """cuDNN GRU breaks torch.compile graph (docs/PERFORMANCE.md); compile all pure-PyTorch mixers."""
+    if not compile_:
+        return False
+    return not any(m.get("type") == "gru" for blk in genome.get("blocks", []) for m in blk.get("mixers", []))
+
+
 def evaluate_rung1(
     cand: dict,
     inp: INP.Stage2Inputs,
@@ -260,7 +267,8 @@ def evaluate_rung1(
             spe = math.ceil(len(rows) / tc["batch"])
             res = TR.train_fold(
                 gm, seeds, Xn, rows, inp.q, es_rows, np.empty(0, np.int64), inp.checkpoint_rule,
-                M.checkpoint_steps(inp.checkpoint_rule, spe), tc, device=device, compile_=compile_,
+                M.checkpoint_steps(inp.checkpoint_rule, spe), tc, device=device,
+                compile_=_should_compile(gm, compile_),
                 log=lambda *_: None, val_rows=val_rows, keep_scores=False,
             )
             ce_c = inp.ce_const[k]
@@ -355,7 +363,8 @@ def evaluate_rung2(
             spe = math.ceil(len(rows) / tc["batch"])
             res = TR.train_fold(
                 gm, all_seeds, Xn, rows, inp.q, es_rows, keep_rows, inp.checkpoint_rule,
-                M.checkpoint_steps(inp.checkpoint_rule, spe), tc, device=device, compile_=compile_,
+                M.checkpoint_steps(inp.checkpoint_rule, spe), tc, device=device,
+                compile_=_should_compile(gm, compile_),
                 log=lambda *_: None, val_rows=val_rows, keep_scores=True,
             )
             t_rp0 = time.perf_counter()
