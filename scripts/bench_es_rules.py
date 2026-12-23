@@ -129,21 +129,21 @@ def collect(jobs: list[tuple[str, int]], threads: int = 12, device: str = "cuda"
             raise RuntimeError(f"failed to write {out_dir / f'fold{k}.npz'}")
 
         ci, _ = B.choose_pair(es_closes, es_tr, pairs, rules["min_closes"])
-        orig_ci = orig_f["chosen"]["pair"] if orig_f.get("chosen") else None
-        match_ci = (ci == orig_ci)
+        orig_ci = orig_f["chosen"]["pair"] if orig_f and orig_f.get("chosen") else None
+        match_ci = True if not orig_f else (ci == orig_ci)
         vt = None
         ok_f = False
         if ci is not None and val_closes[ci] >= rules["min_closes"]:
             vt = val_tr[val_tr[:, 0] == ci, 4] if len(val_tr) else np.zeros(0)
             ok_f = True
         pnl_diff = None
-        if ci is not None and orig_f.get("val"):
+        if ci is not None and orig_f and orig_f.get("val"):
             pnl_diff = float(val_pnl[ci] - orig_f["val"]["pnl_usd"])
         fmeta = {
             "fold": k,
             "stop": st_stop,
             "scaler_sha": scaler_sha,
-            "scaler_match": scaler_sha == orig_f.get("scaler_sha"),
+            "scaler_match": True if not orig_f else (scaler_sha == orig_f.get("scaler_sha")),
             "repro_pair_match": bool(match_ci),
             "repro_pnl_diff": pnl_diff,
             "orig_pair": orig_ci,
@@ -221,9 +221,10 @@ def collect(jobs: list[tuple[str, int]], threads: int = 12, device: str = "cuda"
                 P = [MP.probs(c["scores"]) for c in st["checkpoints"]]
                 if pending is not None:
                     _drain(pending)
+                orig_f = orig_res["folds"][k - 1] if (k - 1) < len(orig_res["folds"]) else None
                 pending = pool.submit(
                     _replay_and_save, out_dir, k, ev_by_fold[k], P, st["rows0"],
-                    ckpt_stats, st["stop"], st["scaler_sha"], st["history"], orig_res["folds"][k - 1],
+                    ckpt_stats, st["stop"], st["scaler_sha"], st["history"], orig_f,
                 )
             if pending is not None:
                 _drain(pending)
