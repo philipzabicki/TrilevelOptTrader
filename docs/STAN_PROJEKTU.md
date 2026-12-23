@@ -73,8 +73,8 @@ granica RL 2026-08-01, reguła wykluczania dni bez mark (7a90426), 30-dniowa roz
   - **wiele seedów obowiązkowo**, trenowane razem w jednym przebiegu (ensemble);
   - inteligentne odcinanie prób (ASHA/Hyperband) **obowiązkowe**; progi nie mogą pochodzić z v1;
   - cel wyszukiwania „C”: odcinanie po średnim po seedach spadku CE, SQN tylko dla finalistów; szczeble seedów 3 → 6;
-  - zbudowane: `src/trilevel_v1/nets2` (ensemble, bloki, genome, ensemble PPO, batch replay bit-w-bit);
-  - **nic nie uruchamiać** do decyzji o budżecie (2026-12-12 18:26).
+  - zbudowane i przetestowane na `main`: pełny stos `src/trilevel_v1/nets2/` (bloki `blocks.py`, zespół `ens.py`/`model.py`, ulepszony trener `train.py` z pojedynczą predykcją punktów kontrolnych i automatycznym microbatchingiem OOM, składana przestrzeń i ewolucja `space.py`, samokalibrujące ASHA `3 → 6` `asha.py`, uniwersalny loader Stage-1 v2 `rp-2.2` + `curve` `inputs.py`, wpinany wybór ES `es_select.py`, driver `search.py`, raport `scripts/report_nets2.py`, szablon `configs/nets2_stage2_template_v1.json` z jawnymi `null`, plan w [docs/nets2_stage2_plan.md](nets2_stage2_plan.md));
+  - **nic nie uruchamiać** do decyzji o regule ES, źródłowym Oracle’u i budżecie (2026-12-12, 2026-12-23).
 
 ## 5. Etap 3 — PPO (aktualne ustalenia)
 

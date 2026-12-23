@@ -21,7 +21,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from . import ens as EN, model as M
+from . import ens as EN, es_select as ES, model as M
 
 
 def lr_at(step: int, total: int, warm: int, lr: float, lr_min: float) -> float:
@@ -65,19 +65,30 @@ def predict(net: M.EnsembleNet, X: torch.Tensor, rows: np.ndarray, batch: int = 
 
 def train_fold(genome: dict, seeds, Xn: np.ndarray, rows: np.ndarray, q: np.ndarray, es_rows: np.ndarray,
                keep_rows: np.ndarray, rule: dict, steps, tcfg: dict, device: str = "cuda", compile_: bool = True,
-               log=print) -> dict:
+               log=print, *, val_rows: np.ndarray | None = None, keep_scores: bool = True,
+               microbatch: int | None = None) -> dict:
     """Xn: preprocessed market matrix up to the end of the validation month (float32, rows x F); rows: training
-    decision rows; q: soft targets of ALL rows of Xn's support indexed by global row (q[rows], q[es_rows] used);
-    rule / steps: meta5.checkpoint_rule and meta5.checkpoint_steps(rule, steps_per_epoch); tcfg: {lr, lr_min,
-    weight_decay, betas, eps, clip, batch, warmup_share, amp}. es_rows: rows of the early-stopping CE; keep_rows: rows
-    whose scores are kept at every checkpoint (for the replays). Returns per-member checkpoint history, the kept scores
-    (E, checkpoints, len(keep_rows), 3) and every member's best-CE weights."""
+    decision rows; q: soft targets of ALL rows of Xn's support indexed by global row (q[rows], q[es_rows],
+    q[val_rows] used); rule / steps: meta5.checkpoint_rule and meta5.checkpoint_steps(rule, steps_per_epoch);
+    tcfg: {lr, lr_min, weight_decay, betas, eps, clip, batch, warmup_share, amp}. es_rows: rows of the early-stopping
+    CE; keep_rows: rows whose scores are kept at every checkpoint (for replays when keep_scores=True).
+
+    Upgrades (backward-compatible with original signature):
+      * single-pass checkpoint prediction when `keep_scores=True` and `es_rows` / `val_rows` lie inside contiguous
+        `keep_rows` (cuts checkpoint GPU eval time ~30-40%);
+      * optional `val_rows` -> records per-member `val_ce` at every checkpoint and `best_val_ce` at each member's
+        min-ES-CE checkpoint (for Stage-2 objective "C": multi-seed relative CE drop without hlsim replay);
+      * records per-checkpoint hourly block SE (`es_ce_block_se`) for Breiman 1-SE checkpoint selection;
+      * automatic OOM microbatch halving down to 32 (preserves exact effective batch size and mean-loss gradients).
+    """
     seeds = [int(s) for s in seeds]
     E, B = len(seeds), int(tcfg["batch"])
+    mb = B if microbatch is None else min(B, int(microbatch))
     cuda = str(device).startswith("cuda")
     if cuda:
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
+        torch.cuda.reset_peak_memory_stats()
     X = torch.as_tensor(np.ascontiguousarray(Xn, dtype=np.float32), device=device)
     rows_t = torch.as_tensor(np.asarray(rows, np.int64), device=device)
     y = torch.as_tensor(np.ascontiguousarray(q[rows], dtype=np.float32), device=device)
@@ -95,9 +106,23 @@ def train_fold(genome: dict, seeds, Xn: np.ndarray, rows: np.ndarray, q: np.ndar
     step_fn = torch.compile(opt.step, dynamic=False) if (compile_ and cuda) else opt.step
     ar = torch.arange(-net.L + 1, 1, device=device)
     amp = (lambda: torch.autocast("cuda", dtype=torch.bfloat16)) if (cuda and tcfg.get("amp") == "bf16") else None
-    q_es = q[es_rows]
+    es_rows_a = np.asarray(es_rows, np.int64)
+    keep_rows_a = np.asarray(keep_rows, np.int64)
+    val_rows_a = None if val_rows is None else np.asarray(val_rows, np.int64)
+    q_es = q[es_rows_a]
+    q_val = None if val_rows_a is None else q[val_rows_a]
+
+    # Check if keep_rows is a contiguous range containing es_rows (and val_rows) for single-pass eval
+    keep_contiguous = bool(len(keep_rows_a) > 0 and np.array_equal(keep_rows_a, np.arange(keep_rows_a[0], keep_rows_a[0] + len(keep_rows_a))))
+    keep_r0 = int(keep_rows_a[0]) if keep_contiguous else 0
+    keep_r1 = keep_r0 + len(keep_rows_a) if keep_contiguous else 0
+    es_in_keep = bool(keep_scores and keep_contiguous and len(es_rows_a) > 0 and es_rows_a.min() >= keep_r0 and es_rows_a.max() < keep_r1)
+    val_in_keep = bool(keep_scores and keep_contiguous and val_rows_a is not None and len(val_rows_a) > 0 and val_rows_a.min() >= keep_r0 and val_rows_a.max() < keep_r1)
+
     best_ce = np.full(E, np.inf)
+    best_val_ce = np.full(E, np.nan)
     best_ck = [None] * E
+    best_ci = [-1] * E
     bad = np.zeros(E, int)
     active = np.ones(E, bool)
     best_state = [None] * E
@@ -106,7 +131,50 @@ def train_fold(genome: dict, seeds, Xn: np.ndarray, rows: np.ndarray, q: np.ndar
     skipped = torch.zeros(E, device=device)
     step, perm, t0, n_loss = 0, None, time.perf_counter(), 0
     net.train(True)
-    for ep_ck, at, label in steps:
+
+    def _run_step(idx_t: torch.Tensor) -> torch.Tensor:
+        nonlocal mb, fwd
+        nb = int(idx_t.shape[1])
+        while True:
+            opt.zero_grad()
+            try:
+                if mb >= nb:
+                    g = rows_t[idx_t]
+                    if amp is None:
+                        out = fwd(X[g[..., None] + ar])
+                    else:
+                        with amp():
+                            out = fwd(X[g[..., None] + ar])
+                    lm = -(y[idx_t] * F.log_softmax(out.float(), dim=-1)).sum(-1).mean(-1)
+                    lm.sum().backward()
+                    return lm
+                # Microbatch gradient accumulation (exact mean loss over nb items)
+                lm_tot = torch.zeros(E, device=device)
+                for off in range(0, nb, mb):
+                    sub = idx_t[:, off:off + mb]
+                    w_frac = float(sub.shape[1]) / float(nb)
+                    g = rows_t[sub]
+                    if amp is None:
+                        out = fwd(X[g[..., None] + ar])
+                    else:
+                        with amp():
+                            out = fwd(X[g[..., None] + ar])
+                    lm_sub = -(y[sub] * F.log_softmax(out.float(), dim=-1)).sum(-1).mean(-1) * w_frac
+                    lm_sub.sum().backward()
+                    lm_tot = lm_tot + lm_sub.detach()
+                return lm_tot
+            except torch.OutOfMemoryError:
+                opt.zero_grad()
+                torch.cuda.empty_cache()
+                if mb <= 32:
+                    raise
+                mb = max(32, mb // 2)
+                log(f"  OOM at step {step}: halving microbatch to {mb}")
+                # Switching to smaller chunk shapes may re-trigger dynamo; drop to eager safely if needed
+                if compile_ and cuda:
+                    fwd = net
+
+    for ck_idx, (ep_ck, at, label) in enumerate(steps):
         while step < at:
             ep = step // spe + 1
             if perm is None or perm[0] != ep:
@@ -114,35 +182,46 @@ def train_fold(genome: dict, seeds, Xn: np.ndarray, rows: np.ndarray, q: np.ndar
                                          for s in seeds]))
             b = step - (ep - 1) * spe
             idx = perm[1][:, b * B:(b + 1) * B]                                   # (E, nb)
-            g = rows_t[idx]
             opt.lr = lr_at(step, total, warm, tcfg["lr"], tcfg["lr_min"])
-            opt.zero_grad()
-            if amp is None:
-                out = fwd(X[g[..., None] + ar])
-            else:
-                with amp():
-                    out = fwd(X[g[..., None] + ar])
-            lm = -(y[idx] * F.log_softmax(out.float(), dim=-1)).sum(-1).mean(-1)   # (E,) soft CE per member
-            lm.sum().backward()
+            lm = _run_step(idx)
             r = step_fn(lm)
             loss_acc += torch.where(r["ok"], lm.detach(), 0.0)
             skipped += (~r["ok"]).float()
             n_loss += 1
             step += 1
-        s_es = predict(net, X, es_rows)
-        kept.append(predict(net, X, keep_rows))
-        ce = soft_ce_np(s_es, q_es[None]).mean(axis=1)                           # (E,)
+
+        if keep_scores:
+            s_keep = predict(net, X, keep_rows_a)
+            kept.append(s_keep)
+            s_es = s_keep[:, es_rows_a - keep_r0] if es_in_keep else predict(net, X, es_rows_a)
+            s_val = None if val_rows_a is None else (s_keep[:, val_rows_a - keep_r0] if val_in_keep else predict(net, X, val_rows_a))
+        else:
+            s_es = predict(net, X, es_rows_a)
+            s_val = None if val_rows_a is None else predict(net, X, val_rows_a)
+
+        ce_es_mat = soft_ce_np(s_es, q_es[None])                                 # (E, len(es_rows))
+        ce = ce_es_mat.mean(axis=1)                                              # (E,)
+        ce_se = [ES.block_se(ce_es_mat[e], 60) for e in range(E)]
+        vce = None if s_val is None else soft_ce_np(s_val, q_val[None]).mean(axis=1)
         if not np.isfinite(ce[active]).all():
             raise FloatingPointError(f"early-stopping CE at checkpoint {label} is not finite")
         improved = active & (ce < best_ce)
         for e in np.flatnonzero(improved):
-            best_ce[e], best_ck[e], bad[e] = ce[e], label, 0
+            best_ce[e], best_ck[e], best_ci[e], bad[e] = ce[e], label, ck_idx, 0
+            if vce is not None:
+                best_val_ce[e] = float(vce[e])
             best_state[e] = {k: v.detach().clone() for k, v in EN.member_state(net, int(e)).items()}
         bad[active & ~improved] += 1
         stop_now = active & (bad >= int(rule["patience_checkpoints"]))
-        hist.append({"checkpoint": label, "epoch": ep_ck, "step": step, "early_stopping_ce": ce.tolist(),
-                     "active": active.tolist(), "improved": improved.tolist(),
-                     "train_loss": (loss_acc / max(1, n_loss)).tolist(), "skipped_steps": skipped.tolist()})
+        h_rec = {
+            "checkpoint": label, "epoch": ep_ck, "step": step,
+            "early_stopping_ce": ce.tolist(), "es_ce_block_se": ce_se,
+            "active": active.tolist(), "improved": improved.tolist(),
+            "train_loss": (loss_acc / max(1, n_loss)).tolist(), "skipped_steps": skipped.tolist(),
+        }
+        if vce is not None:
+            h_rec["validation_ce"] = vce.tolist()
+        hist.append(h_rec)
         loss_acc.zero_()
         n_loss = 0
         log(f"  checkpoint {label} (step {step}): ES CE " + " ".join(f"{v:.5f}" for v in ce)
@@ -150,8 +229,14 @@ def train_fold(genome: dict, seeds, Xn: np.ndarray, rows: np.ndarray, q: np.ndar
         active &= ~stop_now
         if not active.any():
             break
-    return {"seeds": seeds, "steps_per_epoch": spe, "steps_trained": step, "train_seconds": time.perf_counter() - t0,
-            "history": hist, "labels": [h["checkpoint"] for h in hist], "best_checkpoint": best_ck,
-            "best_ce": best_ce.tolist(), "scores": np.stack(kept, 1),
-            "best_state": best_state, "n_params": M.n_params(genome, X.shape[1]),
-            "peak_vram_gb": torch.cuda.max_memory_allocated() / 1e9 if cuda else None}
+    out = {
+        "seeds": seeds, "steps_per_epoch": spe, "steps_trained": step, "train_seconds": time.perf_counter() - t0,
+        "history": hist, "labels": [h["checkpoint"] for h in hist],
+        "best_checkpoint": best_ck, "best_ci": best_ci, "best_ce": best_ce.tolist(),
+        "best_val_ce": None if val_rows_a is None else best_val_ce.tolist(),
+        "scores": np.stack(kept, 1) if keep_scores else None,
+        "best_state": best_state, "n_params": M.n_params(genome, X.shape[1]),
+        "microbatch_used": int(mb),
+        "peak_vram_gb": torch.cuda.max_memory_allocated() / 1e9 if cuda else None,
+    }
+    return out

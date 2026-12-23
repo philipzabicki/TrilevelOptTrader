@@ -1,0 +1,285 @@
+"""Unit and parity tests for Stage-2 (`nets2`) search space, ASHA, ES selection, trainer upgrades, and study driver."""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from trilevel_v1.extopt import common as C  # noqa: E402
+from trilevel_v1.nets2 import asha as ASHA  # noqa: E402
+from trilevel_v1.nets2 import es_select as ES  # noqa: E402
+from trilevel_v1.nets2 import inputs as INP  # noqa: E402
+from trilevel_v1.nets2 import model as MOD  # noqa: E402
+from trilevel_v1.nets2 import search as S  # noqa: E402
+from trilevel_v1.nets2 import space as SP  # noqa: E402
+from trilevel_v1.nets2 import train as TR  # noqa: E402
+
+
+# ------------------------------------------------------------------------------------------------ space
+def test_reference_baselines_build_and_forward_cpu():
+    n_feat = 24
+    bases = SP.reference_baselines()
+    assert len(bases) >= 8
+    for b in bases:
+        ok, msg, n_p = SP.validate_candidate(b, n_feat)
+        assert ok, f"{b['tag']}: {msg}"
+        assert n_p > 0
+        net = MOD.build(b["genome"], n_feat, [11, 12, 13], "cpu")
+        x = torch.randn(3, 4, b["genome"]["window"], n_feat)
+        y = net(x)
+        assert y.shape == (3, 4, 3) and torch.isfinite(y).all()
+        assert SP.describe(b["genome"])
+
+
+def test_random_sampling_mutation_and_crossover_always_valid():
+    rng = np.random.default_rng(12345)
+    n_feat = 32
+    cands = [SP.sample_candidate(rng, n_feat, max_params=1_500_000) for _ in range(40)]
+    for c in cands[:12]:
+        ok, msg, n_p = SP.validate_candidate(c, n_feat, max_params=1_500_000)
+        assert ok, msg
+        assert n_p <= 1_500_000
+        net = MOD.build(c["genome"], n_feat, [1, 2], "cpu")
+        y = net(torch.randn(2, 3, c["genome"]["window"], n_feat))
+        assert y.shape == (2, 3, 3) and torch.isfinite(y).all()
+
+    # Mutations and crossovers keep structural validity and create distinct candidates
+    for i in range(25):
+        child = SP.mutate_candidate(cands[i], rng, n_feat, max_params=1_500_000)
+        ok, msg, _ = SP.validate_candidate(child, n_feat, max_params=1_500_000)
+        assert ok, msg
+        assert SP.candidate_id(child) != SP.candidate_id(cands[i])
+        if i + 1 < len(cands):
+            xchild = SP.crossover_candidates(cands[i], cands[i + 1], rng, n_feat, max_params=1_500_000)
+            ok2, msg2, _ = SP.validate_candidate(xchild, n_feat, max_params=1_500_000)
+            assert ok2, msg2
+
+
+# ------------------------------------------------------------------------------------------------ trainer parity
+def _synth_fold(n_feat=6):
+    g = np.random.default_rng(7)
+    N = 360
+    X = g.standard_normal((N, n_feat)).astype(np.float32)
+    q = g.dirichlet([1.0, 1.0, 1.0], N).astype(np.float32)
+    rows = np.arange(20, 260, dtype=np.int64)
+    es_rows = np.arange(260, 310, dtype=np.int64)
+    val_rows = np.arange(310, 360, dtype=np.int64)
+    keep_rows = np.arange(258, 360, dtype=np.int64)
+    rule = {"patience_checkpoints": 2, "max_epochs": 2}
+    tc = {"lr": 2e-3, "lr_min": 2e-5, "weight_decay": 0.01, "betas": (0.9, 0.999), "eps": 1e-8,
+          "clip": 1.0, "batch": 64, "warmup_share": 0.05, "amp": None}
+    spe = math.ceil(len(rows) / tc["batch"])
+    steps = [(1, 2, "1/2"), (1, spe, "1/1"), (2, 2 * spe, "epoch 2")]
+    gm = {
+        "window": 8, "stem": {"kind": "minute", "pos": "learned"}, "d": 16, "norm": "rms",
+        "blocks": [{"mixers": [{"type": "attn", "heads": 2, "causal": True}],
+                    "ffn": {"kind": "swiglu", "mult": 2.0}}],
+        "readout": "last", "dropout": {"res": 0.0, "attn": 0.0, "head": 0.0}, "head_act": "GELU",
+    }
+    return gm, X, q, rows, es_rows, val_rows, keep_rows, rule, steps, tc
+
+
+def test_train_fold_single_pass_and_keep_scores_false_parity():
+    gm, X, q, rows, es_rows, val_rows, keep_rows, rule, steps, tc = _synth_fold()
+    r_keep = TR.train_fold(gm, [10, 11], X, rows, q, es_rows, keep_rows, rule, steps, tc,
+                           device="cpu", compile_=False, log=lambda *_: None, val_rows=val_rows, keep_scores=True)
+    r_nokeep = TR.train_fold(gm, [10, 11], X, rows, q, es_rows, np.empty(0, np.int64), rule, steps, tc,
+                             device="cpu", compile_=False, log=lambda *_: None, val_rows=val_rows, keep_scores=False)
+    assert r_nokeep["scores"] is None
+    assert r_keep["best_checkpoint"] == r_nokeep["best_checkpoint"]
+    assert r_keep["best_ci"] == r_nokeep["best_ci"]
+    assert np.allclose(r_keep["best_ce"], r_nokeep["best_ce"], atol=1e-6)
+    assert np.allclose(r_keep["best_val_ce"], r_nokeep["best_val_ce"], atol=1e-6)
+    for e in range(2):
+        for k, v in r_keep["best_state"][e].items():
+            assert torch.allclose(v, r_nokeep["best_state"][e][k], atol=1e-6)
+
+
+def test_train_fold_microbatch_accumulation_matches_full_batch():
+    gm, X, q, rows, es_rows, val_rows, keep_rows, rule, steps, tc = _synth_fold()
+    r_full = TR.train_fold(gm, [21, 22], X, rows, q, es_rows, keep_rows, rule, steps, tc,
+                           device="cpu", compile_=False, log=lambda *_: None, val_rows=val_rows, microbatch=64)
+    r_micro = TR.train_fold(gm, [21, 22], X, rows, q, es_rows, keep_rows, rule, steps, tc,
+                            device="cpu", compile_=False, log=lambda *_: None, val_rows=val_rows, microbatch=16)
+    assert r_full["microbatch_used"] == 64 and r_micro["microbatch_used"] == 16
+    assert r_full["best_checkpoint"] == r_micro["best_checkpoint"]
+    assert np.allclose(r_full["best_ce"], r_micro["best_ce"], atol=1e-5)
+    assert np.allclose(r_full["best_val_ce"], r_micro["best_val_ce"], atol=1e-5)
+    assert np.allclose(r_full["scores"], r_micro["scores"], atol=1e-4)
+
+
+# ------------------------------------------------------------------------------------------------ es_select
+def test_es_select_checkpoint_filters_and_statistical_metrics():
+    es_ce = np.array([0.85, 0.72, 0.73, 0.95, 1.40])
+    es_se = np.array([0.02, 0.015, 0.015, 0.03, 0.05])
+    assert ES.allowed_checkpoints("all", es_ce, es_se) == {0, 1, 2, 3, 4}
+    assert ES.allowed_checkpoints("min_ce", es_ce, es_se) == {1}
+    assert ES.allowed_checkpoints("no_patience", es_ce, es_se) == {0, 1}
+    assert ES.allowed_checkpoints("ce_1se", es_ce, es_se) == {1, 2}
+    assert ES.allowed_checkpoints("ce_1se_pre", es_ce, es_se) == {1}
+    assert ES.allowed_checkpoints("top2_ce", es_ce, es_se) == {1, 2}
+
+    # Exact Student-t z-score penalizes df=1 (2 trades) vs df=19 (20 trades) at identical raw t-stat
+    t_small = np.array([0.01, 0.02])                     # len=2 -> df=1
+    z_small = ES._z_from_trades(t_small)
+    # Build a 20-trade series with same t-stat
+    r_small = np.log1p(t_small)
+    tstat = r_small.mean() / r_small.std(ddof=1) * math.sqrt(2)
+    u = np.linspace(-1.0, 1.0, 20)
+    u = (u - u.mean()) / u.std(ddof=1)
+    r_big = u + tstat / math.sqrt(20)
+    t_big = np.expm1(r_big)
+    z_big = ES._z_from_trades(t_big)
+    assert z_big > z_small
+
+    # closed_sqn ignores unclosed tail (col 5 == 0)
+    pairs = np.array([[0, 0.1], [0, 0.5]], dtype=np.float64)
+    es_closes = np.array([1, 3], dtype=np.int32)
+    es_trades = np.array([
+        [0, 0, 10, 1, 0.05, 1.0],
+        [0, 10, 20, 1, 0.051, 0.0],    # unclosed tail -> excluded by closed_sqn!
+        [1, 0, 5, 1, 0.02, 1.0],
+        [1, 5, 10, 1, 0.03, 1.0],
+        [1, 10, 15, 1, 0.025, 1.0],
+    ], dtype=np.float64)
+    es_eq = np.tile(np.linspace(1000.0, 1050.0, 48), (2, 1))
+    # Raw es_sqn gets fooled by pair 0 (0.05 & 0.051 -> huge t-stat at df=1); closed_sqn picks pair 1!
+    p_raw, _ = ES.choose_pair(pairs, es_closes, es_trades, es_eq, np.array([0.7]), ES.LEGACY_RULE)
+    p_closed, _ = ES.choose_pair(pairs, es_closes, es_trades, es_eq, np.array([0.7]),
+                                 {"checkpoint_rule": "all", "metric": "closed_sqn", "min_es_closes": 1, "smooth_theta": False})
+    assert p_raw == 0 and p_closed == 1
+
+
+# ------------------------------------------------------------------------------------------------ ASHA & evolution
+def test_asha_self_calibrating_pruning_and_promotion_no_v1_thresholds():
+    # Below min_completed: never prunes
+    assert ASHA.should_prune_rung(-0.5, [0.1, 0.2, 0.3], eta=2.0, min_completed=5) == (False, None)
+    # With 10 completed scores 0.0..0.9 and eta=2.0 (keep top 50%, cutoff = median 0.45)
+    scores = [i * 0.1 for i in range(10)]
+    pruned_lo, th = ASHA.should_prune_rung(0.2, scores, eta=2.0, min_completed=8)
+    pruned_hi, _ = ASHA.should_prune_rung(0.7, scores, eta=2.0, min_completed=8)
+    assert pruned_lo is True and pruned_hi is False and abs(th - 0.45) < 1e-9
+
+    # Promotion: 12 completed rung-1 trials, eta=3 -> 4 slots; picks top 4 cleanly
+    trials = [{"number": i, "name": f"n{i:03d}", "state": "COMPLETE_RUNG1", "rung1_ce_drop": 0.01 * i}
+              for i in range(12)]
+    promos = ASHA.promotion_candidates(trials, eta=3.0, min_completed=10)
+    assert [t["name"] for t in promos] == ["n011", "n010", "n009", "n008"]
+    # Mark top 2 as already promoted -> only 2 remaining slots
+    trials[11]["state"] = "COMPLETE_RUNG2"
+    trials[10]["state"] = "COMPLETE_RUNG2"
+    promos2 = ASHA.promotion_candidates(trials, eta=3.0, min_completed=10)
+    assert [t["name"] for t in promos2] == ["n009", "n008"]
+
+
+def test_propose_next_deterministic_and_unique():
+    n_feat = 24
+    bases = SP.reference_baselines()[:3]
+    def _run_seq():
+        trials = []
+        for num in range(15):
+            cand, origin, meta = ASHA.propose_next(
+                trials, num, n_feat, study_seed=99, n_random_startup=4, baselines=bases,
+                population_size=10, tournament_k=3, explore_p=0.2, crossover_p=0.3, max_params=1_500_000,
+            )
+            trials.append({
+                "number": num, "name": f"n{num:03d}", "origin": origin, "origin_meta": meta,
+                "candidate_id": SP.candidate_id(cand), "candidate": cand,
+                "state": "COMPLETE_RUNG1", "rung1_ce_drop": 0.02 + 0.005 * (num % 5),
+            })
+        return trials
+    t1, t2 = _run_seq(), _run_seq()
+    assert [t["candidate_id"] for t in t1] == [t["candidate_id"] for t in t2]
+    assert len({t["candidate_id"] for t in t1}) == 15
+    assert [t["origin"] for t in t1[:3]] == ["baseline", "baseline", "baseline"]
+    assert all(t["origin"] == "random" for t in t1[3:7])
+    assert any(t["origin"] in ("mutation", "crossover") for t in t1[7:])
+
+
+# ------------------------------------------------------------------------------------------------ inputs & template
+def test_constant_baseline_ce_and_template_null_guard():
+    q_tr = np.array([[0.7, 0.2, 0.1]] * 100, dtype=np.float32)
+    q_va = np.array([[0.6, 0.25, 0.15]] * 50, dtype=np.float32)
+    ce_c = INP.constant_baseline_ce(q_tr, q_va)
+    expected = -(0.6 * math.log(0.7) + 0.25 * math.log(0.2) + 0.15 * math.log(0.1))
+    assert abs(ce_c - expected) < 1e-6
+    assert abs(INP.relative_ce_drop(ce_c, ce_c)) < 1e-12
+    assert INP.relative_ce_drop(ce_c * 0.9, ce_c) == pytest.approx(0.1)
+
+    tmpl = C.jread(C.ROOT / "configs" / "nets2_stage2_template_v1.json")
+    assert tmpl is not None
+    miss = S.undecided_keys(tmpl)
+    assert "source.trial" in miss and "es_rule" in miss and "asha.eta" in miss and "seeds.rung1" in miss
+
+
+def test_end_to_end_study_loop_asha_promotion_and_resume(monkeypatch):
+    """Verify full search.run_study loop: plan hash, Fold-1 ASHA pruning, Rung-2 promotion, evolution & resume."""
+    import json
+    import shutil
+    import uuid
+    tmp_path = C.ROOT / ".cache" / "tmp" / f"test_nets2_smoke_{uuid.uuid4().hex[:8]}"
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    try:
+        cfg_path = tmp_path / "stage2_smoke.json"
+        run_root = tmp_path / "results"
+        cfg = {
+            "protocol_version": "nets2_smoke_test",
+            "run": {"root": str(run_root), "run_label": "smoke1"},
+            "source": {"driver": "meta9", "study_config": "configs/meta9_v1.json", "trial": "t60", "feature_seed": 49},
+            "seeds": {"rung1": [60, 61, 62], "rung2_extra": [63, 64, 65]},
+            "es_rule": {"checkpoint_rule": "min_ce", "metric": "sharpe_h", "min_es_closes": 2, "smooth_theta": False},
+            "asha": {"eta": 3.0, "min_completed": 4, "prune_fold1": True, "eta_fold1": 2.0, "min_completed_fold1": 4},
+            "startup": {"seed": 42, "include_baselines": True, "n_random": 2},
+            "evolution": {"population_size": 8, "tournament_k": 3, "explore_p": 0.2, "crossover_p": 0.3},
+            "training": {"lr_min_ratio": 0.01},
+            "limits": {"max_params_per_member": 2_500_000},
+            "execution": {"replay_threads": 2},
+        }
+        cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+
+        monkeypatch.setattr(S, "run_dir", lambda c: run_root / c["run"]["run_label"])
+        monkeypatch.setattr(S, "setup_off_c_caches", lambda: None)
+
+        class _FakeInputs:
+            source_meta = {"n_features": 24, "trial": "t60", "teacher_id": "fake", "ce_const": {1: 1.0, 2: 1.0, 3: 1.0}}
+
+        monkeypatch.setattr(INP, "load_stage2_inputs", lambda src, load_hlsim=True: _FakeInputs())
+
+        scores = [0.05, 0.08, 0.02, 0.09, 0.01, 0.11, 0.03, 0.07]
+        call_i = {"r1": 0, "r2": 0}
+
+        def _fake_r1(cand, inp, seeds, cfg_, completed_f1, **kw):
+            idx = call_i["r1"]
+            call_i["r1"] += 1
+            sc = scores[idx % len(scores)]
+            pruned, th = ASHA.should_prune_rung(sc, completed_f1, cfg_["asha"]["eta_fold1"], cfg_["asha"]["min_completed_fold1"])
+            if pruned:
+                return {"state": "PRUNED_FOLD1", "fold1_ce_drop": sc, "fold1_prune_threshold": th, "rung1_ce_drop": None,
+                        "n_params": 1000, "wall_s": 0.1}
+            return {"state": "COMPLETE_RUNG1", "fold1_ce_drop": sc, "rung1_ce_drop": sc, "n_params": 1000, "wall_s": 0.2}
+
+        def _fake_r2(cand, inp, all_seeds, cfg_, **kw):
+            call_i["r2"] += 1
+            return {
+                "state": "COMPLETE_RUNG2", "rung2_ce_drop": 0.10, "sqn_by_seed": {str(s): 0.4 for s in all_seeds},
+                "sqn_admissible_all": True, "sqn_admissible_count": len(all_seeds), "sqn_mean_strict": 0.4,
+                "sqn_mean_admissible": 0.4, "pnl_mean_admissible": 25.0, "ensemble_admissible": True,
+                "ensemble_sqn": 0.55, "ensemble_pnl_mean": 32.0, "n_params": 1000, "peak_vram_gb": 0.5, "wall_s": 0.3,
+            }
+
+        monkeypatch.setattr(S, "evaluate_rung1", _fake_r1)
+        monkeypatch.setattr(S, "evaluate_rung2", _fake_r2)
+
+        S.run_study(cfg_path, start=True, total=5, device="cpu", compile_=False)
+        st1 = S.status_summary(cfg)
+        assert st1["total_trials"] == 5 and st1["authorised"] == 5 and st1["pruned_fold1"] >= 1
+        assert st1["complete_rung2"] >= 1 and st1["leader_sqn"]["sqn"] == 0.4 and st1["leader_sqn"]["ensemble_sqn"] == 0.55
+
+        S.run_study(cfg_path, start=False, total=8, device="cpu", compile_=False)
+        st2 = S.status_summary(cfg)
+        assert st2["total_trials"] == 8 and st2["authorised"] == 8 and st2["complete_rung2"] >= 2
+    finally:
+        shutil.rmtree(tmp_path, ignore_errors=True)

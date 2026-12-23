@@ -12,6 +12,8 @@ model    genome -> network: stem (per minute or patches), blocks with one or two
 # past which torch.compile silently runs the function eagerly - measured: 4-seed PPO update 71 s instead of 40 s after
 # one earlier trainer in the same process. A study that compiles many networks in one process calls
 # torch._dynamo.reset() between trials (the accumulated limit is 256).
-import torch._dynamo.config as _dcfg
-
-_dcfg.recompile_limit = max(int(_dcfg.recompile_limit), 64)
+try:
+    import torch._dynamo.config as _dcfg
+    _dcfg.recompile_limit = max(int(_dcfg.recompile_limit), 64)
+except ImportError:
+    pass

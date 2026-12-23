@@ -1,0 +1,59 @@
+{
+ "protocol_version": "nets2_stage2_v1",
+ "_comment": "Szablon konfiguracji Etapu 2 (nets2): nowoczesne bloki skladane + wiele ziaren (3 -> 6) + samokalibrujace ASHA (cel C: spadek CE, SQN dla finalistow) + nowa regula ES. Wszystkie niezatwierdzone decyzje badawcze i budzetowe pozostaja jawnie null do akceptacji uzytkownika.",
+ "run": {
+  "root": "data/results/trilevel",
+  "run_label": "nets2_stage2_v1"
+ },
+ "source": {
+  "driver": "meta9",
+  "study_config": null,
+  "trial": null,
+  "feature_seed": null,
+  "selection_rounds_path": null,
+  "rp_semantics": "rp-2.2",
+  "_note": "Do decyzji uzytkownika: zrodlowy Oracle etapu 1 (np. meta9 albo nowe study po poprawie ES) oraz zestaw cech (konkretne ziarno lub bogatszy fit selektora v2)"
+ },
+ "seeds": {
+  "rung1": null,
+  "rung2_extra": null,
+  "_note": "Do decyzji uzytkownika: szczeble 3 -> 6 swiezych ziaren (np. rung1=[60,61,62], rung2_extra=[63,64,65])"
+ },
+ "es_rule": null,
+ "_es_rule_note": "Do decyzji uzytkownika po wynikach benchmarku zasad ES (scripts/bench_es_rules.py): np. {checkpoint_rule, metric, min_es_closes, smooth_theta}",
+ "asha": {
+  "eta": null,
+  "min_completed": null,
+  "prune_fold1": true,
+  "eta_fold1": 2.0,
+  "min_completed_fold1": 12,
+  "max_promotions": null,
+  "_note": "Zero progow z netsearch v1 — odcinanie wylacznie po kwantylu biezacego study. Do decyzji: eta promocji 3->6 (np. 3 lub 4) i min_completed (np. 16)"
+ },
+ "startup": {
+  "seed": 20261223,
+  "include_baselines": true,
+  "n_random": null,
+  "_note": "Najpierw 8 kanonicznych architektur referencyjnych (GRU W16 + po 1 z kazdej rodziny/hybrydy), potem n_random losowych (np. 24), potem ewolucja"
+ },
+ "evolution": {
+  "population_size": 32,
+  "tournament_k": 5,
+  "explore_p": 0.2,
+  "crossover_p": 0.25
+ },
+ "training": {
+  "lr_min_ratio": 0.01
+ },
+ "limits": {
+  "max_params_per_member": 2500000,
+  "_note": "Ograniczenie sprzetowe RTX 4060 8 GB przy E=6 z automatycznym microbatchingiem"
+ },
+ "execution": {
+  "replay_threads": 12
+ },
+ "total_trials": null,
+ "final": {
+  "top": null
+ }
+}
