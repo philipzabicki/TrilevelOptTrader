@@ -214,6 +214,216 @@ def _score_ensemble_fold(
     }
 
 
+def _replay_selected_pairs(
+    seg: dict,
+    P_list: list[np.ndarray],
+    thetas_per_p: list[float],
+    row0: int,
+    threads: int = 12,
+) -> tuple[list[dict], np.ndarray]:
+    """Replay `n` specific `(P_list[a], thetas_per_p[a])` pairs in ONE single `hlsim.HlEnv` pass (bit-for-bit identical
+    to calling `MP.replay_many` separately per pair, ~7x faster by amortizing the 44k-step Python loop)."""
+    import hlsim
+    from ..extopt import meta5_pnl as MP
+    from ..rl import cont_action as CA, env as E, hpo_data as HD, ppo_eval as EV
+
+    n = len(P_list)
+    if n == 0:
+        return [], np.zeros((0, 6), np.float64)
+    env = MP.exec_env(seg)
+    sp = CA.spec(env)
+    core = hlsim.HlEnv(E.make_market(seg["name"])[0], env, n, threads)
+    t0 = int(HD.utc(seg["start"]).timestamp()) * HD.NS
+    out = core.reset_at([t0] * n)
+    rows = MP.feature_rows()
+    delay = int(round(env["obs_delay_ms"] * 1e6))
+    steps = int(round(env["episode_len_ms"] / env["decision_interval_ms"]))
+    Pa = np.stack(P_list)                                          # [n, R, 3]
+    acc_idx = np.arange(n, dtype=np.int64)
+    th = np.asarray(thetas_per_p, dtype=np.float64)
+    rec = {f: np.zeros((steps, n), np.float64) for f in EV.FIELDS}
+    done = np.zeros(n, bool)
+    last = np.full(n, steps)
+    side = np.zeros(n, np.int64)
+    act = np.zeros((n, 7), np.float32)
+    act[:, 4:] = 0.5
+    act[:, 4] = 1.0
+    for k in range(steps):
+        r = rows.rows(np.asarray(out["t"], np.int64) - delay) - row0
+        if (r < 0).any() or (r >= Pa.shape[1]).any():
+            raise ValueError("decision time outside the scored rows")
+        p = Pa[acc_idx, r]
+        j = p.argmax(1)
+        go = (j != side) & (p[acc_idx, j] - p[acc_idx, side] >= th) & ~done
+        kind = np.zeros(n, np.int64)
+        kind[go & (j == 0)] = 1
+        kind[go & (j == 1)] = 2
+        kind[go & (j == 2)] = 3
+        kind[(kind == 1) & (np.asarray(out["mask"])[:, 1] == 0)] = 0
+        act[:, 0] = kind
+        out = CA.step(core, act, sp)
+        for f in EV.FIELDS:
+            rec[f][k] = np.asarray(out[f], np.float64)
+        pa = np.asarray(out["pos_after"])
+        side = np.where(pa > 0, 1, np.where(pa < 0, 2, 0))
+        term = np.asarray(out["terminated"], bool) | np.asarray(out["truncated"], bool)
+        newly = term & ~done
+        last[newly] = k + 1
+        done |= term
+        if done.all():
+            break
+    res = []
+    e0 = float(env["equity0_usd"])
+    tr_rows = []
+    for a in range(n):
+        r_ = {f: v[:last[a], a] for f, v in rec.items()}
+        x = EV.summarise(r_, env, seg)
+        x.pop("daily_returns", None)
+        res.append(x)
+        for t in MP.trades_of(r_, e0):
+            tr_rows.append((float(a), *t))
+    tr_arr = np.asarray(tr_rows, np.float64).reshape(-1, 6) if tr_rows else np.zeros((0, 6), np.float64)
+    return res, tr_arr
+
+
+def _score_fold_batched(
+    scores_all: np.ndarray,
+    es_ce_mat: np.ndarray,
+    es_se_mat: np.ndarray,
+    best_cis: list[int],
+    labels: list[str],
+    rows0: int,
+    ev: dict,
+    thetas: list[float],
+    es_rule: dict,
+    replay_threads: int,
+) -> tuple[list[dict], dict]:
+    """Score ALL `E` members + probability-averaged ensemble in EXACTLY 2 `hlsim` calls (1 ES + 1 Val) per fold.
+    Bit-for-bit identical to calling `_score_member_fold` `E` times + `_score_ensemble_fold` once."""
+    from ..extopt import meta5_pnl as MP
+
+    E = scores_all.shape[0]
+    n_th = len(thetas)
+    P_es: list[np.ndarray] = []
+    member_slices: list[tuple[int, int, list[int]]] = []
+    for e in range(E):
+        allowed = sorted(ES.allowed_checkpoints(str(es_rule["checkpoint_rule"]), es_ce_mat[:, e], es_se_mat[:, e]))
+        p0 = len(P_es)
+        for ci in allowed:
+            P_es.append(MP.probs(scores_all[e, ci]))
+        member_slices.append((p0, len(P_es), allowed))
+    ens_p_idx = len(P_es)
+    P_ens = np.mean([MP.probs(scores_all[e, int(best_cis[e])]) for e in range(E)], axis=0)
+    P_es.append(P_ens)
+
+    es, es_eq, es_tr = MP.replay_many(ev["es"], P_es, int(rows0), thetas, threads=replay_threads, want_series=True)
+    es_closes_all = np.array([x["closes"] for x in es], np.int32)
+    sub_rule = dict(es_rule, checkpoint_rule="all")
+
+    def _slice_es_trades(lo: int, hi: int) -> np.ndarray:
+        if len(es_tr) == 0:
+            return np.zeros((0, 6), np.float64)
+        m = (es_tr[:, 0] >= lo) & (es_tr[:, 0] < hi)
+        if not m.any():
+            return np.zeros((0, 6), np.float64)
+        sub = es_tr[m].copy()
+        sub[:, 0] -= float(lo)
+        return sub
+
+    val_P_list: list[np.ndarray] = []
+    val_thetas: list[float] = []
+    # Track chosen ES info per member + ensemble (val_slot = index into val_P_list, or None)
+    member_chosen: list[dict | None] = []
+    member_val_slot: list[int | None] = []
+    for e in range(E):
+        p0, p1, allowed = member_slices[e]
+        lo, hi = p0 * n_th, p1 * n_th
+        local_pairs = np.array([[li, th] for li in range(len(allowed)) for th in thetas], np.float64)
+        sub_ce = es_ce_mat[allowed, e]
+        sub_se = es_se_mat[allowed, e]
+        local_idx, es_score = ES.choose_pair(
+            local_pairs, es_closes_all[lo:hi], _slice_es_trades(lo, hi), es_eq[lo:hi], sub_ce, sub_rule, sub_se
+        )
+        if local_idx is None:
+            member_chosen.append(None)
+            member_val_slot.append(None)
+        else:
+            li, tj = divmod(int(local_idx), n_th)
+            orig_ci = int(allowed[li])
+            theta = float(thetas[tj])
+            g_idx = lo + int(local_idx)
+            member_val_slot.append(len(val_P_list))
+            val_P_list.append(P_es[p0 + li])
+            val_thetas.append(theta)
+            member_chosen.append({
+                "ci": orig_ci,
+                "checkpoint": labels[orig_ci],
+                "theta": theta,
+                "es_score": es_score,
+                "es_pnl_usd": float(es[g_idx]["pnl_usd"]),
+                "es_closes": int(es[g_idx]["closes"]),
+                "es_ce": float(es_ce_mat[orig_ci, e]),
+            })
+
+    elo, ehi = ens_p_idx * n_th, (ens_p_idx + 1) * n_th
+    ens_pairs = np.array([[0, th] for th in thetas], np.float64)
+    ens_idx, ens_score = ES.choose_pair(
+        ens_pairs, es_closes_all[elo:ehi], _slice_es_trades(elo, ehi), es_eq[elo:ehi],
+        np.array([0.0]), sub_rule, np.array([0.0]),
+    )
+    if ens_idx is None:
+        ens_chosen = None
+        ens_val_slot = None
+    else:
+        theta = float(thetas[int(ens_idx)])
+        g_idx = elo + int(ens_idx)
+        ens_val_slot = len(val_P_list)
+        val_P_list.append(P_ens)
+        val_thetas.append(theta)
+        ens_chosen = {
+            "theta": theta, "es_score": ens_score,
+            "es_pnl_usd": float(es[g_idx]["pnl_usd"]), "es_closes": int(es[g_idx]["closes"]),
+        }
+
+    va_list, va_tr = _replay_selected_pairs(ev["val"], val_P_list, val_thetas, int(rows0), threads=replay_threads)
+
+    m_recs: list[dict] = []
+    for e in range(E):
+        slot = member_val_slot[e]
+        if slot is None:
+            m_recs.append({"admissible": False, "reason": "no admissible (checkpoint, theta) pair on ES", "chosen": None})
+            continue
+        va = va_list[slot]
+        vt = va_tr[va_tr[:, 0] == slot, 4] if len(va_tr) else np.zeros(0)
+        ok = int(va["closes"]) >= 1
+        m_recs.append({
+            "admissible": bool(ok),
+            "reason": None if ok else "no close in the validation month",
+            "chosen": member_chosen[e],
+            "val": {kk: float(va[kk]) if kk != "closes" else int(va[kk])
+                    for kk in ("pnl_usd", "closes", "fees_usd", "funding_usd", "equity_end") if kk in va},
+            "val_trades": int(len(vt)),
+            "val_trade_returns": vt.tolist(),
+        })
+
+    if ens_val_slot is None:
+        ens_rec = {"admissible": False, "reason": "no admissible theta for ensemble on ES", "chosen": None}
+    else:
+        va = va_list[ens_val_slot]
+        vt = va_tr[va_tr[:, 0] == ens_val_slot, 4] if len(va_tr) else np.zeros(0)
+        ok = int(va["closes"]) >= 1
+        ens_rec = {
+            "admissible": bool(ok),
+            "reason": None if ok else "no close in the validation month",
+            "chosen": ens_chosen,
+            "val": {kk: float(va[kk]) if kk != "closes" else int(va[kk])
+                    for kk in ("pnl_usd", "closes", "fees_usd", "funding_usd", "equity_end") if kk in va},
+            "val_trades": int(len(vt)),
+            "val_trade_returns": vt.tolist(),
+        }
+    return m_recs, ens_rec
+
+
 def _cleanup_gpu() -> None:
     import torch
     gc.collect()
@@ -374,12 +584,12 @@ def evaluate_rung2(
             es_ce_mat = np.array([h["early_stopping_ce"] for h in hist], dtype=np.float64)    # (C, E)
             es_se_mat = np.array([h["es_ce_block_se"] for h in hist], dtype=np.float64)       # (C, E)
 
+            m_recs_raw, ens_rec = _score_fold_batched(
+                res["scores"], es_ce_mat, es_se_mat, res["best_ci"], res["labels"],
+                e0 - 2, inp.eval_segments[k], inp.theta_grid, es_rule, replay_threads,
+            )
             m_recs = []
-            for e in range(E):
-                m_rec = _score_member_fold(
-                    res["scores"][e], es_ce_mat[:, e], es_se_mat[:, e], res["labels"],
-                    e0 - 2, inp.eval_segments[k], inp.theta_grid, es_rule, replay_threads,
-                )
+            for e, m_rec in enumerate(m_recs_raw):
                 if m_rec["admissible"]:
                     member_vts[e].append(np.asarray(m_rec["val_trade_returns"], dtype=np.float64))
                     member_pnls[e].append(float(m_rec["val"]["pnl_usd"]))
@@ -388,9 +598,6 @@ def evaluate_rung2(
                 # Keep ledger compact (do not dump raw trade lists per fold)
                 m_recs.append({kk: vv for kk, vv in m_rec.items() if kk != "val_trade_returns"})
 
-            ens_rec = _score_ensemble_fold(
-                res["scores"], res["best_ci"], e0 - 2, inp.eval_segments[k], inp.theta_grid, es_rule, replay_threads
-            )
             if ens_rec["admissible"]:
                 ens_vts.append(np.asarray(ens_rec["val_trade_returns"], dtype=np.float64))
                 ens_pnls.append(float(ens_rec["val"]["pnl_usd"]))

@@ -2990,6 +2990,51 @@ $env:PYTHONPATH="src"; $env:TEMP="$pwd\.cache\tmp"; $env:TMP="$pwd\.cache\tmp"
 | Rozbicie selekcji: Faza 1 / Setup / Rundy Fazy 2 | 24 | śr. 164,9 / 12,2 / 65,4 s | med. 164,6 / — / 43,5 s | — | — |
 | Niezależna kontrola GBDT (`seed 46`, pełna walidacja) | 24 | 420,9 s | — | — | — |
 
+### Benchmark statystycznych reguł wyboru ES (`bench_es_rules.py`, 67 przebiegów / 201 foldów), 2026-12-23
+
+Pomiar na zapisanych wyborach cech `trilevel_meta_v9` (`rp-2.2`, i7-13650HX + RTX 4060 Laptop 8 GB, commit `ac5b0ad`, `.venv-rl`, cache poza `C:` w `.cache/es_rule_bench/`):
+- **Zakres:** `67` przebiegów (`47` `final7` + `20` `indep10`, `201` foldów, `17` niezależnych Oracle’ów, ~`15 000` par `(checkpoint, θ)` na ES i walidacji). Trening GPU zrównoleglony potokowo z 12-wątkowym replayem CPU `hlsim` (`ThreadPoolExecutor(1)`).
+- **Weryfikacja zgodności:** `67 / 67` przebiegów (`201 / 201` foldów) odtworzyło oryginalne wyniki `meta9` **bitowo dokładnie** (`orig == new`, różnica `0,0`).
+- **Wynik główny (łączne 67 przebiegów / 201 foldów):**
+  - Obecna reguła (`all + es_sqn + cl >= 1`): `65/67` dop., `SQN_pen = +0,081` (med. `+0,246`), `PnL = +14,3 USDC/m`, `Val CE = 0,845`, `seedSD = 0,603`, replay `7,1/7,1 (100%)` checkpointów.
+  - **`ce_1se + sharpe_h + cl >= 2`**: **`67/67` (100%)**, **`SQN = +0,333`** (`+0,372` `final7` / `+0,240` `indep10`, med. `+0,372`, `Δ = +0,252`, `95% CI [+0,120, +0,387]`, Wilcoxon `p = 0,0010`), **`PnL = +25,0 USDC/m`**, **`Val CE = 0,775`**, **`seedSD = 0,363` (−40%)**, replay **`3,3/7,1 (46%)` checkpointów (~2,2× mniej replayu ES)**.
+  - **`no_patience + log_growth + cl >= 2`**: **`67/67` (100%)**, **`SQN = +0,301`** (`+0,302` `final7` / `+0,297` `indep10`, `Δ = +0,219`, `p = 0,0050`, poprawa **`15/17` Oracle’ów**), `PnL = +24,9 USDC/m`, `seedSD = 0,368`, replay `4,1/7,1 (57%)` checkpointów.
+- **Odtworzenie:** `python scripts/bench_es_rules.py --panel all` oraz `python scripts/bench_es_rules.py --eval`.
+
+### Etap 2 (`nets2`) — rzeczywisty benchmark GPU RTX 4060, strażnik VRAM WDDM i wsadowy replay, 2026-12-23
+
+Pomiar na rzeczywistych danych `meta9` (`t60 s49`, `F = 144`, `rp-2.2`, `exec_model = "curve"`, reguła ES `ce_1se + sharpe_h + cl >= 2`), sprzęt: i7-13650HX + NVIDIA RTX 4060 Laptop 8 GB VRAM, PyTorch `2.14.1+cu130` z natywnym `torch.compile` (Triton 3.9, `bf16`, cache wyłącznie w `.cache/`). Skrypt: [scripts/bench_nets2_stage2.py](../scripts/bench_nets2_stage2.py), zapisy: [reports/nets2_stage2_gpu_smoke.json](../reports/nets2_stage2_gpu_smoke.json), [reports/nets2_stage2_rung2_gru.json](../reports/nets2_stage2_rung2_gru.json), [reports/nets2_stage2_rung2_xlstm_v2.json](../reports/nets2_stage2_rung2_xlstm_v2.json).
+
+#### 1. Wszystkie 8 kanonicznych architektur — Rung 1 Fold 1 (`E = 3` ziarna `[60, 61, 62]`, `keep_scores=False`)
+
+| Architektura | Opis | Param. / czł. | `torch.compile` | Czas F1 [s] | Szczyt VRAM [GB] | Spadek CE F1 (`3s`) |
+|---|---|---:|:---:|---:|---:|---:|
+| `ref_xlstm_w32` | `W32/1m d128 [mlstm, slstm] -> last` | 653 971 | Tak | 187,7 | 6,29 | **+14,87%** |
+| `ref_gru_w16` | `W16/1m d128 [gru] -> last` | 151 555 | Nie (cuDNN) | **13,9** | **1,47** | **+14,80%** |
+| `ref_convnext_tsmixer_w32` | `W32/1m d128 [(conv+tsmixer:sum)×2] -> mean` | 254 147 | Tak | 104,4 | 3,62 | +9,62% |
+| `ref_hybrid_mamba2_attn_w32` | `W32/1m d128 [(mamba2+attn:gate)×2] -> attn` | 635 971 | Tak | 158,1 | 4,50 | +3,90% |
+| `ref_rope_attn_w32` | `W32/1m d128 [attn, attn] -> attn` | 382 723 | Tak | 86,5 | 3,22 | +2,98% |
+| `ref_patchtst_w64` | `W64/p4 d128 [attn, attn] -> mean` | 439 939 | Tak | 51,8 | 2,00 | +1,40% |
+| `ref_lru_conv_w32` | `W32/1m d128 [(lru+conv:sum)×2] -> last` | 317 571 | Tak | 136,4 | 3,62 | +0,12% |
+| `ref_mamba2_w32` | `W32/1m d128 [mamba2, mamba2] -> last` | 470 723 | Tak | 142,6 | 4,48 | −2,70% |
+
+Wszystkie 8 rodzin (łącznie z Mamba-2, LRU, mLSTM/sLSTM, RoPE, PatchTST, ConvNeXt, TSMixer i hybrydami) zadziałały poprawnie na RTX 4060 w trybie `torch.compile` (poza cuDNN GRU w eager).
+
+#### 2. Wąskie gardła wykryte w Rung 2 (`E = 6`) i porównanie przed / po
+
+Pierwszy pomiar Rung 2 (`E = 6`, `ref_xlstm_w32`, 3 foldy + replay `hlsim`) ujawnił dwa silne wąskie gardła na Windows 11 + RTX 4060 8 GB:
+1. **Cichy spillover WDDM na RAM po PCIe:** alokacja `12,22 GB` na karcie 8 GB nie rzuciła `torch.OutOfMemoryError`, tylko spowolniła trening ~6,5× (`2228,8 s` dla 3 foldów). **Poprawka:** `ensure_vram_guard(fraction=0.85)` (`torch.cuda.set_per_process_memory_fraction(0.85)`) ogranicza alokator PyTorch do ~`6,8 GB` fizycznego GDDR6, dzięki czemu OOM uruchamia automatyczny microbatching (`512 → 256`) z zachowaniem kompilacji Triton, a `predict()` skaluje partię ewaluacji do `max(256, 4096 // E)`.
+2. **14 osobnych pętli `replay_many` na fold (`6` członków + `1` zespół × `ES`/`Val`):** narzut 20–44 tys. kroków w Pythonie dawał `120,7 s/fold` (`362,2 s` za 3 foldy). **Poprawka:** `_score_fold_batched` + `_replay_selected_pairs` (`meta5_pnl.trades_of`) łączą cały fold w dokładnie **2 wywołania `hlsim`** (`1` ES + `1` Val) z bitowo identycznym wynikiem (test `test_score_fold_batched_exact_parity_with_per_member`).
+
+| Pomiar Rung 2 (`E = 6`, 3 foldy, `t60 s49`, `ce_1se + sharpe_h + cl>=2`) | Czas całk. [s] | Trening 3f [s] | Replay 3f [s] | Szczyt VRAM [GB] | SQN (`6s`, dop.) | `EnsSQN` (`EnsPnL`) |
+|---|---:|---:|---:|---:|---:|---:|
+| `ref_xlstm_w32` **przed** (spillover WDDM + 14 wywołań `hlsim`) | 2598,6 | 2228,8 | 362,2 | 12,217 | +0,245 (6/6) | −0,134 (−8,5) |
+| `ref_xlstm_w32` **po** (strażnik VRAM `0,85` + wsadowy replay `2` wyw.) | **445,6 (5,83×)** | **344,4 (6,47×)** | **92,6 (3,91×)** | **3,086 (4,0×)** | +0,184 (6/6, 6/6 +) | +0,087 (+9,0) |
+| `ref_gru_w16` **po** (punkt odniesienia Stage-1 na `E = 6`) | **170,5** | 69,3 | 93,9 | **0,906** | **+0,477 (6/6, 6/6 +)** | **+0,620 (+47,2)** |
+
+Uwaga merytoryczna do `ref_xlstm_w32` przed vs po: przy `dropout > 0` automatyczne zmniejszenie microbatcha (`512 → 256`) zmienia kształt tensora masek dropoutu (zachowując dokładnie tę samą wartość oczekiwaną gradientu), stąd drobne różnice między dwoma losowymi realizacjami dropoutu (`+0,245` vs `+0,184`, przy `6/6` dodatnich ziaren i wzroście 3-foldowego CE drop z `+0,45%` do `+1,69%`). Testy regresji i polityki: `pytest tests/test_nets2_stage2.py tests/test_nets2.py tests/test_perf_policy.py` — **46/46 zaliczone**.
+
+
 
 
 

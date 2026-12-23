@@ -36,6 +36,7 @@ def main(argv=None) -> int:
     ap.add_argument("--es-rule-json", default=None, help="JSON string for es_rule to verify in Rung-2 smoke")
     ap.add_argument("--out", default="reports/nets2_stage2_gpu_smoke.json")
     ap.add_argument("--no-compile", action="store_true")
+    ap.add_argument("--only-rung2", default=None, help="Skip Fold-1 sweep and run only Rung-2 E=6 on named baseline tag")
     a = ap.parse_args(argv)
 
     S.setup_off_c_caches()
@@ -65,50 +66,53 @@ def main(argv=None) -> int:
     bases = SP.reference_baselines()
     f1_rows = []
     seeds3 = [60, 61, 62]
-    for b in bases:
-        gm, tr = b["genome"], b["training"]
-        Lw = int(gm["window"])
-        rows = training_rows(inp.grid, inp.data, e0, Lw)
-        pp = prep_fit(inp.X[:e0], rows)
-        Xn = prep_apply(inp.X[:v1], pp)
-        tc = S.make_tcfg(tr, inp.training_base)
-        spe = math.ceil(len(rows) / tc["batch"])
-        # Note: GRU cuDNN breaks torch.compile graph (docs/PERFORMANCE.md), so test eager vs compile naturally
-        use_compile = (not a.no_compile) and not any(m["type"] == "gru" for blk in gm["blocks"] for m in blk["mixers"])
-        try:
-            res = TR.train_fold(
-                gm, seeds3, Xn, rows, inp.q, es_rows, np.empty(0, np.int64), inp.checkpoint_rule,
-                M.checkpoint_steps(inp.checkpoint_rule, spe), tc, device="cuda", compile_=use_compile,
-                log=lambda *_: None, val_rows=val_rows, keep_scores=False,
-            )
-            drops = [INP.relative_ce_drop(v, ce_c1) for v in res["best_val_ce"]]
-            rec = {
-                "tag": b["tag"],
-                "arch": SP.describe(gm),
-                "compile": use_compile,
-                "n_params": res["n_params"],
-                "steps_trained": res["steps_trained"],
-                "train_s": round(res["train_seconds"], 1),
-                "microbatch_used": res["microbatch_used"],
-                "peak_vram_gb": round(res["peak_vram_gb"], 3) if res["peak_vram_gb"] is not None else None,
-                "f1_ce_drop_mean": round(float(np.mean(drops)), 5),
-                "f1_ce_drop_by_seed": [round(x, 5) for x in drops],
-                "best_checkpoint": res["best_checkpoint"],
-            }
-            print(f"  F1 E=3 {b['tag']:<28} | {rec['train_s']:5.1f}s | {rec['peak_vram_gb']:4.2f}G (mb={rec['microbatch_used']}) | CEdrop={100*rec['f1_ce_drop_mean']:+6.2f}% | params={rec['n_params']}", flush=True)
-        except Exception as e:
-            rec = {"tag": b["tag"], "arch": SP.describe(gm), "error": f"{type(e).__name__}: {e}"}
-            print(f"  F1 E=3 {b['tag']:<28} | ERROR: {rec['error']}", flush=True)
-        finally:
-            S._cleanup_gpu()
-        f1_rows.append(rec)
+    if a.only_rung2 is None:
+        for b in bases:
+            gm, tr = b["genome"], b["training"]
+            Lw = int(gm["window"])
+            rows = training_rows(inp.grid, inp.data, e0, Lw)
+            pp = prep_fit(inp.X[:e0], rows)
+            Xn = prep_apply(inp.X[:v1], pp)
+            tc = S.make_tcfg(tr, inp.training_base)
+            spe = math.ceil(len(rows) / tc["batch"])
+            use_compile = (not a.no_compile) and not any(m["type"] == "gru" for blk in gm["blocks"] for m in blk["mixers"])
+            try:
+                res = TR.train_fold(
+                    gm, seeds3, Xn, rows, inp.q, es_rows, np.empty(0, np.int64), inp.checkpoint_rule,
+                    M.checkpoint_steps(inp.checkpoint_rule, spe), tc, device="cuda", compile_=use_compile,
+                    log=lambda *_: None, val_rows=val_rows, keep_scores=False,
+                )
+                drops = [INP.relative_ce_drop(v, ce_c1) for v in res["best_val_ce"]]
+                rec = {
+                    "tag": b["tag"],
+                    "arch": SP.describe(gm),
+                    "compile": use_compile,
+                    "n_params": res["n_params"],
+                    "steps_trained": res["steps_trained"],
+                    "train_s": round(res["train_seconds"], 1),
+                    "microbatch_used": res["microbatch_used"],
+                    "peak_vram_gb": round(res["peak_vram_gb"], 3) if res["peak_vram_gb"] is not None else None,
+                    "f1_ce_drop_mean": round(float(np.mean(drops)), 5),
+                    "f1_ce_drop_by_seed": [round(x, 5) for x in drops],
+                    "best_checkpoint": res["best_checkpoint"],
+                }
+                print(f"  F1 E=3 {b['tag']:<28} | {rec['train_s']:5.1f}s | {rec['peak_vram_gb']:4.2f}G (mb={rec['microbatch_used']}) | CEdrop={100*rec['f1_ce_drop_mean']:+6.2f}% | params={rec['n_params']}", flush=True)
+            except Exception as e:
+                rec = {"tag": b["tag"], "arch": SP.describe(gm), "error": f"{type(e).__name__}: {e}"}
+                print(f"  F1 E=3 {b['tag']:<28} | ERROR: {rec['error']}", flush=True)
+            finally:
+                S._cleanup_gpu()
+            f1_rows.append(rec)
 
-    # 2. Full 3-fold E=6 Rung-2 end-to-end verification (CE + SQN + ensemble SQN) on best Fold-1 architecture
+    # 2. Full 3-fold E=6 Rung-2 end-to-end verification (CE + SQN + ensemble SQN)
     es_rule = json.loads(a.es_rule_json) if a.es_rule_json else {
         "checkpoint_rule": "ce_1se", "metric": "sharpe_h", "min_es_closes": 2, "smooth_theta": False
     }
-    ok_rows = [r for r in f1_rows if "f1_ce_drop_mean" in r]
-    best_tag = max(ok_rows, key=lambda r: r["f1_ce_drop_mean"])["tag"]
+    if a.only_rung2 is not None:
+        best_tag = a.only_rung2
+    else:
+        ok_rows = [r for r in f1_rows if "f1_ce_drop_mean" in r]
+        best_tag = max(ok_rows, key=lambda r: r["f1_ce_drop_mean"])["tag"]
     best_cand = next(b for b in bases if b["tag"] == best_tag)
     use_compile_r2 = (not a.no_compile) and not any(
         m["type"] == "gru" for blk in best_cand["genome"]["blocks"] for m in blk["mixers"]

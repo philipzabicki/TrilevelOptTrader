@@ -1,0 +1,82 @@
+{
+ "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+ "torch": "2.14.1+cu130",
+ "source": {
+  "driver": "meta9",
+  "study_config": "configs/meta9_v1.json",
+  "trial": "t60",
+  "teacher_id": "xo_366c4f245d8e39c8",
+  "oracle_params": {
+   "f_mode": "finite",
+   "f": 0.24824841471172626,
+   "f_hex": "0x1.fc69aa33c4036p-3",
+   "h_min": 122,
+   "tau": 0.04970136358887799,
+   "tau_hex": "0x1.97275065c968fp-5",
+   "W": 14
+  },
+  "selection_path": "data/results/trilevel/trilevel_meta_v9/runs/xo_366c4f245d8e39c8/s49/selection/rounds.json",
+  "rp_semantics": "rp-2.2",
+  "n_features": 144,
+  "labels_key": "ac3a1d66284af6ec",
+  "ce_const": {
+   "1": 1.4999453156251157,
+   "2": 0.7206113782434883,
+   "3": 0.8403721886930221
+  }
+ },
+ "load_s": 8.2,
+ "es_rule_tested": {
+  "checkpoint_rule": "ce_1se",
+  "metric": "sharpe_h",
+  "min_es_closes": 2,
+  "smooth_theta": false
+ },
+ "fold1_e3_baselines": [],
+ "rung2_e6_smoke": {
+  "tag": "ref_gru_w16",
+  "arch": "W16/1m d128 [gru] -> last",
+  "state": "COMPLETE_RUNG2",
+  "rung2_ce_drop": -0.018366318181512718,
+  "sqn_by_seed": {
+   "60": 0.8059468221824384,
+   "61": 0.4996685789331902,
+   "62": 0.2737994667187368,
+   "63": 0.3207716408594228,
+   "64": 0.6464577884839314,
+   "65": 0.31549651959207015
+  },
+  "sqn_admissible_all": true,
+  "sqn_admissible_count": 6,
+  "sqn_mean_strict": 0.4770234694616317,
+  "sqn_mean_admissible": 0.4770234694616317,
+  "pnl_mean_admissible": 35.74478770827428,
+  "ensemble_admissible": true,
+  "ensemble_sqn": 0.6204237563711905,
+  "ensemble_pnl_mean": 47.18754472061713,
+  "n_params": 151555,
+  "peak_vram_gb": 0.906,
+  "wall_s": 170.5,
+  "fold_timings": [
+   {
+    "fold": 1,
+    "train_s": 25.8,
+    "replay_s": 31.7,
+    "ce_drop_mean": 0.1488774982357404
+   },
+   {
+    "fold": 2,
+    "train_s": 16.2,
+    "replay_s": 30.7,
+    "ce_drop_mean": -0.24036699814892423
+   },
+   {
+    "fold": 3,
+    "train_s": 27.3,
+    "replay_s": 31.5,
+    "ce_drop_mean": 0.03639054536864569
+   }
+  ]
+ },
+ "t": "2026-12-23T03:57:00.125530+00:00"
+}

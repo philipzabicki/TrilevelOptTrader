@@ -1,0 +1,82 @@
+{
+ "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+ "torch": "2.14.1+cu130",
+ "source": {
+  "driver": "meta9",
+  "study_config": "configs/meta9_v1.json",
+  "trial": "t60",
+  "teacher_id": "xo_366c4f245d8e39c8",
+  "oracle_params": {
+   "f_mode": "finite",
+   "f": 0.24824841471172626,
+   "f_hex": "0x1.fc69aa33c4036p-3",
+   "h_min": 122,
+   "tau": 0.04970136358887799,
+   "tau_hex": "0x1.97275065c968fp-5",
+   "W": 14
+  },
+  "selection_path": "data/results/trilevel/trilevel_meta_v9/runs/xo_366c4f245d8e39c8/s49/selection/rounds.json",
+  "rp_semantics": "rp-2.2",
+  "n_features": 144,
+  "labels_key": "ac3a1d66284af6ec",
+  "ce_const": {
+   "1": 1.4999453156251157,
+   "2": 0.7206113782434883,
+   "3": 0.8403721886930221
+  }
+ },
+ "load_s": 8.3,
+ "es_rule_tested": {
+  "checkpoint_rule": "ce_1se",
+  "metric": "sharpe_h",
+  "min_es_closes": 2,
+  "smooth_theta": false
+ },
+ "fold1_e3_baselines": [],
+ "rung2_e6_smoke": {
+  "tag": "ref_xlstm_w32",
+  "arch": "W32/1m d128 [mlstm, slstm] -> last",
+  "state": "COMPLETE_RUNG2",
+  "rung2_ce_drop": 0.01685760252627497,
+  "sqn_by_seed": {
+   "60": 0.2851952708470712,
+   "61": 0.05554306799839524,
+   "62": 0.11825966873294193,
+   "63": 0.03791893078414057,
+   "64": 0.32055138581023196,
+   "65": 0.2848254110976464
+  },
+  "sqn_admissible_all": true,
+  "sqn_admissible_count": 6,
+  "sqn_mean_strict": 0.18371562254507123,
+  "sqn_mean_admissible": 0.18371562254507123,
+  "pnl_mean_admissible": 14.581307950590327,
+  "ensemble_admissible": true,
+  "ensemble_sqn": 0.0865523695267537,
+  "ensemble_pnl_mean": 8.998933987751874,
+  "n_params": 653971,
+  "peak_vram_gb": 3.086,
+  "wall_s": 445.6,
+  "fold_timings": [
+   {
+    "fold": 1,
+    "train_s": 129.8,
+    "replay_s": 30.6,
+    "ce_drop_mean": 0.22618473710418088
+   },
+   {
+    "fold": 2,
+    "train_s": 82.4,
+    "replay_s": 30.8,
+    "ce_drop_mean": -0.09679352652766111
+   },
+   {
+    "fold": 3,
+    "train_s": 132.2,
+    "replay_s": 31.2,
+    "ce_drop_mean": -0.07881840299769484
+   }
+  ]
+ },
+ "t": "2026-12-23T04:04:38.627609+00:00"
+}

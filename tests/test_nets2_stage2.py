@@ -283,3 +283,78 @@ def test_end_to_end_study_loop_asha_promotion_and_resume(monkeypatch):
         assert st2["total_trials"] == 8 and st2["authorised"] == 8 and st2["complete_rung2"] >= 2
     finally:
         shutil.rmtree(tmp_path, ignore_errors=True)
+
+
+def test_score_fold_batched_exact_parity_with_per_member(monkeypatch):
+    """Batched 2-call Rung-2 fold replay must match per-member + ensemble replay bit-for-bit."""
+    from trilevel_v1.extopt import meta5_pnl as MP
+
+    rng = np.random.default_rng(123)
+    E, C, R = 4, 5, 48
+    scores = rng.normal(size=(E, C, R, 3)).astype(np.float32)
+    es_ce = np.array([[0.90, 0.85, 0.80, 0.82, 0.95],
+                      [0.88, 0.81, 0.82, 0.91, 0.99],
+                      [0.95, 0.92, 0.86, 0.87, 0.88],
+                      [0.83, 0.84, 0.89, 0.93, 0.96]], dtype=np.float64).T   # (C, E)
+    es_se = np.full((C, E), 0.02, dtype=np.float64)
+    best_cis = [int(np.argmin(es_ce[:, e])) for e in range(E)]
+    labels = [f"c{i}" for i in range(C)]
+    thetas = [0.2, 0.5, 0.8]
+    es_rule = {"checkpoint_rule": "ce_1se", "metric": "sharpe_h", "min_es_closes": 2, "smooth_theta": False}
+
+    def _sim_one(P: np.ndarray, th: float, is_val: bool):
+        # Deterministic synthetic trajectory with direct LONG <-> SHORT reversals
+        seed_val = int(round(float(P.sum() * 1e4 + th * 1000))) & 0xFFFFFFFF
+        rg = np.random.default_rng(seed_val ^ (0x55AA if is_val else 0))
+        n_steps = 72
+        pa = rg.choice([-1.0, 0.0, 1.0], size=n_steps, p=[0.35, 0.30, 0.35])
+        rets = rg.normal(0.0005 if th >= 0.5 else -0.0002, 0.004, size=n_steps)
+        eq_a = 1000.0 * np.cumprod(1.0 + rets)
+        eq_b = np.concatenate([[1000.0], eq_a[:-1]])
+        rec = {"pos_after": pa, "equity_before": eq_b, "equity_after": eq_a}
+        trs = MP.trades_of(rec, 1000.0)
+        closes = int(sum(1 for t in trs if t[4] > 0.5))
+        summ = {"pnl_usd": float(eq_a[-1] - 1000.0), "closes": closes, "fees_usd": 1.0,
+                "funding_usd": 0.0, "equity_end": float(eq_a[-1])}
+        eq_h = np.concatenate([[1000.0], eq_a[::3]])
+        return summ, eq_h, trs
+
+    def _fake_replay_many(seg, P_list, row0, th_list, threads=1, want_series=False):
+        is_val = (seg["kind"] == "val")
+        res, eqs, tr_rows = [], [], []
+        idx = 0
+        for P in P_list:
+            for th in th_list:
+                s, eq_h, trs = _sim_one(P, float(th), is_val)
+                res.append(s)
+                eqs.append(eq_h)
+                for t in trs:
+                    tr_rows.append((float(idx), *t))
+                idx += 1
+        tr_arr = np.asarray(tr_rows, np.float64).reshape(-1, 6) if tr_rows else np.zeros((0, 6), np.float64)
+        return res, np.stack(eqs), tr_arr
+
+    def _fake_replay_selected(seg, P_list, th_per_p, row0, threads=1):
+        is_val = (seg["kind"] == "val")
+        res, tr_rows = [], []
+        for idx, (P, th) in enumerate(zip(P_list, th_per_p)):
+            s, _, trs = _sim_one(P, float(th), is_val)
+            res.append(s)
+            for t in trs:
+                tr_rows.append((float(idx), *t))
+        tr_arr = np.asarray(tr_rows, np.float64).reshape(-1, 6) if tr_rows else np.zeros((0, 6), np.float64)
+        return res, tr_arr
+
+    monkeypatch.setattr(MP, "replay_many", _fake_replay_many)
+    monkeypatch.setattr(S, "_replay_selected_pairs", _fake_replay_selected)
+    ev = {"es": {"kind": "es"}, "val": {"kind": "val"}}
+
+    ref_m = [
+        S._score_member_fold(scores[e], es_ce[:, e], es_se[:, e], labels, 0, ev, thetas, es_rule, 1)
+        for e in range(E)
+    ]
+    ref_ens = S._score_ensemble_fold(scores, best_cis, 0, ev, thetas, es_rule, 1)
+    bat_m, bat_ens = S._score_fold_batched(scores, es_ce, es_se, best_cis, labels, 0, ev, thetas, es_rule, 1)
+
+    assert bat_m == ref_m
+    assert bat_ens == ref_ens

@@ -29,12 +29,26 @@ Nowy modułowy stos Etapu 2 (bez ingerencji w zamrożone hashe planów `meta5–
    - Do pełnej oceny na `E2 = 6` ziarnach awansuje górna frakcja `1 / eta` ukończonych prób Rung 1 (wyliczana wyłącznie z bieżącego study).
    - Ocena obejmuje: 6-ziarnowy spadek CE, 6-ziarnowy SQN pojedynczych ziaren (z nową zasadą ES z `es_select.py`, replaying wyłącznie dozwolonych checkpointów — przy `min_ce` ok. 7× szybciej niż pełna siatka!) oraz **`ensemble_sqn`** (uśrednione prawdopodobieństwa wszystkich 6 ziaren — bez dodatkowego treningu).
 
-## 3. Decyzje wymagane od użytkownika przed uruchomieniem study Etapu 2
+## 3. Weryfikacja na rzeczywistym GPU RTX 4060 (2026-12-23)
+
+Przeprowadzono pełny benchmark smoke na rzeczywistych danych `meta9` (`t60 s49`, `F = 144`, `rp-2.2`, `exec_model = "curve"`, reguła ES `ce_1se + sharpe_h + cl>=2`, skrypt [bench_nets2_stage2.py](../scripts/bench_nets2_stage2.py), szczegóły w [PERFORMANCE.md](PERFORMANCE.md)):
+- **Wszystkie 8 kanonicznych rodzin zadziałało bezbłędnie na RTX 4060** w trybie `torch.compile` (Triton 3.9, `bf16`, poza cuDNN GRU w trybie eager), przy szczycie `1,47–6,29 GB` VRAM dla `E = 3`. Na Foldzie 1 (`E = 3`) najwyższy spadek CE uzyskały `ref_xlstm_w32` (`+14,87%`), `ref_gru_w16` (`+14,80%`) i `ref_convnext_tsmixer_w32` (`+9,62%`).
+- **Dwie kluczowe optymalizacje wykryte na realnym sprzęcie (5,83× przyspieszenie Rung 2):**
+  1. **Strażnik VRAM WDDM (`ensure_vram_guard(0.85)` w `train.py`):** na Windows 11 alokator PyTorch potrafi bez błędu OOM wypchnąć > 8 GB na wolny RAM po PCIe (`ref_xlstm_w32` `E = 6` zajął `12,22 GB` i trwał `2598,6 s`). Sztywny limit `85%` fizycznego VRAM (`~6,8 GB`) wyzwala automatyczny microbatching (`512 → 256`) z zachowaniem kompilacji Triton — czas treningu spadł **`6,47×` (`2228,8 s → 344,4 s`)**, a szczyt VRAM **`4,0×` (`12,22 GB → 3,09 GB`)**.
+  2. **Wsadowy replay `hlsim` (`_score_fold_batched` w `search.py`):** scalenie `14` osobnych wywołań `hlsim` na fold w dokładnie **2 wywołania** (`1` ES + `1` Val z `meta5_pnl.trades_of`) skróciło replay **`3,91×` (`362,2 s → 92,6 s`)** przy zachowaniu bitowej identyczności (test `test_score_fold_batched_exact_parity_with_per_member`).
+- **Wynik `ensemble_sqn` (uśrednienie prawdopodobieństw 6 ziaren bez dodatkowego treningu):** dla `ref_gru_w16` na `t60 s49` (świeże ziarna `60–65`, `6/6` dodatnich!) średni SQN pojedynczych ziaren wyniósł **`+0,477` (`+35,7 USDC/m`)**, a **`ensemble_sqn` skoczył do `+0,620` (`+47,2 USDC/m`)** w zaledwie `170,5 s` (`0,91 GB` VRAM).
+- **Realny koszt czasowy study na RTX 4060 (do wyboru budżetu):**
+  - próba przycięta po Foldzie 1 (`PRUNED_FOLD1`, `E = 3`): ~`2 min` (mediana `120 s`);
+  - pełne Rung 1 (`E = 3`, 3 foldy bez replayu): ~`5–6 min`;
+  - awans do Rung 2 (`E = 6` + wsadowy replay `hlsim`): **`2,8–7,4 min`**;
+  - orientacyjny czas całego pierwszego przydziału: **`32` próby ≈ `2,0–2,5 h`**, **`64` próby ≈ `4,0–5,0 h`**, **`96` prób ≈ `6,0–7,5 h`**.
+
+## 4. Decyzje wymagane od użytkownika przed uruchomieniem study Etapu 2
 
 Wszystkie poniższe pola są jawnie ustawione na `null` w [nets2_stage2_template_v1.json](../configs/nets2_stage2_template_v1.json), a driver odmawia startu, dopóki nie zostaną zatwierdzone:
 
-1. **Źródłowy Oracle i zestaw cech (`source.study_config`, `source.trial`, `source.feature_seed` / bogatszy fit selektora v2)** — po decyzji o regule ES (czy bierzemy zwycięzcę po przeliczeniu/nowym study Etapu 1, czy wybranego kandydata z `meta9`).
-2. **Reguła wyboru `(checkpoint, θ)` na ES (`es_rule`)** — na podstawie wyników benchmarku `bench_es_rules.py` na 67 przebiegach `meta9`.
+1. **Źródłowy Oracle i zestaw cech (`source.study_config`, `source.trial`, `source.feature_seed` / bogatszy fit selektora v2)** — po decyzji o regule ES (czy bierzemy zwycięzcę po przeliczeniu, np. `t105` / `t60` / `t46`, czy uruchamiamy nowe study Etapu 1 z nową regułą ES).
+2. **Reguła wyboru `(checkpoint, θ)` na ES (`es_rule`)** — na podstawie wyników benchmarku `bench_es_rules.py` na 67 przebiegach `meta9` (faworyt: `ce_1se + sharpe_h + es_closes >= 2`, alternatywa: `no_patience + log_growth + es_closes >= 2`).
 3. **Świeże ziarna szczebli (`seeds.rung1`, `seeds.rung2_extra`)** — np. 3 + 3 świeże ziarna (`[60, 61, 62]` + `[63, 64, 65]`).
 4. **Parametry ASHA (`asha.eta`, `asha.min_completed`)** — np. `eta = 3` (awans górnej `1/3`), `min_completed = 16`.
-5. **Budżet startowy (`startup.n_random`, `total_trials`)** — np. 8 referencji + 24 losowe + pierwsza porcja ewolucji (łącznie np. `64` lub `96` prób na pierwszy przydział).
+5. **Budżet startowy (`startup.n_random`, `total_trials`)** — np. 8 referencji + 24 losowe + pierwsza porcja ewolucji (`64` próby ≈ `4–5 h` lub `96` prób ≈ `6–7,5 h`).

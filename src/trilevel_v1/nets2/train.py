@@ -39,8 +39,24 @@ def soft_ce_np(scores: np.ndarray, q: np.ndarray) -> np.ndarray:
     return -(q.astype(np.float64) * logp).sum(axis=-1)
 
 
+_VRAM_GUARD_SET: set[int] = set()
+
+
+def ensure_vram_guard(device: str = "cuda", fraction: float = 0.85) -> None:
+    """Cap PyTorch's CUDA allocator to physical VRAM (`fraction` of device memory) so Windows WDDM never silently
+    spills allocations over PCIe into system RAM; instead PyTorch raises `OutOfMemoryError` and microbatching kicks in."""
+    if not str(device).startswith("cuda") or not torch.cuda.is_available():
+        return
+    idx = torch.device(device).index
+    if idx is None:
+        idx = torch.cuda.current_device()
+    if idx not in _VRAM_GUARD_SET:
+        torch.cuda.set_per_process_memory_fraction(float(fraction), idx)
+        _VRAM_GUARD_SET.add(idx)
+
+
 @torch.inference_mode()
-def predict(net: M.EnsembleNet, X: torch.Tensor, rows: np.ndarray, batch: int = 4096) -> np.ndarray:
+def predict(net: M.EnsembleNet, X: torch.Tensor, rows: np.ndarray, batch: int | None = None) -> np.ndarray:
     """(E, len(rows), 3) float32 scores in eval mode, float32 arithmetic (TF32 off), as predict.predict_scores."""
     was = net.training
     net.eval()
@@ -51,12 +67,21 @@ def predict(net: M.EnsembleNet, X: torch.Tensor, rows: np.ndarray, batch: int = 
         rows = np.asarray(rows, np.int64)
         if len(rows) and rows.min() < L - 1:
             raise ValueError("a window starts before the first row of the matrix")
+        bs = max(256, 4096 // max(1, net.E)) if batch is None else int(batch)
         out = np.empty((net.E, len(rows), 3), np.float32)
         ar = torch.arange(-L + 1, 1, device=X.device)
         g_all = torch.as_tensor(rows, device=X.device)
-        for k in range(0, len(rows), batch):
-            g = g_all[k:k + batch]
-            out[:, k:k + len(g)] = net(X[g[:, None] + ar]).float().cpu().numpy()
+        k = 0
+        while k < len(rows):
+            try:
+                g = g_all[k:k + bs]
+                out[:, k:k + len(g)] = net(X[g[:, None] + ar]).float().cpu().numpy()
+                k += len(g)
+            except torch.OutOfMemoryError:
+                torch.cuda.empty_cache()
+                if bs <= 32:
+                    raise
+                bs = max(32, bs // 2)
         return out
     finally:
         torch.backends.cuda.matmul.allow_tf32, torch.backends.cudnn.allow_tf32 = prev
@@ -86,6 +111,7 @@ def train_fold(genome: dict, seeds, Xn: np.ndarray, rows: np.ndarray, q: np.ndar
     mb = B if microbatch is None else min(B, int(microbatch))
     cuda = str(device).startswith("cuda")
     if cuda:
+        ensure_vram_guard(device)
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
         torch.cuda.reset_peak_memory_stats()
@@ -170,9 +196,13 @@ def train_fold(genome: dict, seeds, Xn: np.ndarray, rows: np.ndarray, q: np.ndar
                     raise
                 mb = max(32, mb // 2)
                 log(f"  OOM at step {step}: halving microbatch to {mb}")
-                # Switching to smaller chunk shapes may re-trigger dynamo; drop to eager safely if needed
+                # Keep Triton compilation when halving on step 0 (before any update); drop to eager if OOM hits mid-run
                 if compile_ and cuda:
-                    fwd = net
+                    if step == 0:
+                        torch._dynamo.reset()
+                        fwd = torch.compile(net, dynamic=False)
+                    else:
+                        fwd = net
 
     for ck_idx, (ep_ck, at, label) in enumerate(steps):
         while step < at:
