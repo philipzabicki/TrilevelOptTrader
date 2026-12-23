@@ -496,6 +496,10 @@ def evaluate_rung1(
                 "microbatch_used": res["microbatch_used"],
                 "peak_vram_gb": None if res["peak_vram_gb"] is None else round(res["peak_vram_gb"], 3),
             })
+            del Xn, res
+            if str(device).startswith("cuda"):
+                import torch
+                torch.cuda.empty_cache()
             if k == 1 and prune_f1:
                 pruned, thresh = ASHA.should_prune_rung(mean_drop, completed_f1_drops, eta_f1, min_f1)
                 if pruned:
@@ -509,6 +513,10 @@ def evaluate_rung1(
                         "peak_vram_gb": folds_out[0]["peak_vram_gb"],
                         "wall_s": round(time.perf_counter() - t_all, 1),
                     }
+            del Xn, res
+            if str(device).startswith("cuda"):
+                import torch
+                torch.cuda.empty_cache()
         f1_drop = folds_out[0]["ce_drop_mean"]
         r1_drop = float(np.mean([x["ce_drop_mean"] for x in folds_out]))
         vrams = [x["peak_vram_gb"] for x in folds_out if x["peak_vram_gb"] is not None]
@@ -619,6 +627,10 @@ def evaluate_rung2(
                 "microbatch_used": res["microbatch_used"],
                 "peak_vram_gb": None if res["peak_vram_gb"] is None else round(res["peak_vram_gb"], 3),
             })
+            del Xn, res
+            if str(device).startswith("cuda"):
+                import torch
+                torch.cuda.empty_cache()
 
         sqn_by_seed = {}
         for e, s in enumerate(all_seeds):
@@ -758,6 +770,20 @@ def run_study(cfg_path: Path, *, start: bool = False, total: int | None = None,
         save_ledger(rdir, led)
     if led["plan_key"] != spec_key:
         raise RuntimeError("ledger belongs to another plan")
+
+    # Recover cleanly from any interrupted trial if a prior run stopped mid-trial
+    recovered = False
+    for t in led["trials"]:
+        if t.get("state") == "RUNG2_RUNNING":
+            C.log(f"Recovering interrupted {t['name']} (RUNG2_RUNNING -> COMPLETE_RUNG1)")
+            t["state"] = "COMPLETE_RUNG1"
+            recovered = True
+    while led["trials"] and led["trials"][-1].get("state") == "RUNG1_RUNNING":
+        ab = led["trials"].pop()
+        C.log(f"Recovering interrupted {ab['name']} (removing stranded RUNG1_RUNNING)")
+        recovered = True
+    if recovered:
+        save_ledger(rdir, led)
 
     if total is not None:
         cur_auth = authorised(led)

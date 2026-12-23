@@ -1,0 +1,67 @@
+{
+ "protocol_version": "nets2_stage2_t105_v1",
+ "_comment": "Etap 2 (nets2) na liderze meta9 t105 + zestawie cech cheap_s53 (468 kol., zwyciezca weryfikacji GPU na swiezych ziarnach 56-58). Zatwierdzone przez uzytkownika 2026-12-23: regula ES ce_1se + sharpe_h + es_closes >= 2, szczeble 3 -> 6 (ziarna 60-62 -> 63-65), ASHA eta=3 (gorna 1/3), prune_fold1=true (eta_fold1=2.0), budzet 64 architektury (8 bazowych + 24 losowe + 32 ewolucje).",
+ "run": {
+  "root": "data/results/trilevel",
+  "run_label": "nets2_stage2_t105_v1"
+ },
+ "source": {
+  "driver": "meta9",
+  "study_config": "configs/meta9_v1.json",
+  "trial": "t105",
+  "feature_seed": 53,
+  "selection_rounds_path": "data/results/trilevel/trilevel_meta_v9/runs/xo_adfe8cc998153097/s53/selection/rounds.json",
+  "rp_semantics": "rp-2.2",
+  "_note": "t105 (f=0.521, h_min=694, tau=6.06e-3, W=18) + zestaw 15 generatorow / 468 kolumn z s53 (zweryfikowany na swiezych ziarnach 56-58 w reports/t105_rich_features_check.json: GRU CE +9.89%, SQN +0.760, EnsSQN +0.966)"
+ },
+ "seeds": {
+  "rung1": [
+   60,
+   61,
+   62
+  ],
+  "rung2_extra": [
+   63,
+   64,
+   65
+  ]
+ },
+ "es_rule": {
+  "checkpoint_rule": "ce_1se",
+  "metric": "sharpe_h",
+  "min_es_closes": 2,
+  "smooth_theta": false
+ },
+ "asha": {
+  "eta": 3.0,
+  "min_completed": 16,
+  "prune_fold1": true,
+  "eta_fold1": 2.0,
+  "min_completed_fold1": 12,
+  "max_promotions": null
+ },
+ "startup": {
+  "seed": 20261223,
+  "include_baselines": true,
+  "n_random": 24
+ },
+ "evolution": {
+  "population_size": 32,
+  "tournament_k": 5,
+  "explore_p": 0.2,
+  "crossover_p": 0.25
+ },
+ "training": {
+  "lr_min_ratio": 0.01
+ },
+ "limits": {
+  "max_params_per_member": 2500000
+ },
+ "execution": {
+  "replay_threads": 12
+ },
+ "total_trials": 64,
+ "final": {
+  "top": null
+ }
+}
