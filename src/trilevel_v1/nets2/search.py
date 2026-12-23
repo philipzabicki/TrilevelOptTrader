@@ -496,10 +496,6 @@ def evaluate_rung1(
                 "microbatch_used": res["microbatch_used"],
                 "peak_vram_gb": None if res["peak_vram_gb"] is None else round(res["peak_vram_gb"], 3),
             })
-            del Xn, res
-            if str(device).startswith("cuda"):
-                import torch
-                torch.cuda.empty_cache()
             if k == 1 and prune_f1:
                 pruned, thresh = ASHA.should_prune_rung(mean_drop, completed_f1_drops, eta_f1, min_f1)
                 if pruned:
