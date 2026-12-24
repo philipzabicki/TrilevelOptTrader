@@ -43,12 +43,27 @@ Przeprowadzono pełny benchmark smoke na rzeczywistych danych `meta9` (`t60 s49`
   - awans do Rung 2 (`E = 6` + wsadowy replay `hlsim`): **`2,8–7,4 min`**;
   - orientacyjny czas całego pierwszego przydziału: **`32` próby ≈ `2,0–2,5 h`**, **`64` próby ≈ `4,0–5,0 h`**, **`96` prób ≈ `6,0–7,5 h`**.
 
-## 4. Decyzje wymagane od użytkownika przed uruchomieniem study Etapu 2
+## 4. Wyniki pierwszego study Etapu 2: `nets2_stage2_t105_v1` (`64/64` prób, 2026-12-23/24)
 
-Wszystkie poniższe pola są jawnie ustawione na `null` w [nets2_stage2_template_v1.json](../configs/nets2_stage2_template_v1.json), a driver odmawia startu, dopóki nie zostaną zatwierdzone:
+Zatwierdzone study [configs/nets2_stage2_t105_v1.json](../configs/nets2_stage2_t105_v1.json) na Oracle’u `meta9/t105` (`f=0,521, h_min=694, τ=6,06e-3, W=18`) i zweryfikowanym zestawie `s53` (`15` generatorów / `468` kolumn, `rp-2.2`, `exec_model="curve"`, reguła ES `ce_1se + sharpe_h + es_closes >= 2`, świeże ziarna `60–62 → 63–65`) zakończyło wszystkie **`64/64`** próby w **`4 h 15 min 43 s`** z **`0` błędów** (`10` finalistów Rung 2 na 6 ziarnach, `20` ukończonych Rung 1, `34` przyciętych przez ASHA po Foldzie 1; szczyt VRAM `6,714 GB`, mediana `2,344 GB`).
 
-1. **Źródłowy Oracle i zestaw cech (`source.study_config`, `source.trial`, `source.feature_seed` / bogatszy fit selektora v2)** — po decyzji o regule ES (czy bierzemy zwycięzcę po przeliczeniu, np. `t105` / `t60` / `t46`, czy uruchamiamy nowe study Etapu 1 z nową regułą ES).
-2. **Reguła wyboru `(checkpoint, θ)` na ES (`es_rule`)** — na podstawie wyników benchmarku `bench_es_rules.py` na 67 przebiegach `meta9` (faworyt: `ce_1se + sharpe_h + es_closes >= 2`, alternatywa: `no_patience + log_growth + es_closes >= 2`).
-3. **Świeże ziarna szczebli (`seeds.rung1`, `seeds.rung2_extra`)** — np. 3 + 3 świeże ziarna (`[60, 61, 62]` + `[63, 64, 65]`).
-4. **Parametry ASHA (`asha.eta`, `asha.min_completed`)** — np. `eta = 3` (awans górnej `1/3`), `min_completed = 16`.
-5. **Budżet startowy (`startup.n_random`, `total_trials`)** — np. 8 referencji + 24 losowe + pierwsza porcja ewolucji (`64` próby ≈ `4–5 h` lub `96` prób ≈ `6–7,5 h`).
+**Wszystkie `10/10` finalistów Rung 2 uzyskało silnie dodatni SQN na 6 świeżych ziarnach** (`9/10` miało `6/6` dodatnich pojedynczych ziaren — `58/60 = 96,7%` przebiegów na plusie, wobec `0` dodatnich w dawnym `netsearch5_sqn_v1`), a uśrednienie prawdopodobieństw zespołu (`EnsSQN`) poprawiło `9/10` architektur:
+
+| # | Próba | Źródło | SQN (6s) | `sd` (`+/6`) | Zespół `EnsSQN` (`EnsPnL`) | PnL/m (6s) | Spadek CE | Param. | Architektura i trening |
+|---:|---|---|---:|---:|---|---:|---:|---:|---|
+| **1** | **`n005`** | bazowa | **`+0,746`** | 0,189 (6/6) | `+0,845` (`+66,0$`) | `+53,8$` | `+9,68%` | 359 tys. | `W32/1m d128 rms [(lru+conv:sum)×2 + SwiGLU] -> last`, `lr=3e-4, B=512, wd=1e-4` |
+| **2** | **`n000`** | bazowa | `+0,711` | 0,162 (6/6) | `+0,806` (`+67,2$`) | `+53,4$` | `+10,97%` | 193 tys. | `W16/1m d128 ln [gru] -> last`, `lr=3e-4, B=512, wd=1e-4` |
+| **3** | **`n009`** | losowa | `+0,708` | 0,227 (6/6) | `+0,743` (`+57,5$`) | **`+57,7$`** | `+9,53%` | 132 tys. | `W16/p4 d48 ln [conv + MLP] -> attn`, `lr=3,40e-5, B=1024, wd=2,33e-6` |
+| **4** | **`n016`** | losowa | `+0,669` | **0,075** (6/6) | `+0,693` (`+53,4$`) | `+51,8$` | `+10,49%` | 244 tys. | `W32/1m d48 [(attn+slstm:concat)×4] -> attn`, `lr=1,01e-3, B=1024, wd=1,74e-6` |
+| **5** | **`n033`** | ewol. (krzyż.) | `+0,639` | 0,228 (6/6) | **`+0,859` (`+70,2$`)** | `+51,2$` | `+11,42%` | 178 tys. | `W64/p4 d48 rms [tsmixer, tsmixer, conv, (mamba2+tsmixer:sum)] -> attn`, `lr=8,66e-5, B=1024, wd=4,30e-3` |
+| **6** | **`n011`** | losowa | `+0,541` | 0,270 (6/6) | `+0,827` (`+59,7$`) | `+37,4$` | `+10,71%` | 136 tys. | `W16/1m d48 [(gru+tsmixer:gate)×2] -> attn`, `lr=3,64e-4, B=512, wd=1,72e-6` |
+| 7 | `n003` | bazowa | `+0,499` | 0,087 (6/6) | `+0,533` (`+40,2$`) | `+41,4$` | `+9,11%` | 677 tys. | `W32/1m d128 [(mamba2+attn:gate)×2] -> attn`, `lr=3e-4, B=512, wd=1e-4` |
+| 8 | **`n044`** | ewol. (mut.) | `+0,498` | 0,121 (6/6) | `+0,351` (`+30,2$`) | `+39,5$` | **`+11,67%`** | 196 tys. | `W64/p4 d48 [conv, slstm, slstm, mamba2] -> last`, `lr=1,39e-3, B=1024, wd=5,86e-6` |
+| 9 | `n053` | ewol. (mut.) | `+0,495` | 0,219 (6/6) | `+0,701` (`+56,6$`) | `+39,0$` | `+10,99%` | 203 tys. | `W64/p4 d48 [conv, slstm, slstm, mamba2] -> last`, `lr=1,39e-3, B=1024, wd=5,86e-6` |
+| 10 | `n041` | ewol. (mut.) | `+0,332` | 0,407 (4/6) | `+0,698` (`+57,0$`) | `+24,0$` | `+11,38%` | 947 tys. | `W16/1m d192 [slstm, gru] -> last`, `lr=1,19e-4, B=512, wd=2,04e-2` |
+
+Tuż pod progiem `10` awansów Rung 2 (`floor(30 / 3) = 10`) zostały jeszcze `n037` (`crossover`, `W64/p4 d48 [tsmixer, tsmixer, conv, tsmixer] -> attn`, `R1 CE = +11,30%`) oraz `n058` (`mutation`, `W16/1m d192 [conv, slstm, gru] -> last`, `R1 CE = +10,94%`). Study zatrzymane po zatwierdzonym przydziale `64/64` — decyzja o dalszym kroku (test końcowy czołówki na świeżych ziarnach, ew. rozszerzenie budżetu, lub przejście do Etapu 3 PPO) należy do użytkownika.
+
+## 5. Szablon dla kolejnych study Etapu 2
+
+Wszystkie pola decyzyjne pozostają jawnie ustawione na `null` w szablonie [nets2_stage2_template_v1.json](../configs/nets2_stage2_template_v1.json).
