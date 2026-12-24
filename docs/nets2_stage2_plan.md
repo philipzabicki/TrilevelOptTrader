@@ -67,3 +67,10 @@ Tuż pod progiem `10` awansów Rung 2 (`floor(30 / 3) = 10`) zostały jeszcze `n
 ## 5. Szablon dla kolejnych study Etapu 2
 
 Wszystkie pola decyzyjne pozostają jawnie ustawione na `null` w szablonie [nets2_stage2_template_v1.json](../configs/nets2_stage2_template_v1.json).
+
+## 6. Na przyszłość (rozszerzenie przestrzeni parametrów Etapu 2, decyzja 2026-12-24)
+
+1. **Dłuższe okna czasowe (`> 128` min):** rozszerzenie `window` o wielogodzinne/wielodniowe sekwencje (`256`, `512`, `1024` min) w parze z większymi patchami (`16–64` min), tak aby sama sekwencja sieci mogła obejmować horyzonty rzędu `h_min` Oracle’a (`~694` min dla `t105`), a nie polegać wyłącznie na cechach `RP/VP`.
+2. **Regularyzacja wejścia i stabilizacja wag:** dodanie `feature dropout` (losowe wyłączanie kolumn przy setkach cech), opcjonalnego szumu gaussowskiego na wejściu, `stochastic depth` (drop-path), uśredniania wag `EMA` oraz adaptacyjnej normalizacji per okno (`RevIN`).
+3. **Szerszy przepis optymalizacji i topologii:** wyjście poza sztywne `AdamW (0,9/0,999)` + kosinus `5%` rozgrzewki + `clip = 1,0` (dodanie m.in. `label smoothing` / wag klas, regulacji wymiaru reprezentacji `D_Z` pod PPO, zmiennej szerokości bloków typu piramida oraz wieloskalowych gałęzi z różnymi rozmiarami patcha jednocześnie).
+4. **Dostęp cięższych skanów dla długich okien (`W = 128+`):** zniesienie ograniczenia wykluczającego `mamba2`, `mlstm`, `slstm`, `lru` przy `T > 64` (lub wsparcie ich zoptymalizowanych wariantów wieloskalowych/patchowanych).
