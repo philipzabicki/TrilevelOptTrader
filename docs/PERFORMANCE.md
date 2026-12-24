@@ -3034,12 +3034,13 @@ Pierwszy pomiar Rung 2 (`E = 6`, `ref_xlstm_w32`, 3 foldy + replay `hlsim`) ujaw
 
 Uwaga merytoryczna do `ref_xlstm_w32` przed vs po: przy `dropout > 0` automatyczne zmniejszenie microbatcha (`512 → 256`) zmienia kształt tensora masek dropoutu (zachowując dokładnie tę samą wartość oczekiwaną gradientu), stąd drobne różnice między dwoma losowymi realizacjami dropoutu (`+0,245` vs `+0,184`, przy `6/6` dodatnich ziaren i wzroście 3-foldowego CE drop z `+0,45%` do `+1,69%`). Testy regresji i polityki: `pytest tests/test_nets2_stage2.py tests/test_nets2.py tests/test_perf_policy.py` — **46/46 zaliczone**.
 
-#### 3. Pełne study produkcyjne Etapu 2: `nets2_stage2_t105_v1` (`64/64` architektur, 2026-12-23/24)
+#### 3. Pełne study produkcyjne Etapu 2: `nets2_stage2_t105_v1` (`128/128` architektur, 2026-12-23/24)
 
 Pomiar pełnego study ([configs/nets2_stage2_t105_v1.json](../configs/nets2_stage2_t105_v1.json), commit `7873d31`, `F = 468` cech z `meta9/t105 s53`, i7-13650HX + RTX 4060 Laptop 8 GB):
-- **Czas całkowity (`64/64` architektur):** **`4 h 15 min 43 s`** (`15 343 s`; `34` przycięte po Foldzie 1 przez ASHA, `20` pełne Rung 1, `10` pełne Rung 2 na `E = 6` + wsadowy replay `hlsim`).
-- **Stabilność pamięci i obliczeń:** **`0/64` błędów OOM i `0/64` NaN** w całym zakresie rozmiarów (`56 tys. – 2,33 mln` parametrów/członka, okna `W4–W128`, `F = 468` = `1,51 GB` dla samego tensora `X`); szczyt VRAM **`6,714 GB`** (idealnie poniżej limitu strażnika WDDM `0,85 ≈ 6,8 GB`, bez spilloveru na RAM), mediana VRAM **`2,344 GB`**.
-- **Wyniki czołówki Rung 2 (`6` świeżych ziaren `60–65`):** `10/10` dodatnich, `58/60` (`96,7%`) pojedynczych ziaren dodatnich; lider SQN `n005` (`+0,746`, `EnsSQN +0,845`, `489 s`, `3,07 GB`), lider zespołu `n033` (`EnsSQN +0,859`, `+70,2 USDC/m`, CE `+11,42%`, `597 s`, `3,50 GB`), lider CE `n044` (`+11,67%`, `351 s`, `3,89 GB`), najniższy rozrzut `n016` (`SQN +0,669`, `sd = 0,075`, `5,70 GB`).
+- **Czas całkowity (`128/128` architektur, dwa przydziały `64 + 64`):** **`7 h 15 min 45 s`** (`4 h 15 min 43 s` dla `n000–n063` + `3 h 00 min 02 s` dla `n064–n127`; suma czasów samych prób `6,11 h`, reszta to narzut startu/kompilacji; `74` przycięte po Foldzie 1 przez ASHA, `36` pełne Rung 1, `18` pełne Rung 2 na `E = 6` + wsadowy replay `hlsim`).
+- **Stabilność pamięci i obliczeń:** **`0/128` błędów OOM i `0/128` NaN** w całym zakresie rozmiarów (`56 tys. – 2,33 mln` parametrów/członka, okna `W4–W128`, `F = 468` = `1,51 GB` dla samego tensora `X`); szczyt VRAM **`7,134 GB`** (mediana **`2,212 GB`**, p90 **`4,704 GB`**), bez spilloveru WDDM na RAM.
+- **Wyniki czołówki Rung 2 (`6` świeżych ziaren `60–65`):** `18/18` dodatnich, `104/108` (`96,3%`) pojedynczych ziaren dodatnich; lider SQN `n005` (`+0,746`, `EnsSQN +0,845`, `489 s`, `3,07 GB`, `359k` param.), lider zespołu `n033` (`EnsSQN +0,859`, `+70,2 USDC/m`, CE `+11,42%`, `597 s`, `3,50 GB`, `178k` param.), lider 6-seedowego CE `n044` (`+11,67%`, `351 s`, `3,89 GB`), najniższy rozrzut `n016` (`SQN +0,669`, `sd = 0,075`, `5,70 GB`).
+- **Znalezisko merytoryczne (diagnostyka po `128/128`):** `best_ce_score` w `src/trilevel_v1/nets2/asha.py` (linie 63–69) porównywało 1-foldowy `fold1_ce_drop` (mediana `+12,30%` na odrzuconych `PRUNED_FOLD1`) z 3-foldowym `rung1/2_ce_drop` (mediana `+8,83%`), przez co `102/105` rodziców ewolucji pochodziło z `PRUNED_FOLD1` (szczegóły w [docs/nets2_stage2_plan.md](nets2_stage2_plan.md) §4 i §6); kod niezmieniony do czasu decyzji użytkownika, aby nie naruszać hasha planu `nets2_stage2_t105_v1`.
 
 
 
