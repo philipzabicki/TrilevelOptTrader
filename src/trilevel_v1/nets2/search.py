@@ -28,7 +28,7 @@ import numpy as np
 from ..extopt import common as C, meta5 as M, meta5_pnl_measures as PM, meta6 as B
 from . import asha as ASHA, es_select as ES, inputs as INP, model as MOD, space as SP, train as TR
 
-VERSION = "nets2_search-1.0"
+VERSION = "nets2_search-1.1"
 
 REQUIRED_DECISIONS = (
     ("source.study_config",),
@@ -91,8 +91,48 @@ def run_dir(cfg: dict) -> Path:
     return C.ROOT / r["root"] / r["run_label"]
 
 
+def load_startup_baselines(cfg: dict) -> list[dict] | None:
+    """Resolve startup baselines from optional `startup.seed_from` (prior study winners) and/or canonical refs."""
+    st = cfg.get("startup") or {}
+    out: list[dict] = []
+    seen_ids: set[str] = set()
+
+    sf = st.get("seed_from")
+    if sf:
+        tp = Path(sf["trials_path"])
+        if not tp.is_absolute():
+            tp = C.ROOT / tp
+        led = C.jread(tp)
+        if led is None:
+            raise FileNotFoundError(f"startup.seed_from trials_path not found: {tp}")
+        by_name = {t["name"]: t for t in led.get("trials", [])}
+        src_tag = str(sf.get("tag_prefix") or led.get("protocol_version") or "warm")
+        for name in sf["names"]:
+            if name not in by_name:
+                raise KeyError(f"startup.seed_from trial {name!r} not found in {tp}")
+            cand = by_name[name]["candidate"]
+            item = {
+                "tag": f"{src_tag}:{name}",
+                "genome": SP.repair_genome(cand["genome"]),
+                "training": dict(cand["training"]),
+            }
+            cid = SP.candidate_id(item)
+            if cid not in seen_ids:
+                seen_ids.add(cid)
+                out.append(item)
+
+    if st.get("include_baselines", True):
+        for b in SP.reference_baselines():
+            cid = SP.candidate_id(b)
+            if cid not in seen_ids:
+                seen_ids.add(cid)
+                out.append(b)
+
+    return out or None
+
+
 def build_plan(cfg: dict, cfg_path: Path, source_meta: dict) -> dict:
-    return {
+    plan = {
         "driver_version": VERSION,
         "protocol_version": cfg["protocol_version"],
         "config_path": C.rel(cfg_path),
@@ -106,6 +146,12 @@ def build_plan(cfg: dict, cfg_path: Path, source_meta: dict) -> dict:
         "evolution": cfg["evolution"],
         "limits": cfg["limits"],
     }
+    if (cfg.get("startup") or {}).get("seed_from"):
+        bases = load_startup_baselines(cfg) or []
+        plan["startup_seed_baselines"] = [
+            {"tag": b.get("tag"), "candidate_id": SP.candidate_id(b)} for b in bases
+        ]
+    return plan
 
 
 def make_tcfg(training: dict, base: dict, lr_min_ratio: float = 0.01) -> dict:
@@ -797,7 +843,7 @@ def run_study(cfg_path: Path, *, start: bool = False, total: int | None = None,
     eta = float(cfg["asha"]["eta"])
     min_comp = int(cfg["asha"]["min_completed"])
     max_prom = cfg["asha"].get("max_promotions")
-    baselines = SP.reference_baselines() if cfg["startup"].get("include_baselines", True) else None
+    baselines = load_startup_baselines(cfg)
     n_feat = inp.source_meta["n_features"]
     max_params = int(cfg["limits"]["max_params_per_member"])
 
@@ -831,6 +877,7 @@ def run_study(cfg_path: Path, *, start: bool = False, total: int | None = None,
             n_random_startup=int(cfg["startup"]["n_random"]),
             baselines=baselines,
             population_size=int(ev["population_size"]),
+            elite_k=int(ev.get("elite_k", 8)),
             tournament_k=int(ev["tournament_k"]),
             explore_p=float(ev["explore_p"]),
             crossover_p=float(ev["crossover_p"]),

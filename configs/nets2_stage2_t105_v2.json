@@ -1,0 +1,79 @@
+{
+ "protocol_version": "nets2_stage2_t105_v2",
+ "_comment": "Etap 2 (nets2) v2 na Oracle meta9/t105 + s53 (468 kol.) z naprawiona selekcja rodzicow ewolucji (asha-1.1: wylacznie pelne 3-foldowe CE drop bez PRUNED_FOLD1 + elityzm elite_k=8), czysta ewolucja po 3-foldowym spadku CE (decyzja 1.a) oraz nowa pula swiezych ziaren 66-71 (decyzja 2) startujaca z 6 liderow v1 (n005, n033, n000, n009, n016, n011). Pola budzetowe/startowe pozostaja null do zatwierdzenia przez uzytkownika.",
+ "run": {
+  "root": "data/results/trilevel",
+  "run_label": "nets2_stage2_t105_v2"
+ },
+ "source": {
+  "driver": "meta9",
+  "study_config": "configs/meta9_v1.json",
+  "trial": "t105",
+  "feature_seed": 53,
+  "selection_rounds_path": "data/results/trilevel/trilevel_meta_v9/runs/xo_adfe8cc998153097/s53/selection/rounds.json",
+  "rp_semantics": "rp-2.2"
+ },
+ "seeds": {
+  "rung1": [
+   66,
+   67,
+   68
+  ],
+  "rung2_extra": [
+   69,
+   70,
+   71
+  ]
+ },
+ "es_rule": {
+  "checkpoint_rule": "ce_1se",
+  "metric": "sharpe_h",
+  "min_es_closes": 2,
+  "smooth_theta": false
+ },
+ "asha": {
+  "eta": 3.0,
+  "min_completed": 16,
+  "prune_fold1": true,
+  "eta_fold1": 2.0,
+  "min_completed_fold1": 12,
+  "max_promotions": null
+ },
+ "startup": {
+  "seed": 20261225,
+  "include_baselines": false,
+  "seed_from": {
+   "trials_path": "data/results/trilevel/nets2_stage2_t105_v1/trials.json",
+   "tag_prefix": "v1",
+   "names": [
+    "n005",
+    "n033",
+    "n000",
+    "n009",
+    "n016",
+    "n011"
+   ]
+  },
+  "n_random": null
+ },
+ "evolution": {
+  "population_size": 32,
+  "elite_k": 8,
+  "tournament_k": 5,
+  "explore_p": 0.2,
+  "crossover_p": 0.25
+ },
+ "training": {
+  "lr_min_ratio": 0.01
+ },
+ "limits": {
+  "max_params_per_member": 2500000
+ },
+ "execution": {
+  "replay_threads": 12
+ },
+ "total_trials": null,
+ "final": {
+  "top": null
+ }
+}

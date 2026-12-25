@@ -86,13 +86,16 @@ Analiza powyższych `128/128` prób ujawniła trzy bardzo mocne, mierzalne prawi
 
 Study `nets2_stage2_t105_v1` zostało zakończone na `128/128` próbach — dalszy krok (weryfikacja końcowa czołówki na świeżych ziarnach `66–71`, naprawa ewolucji `asha.py` + ewentualne nowe study `v2` z rozszerzoną przestrzenią z sekcji 6, albo przejście do Etapu 3 PPO) wymaga decyzji użytkownika.
 
-## 5. Szablon dla kolejnych study Etapu 2
+## 5. Przygotowanie `nets2_stage2_t105_v2` i naprawa ewolucji (`asha-1.1` / `search-1.1`, 2026-12-25)
 
-Wszystkie pola decyzyjne pozostają jawnie ustawione na `null` w szablonie [nets2_stage2_template_v1.json](../configs/nets2_stage2_template_v1.json).
+Na mocy decyzji użytkownika z 2026-12-25 (**1.a**: ewolucja pozostaje przy czystym 3-foldowym spadku CE; **2. Nowa pula**: świeże ziarna `66–71` ze startem od 6 liderów z `v1`) wdrożono:
+- **[asha.py](../src/trilevel_v1/nets2/asha.py) (`nets2_asha-1.1`):** `best_ce_score(t)` używa wyłącznie pełnych 3-foldowych ocen (`rung2_ce_drop`, `rung1_ce_drop`) — odrzuty `PRUNED_FOLD1` zwracają `None` i nigdy nie trafiają do puli rodziców; dodano elityzm `elite_k = 8` w `propose_next()`, dzięki czemu najlepsi 3-foldowi liderzy nigdy nie wypadają z populacji przez okno starzenia (`population_size = 32`).
+- **[search.py](../src/trilevel_v1/nets2/search.py) (`nets2_search-1.1`):** dodano obsługę `startup.seed_from` (wczytywanie konkretnych architektur bazowych z wcześniejszego study + zapis ich hashy w `plan.json`) oraz przekazywanie `evolution.elite_k`.
+- **[nets2_stage2_t105_v2.json](../configs/nets2_stage2_t105_v2.json):** szkic konfiguracji `v2` (`t105 + s53`, `ce_1se + sharpe_h + es_closes >= 2`, świeże ziarna `[66, 67, 68] -> [69, 70, 71]`, start z `v1`: `n005, n033, n000, n009, n016, n011`); pola `startup.n_random` oraz `total_trials` pozostają `null` do zatwierdzenia budżetu przez użytkownika. Szablon: [nets2_stage2_template_v1.json](../configs/nets2_stage2_template_v1.json).
 
-## 6. Na przyszłość (naprawa ewolucji i rozszerzenie przestrzeni parametrów Etapu 2, 2026-12-24)
+## 6. Na przyszłość (rozszerzenie przestrzeni parametrów Etapu 2, 2026-12-24)
 
-0. **Naprawa selekcji rodziców ewolucji (`asha.py`, obowiązkowa przed kolejnym study):** wykluczenie `PRUNED_FOLD1` z puli rodziców (`best_ce_score` mieszało 1-foldowy wynik z 3-foldowym, przez co `102/105` rodziców było odrzuconymi próbami Fold 1), dodanie elityzmu (najlepsze pełne próby nie mogą wypaść z okna starzenia `population_size = 32`) oraz ewentualne premiowanie SQN / `EnsSQN` dla prób po Rung 2 zamiast samego spadku CE.
+0. ~~Naprawa selekcji rodziców ewolucji (`asha.py`)~~ — **wdrożone 2026-12-25 (`nets2_asha-1.1`)** (wykluczenie `PRUNED_FOLD1` + elityzm `elite_k = 8`, zweryfikowane testem `test_evolution_excludes_pruned_fold1_and_keeps_elites`).
 1. **Dłuższe okna czasowe (`> 128` min):** rozszerzenie `window` o wielogodzinne/wielodniowe sekwencje (`256`, `512`, `1024` min) w parze z większymi patchami (`16–64` min), tak aby sama sekwencja sieci mogła obejmować horyzonty rzędu `h_min` Oracle’a (`~694` min dla `t105`), a nie polegać wyłącznie na cechach `RP/VP`.
 2. **Regularyzacja wejścia i stabilizacja wag:** dodanie `feature dropout` (losowe wyłączanie kolumn przy setkach cech), opcjonalnego szumu gaussowskiego na wejściu, `stochastic depth` (drop-path), uśredniania wag `EMA` oraz adaptacyjnej normalizacji per okno (`RevIN`).
 3. **Szerszy przepis optymalizacji i topologii:** wyjście poza sztywne `AdamW (0,9/0,999)` + kosinus `5%` rozgrzewki + `clip = 1,0` (dodanie m.in. `label smoothing` / wag klas, regulacji wymiaru reprezentacji `D_Z` pod PPO, zmiennej szerokości bloków typu piramida oraz wieloskalowych gałęzi z różnymi rozmiarami patcha jednocześnie).

@@ -16,7 +16,7 @@ import numpy as np
 
 from . import space as SP
 
-VERSION = "nets2_asha-1.0"
+VERSION = "nets2_asha-1.1"
 
 
 def should_prune_rung(score: float, completed_scores: list[float], eta: float, min_completed: int) -> tuple[bool, float | None]:
@@ -61,8 +61,12 @@ def promotion_candidates(trials: list[dict], eta: float, min_completed: int, max
 
 
 def best_ce_score(t: dict) -> float | None:
-    """Best available CE-drop estimate for evolution selection (prefers 6-seed rung-2 score when available)."""
-    for key in ("rung2_ce_drop", "rung1_ce_drop", "fold1_ce_drop"):
+    """Best full 3-fold CE-drop estimate for evolution selection (prefers 6-seed rung-2 score when available).
+
+    Strictly excludes `fold1_ce_drop` / `PRUNED_FOLD1` trials: Fold 1 alone sits on an easier calendar scale
+    than the 3-fold average, so mixing 1-fold and 3-fold CE drops caused Fold-1 rejects to beat 3-fold winners.
+    """
+    for key in ("rung2_ce_drop", "rung1_ce_drop"):
         v = t.get(key)
         if v is not None and math.isfinite(v):
             return float(v)
@@ -83,6 +87,7 @@ def propose_next(
     n_random_startup: int,
     baselines: list[dict] | None = None,
     population_size: int = 32,
+    elite_k: int = 8,
     tournament_k: int = 5,
     explore_p: float = 0.20,
     crossover_p: float = 0.25,
@@ -121,8 +126,15 @@ def propose_next(
                 return cand, "explore", {"seed_trial": trial_number}
         raise RuntimeError("could not find unique exploration candidate")
 
-    # Keep the most recent `population_size` scored trials (Aging Evolution — Real et al. 2019)
-    pop = scored[-int(population_size):]
+    # Keep the most recent `population_size` full 3-fold trials PLUS top `elite_k` global 3-fold elites
+    # so proven leaders never age out of the parent pool while fresh exploration continues.
+    recent = scored[-int(population_size):]
+    if int(elite_k) > 0:
+        elites = sorted(scored, key=lambda p: (-p[1], int(p[0]["number"])))[:int(elite_k)]
+        seen_names = {p[0]["name"] for p in recent}
+        pop = [p for p in elites if p[0]["name"] not in seen_names] + recent
+    else:
+        pop = recent
 
     def _tournament(exclude_name: str | None = None) -> dict:
         pool = [x for x in pop if x[0]["name"] != exclude_name] or pop

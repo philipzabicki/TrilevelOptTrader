@@ -358,3 +358,80 @@ def test_score_fold_batched_exact_parity_with_per_member(monkeypatch):
 
     assert bat_m == ref_m
     assert bat_ens == ref_ens
+
+
+def test_evolution_excludes_pruned_fold1_and_keeps_elites():
+    """PRUNED_FOLD1 rejects must never enter parent selection even with higher fold1_ce_drop; elites must persist."""
+    n_feat = 24
+    rng = np.random.default_rng(777)
+    trials = []
+    # Early strong 3-fold winners (n000 is the global best 3-fold trial)
+    for i in range(6):
+        cand = SP.sample_candidate(rng, n_feat, max_params=1_500_000)
+        trials.append({
+            "number": i, "name": f"n{i:03d}", "origin": "baseline", "origin_meta": {},
+            "candidate_id": SP.candidate_id(cand), "candidate": cand,
+            "state": "COMPLETE_RUNG2", "fold1_ce_drop": 0.16,
+            "rung1_ce_drop": 0.115 - 0.003 * i, "rung2_ce_drop": 0.115 - 0.003 * i,
+        })
+    # 30 PRUNED_FOLD1 rejects with inflated 1-fold CE drops (0.14..0.18) + 14 weaker recent 3-fold trials
+    for i in range(6, 50):
+        cand = SP.sample_candidate(rng, n_feat, max_params=1_500_000)
+        if i < 36:
+            trials.append({
+                "number": i, "name": f"n{i:03d}", "origin": "random", "origin_meta": {},
+                "candidate_id": SP.candidate_id(cand), "candidate": cand,
+                "state": "PRUNED_FOLD1", "fold1_ce_drop": 0.14 + 0.001 * (i - 6),
+                "rung1_ce_drop": None,
+            })
+        else:
+            trials.append({
+                "number": i, "name": f"n{i:03d}", "origin": "mutation", "origin_meta": {},
+                "candidate_id": SP.candidate_id(cand), "candidate": cand,
+                "state": "COMPLETE_RUNG1", "fold1_ce_drop": 0.12,
+                "rung1_ce_drop": 0.04 + 0.002 * (i - 36),
+            })
+
+    # Every PRUNED_FOLD1 trial must score None
+    for t in trials:
+        if t["state"] == "PRUNED_FOLD1":
+            assert ASHA.best_ce_score(t) is None
+        else:
+            assert ASHA.best_ce_score(t) is not None
+
+    by_name = {t["name"]: t for t in trials}
+    elite_hits = 0
+    for step in range(60):
+        _, origin, meta = ASHA.propose_next(
+            trials, 50 + step, n_feat, study_seed=321, n_random_startup=0, baselines=None,
+            population_size=10, elite_k=4, tournament_k=4, explore_p=0.0, crossover_p=0.25,
+            max_params=1_500_000,
+        )
+        assert origin in ("mutation", "crossover")
+        for pname in meta["parents"]:
+            assert by_name[pname]["state"] != "PRUNED_FOLD1"
+            if pname == "n000":
+                elite_hits += 1
+    # n000 aged out of recent 10 (there are 14 newer COMPLETE_RUNG1 trials), yet elite_k=4 keeps it active!
+    assert elite_hits >= 10
+
+
+def test_load_startup_baselines_seed_from_v1_and_plan_guard():
+    """Verify configs/nets2_stage2_t105_v2.json loads the 6 v1 leaders cleanly and guards undecided nulls."""
+    cfg = C.jread(C.ROOT / "configs" / "nets2_stage2_t105_v2.json")
+    assert cfg is not None
+    miss = S.undecided_keys(cfg)
+    assert "startup.n_random" in miss
+    v1_path = C.ROOT / cfg["startup"]["seed_from"]["trials_path"]
+    if not v1_path.exists():
+        pytest.skip("v1 trials.json not present in this checkout")
+    bases = S.load_startup_baselines(cfg)
+    assert bases is not None and len(bases) == 6
+    assert [b["tag"] for b in bases] == ["v1:n005", "v1:n033", "v1:n000", "v1:n009", "v1:n016", "v1:n011"]
+    cids = set()
+    for b in bases:
+        ok, msg, n_p = SP.validate_candidate(b, 468, max_params=cfg["limits"]["max_params_per_member"])
+        assert ok, f"{b['tag']}: {msg}"
+        assert n_p > 0
+        cids.add(SP.candidate_id(b))
+    assert len(cids) == 6

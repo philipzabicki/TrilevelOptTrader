@@ -38,6 +38,7 @@
  },
  "evolution": {
   "population_size": 32,
+  "elite_k": 8,
   "tournament_k": 5,
   "explore_p": 0.2,
   "crossover_p": 0.25
