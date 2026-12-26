@@ -252,7 +252,7 @@ def build_encoder_signals(cfg: dict, device: str = "cuda", compile_: bool = True
             raise RuntimeError(f"Fold {k} frozen signal parity failed: max_z_err={max_z_err}, max_p_err={max_p_err}")
 
         sig_path = edir / f"fold{k}_sig.npz"
-        write_npz(sig_path, Z=Z_sig, available_at=avail_all[:v1])
+        write_npz(sig_path, {"Z": Z_sig, "available_at": avail_all[:v1]}, log=C.log)
         w_path = edir / f"fold{k}_weights.pt"
         torch.save({
             "genome": gm, "seeds": enc_seeds, "e_best": e_best,
