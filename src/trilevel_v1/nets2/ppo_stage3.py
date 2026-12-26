@@ -188,11 +188,13 @@ def build_encoder_signals(cfg: dict, device: str = "cuda", compile_: bool = True
         C.log(f"All 3 frozen encoder signal caches up-to-date in {C.rel(edir)}")
         return metas
 
+    from ..extopt.next_student import training_rows
+    from ..students.market_only.prep import apply as prep_apply, fit as prep_fit
+
     inp = INP.load_stage2_inputs(cfg["source"], load_hlsim=False)
     tc = S.make_tcfg(cand["training"], inp.training_base, lr_min_ratio=float(cfg.get("encoder_lr_min_ratio", 0.01)))
     avail_all = np.asarray(inp.grid.t_ns, np.int64) + 60 * NS
-    L_q = int(inp.q.shape[0])
-    sup_start = inp.grid.row(M.ns(B.config()["calendar"]["supervised_start"]))
+    L_q, Lw = int(inp.q.shape[0]), int(gm["window"])
 
     for f in inp.calendar_folds:
         k = int(f["fold"])
@@ -202,10 +204,11 @@ def build_encoder_signals(cfg: dict, device: str = "cuda", compile_: bool = True
         e0 = inp.grid.row(M.ns(f["es_utc"][0]))
         v0 = inp.grid.row(M.ns(f["valid_utc"][0]))
         v1 = inp.grid.row(M.ns(f["valid_utc"][1]))
-        tr_rows = M._score_rows(inp.grid, inp.data, sup_start, e0, L_q)
+        tr_rows = training_rows(inp.grid, inp.data, e0, Lw)
+        pp = prep_fit(inp.X[:e0], tr_rows)
+        Xn = prep_apply(inp.X[:v1], pp)
         es_rows = M._score_rows(inp.grid, inp.data, e0, v0, L_q)
         va_rows = M._score_rows(inp.grid, inp.data, v0, v1, L_q)
-        Xn = S._fit_apply_fold_scaler(inp.X[:v1], tr_rows)
         spe = math.ceil(len(tr_rows) / int(tc["batch"]))
 
         C.log(f"[Encoder Fold {k}] Training {len(enc_seeds)} seeds of {label} | {SP.describe(gm)}")
