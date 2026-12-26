@@ -28,7 +28,7 @@ import numpy as np
 from ..extopt import common as C, meta5 as M, meta5_pnl_measures as PM, meta6 as B
 from . import asha as ASHA, es_select as ES, inputs as INP, model as MOD, space as SP, train as TR
 
-VERSION = "nets2_search-1.1"
+VERSION = "nets2_search-2.0"
 
 REQUIRED_DECISIONS = (
     ("source.study_config",),
@@ -157,15 +157,19 @@ def build_plan(cfg: dict, cfg_path: Path, source_meta: dict) -> dict:
 def make_tcfg(training: dict, base: dict, lr_min_ratio: float = 0.01) -> dict:
     oc = base["optimizer"]
     lr = float(training["lr"])
+    b1 = float(oc["betas"][0])
+    b2 = float(training.get("beta2", oc["betas"][1]))
     return {
         "lr": lr,
         "lr_min": float(lr_min_ratio) * lr,
         "weight_decay": float(training["weight_decay"]),
-        "betas": tuple(oc["betas"]),
+        "betas": (b1, b2),
         "eps": float(oc["eps"]),
-        "clip": float(base["clip_grad_norm"]),
+        "clip": float(training.get("clip", base["clip_grad_norm"])),
         "batch": int(training["batch"]),
-        "warmup_share": float(base.get("warmup_share", 0.05)),
+        "warmup_share": float(training.get("warmup_share", base.get("warmup_share", 0.05))),
+        "label_smoothing": float(training.get("label_smoothing", 0.0)),
+        "ema_decay": float(training.get("ema_decay", 0.0)),
         "amp": base.get("amp"),
     }
 

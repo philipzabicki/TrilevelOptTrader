@@ -67,7 +67,7 @@ def predict(net: M.EnsembleNet, X: torch.Tensor, rows: np.ndarray, batch: int | 
         rows = np.asarray(rows, np.int64)
         if len(rows) and rows.min() < L - 1:
             raise ValueError("a window starts before the first row of the matrix")
-        bs = max(256, 4096 // max(1, net.E)) if batch is None else int(batch)
+        bs = max(32, min(4096 // max(1, net.E), 131072 // max(1, net.E * L))) if batch is None else int(batch)
         out = np.empty((net.E, len(rows), 3), np.float32)
         ar = torch.arange(-L + 1, 1, device=X.device)
         g_all = torch.as_tensor(rows, device=X.device)
@@ -117,7 +117,11 @@ def train_fold(genome: dict, seeds, Xn: np.ndarray, rows: np.ndarray, q: np.ndar
         torch.cuda.reset_peak_memory_stats()
     X = torch.as_tensor(np.ascontiguousarray(Xn, dtype=np.float32), device=device)
     rows_t = torch.as_tensor(np.asarray(rows, np.int64), device=device)
-    y = torch.as_tensor(np.ascontiguousarray(q[rows], dtype=np.float32), device=device)
+    ls_eps = float(tcfg.get("label_smoothing", 0.0))
+    q_tr_np = np.ascontiguousarray(q[rows], dtype=np.float32)
+    if ls_eps > 0.0:
+        q_tr_np = (1.0 - ls_eps) * q_tr_np + (ls_eps / float(q_tr_np.shape[-1]))
+    y = torch.as_tensor(q_tr_np, device=device)
     n = len(rows)
     spe = math.ceil(n / B)
     total = int(rule["max_epochs"]) * spe
@@ -125,9 +129,18 @@ def train_fold(genome: dict, seeds, Xn: np.ndarray, rows: np.ndarray, q: np.ndar
     net = M.build(genome, X.shape[1], seeds, device)
     if int(np.asarray(rows).min()) < net.L - 1:
         raise RuntimeError("a training window starts before the first row")
+    # Pre-cap initial microbatch on CUDA so gathered (E, mb, W, F) input windows stay well under WDDM VRAM limit
+    # without wasting 2-3 cold Triton recompilations on step-0 OOM for long windows (W=256..1024).
+    if cuda and microbatch is None:
+        in_cap = 750_000_000
+        while mb > 32 and (E * mb * net.L * int(X.shape[1]) * 4) > in_cap:
+            mb = max(32, mb // 2)
     opt = EN.EnsAdamW(net.parameters(), lr=tcfg["lr"], betas=tuple(tcfg["betas"]), eps=tcfg["eps"],
                       weight_decay=tcfg["weight_decay"], clip=tcfg["clip"],
                       no_decay=[])
+    ema_decay = float(tcfg.get("ema_decay", 0.0))
+    ema_P = opt.P.detach().clone() if ema_decay > 0.0 else None
+    ema_t = torch.zeros(E, device=device, dtype=torch.float32) if ema_decay > 0.0 else None
     fwd = torch.compile(net, dynamic=False) if (compile_ and cuda) else net
     step_fn = torch.compile(opt.step, dynamic=False) if (compile_ and cuda) else opt.step
     ar = torch.arange(-net.L + 1, 1, device=device)
@@ -215,32 +228,52 @@ def train_fold(genome: dict, seeds, Xn: np.ndarray, rows: np.ndarray, q: np.ndar
             opt.lr = lr_at(step, total, warm, tcfg["lr"], tcfg["lr_min"])
             lm = _run_step(idx)
             r = step_fn(lm)
+            if ema_P is not None:
+                with torch.no_grad():
+                    ok_m = r["ok"]
+                    ema_t.add_(ok_m.float())
+                    d_eff = torch.minimum(
+                        torch.full_like(ema_t, ema_decay),
+                        (1.0 + ema_t) / (10.0 + ema_t),
+                    )
+                    alpha = torch.where(ok_m, 1.0 - d_eff, 0.0)[opt.mid].to(ema_P.dtype)
+                    ema_P.lerp_(opt.P, alpha)
             loss_acc += torch.where(r["ok"], lm.detach(), 0.0)
             skipped += (~r["ok"]).float()
             n_loss += 1
             step += 1
 
-        if keep_scores:
-            s_keep = predict(net, X, keep_rows_a)
-            kept.append(s_keep)
-            s_es = s_keep[:, es_rows_a - keep_r0] if es_in_keep else predict(net, X, es_rows_a)
-            s_val = None if val_rows_a is None else (s_keep[:, val_rows_a - keep_r0] if val_in_keep else predict(net, X, val_rows_a))
-        else:
-            s_es = predict(net, X, es_rows_a)
-            s_val = None if val_rows_a is None else predict(net, X, val_rows_a)
+        saved_P = None
+        if ema_P is not None:
+            with torch.no_grad():
+                saved_P = opt.P.detach().clone()
+                opt.P.copy_(ema_P)
+        try:
+            if keep_scores:
+                s_keep = predict(net, X, keep_rows_a)
+                kept.append(s_keep)
+                s_es = s_keep[:, es_rows_a - keep_r0] if es_in_keep else predict(net, X, es_rows_a)
+                s_val = None if val_rows_a is None else (s_keep[:, val_rows_a - keep_r0] if val_in_keep else predict(net, X, val_rows_a))
+            else:
+                s_es = predict(net, X, es_rows_a)
+                s_val = None if val_rows_a is None else predict(net, X, val_rows_a)
 
-        ce_es_mat = soft_ce_np(s_es, q_es[None])                                 # (E, len(es_rows))
-        ce = ce_es_mat.mean(axis=1)                                              # (E,)
-        ce_se = [ES.block_se(ce_es_mat[e], 60) for e in range(E)]
-        vce = None if s_val is None else soft_ce_np(s_val, q_val[None]).mean(axis=1)
-        if not np.isfinite(ce[active]).all():
-            raise FloatingPointError(f"early-stopping CE at checkpoint {label} is not finite")
-        improved = active & (ce < best_ce)
-        for e in np.flatnonzero(improved):
-            best_ce[e], best_ck[e], best_ci[e], bad[e] = ce[e], label, ck_idx, 0
-            if vce is not None:
-                best_val_ce[e] = float(vce[e])
-            best_state[e] = {k: v.detach().clone() for k, v in EN.member_state(net, int(e)).items()}
+            ce_es_mat = soft_ce_np(s_es, q_es[None])                                 # (E, len(es_rows))
+            ce = ce_es_mat.mean(axis=1)                                              # (E,)
+            ce_se = [ES.block_se(ce_es_mat[e], 60) for e in range(E)]
+            vce = None if s_val is None else soft_ce_np(s_val, q_val[None]).mean(axis=1)
+            if not np.isfinite(ce[active]).all():
+                raise FloatingPointError(f"early-stopping CE at checkpoint {label} is not finite")
+            improved = active & (ce < best_ce)
+            for e in np.flatnonzero(improved):
+                best_ce[e], best_ck[e], best_ci[e], bad[e] = ce[e], label, ck_idx, 0
+                if vce is not None:
+                    best_val_ce[e] = float(vce[e])
+                best_state[e] = {k: v.detach().clone() for k, v in EN.member_state(net, int(e)).items()}
+        finally:
+            if saved_P is not None:
+                with torch.no_grad():
+                    opt.P.copy_(saved_P)
         bad[active & ~improved] += 1
         stop_now = active & (bad >= int(rule["patience_checkpoints"]))
         h_rec = {

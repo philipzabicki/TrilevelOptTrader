@@ -417,11 +417,10 @@ def test_evolution_excludes_pruned_fold1_and_keeps_elites():
 
 
 def test_load_startup_baselines_seed_from_v1_and_plan_guard():
-    """Verify configs/nets2_stage2_t105_v2.json loads the 6 v1 leaders cleanly and guards undecided nulls."""
+    """Verify configs/nets2_stage2_t105_v2.json has no undecided nulls and loads the 6 v1 leaders cleanly."""
     cfg = C.jread(C.ROOT / "configs" / "nets2_stage2_t105_v2.json")
     assert cfg is not None
-    miss = S.undecided_keys(cfg)
-    assert "startup.n_random" in miss
+    assert S.undecided_keys(cfg) == []
     v1_path = C.ROOT / cfg["startup"]["seed_from"]["trials_path"]
     if not v1_path.exists():
         pytest.skip("v1 trials.json not present in this checkout")
@@ -435,3 +434,117 @@ def test_load_startup_baselines_seed_from_v1_and_plan_guard():
         assert n_p > 0
         cids.add(SP.candidate_id(b))
     assert len(cids) == 6
+
+
+def test_v2_section6_features_build_forward_policy_and_train():
+    """Verify every Section-6 space/model/training extension (long W, multiscale, RevIN, feat/drop_path, pyramid, d_z, EMA, LS, T=128 scans)."""
+    n_feat = 24
+    # 1. Long window W=1024 with large factored patch p=32, RevIN, feat_drop, input noise, drop_path, pyramid widths, d_z=64
+    g_long = SP.repair_genome({
+        "window": 1024,
+        "stem": {"kind": "patch", "patch": 32, "pos": "learned"},
+        "d": 48,
+        "d_z": 64,
+        "norm": "rms",
+        "blocks": [
+            {"d": 48, "mixers": [{"type": "mamba2", "expand": 2, "headdim": 16, "d_state": 16, "conv": 4}],
+             "ffn": {"kind": "swiglu", "mult": 2.0}},
+            {"d": 96, "mixers": [{"type": "slstm", "heads": 4}], "ffn": {"kind": "mlp", "mult": 2.0, "act": "SiLU"}},
+            {"d": 64, "mixers": [{"type": "conv", "kernel": 3, "dilation": 1}, {"type": "tsmixer", "act": "GELU"}],
+             "combine": "gate", "ffn": {"kind": "none"}},
+        ],
+        "readout": "attn",
+        "dropout": {"res": 0.05, "attn": 0.05, "head": 0.1, "feat": 0.15, "drop_path": 0.12},
+        "input_reg": {"revin": True, "noise_std": 0.05},
+        "head_act": "SiLU",
+    })
+    assert MOD.n_tokens(g_long) == 32
+    ok, msg, n_p = SP.validate_candidate({"genome": g_long, "training": {"lr": 3e-4, "batch": 256, "weight_decay": 1e-4}}, n_feat)
+    assert ok, msg
+    net = MOD.build(g_long, n_feat, [1, 2], "cpu")
+    net.train(True)
+    x_long = torch.randn(2, 2, 1024, n_feat)
+    y_tr = net(x_long)
+    assert y_tr.shape == (2, 2, 3) and torch.isfinite(y_tr).all()
+    net.eval()
+    y_ev1 = net(x_long)
+    y_ev2 = net(x_long)
+    assert torch.equal(y_ev1, y_ev2)  # eval mode disables feat_drop, noise, drop_path deterministically
+    # PolicyNet respects custom d_z=64
+    pnet = MOD.build_policy(g_long, n_feat, [1, 2], account_dim=8, hidden=32, out=4, act="SiLU", device="cpu")
+    py = pnet(x_long, torch.randn(2, 2, 8))
+    assert py.shape == (2, 2, 4) and torch.isfinite(py).all()
+    desc = SP.describe(g_long)
+    assert "W1024/p32" in desc and "z64" in desc and "RevIN" in desc and "fd=0.15" in desc and "dp=0.12" in desc
+
+    # 2. Multiscale stem W=512 patches=[4, 32] -> T_coarse=16 + T_fine=32 = 48 tokens
+    g_ms = SP.repair_genome({
+        "window": 512,
+        "stem": {"kind": "multiscale", "patches": [4, 32], "pos": "learned"},
+        "d": 32,
+        "norm": "ln",
+        "blocks": [{"mixers": [{"type": "lru", "state": 32, "r_min": 0.5, "max_phase": 1.57}], "ffn": {"kind": "none"}}],
+        "readout": "last",
+        "dropout": {"res": 0.0, "attn": 0.0, "head": 0.0},
+        "head_act": "GELU",
+    })
+    assert MOD.n_tokens(g_ms) == 48
+    mnet = MOD.build(g_ms, n_feat, [3, 4], "cpu")
+    my = mnet(torch.randn(2, 2, 512, n_feat))
+    assert my.shape == (2, 2, 3) and torch.isfinite(my).all()
+    assert "W512/ms4+32" in SP.describe(g_ms)
+
+    # 3. Parallel scan at T=128 (W=128/1m with LRU + Mamba2) unlocked; sequential sLSTM auto-repaired to patched
+    g_t128 = SP.repair_genome({
+        "window": 128, "stem": {"kind": "minute", "pos": "none"}, "d": 32, "norm": "rms",
+        "blocks": [{"mixers": [{"type": "lru", "state": 32, "r_min": 0.5, "max_phase": 3.14},
+                               {"type": "mamba2", "expand": 1, "headdim": 16, "d_state": 16, "conv": 2}],
+                    "combine": "sum", "ffn": {"kind": "none"}}],
+        "readout": "last", "dropout": {"res": 0.0, "attn": 0.0, "head": 0.0}, "head_act": "SiLU",
+    })
+    assert g_t128["stem"]["kind"] == "minute" and MOD.n_tokens(g_t128) == 128
+    tnet = MOD.build(g_t128, n_feat, [5], "cpu")
+    assert torch.isfinite(tnet(torch.randn(1, 2, 128, n_feat))).all()
+
+    g_slstm_long = SP.repair_genome({
+        "window": 128, "stem": {"kind": "minute", "pos": "none"}, "d": 32, "norm": "rms",
+        "blocks": [{"mixers": [{"type": "slstm", "heads": 2}], "ffn": {"kind": "none"}}],
+        "readout": "last", "dropout": {"res": 0.0, "attn": 0.0, "head": 0.0}, "head_act": "SiLU",
+    })
+    assert g_slstm_long["stem"]["kind"] == "patch" and MOD.n_tokens(g_slstm_long) <= 64
+
+    # 4. EMA + label smoothing + beta2/clip/warmup_share training parity (keep_scores=True vs False)
+    gm, X, q, rows, es_rows, val_rows, keep_rows, rule, steps, tc = _synth_fold()
+    tc2 = dict(tc, betas=(0.9, 0.95), clip=0.5, warmup_share=0.10, label_smoothing=0.05, ema_decay=0.99)
+    r1 = TR.train_fold(gm, [31, 32], X, rows, q, es_rows, keep_rows, rule, steps, tc2,
+                       device="cpu", compile_=False, log=lambda *_: None, val_rows=val_rows, keep_scores=True)
+    r2 = TR.train_fold(gm, [31, 32], X, rows, q, es_rows, np.empty(0, np.int64), rule, steps, tc2,
+                       device="cpu", compile_=False, log=lambda *_: None, val_rows=val_rows, keep_scores=False)
+    assert np.allclose(r1["best_ce"], r2["best_ce"], atol=1e-6)
+    assert np.allclose(r1["best_val_ce"], r2["best_val_ce"], atol=1e-6)
+    # EMA must actually differ from non-EMA training
+    tc_noema = dict(tc2, ema_decay=0.0)
+    r_noema = TR.train_fold(gm, [31, 32], X, rows, q, es_rows, np.empty(0, np.int64), rule, steps, tc_noema,
+                            device="cpu", compile_=False, log=lambda *_: None, val_rows=val_rows, keep_scores=False)
+    assert not np.allclose(r1["best_ce"], r_noema["best_ce"], atol=1e-6)
+
+
+def test_v1_genome_canonical_id_and_parity_preserved():
+    """v1 genomes must keep their exact canonical keys (no v2 key pollution) and member-independent forward."""
+    bases = SP.reference_baselines()
+    b0 = bases[0]
+    g0 = SP.repair_genome(b0["genome"])
+    assert "input_reg" not in g0 and "d_z" not in g0
+    assert set(g0["dropout"].keys()) == {"res", "attn", "head"}
+    assert "d" not in g0["blocks"][0]
+    t0 = SP.repair_training(b0["training"])
+    assert set(t0.keys()) == {"lr", "batch", "weight_decay"}
+    # Sampled v2 space actually explores long windows, multiscale, RevIN, EMA, pyramid, d_z
+    rng = np.random.default_rng(2026)
+    pool = [SP.sample_candidate(rng, 468, max_params=2_500_000) for _ in range(80)]
+    assert any(c["genome"]["window"] >= 256 for c in pool)
+    assert any(c["genome"]["stem"]["kind"] == "multiscale" for c in pool)
+    assert any((c["genome"].get("input_reg") or {}).get("revin") for c in pool)
+    assert any("ema_decay" in c["training"] for c in pool)
+    assert any("d_z" in c["genome"] for c in pool)
+    assert any(any("d" in b for b in c["genome"]["blocks"]) for c in pool)

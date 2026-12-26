@@ -3040,7 +3040,21 @@ Pomiar pełnego study ([configs/nets2_stage2_t105_v1.json](../configs/nets2_stag
 - **Czas całkowity (`128/128` architektur, dwa przydziały `64 + 64`):** **`7 h 15 min 45 s`** (`4 h 15 min 43 s` dla `n000–n063` + `3 h 00 min 02 s` dla `n064–n127`; suma czasów samych prób `6,11 h`, reszta to narzut startu/kompilacji; `74` przycięte po Foldzie 1 przez ASHA, `36` pełne Rung 1, `18` pełne Rung 2 na `E = 6` + wsadowy replay `hlsim`).
 - **Stabilność pamięci i obliczeń:** **`0/128` błędów OOM i `0/128` NaN** w całym zakresie rozmiarów (`56 tys. – 2,33 mln` parametrów/członka, okna `W4–W128`, `F = 468` = `1,51 GB` dla samego tensora `X`); szczyt VRAM **`7,134 GB`** (mediana **`2,212 GB`**, p90 **`4,704 GB`**), bez spilloveru WDDM na RAM.
 - **Wyniki czołówki Rung 2 (`6` świeżych ziaren `60–65`):** `18/18` dodatnich, `104/108` (`96,3%`) pojedynczych ziaren dodatnich; lider SQN `n005` (`+0,746`, `EnsSQN +0,845`, `489 s`, `3,07 GB`, `359k` param.), lider zespołu `n033` (`EnsSQN +0,859`, `+70,2 USDC/m`, CE `+11,42%`, `597 s`, `3,50 GB`, `178k` param.), lider 6-seedowego CE `n044` (`+11,67%`, `351 s`, `3,89 GB`), najniższy rozrzut `n016` (`SQN +0,669`, `sd = 0,075`, `5,70 GB`).
-- **Znalezisko merytoryczne (diagnostyka po `128/128`):** `best_ce_score` w `src/trilevel_v1/nets2/asha.py` (linie 63–69) porównywało 1-foldowy `fold1_ce_drop` (mediana `+12,30%` na odrzuconych `PRUNED_FOLD1`) z 3-foldowym `rung1/2_ce_drop` (mediana `+8,83%`), przez co `102/105` rodziców ewolucji pochodziło z `PRUNED_FOLD1` (szczegóły w [docs/nets2_stage2_plan.md](nets2_stage2_plan.md) §4 i §6); kod niezmieniony do czasu decyzji użytkownika, aby nie naruszać hasha planu `nets2_stage2_t105_v1`.
+- **Znalezisko merytoryczne (diagnostyka po `128/128`):** `best_ce_score` w `src/trilevel_v1/nets2/asha.py` (linie 63–69) porównywało 1-foldowy `fold1_ce_drop` (mediana `+12,30%` na odrzuconych `PRUNED_FOLD1`) z 3-foldowym `rung1/2_ce_drop` (mediana `+8,83%`), przez co `102/105` rodziców ewolucji pochodziło z `PRUNED_FOLD1` (szczegóły w [docs/nets2_stage2_plan.md](nets2_stage2_plan.md) §4 i §6); naprawione w `nets2_asha-1.1` (commit `0930f21`).
+
+#### 4. Weryfikacja GPU RTX 4060 rozszerzonej przestrzeni Etapu 2 (`nets2-1.1` / `nets2_space-2.0`, 2026-12-26)
+
+Pomiar smoke na rzeczywistej karcie NVIDIA RTX 4060 Laptop 8 GB (`PyTorch 2.14.1+cu130`, `torch.compile` + Triton 3.9, `bf16`, `E = 6` ziaren naraz, `F = 468` cech, syntetyczne okno `N = 4500`, 1 epoka + predykcja ES/Val/keep; test jednostkowy: `50/50` zaliczonych w `13,2 s`):
+
+| Wariant (`E = 6`, `F = 468`) | Tokeny `T` | Param. / czł. | `mb` | Szczyt VRAM [GB] | Czas z kompilacją [s] | Uwagi |
+|---|---:|---:|---:|---:|---:|---|
+| `W1024/p32` piramida `d[48→96→64]` + `RevIN` + `fd` + `ns` + `dp` + `EMA` (**przed** pre-cap `mb`) | 32 | 219,2k | 128 | 6,55 | 445,7 | 2× OOM w kroku 0 → 3× zimna rekompilacja Triton |
+| Ten sam `W1024/p32` (**po** pre-cap `mb` w `train.py`, limit `750 MB` na tensor wejściowy) | 32 | 219,2k | 64 | **2,31 (2,84× mniej)** | **156,3 (2,85× szybciej)** | `0` OOM, 1× kompilacja Triton, `finite=True` |
+| `W512/ms4+32` (`LRU+Mamba2`) + `RevIN` + `fd` + `EMA` (`z=64`) | 48 | 292,2k | 256 | 3,35 | 151,0 | `finite=True` |
+| `W128/1m` (`LRU+Mamba2`, odblokowane równoległe skany `T = 128`) | 128 | 125,1k | 512 | 4,05 | 103,7 | `finite=True` |
+| `W1024/p16` (`mLSTM+Attn:gate`, `T = 64`, `EMA`) | 64 | 243,5k | 256 | 4,15 | 95,4 | `finite=True` |
+
+Optymalizacja pre-cap `mb` w `train.py` (ograniczenie początkowego `E·mb·W·F·4 ≤ 750 MB` przed pierwszą kompilacją Triton) nie zmienia `mb` dla krótkich okien `W ≤ 64` (pełna zgodność z `v1`), a dla skrajnych okien `W = 1024` przyspiesza zimny start **`2,85×`** i zmniejsza szczyt VRAM **`2,84×`** z zachowaniem identycznego efektywnego rozmiaru partii `B`.
 
 
 

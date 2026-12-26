@@ -20,11 +20,14 @@ import numpy as np
 
 from . import blocks as BL, model as M
 
-VERSION = "nets2_space-1.0"
+VERSION = "nets2_space-2.0"
 
-WINDOWS = (4, 8, 16, 32, 64, 128)
-PATCH_SIZES = (2, 4, 8)
+WINDOWS = (4, 8, 16, 32, 64, 128, 256, 512, 1024)
+PATCH_SIZES = (2, 4, 8, 16, 32, 64)
+FINE_PATCHES = (1, 2, 4, 8, 16)
+COARSE_PATCHES = (4, 8, 16, 32, 64)
 WIDTHS = (32, 48, 64, 96, 128, 192, 256)
+DZ_CHOICES = (32, 64, 128, 192)
 NORMS = ("ln", "rms")
 COMBINES = ("sum", "gate", "concat")
 READOUTS = ("last", "mean", "attn")
@@ -35,9 +38,66 @@ BATCHES = (128, 256, 512, 1024)
 LR_BOUNDS = (3e-5, 2e-3)
 WD_BOUNDS = (1e-6, 3e-2)
 DROPOUT_MAX = 0.35
+FEAT_DROPOUT_MAX = 0.30
+DROP_PATH_MAX = 0.25
+INPUT_NOISE_MAX = 0.15
+LABEL_SMOOTH_MAX = 0.15
+EMA_DECAYS = (0.0, 0.99, 0.995, 0.999)
+BETA2_CHOICES = (0.95, 0.98, 0.999)
+CLIP_CHOICES = (0.5, 1.0, 2.0)
+WARMUP_CHOICES = (0.02, 0.05, 0.10)
 
 DEFAULT_MAX_PARAMS = 2_500_000          # per member (fits E=6 on RTX 4060 8 GB with microbatching)
-DEFAULT_MAX_TOKENS_QUADRATIC = 64       # for W=128 quadratic mixers (mamba2/mlstm/lru/slstm) use patching or fast mixers
+DEFAULT_MAX_TOKENS_PARALLEL = 128       # parallel scans (mamba2/mlstm/lru) allowed up to T=128 (and all W via patching)
+DEFAULT_MAX_TOKENS_SEQ = 64             # Python-loop sequential sLSTM capped at T=64 tokens
+DEFAULT_MAX_TOKENS_QUADRATIC = DEFAULT_MAX_TOKENS_PARALLEL  # backward-compatible alias
+
+
+def _valid_patches(W: int) -> list[int]:
+    return [p for p in PATCH_SIZES if p < W and (-(-W // p)) <= 64]
+
+
+def _valid_multiscale_pairs(W: int) -> list[tuple[int, int]]:
+    pairs = []
+    for pf in FINE_PATCHES:
+        for pc in COARSE_PATCHES:
+            if pc < 2 * pf or pc >= W:
+                continue
+            tc, _, tf = M._multiscale_dims(W, pf, pc)
+            if tc + tf <= 64:
+                pairs.append((pf, pc))
+    return pairs
+
+
+def _sample_stem(rng: np.random.Generator, W: int) -> dict:
+    pos = str(_choice(rng, ("none", "learned")))
+    vp = _valid_patches(W)
+    vms = _valid_multiscale_pairs(W)
+    if W > 128:
+        # Very long windows (256..1024 min) always use patching or multiscale patching to keep T <= 64
+        if vms and rng.random() < 0.45:
+            pf, pc = _choice(rng, vms)
+            return {"kind": "multiscale", "patches": [int(pf), int(pc)], "pos": pos}
+        return {"kind": "patch", "patch": int(_choice(rng, vp)), "pos": pos}
+    if W >= 64:
+        r = rng.random()
+        if vms and r < 0.30:
+            pf, pc = _choice(rng, vms)
+            return {"kind": "multiscale", "patches": [int(pf), int(pc)], "pos": pos}
+        if vp and r < 0.78:
+            return {"kind": "patch", "patch": int(_choice(rng, vp)), "pos": pos}
+        return {"kind": "minute", "pos": pos}
+    if W >= 16:
+        r = rng.random()
+        if vms and r < 0.18:
+            pf, pc = _choice(rng, vms)
+            return {"kind": "multiscale", "patches": [int(pf), int(pc)], "pos": pos}
+        if vp and r < 0.42:
+            return {"kind": "patch", "patch": int(_choice(rng, vp)), "pos": pos}
+        return {"kind": "minute", "pos": pos}
+    if W >= 8 and vp and rng.random() < 0.30:
+        return {"kind": "patch", "patch": int(_choice(rng, vp)), "pos": pos}
+    return {"kind": "minute", "pos": pos}
 
 
 def _divisors_for_rope(d: int) -> list[int]:
@@ -66,8 +126,11 @@ def _round_sig(x: float, sig: int = 4) -> float:
 def sample_mixer(rng: np.random.Generator, d: int, T: int, allowed: tuple[str, ...] = BL.MIXERS) -> dict:
     """Sample one valid mixer spec for model width `d` and sequence length `T`."""
     pool = list(allowed)
-    # Avoid O(T^2) heavy sequential/parallel scans on very long minute sequences (encourage patching for W=128)
-    if T > DEFAULT_MAX_TOKENS_QUADRATIC:
+    # Parallel scans (mamba2/mlstm/lru) are unlocked up to T=128 (and for W=256..1024 via patching/multiscale);
+    # only the sequential Python-loop sLSTM stays capped at T <= 64 for wall-time sanity on RTX 4060.
+    if T > DEFAULT_MAX_TOKENS_SEQ:
+        pool = [m for m in pool if m != "slstm"] or pool
+    if T > DEFAULT_MAX_TOKENS_PARALLEL:
         fast = [m for m in pool if m not in ("slstm", "mlstm", "mamba2", "lru")]
         if fast:
             pool = fast
@@ -161,38 +224,122 @@ def sample_block(rng: np.random.Generator, d: int, T: int, dual_p: float = 0.30,
 
 
 def repair_genome(genome: dict) -> dict:
-    """Enforce internal consistency (stem patch <= W, repaired mixer head divisors, canonical keys)."""
+    """Enforce internal consistency (valid stem/patches, per-block width divisors, optional reg keys, canonical form).
+
+    Preserves exact canonical form of v1 genomes (optional v2 fields are omitted when at their v1-equivalent defaults).
+    """
     g = copy.deepcopy(genome)
     W = int(g["window"])
     st = dict(g["stem"])
-    if st["kind"] == "patch":
-        ps = [p for p in PATCH_SIZES if p < W] or [2]
-        if W <= 2:
-            st = {"kind": "minute", "pos": st.get("pos", "none")}
+    kind = st.get("kind", "minute")
+    pos = st.get("pos", "none")
+    if kind == "minute" and W > 128:
+        vp = _valid_patches(W)
+        st = {"kind": "patch", "patch": int(vp[0]), "pos": pos}
+    elif kind == "patch":
+        vp = _valid_patches(W)
+        if not vp or W <= 2:
+            st = {"kind": "minute", "pos": pos}
         else:
-            st["patch"] = min(ps, key=lambda p: abs(p - int(st.get("patch", 4))))
+            st = {"kind": "patch", "patch": min(vp, key=lambda p: abs(p - int(st.get("patch", 4)))), "pos": pos}
+    elif kind == "multiscale":
+        vms = _valid_multiscale_pairs(W)
+        if not vms:
+            vp = _valid_patches(W)
+            st = {"kind": "patch", "patch": int(vp[0]), "pos": pos} if (W > 128 and vp) else {"kind": "minute", "pos": pos}
+        else:
+            pf0, pc0 = int(st.get("patches", [1, 4])[0]), int(st.get("patches", [1, 4])[1])
+            best = min(vms, key=lambda pr: abs(pr[0] - pf0) + abs(pr[1] - pc0))
+            st = {"kind": "multiscale", "patches": [int(best[0]), int(best[1])], "pos": pos}
     else:
-        st = {"kind": "minute", "pos": st.get("pos", "none")}
+        st = {"kind": "minute", "pos": pos}
+
+    # If a mutation expanded an unpatched minute window to T > 64 while keeping sequential sLSTM, patch by 2
+    has_slstm = any(m["type"] == "slstm" for blk in g["blocks"] for m in blk["mixers"])
     g["stem"] = st
-    d = int(g["d"])
     T = M.n_tokens(g)
+    if has_slstm and T > DEFAULT_MAX_TOKENS_SEQ and st["kind"] == "minute":
+        vp = _valid_patches(W)
+        if vp:
+            g["stem"] = {"kind": "patch", "patch": int(vp[0]), "pos": pos}
+            T = M.n_tokens(g)
+
+    d0 = int(g["d"])
     blocks = []
     for blk in g["blocks"]:
         nb = copy.deepcopy(blk)
-        nb["mixers"] = [repair_mixer(m, d, T) for m in nb["mixers"]]
+        d_blk = int(nb.get("d", d0))
+        if d_blk == d0:
+            nb.pop("d", None)
+        else:
+            nb["d"] = d_blk
+        nb["mixers"] = [repair_mixer(m, d_blk, T) for m in nb["mixers"]]
         if len(nb["mixers"]) == 1:
             nb.pop("combine", None)
         else:
             nb["combine"] = nb.get("combine", "sum")
         blocks.append(nb)
     g["blocks"] = blocks
+
+    if "d_z" in g:
+        dz = int(g["d_z"])
+        if dz == M.D_Z:
+            g.pop("d_z", None)
+        else:
+            g["d_z"] = dz
+
     dp = g.get("dropout", {})
-    g["dropout"] = {
+    dp_out = {
         "res": round(float(np.clip(dp.get("res", 0.0), 0.0, DROPOUT_MAX)), 3),
         "attn": round(float(np.clip(dp.get("attn", 0.0), 0.0, DROPOUT_MAX)), 3),
         "head": round(float(np.clip(dp.get("head", 0.0), 0.0, DROPOUT_MAX)), 3),
     }
+    feat_dp = round(float(np.clip(dp.get("feat", 0.0), 0.0, FEAT_DROPOUT_MAX)), 3)
+    if feat_dp > 0.0:
+        dp_out["feat"] = feat_dp
+    dp_path = round(float(np.clip(dp.get("drop_path", 0.0), 0.0, DROP_PATH_MAX)), 3)
+    if dp_path > 0.0 and len(blocks) >= 2:
+        dp_out["drop_path"] = dp_path
+    g["dropout"] = dp_out
+
+    reg = g.get("input_reg") or {}
+    revin = bool(reg.get("revin", False))
+    n_std = round(float(np.clip(reg.get("noise_std", 0.0), 0.0, INPUT_NOISE_MAX)), 3)
+    if revin or n_std > 0.0:
+        reg_out: dict[str, Any] = {}
+        if revin:
+            reg_out["revin"] = True
+        if n_std > 0.0:
+            reg_out["noise_std"] = n_std
+        g["input_reg"] = reg_out
+    else:
+        g.pop("input_reg", None)
     return g
+
+
+def repair_training(training: dict) -> dict:
+    """Canonicalize training hyperparameters (omits optional v2 keys when equal to v1 defaults)."""
+    tr = {
+        "lr": _round_sig(float(np.clip(float(training["lr"]), *LR_BOUNDS)), 4),
+        "batch": int(training["batch"]),
+        "weight_decay": _round_sig(float(np.clip(float(training["weight_decay"]), *WD_BOUNDS)), 4),
+    }
+    ema = float(training.get("ema_decay", 0.0))
+    if ema > 0.0:
+        tr["ema_decay"] = round(ema, 4)
+    ls = round(float(np.clip(float(training.get("label_smoothing", 0.0)), 0.0, LABEL_SMOOTH_MAX)), 3)
+    if ls > 0.0:
+        tr["label_smoothing"] = ls
+    b2 = float(training.get("beta2", 0.999))
+    if abs(b2 - 0.999) > 1e-6:
+        tr["beta2"] = round(b2, 4)
+    cl = float(training.get("clip", 1.0))
+    if abs(cl - 1.0) > 1e-6:
+        tr["clip"] = round(cl, 3)
+    wu = float(training.get("warmup_share", 0.05))
+    if abs(wu - 0.05) > 1e-6:
+        tr["warmup_share"] = round(wu, 3)
+    return tr
 
 
 def validate_candidate(cand: dict, n_feat: int, max_params: int = DEFAULT_MAX_PARAMS) -> tuple[bool, str, int]:
@@ -213,7 +360,7 @@ def validate_candidate(cand: dict, n_feat: int, max_params: int = DEFAULT_MAX_PA
 
 
 def canonical_json(cand: dict) -> str:
-    return json.dumps({"genome": repair_genome(cand["genome"]), "training": cand["training"]},
+    return json.dumps({"genome": repair_genome(cand["genome"]), "training": repair_training(cand["training"])},
                       sort_keys=True, separators=(",", ":"))
 
 
@@ -222,11 +369,22 @@ def candidate_id(cand: dict) -> str:
 
 
 def sample_training(rng: np.random.Generator) -> dict:
-    return {
+    tr: dict[str, Any] = {
         "lr": _round_sig(_log_uniform(rng, *LR_BOUNDS), 4),
         "batch": int(_choice(rng, BATCHES)),
         "weight_decay": _round_sig(_log_uniform(rng, *WD_BOUNDS), 4),
     }
+    if rng.random() < 0.45:
+        tr["ema_decay"] = float(_choice(rng, EMA_DECAYS[1:]))
+    if rng.random() < 0.35:
+        tr["label_smoothing"] = round(float(rng.uniform(0.02, LABEL_SMOOTH_MAX)), 3)
+    if rng.random() < 0.40:
+        tr["beta2"] = float(_choice(rng, BETA2_CHOICES))
+    if rng.random() < 0.30:
+        tr["clip"] = float(_choice(rng, CLIP_CHOICES))
+    if rng.random() < 0.30:
+        tr["warmup_share"] = float(_choice(rng, WARMUP_CHOICES))
+    return repair_training(tr)
 
 
 def sample_candidate(rng: np.random.Generator, n_feat: int, max_params: int = DEFAULT_MAX_PARAMS,
@@ -234,41 +392,73 @@ def sample_candidate(rng: np.random.Generator, n_feat: int, max_params: int = DE
     """Sample a valid random `(genome, training)` candidate within `max_params`."""
     for _ in range(max_tries):
         W = int(_choice(rng, WINDOWS))
-        if W >= 64 and rng.random() < 0.70:
-            patch = int(_choice(rng, [p for p in PATCH_SIZES if p < W]))
-            stem = {"kind": "patch", "patch": patch, "pos": str(_choice(rng, ("none", "learned")))}
-        elif W >= 8 and rng.random() < 0.30:
-            patch = int(_choice(rng, [p for p in PATCH_SIZES if p < W]))
-            stem = {"kind": "patch", "patch": patch, "pos": str(_choice(rng, ("none", "learned")))}
-        else:
-            stem = {"kind": "minute", "pos": str(_choice(rng, ("none", "learned")))}
+        stem = _sample_stem(rng, W)
         d = int(_choice(rng, WIDTHS))
         n_blocks = int(_choice(rng, (1, 2, 3, 4)))
         tmp = {"window": W, "stem": stem, "d": d}
         T = M.n_tokens(tmp)
-        shared_arch = rng.random() < 0.45
-        if shared_arch:
-            proto = sample_block(rng, d, T, dual_p=0.30, allowed=allowed)
-            blocks = [copy.deepcopy(proto) for _ in range(n_blocks)]
-            # For stacked convs, optionally step dilation 1, 2, 4, ...
-            if len(proto["mixers"]) == 1 and proto["mixers"][0]["type"] == "conv" and rng.random() < 0.6:
-                for idx, blk in enumerate(blocks):
-                    blk["mixers"][0]["dilation"] = min(8, 2 ** idx)
+
+        # Optional pyramid / funnel variable widths across blocks (30% when n_blocks >= 2)
+        if n_blocks >= 2 and rng.random() < 0.30:
+            w_idx = WIDTHS.index(d)
+            mode = str(_choice(rng, ("expand", "shrink", "bottleneck")))
+            blk_ds = []
+            for bi in range(n_blocks):
+                if mode == "expand":
+                    step = bi if bi <= 2 else 2
+                    blk_ds.append(WIDTHS[min(len(WIDTHS) - 1, w_idx + step)])
+                elif mode == "shrink":
+                    blk_ds.append(WIDTHS[max(0, w_idx - bi)])
+                else:
+                    delta = 1 if (0 < bi < n_blocks - 1) else 0
+                    blk_ds.append(WIDTHS[min(len(WIDTHS) - 1, w_idx + delta)])
+            blocks = []
+            for bi, d_b in enumerate(blk_ds):
+                blk = sample_block(rng, d_b, T, dual_p=0.28, allowed=allowed)
+                if d_b != d:
+                    blk["d"] = int(d_b)
+                blocks.append(blk)
         else:
-            blocks = [sample_block(rng, d, T, dual_p=0.28, allowed=allowed) for _ in range(n_blocks)]
+            shared_arch = rng.random() < 0.45
+            if shared_arch:
+                proto = sample_block(rng, d, T, dual_p=0.30, allowed=allowed)
+                blocks = [copy.deepcopy(proto) for _ in range(n_blocks)]
+                if len(proto["mixers"]) == 1 and proto["mixers"][0]["type"] == "conv" and rng.random() < 0.6:
+                    for idx, blk in enumerate(blocks):
+                        blk["mixers"][0]["dilation"] = min(8, 2 ** idx)
+            else:
+                blocks = [sample_block(rng, d, T, dual_p=0.28, allowed=allowed) for _ in range(n_blocks)]
+
         dp_res = 0.0 if rng.random() < 0.35 else round(float(rng.uniform(0.02, DROPOUT_MAX)), 3)
         dp_attn = 0.0 if rng.random() < 0.45 else round(float(rng.uniform(0.02, DROPOUT_MAX)), 3)
         dp_head = 0.0 if rng.random() < 0.35 else round(float(rng.uniform(0.02, DROPOUT_MAX)), 3)
-        gm = repair_genome({
+        dp_feat = 0.0 if rng.random() < 0.45 else round(float(rng.uniform(0.03, FEAT_DROPOUT_MAX)), 3)
+        dp_path = 0.0 if (n_blocks < 2 or rng.random() < 0.55) else round(float(rng.uniform(0.03, DROP_PATH_MAX)), 3)
+        dp_dict: dict[str, float] = {"res": dp_res, "attn": dp_attn, "head": dp_head}
+        if dp_feat > 0.0:
+            dp_dict["feat"] = dp_feat
+        if dp_path > 0.0:
+            dp_dict["drop_path"] = dp_path
+
+        revin = bool(rng.random() < 0.35)
+        noise_std = 0.0 if rng.random() < 0.60 else round(float(rng.uniform(0.01, INPUT_NOISE_MAX)), 3)
+        raw_gm: dict[str, Any] = {
             "window": W,
             "stem": stem,
             "d": d,
             "norm": str(_choice(rng, NORMS)),
             "blocks": blocks,
             "readout": str(_choice(rng, READOUTS)),
-            "dropout": {"res": dp_res, "attn": dp_attn, "head": dp_head},
+            "dropout": dp_dict,
             "head_act": str(_choice(rng, HEAD_ACTS)),
-        })
+        }
+        dz = int(_choice(rng, DZ_CHOICES))
+        if dz != M.D_Z:
+            raw_gm["d_z"] = dz
+        if revin or noise_std > 0.0:
+            raw_gm["input_reg"] = {"revin": revin, "noise_std": noise_std}
+
+        gm = repair_genome(raw_gm)
         cand = {"genome": gm, "training": sample_training(rng)}
         ok, _, _ = validate_candidate(cand, n_feat, max_params=max_params)
         if ok:
@@ -278,15 +468,16 @@ def sample_candidate(rng: np.random.Generator, n_feat: int, max_params: int = DE
 
 def mutate_candidate(parent: dict, rng: np.random.Generator, n_feat: int, max_params: int = DEFAULT_MAX_PARAMS,
                      allowed: tuple[str, ...] = BL.MIXERS, n_edits: int | None = None) -> dict:
-    """Apply 1..2 targeted architectural or training mutations to a parent candidate (Regularized Evolution)."""
+    """Apply 1..2 targeted architectural, regularization, or training mutations to a parent candidate."""
     ops = [
-        "window", "stem", "width", "norm", "readout", "dropout", "head_act",
+        "window", "stem", "width", "block_width", "d_z", "norm", "readout",
+        "dropout", "input_reg", "head_act",
         "swap_mixer", "toggle_dual", "add_block", "drop_block", "ffn",
-        "lr", "batch", "weight_decay",
+        "lr", "batch", "weight_decay", "opt_reg",
     ]
     for _ in range(48):
         cand = copy.deepcopy(parent)
-        gm, tr = cand["genome"], cand["training"]
+        gm, tr = cand["genome"], dict(cand["training"])
         k_edits = int(_choice(rng, (1, 1, 2))) if n_edits is None else int(n_edits)
         chosen_ops = [str(_choice(rng, ops)) for _ in range(k_edits)]
         for op in chosen_ops:
@@ -298,17 +489,24 @@ def mutate_candidate(parent: dict, rng: np.random.Generator, n_feat: int, max_pa
                 gm["window"] = WINDOWS[int(np.clip(idx + step, 0, len(WINDOWS) - 1))]
             elif op == "stem":
                 W = int(gm["window"])
-                if gm["stem"]["kind"] == "minute" and W >= 8:
-                    gm["stem"] = {"kind": "patch", "patch": int(_choice(rng, [p for p in PATCH_SIZES if p < W])),
-                                  "pos": gm["stem"].get("pos", "none")}
-                elif gm["stem"]["kind"] == "patch" and rng.random() < 0.5:
-                    gm["stem"] = {"kind": "minute", "pos": gm["stem"].get("pos", "none")}
-                else:
-                    gm["stem"]["pos"] = "none" if gm["stem"].get("pos", "none") == "learned" else "learned"
+                gm["stem"] = _sample_stem(rng, W)
             elif op == "width":
                 idx = WIDTHS.index(min(WIDTHS, key=lambda w: abs(w - d)))
                 step = int(_choice(rng, (-1, 1)))
                 gm["d"] = WIDTHS[int(np.clip(idx + step, 0, len(WIDTHS) - 1))]
+            elif op == "block_width":
+                bi = int(rng.integers(0, len(gm["blocks"])))
+                cur_d = int(gm["blocks"][bi].get("d", d))
+                idx = WIDTHS.index(min(WIDTHS, key=lambda w: abs(w - cur_d)))
+                step = int(_choice(rng, (-1, 1)))
+                new_d = WIDTHS[int(np.clip(idx + step, 0, len(WIDTHS) - 1))]
+                if new_d == d:
+                    gm["blocks"][bi].pop("d", None)
+                else:
+                    gm["blocks"][bi]["d"] = int(new_d)
+            elif op == "d_z":
+                cur_dz = int(gm.get("d_z", M.D_Z))
+                gm["d_z"] = int(_choice(rng, [z for z in DZ_CHOICES if z != cur_dz]))
             elif op == "norm":
                 gm["norm"] = "rms" if gm["norm"] == "ln" else "ln"
             elif op == "readout":
@@ -316,22 +514,41 @@ def mutate_candidate(parent: dict, rng: np.random.Generator, n_feat: int, max_pa
             elif op == "head_act":
                 gm["head_act"] = str(_choice(rng, [a for a in HEAD_ACTS if a != gm["head_act"]]))
             elif op == "dropout":
-                key = str(_choice(rng, ("res", "attn", "head")))
+                keys = ("res", "attn", "head", "feat", "drop_path") if len(gm["blocks"]) >= 2 else ("res", "attn", "head", "feat")
+                key = str(_choice(rng, keys))
+                cap = FEAT_DROPOUT_MAX if key == "feat" else (DROP_PATH_MAX if key == "drop_path" else DROPOUT_MAX)
                 cur = float(gm["dropout"].get(key, 0.0))
                 if rng.random() < 0.25:
                     gm["dropout"][key] = 0.0
+                elif cur == 0.0:
+                    gm["dropout"][key] = round(float(rng.uniform(0.03, cap)), 3)
                 else:
-                    gm["dropout"][key] = round(float(np.clip(cur + rng.normal(0.0, 0.07), 0.0, DROPOUT_MAX)), 3)
+                    gm["dropout"][key] = round(float(np.clip(cur + rng.normal(0.0, 0.06), 0.0, cap)), 3)
+            elif op == "input_reg":
+                reg = dict(gm.get("input_reg") or {})
+                if rng.random() < 0.5:
+                    reg["revin"] = not bool(reg.get("revin", False))
+                else:
+                    cur = float(reg.get("noise_std", 0.0))
+                    if cur > 0.0 and rng.random() < 0.35:
+                        reg["noise_std"] = 0.0
+                    elif cur == 0.0:
+                        reg["noise_std"] = round(float(rng.uniform(0.01, INPUT_NOISE_MAX)), 3)
+                    else:
+                        reg["noise_std"] = round(float(np.clip(cur + rng.normal(0.0, 0.03), 0.0, INPUT_NOISE_MAX)), 3)
+                gm["input_reg"] = reg
             elif op == "swap_mixer":
                 bi = int(rng.integers(0, len(gm["blocks"])))
                 mi = int(rng.integers(0, len(gm["blocks"][bi]["mixers"])))
-                gm["blocks"][bi]["mixers"][mi] = sample_mixer(rng, d, T, allowed)
+                d_b = int(gm["blocks"][bi].get("d", d))
+                gm["blocks"][bi]["mixers"][mi] = sample_mixer(rng, d_b, T, allowed)
             elif op == "toggle_dual":
                 bi = int(rng.integers(0, len(gm["blocks"])))
                 blk = gm["blocks"][bi]
+                d_b = int(blk.get("d", d))
                 if len(blk["mixers"]) == 1:
                     alt = tuple(m for m in allowed if m != blk["mixers"][0]["type"]) or allowed
-                    blk["mixers"].append(sample_mixer(rng, d, T, alt))
+                    blk["mixers"].append(sample_mixer(rng, d_b, T, alt))
                     blk["combine"] = str(_choice(rng, COMBINES))
                 else:
                     if rng.random() < 0.5:
@@ -357,7 +574,25 @@ def mutate_candidate(parent: dict, rng: np.random.Generator, n_feat: int, max_pa
                 idx = BATCHES.index(min(BATCHES, key=lambda b: abs(b - int(tr["batch"]))))
                 step = int(_choice(rng, (-1, 1)))
                 tr["batch"] = BATCHES[int(np.clip(idx + step, 0, len(BATCHES) - 1))]
+            elif op == "opt_reg":
+                sub = str(_choice(rng, ("ema_decay", "label_smoothing", "beta2", "clip", "warmup_share")))
+                if sub == "ema_decay":
+                    cur = float(tr.get("ema_decay", 0.0))
+                    tr["ema_decay"] = float(_choice(rng, [v for v in EMA_DECAYS if abs(v - cur) > 1e-6]))
+                elif sub == "label_smoothing":
+                    cur = float(tr.get("label_smoothing", 0.0))
+                    tr["label_smoothing"] = 0.0 if (cur > 0.0 and rng.random() < 0.35) else round(float(rng.uniform(0.02, LABEL_SMOOTH_MAX)), 3)
+                elif sub == "beta2":
+                    cur = float(tr.get("beta2", 0.999))
+                    tr["beta2"] = float(_choice(rng, [v for v in BETA2_CHOICES if abs(v - cur) > 1e-6]))
+                elif sub == "clip":
+                    cur = float(tr.get("clip", 1.0))
+                    tr["clip"] = float(_choice(rng, [v for v in CLIP_CHOICES if abs(v - cur) > 1e-6]))
+                else:
+                    cur = float(tr.get("warmup_share", 0.05))
+                    tr["warmup_share"] = float(_choice(rng, [v for v in WARMUP_CHOICES if abs(v - cur) > 1e-6]))
         cand["genome"] = repair_genome(gm)
+        cand["training"] = repair_training(tr)
         ok, _, _ = validate_candidate(cand, n_feat, max_params=max_params)
         if ok and candidate_id(cand) != candidate_id(parent):
             return cand
@@ -366,7 +601,7 @@ def mutate_candidate(parent: dict, rng: np.random.Generator, n_feat: int, max_pa
 
 def crossover_candidates(a: dict, b: dict, rng: np.random.Generator, n_feat: int,
                          max_params: int = DEFAULT_MAX_PARAMS) -> dict:
-    """Recombine two valid parents (stem/window/readout/training from either, blocks spliced & repaired)."""
+    """Recombine two valid parents (stem/window/readout/regularization/training from either, blocks spliced & repaired)."""
     for _ in range(24):
         pa, pb = (a, b) if rng.random() < 0.5 else (b, a)
         gm = copy.deepcopy(pa["genome"])
@@ -376,18 +611,28 @@ def crossover_candidates(a: dict, b: dict, rng: np.random.Generator, n_feat: int
             gm["norm"] = pb["genome"]["norm"]
         if rng.random() < 0.5:
             gm["dropout"] = copy.deepcopy(pb["genome"]["dropout"])
+        if rng.random() < 0.5:
+            if "input_reg" in pb["genome"]:
+                gm["input_reg"] = copy.deepcopy(pb["genome"]["input_reg"])
+            else:
+                gm.pop("input_reg", None)
+        if rng.random() < 0.5:
+            if "d_z" in pb["genome"]:
+                gm["d_z"] = pb["genome"]["d_z"]
+            else:
+                gm.pop("d_z", None)
         # Splice block lists (1..4 blocks)
         ba, bb = pa["genome"]["blocks"], pb["genome"]["blocks"]
         cut_a = int(rng.integers(1, len(ba) + 1))
         cut_b = int(rng.integers(0, len(bb)))
         blocks = copy.deepcopy(ba[:cut_a]) + copy.deepcopy(bb[cut_b:])
         gm["blocks"] = blocks[:4] if blocks else copy.deepcopy(ba[:1])
-        tr = {
-            "lr": pa["training"]["lr"] if rng.random() < 0.5 else pb["training"]["lr"],
-            "batch": pa["training"]["batch"] if rng.random() < 0.5 else pb["training"]["batch"],
-            "weight_decay": pa["training"]["weight_decay"] if rng.random() < 0.5 else pb["training"]["weight_decay"],
-        }
-        cand = {"genome": repair_genome(gm), "training": tr}
+        tr = {}
+        for k in ("lr", "batch", "weight_decay", "ema_decay", "label_smoothing", "beta2", "clip", "warmup_share"):
+            src = pa["training"] if rng.random() < 0.5 else pb["training"]
+            if k in src:
+                tr[k] = src[k]
+        cand = {"genome": repair_genome(gm), "training": repair_training(tr)}
         ok, _, _ = validate_candidate(cand, n_feat, max_params=max_params)
         if ok and candidate_id(cand) not in (candidate_id(a), candidate_id(b)):
             return cand
@@ -478,11 +723,34 @@ def reference_baselines() -> list[dict]:
 
 def describe(genome: dict) -> str:
     """Short human-readable architecture tag (no cryptic codes)."""
-    st = f"p{genome['stem']['patch']}" if genome["stem"]["kind"] == "patch" else "1m"
+    s = genome["stem"]
+    if s["kind"] == "patch":
+        st = f"p{s['patch']}"
+    elif s["kind"] == "multiscale":
+        st = f"ms{s['patches'][0]}+{s['patches'][1]}"
+    else:
+        st = "1m"
+    d0 = int(genome["d"])
+    blk_ds = [int(b.get("d", d0)) for b in genome["blocks"]]
+    d_tag = f"d{d0}" if all(x == d0 for x in blk_ds) else ("d[" + "->".join(str(x) for x in blk_ds) + "]")
     bdesc = []
     for blk in genome["blocks"]:
         ms = "+".join(m["type"] for m in blk["mixers"])
         if len(blk["mixers"]) == 2:
             ms = f"({ms}:{blk.get('combine', 'sum')})"
         bdesc.append(ms)
-    return f"W{genome['window']}/{st} d{genome['d']} [{', '.join(bdesc)}] -> {genome['readout']}"
+    extras = []
+    if int(genome.get("d_z", M.D_Z)) != M.D_Z:
+        extras.append(f"z{genome['d_z']}")
+    reg = genome.get("input_reg") or {}
+    if reg.get("revin"):
+        extras.append("RevIN")
+    if float(reg.get("noise_std", 0.0)) > 0:
+        extras.append(f"ns={reg['noise_std']}")
+    dp = genome.get("dropout") or {}
+    if float(dp.get("feat", 0.0)) > 0:
+        extras.append(f"fd={dp['feat']}")
+    if float(dp.get("drop_path", 0.0)) > 0:
+        extras.append(f"dp={dp['drop_path']}")
+    ex_s = (" {" + ",".join(extras) + "}") if extras else ""
+    return f"W{genome['window']}/{st} {d_tag} [{', '.join(bdesc)}] -> {genome['readout']}{ex_s}"

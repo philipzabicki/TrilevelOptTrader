@@ -31,15 +31,121 @@ import torch.nn.functional as F
 from . import blocks as BL
 from .ens import EnsModule, Linear, Norm, Drop, act_fn, bc, initialize, _set, _n
 
-VERSION = "nets2-1.0"
+VERSION = "nets2-1.1"
 D_Z = 128
 N_CLASSES = 3
+LARGE_PATCH_FACTOR_THRESHOLD = 16
+MULTISCALE_FINE_MAX_TOKENS = 32
+
+
+def _multiscale_dims(W: int, p_fine: int, p_coarse: int) -> tuple[int, int, int]:
+    """Return `(T_coarse, W_fine, T_fine)` for a dual-scale stem (coarse full window + fine recent tail)."""
+    T_coarse = -(-W // p_coarse)
+    W_fine = min(W, MULTISCALE_FINE_MAX_TOKENS * p_fine)
+    T_fine = -(-W_fine // p_fine)
+    return T_coarse, W_fine, T_fine
+
+
+def _patch_in_dim(p: int, n_feat: int) -> int:
+    """Flattened `p * F` for short patches (p < 16, v1 parity); 3-stat `(mean, last, delta)` for large patches."""
+    return (3 * n_feat) if p >= LARGE_PATCH_FACTOR_THRESHOLD else (p * n_feat)
+
+
+def _extract_patch_features(x: torch.Tensor, p: int, T: int) -> torch.Tensor:
+    """Convert `(E, B, W, F)` into `(E, B, T, in_dim)` using exact concat (p < 16) or 3-stat summary (p >= 16)."""
+    E, B, W, Fd = x.shape
+    pad = T * p - W
+    if pad:
+        x = F.pad(x, (0, 0, pad, 0))
+    if p < LARGE_PATCH_FACTOR_THRESHOLD:
+        return x.reshape(E, B, T, p * Fd)
+    xp = x.reshape(E, B, T, p, Fd)
+    p_mean = xp.mean(dim=3)
+    p_last = xp[:, :, :, -1, :]
+    p_delta = p_last - xp[:, :, :, 0, :]
+    return torch.cat((p_mean, p_last, p_delta), dim=-1)
 
 
 def n_tokens(g: dict) -> int:
     W = int(g["window"])
     st = g["stem"]
-    return W if st["kind"] == "minute" else -(-W // int(st["patch"]))
+    kind = st["kind"]
+    if kind == "minute":
+        return W
+    if kind == "patch":
+        return -(-W // int(st["patch"]))
+    if kind == "multiscale":
+        p_f, p_c = int(st["patches"][0]), int(st["patches"][1])
+        T_c, _, T_f = _multiscale_dims(W, p_f, p_c)
+        return T_c + T_f
+    raise ValueError(f"unknown stem kind {kind!r}")
+
+
+class RevIN(EnsModule):
+    """Per-window reversible instance normalization over the time axis `W` with per-member affine `(E, F)`."""
+
+    def __init__(self, E: int, n_feat: int, eps: float = 1e-5):
+        super().__init__()
+        self.n_feat, self.eps = int(n_feat), float(eps)
+        self.weight = nn.Parameter(torch.ones(E, self.n_feat))
+        self.bias = nn.Parameter(torch.zeros(E, self.n_feat))
+
+    def init_member(self, e, g):
+        _set(self.weight, e, torch.ones(self.n_feat))
+        _set(self.bias, e, torch.zeros(self.n_feat))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:   # (E, B, W, F)
+        xf = x.float()
+        mu = xf.mean(dim=2, keepdim=True)
+        var = xf.var(dim=2, unbiased=False, keepdim=True)
+        y = (xf - mu) * torch.rsqrt(var + self.eps)
+        y = y * bc(self.weight.float(), y) + bc(self.bias.float(), y)
+        return y.to(x.dtype)
+
+
+class FeatureDrop(nn.Module):
+    """Channel-wise feature dropout across the whole window `(E, B, 1, F)` during training."""
+
+    def __init__(self, p: float):
+        super().__init__()
+        self.p = float(p)
+        if not 0.0 <= self.p < 1.0:
+            raise ValueError(f"feature dropout {self.p}")
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if self.p == 0.0 or not self.training:
+            return x
+        keep = 1.0 - self.p
+        mask = x.new_empty(x.shape[0], x.shape[1], 1, x.shape[3]).bernoulli_(keep).div_(keep)
+        return x * mask
+
+
+class InputNoise(nn.Module):
+    """Additive Gaussian noise on standardized inputs during training."""
+
+    def __init__(self, std: float):
+        super().__init__()
+        self.std = float(std)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if self.std == 0.0 or not self.training:
+            return x
+        return x + torch.randn_like(x) * self.std
+
+
+class DropPath(nn.Module):
+    """Stochastic depth per sample `(E, B, 1, 1)` on residual branches during training."""
+
+    def __init__(self, p: float):
+        super().__init__()
+        self.p = float(p)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if self.p == 0.0 or not self.training:
+            return x
+        keep = 1.0 - self.p
+        mask = x.new_empty(x.shape[0], x.shape[1], 1, 1).bernoulli_(keep).div_(keep)
+        return x * mask
 
 
 class Stem(nn.Module):
@@ -47,32 +153,61 @@ class Stem(nn.Module):
         super().__init__()
         st, d = g["stem"], int(g["d"])
         self.kind, self.W = st["kind"], int(g["window"])
-        self.p = 1 if self.kind == "minute" else int(st["patch"])
         self.T = n_tokens(g)
-        self.proj = Linear(E, self.p * n_feat, d, init="xavier")
+        reg = g.get("input_reg") or {}
+        dp = g.get("dropout") or {}
+        self.revin = RevIN(E, n_feat) if bool(reg.get("revin", False)) else None
+        p_feat = float(dp.get("feat", 0.0))
+        self.feat_drop = FeatureDrop(p_feat) if p_feat > 0.0 else None
+        n_std = float(reg.get("noise_std", 0.0))
+        self.input_noise = InputNoise(n_std) if n_std > 0.0 else None
+
+        if self.kind == "multiscale":
+            self.p_fine, self.p_coarse = int(st["patches"][0]), int(st["patches"][1])
+            self.T_coarse, self.W_fine, self.T_fine = _multiscale_dims(self.W, self.p_fine, self.p_coarse)
+            self.p = 0
+            self.proj_coarse = Linear(E, _patch_in_dim(self.p_coarse, n_feat), d, init="xavier")
+            self.proj_fine = Linear(E, _patch_in_dim(self.p_fine, n_feat), d, init="xavier")
+            self.proj = None
+        else:
+            self.p = 1 if self.kind == "minute" else int(st["patch"])
+            self.proj = Linear(E, _patch_in_dim(self.p, n_feat), d, init="xavier")
+            self.proj_coarse = None
+            self.proj_fine = None
         self.pos = None
         if st.get("pos", "none") == "learned":
             self.pos = BL.Param(E, (self.T, d), lambda s, gg: _n(s, 0.02, gg))
 
     def forward(self, x):                               # x (E, B, W, F)
-        E, B, W, Fd = x.shape
-        if self.p > 1:
-            pad = self.T * self.p - W
-            if pad:
-                x = F.pad(x, (0, 0, pad, 0))
-            x = x.reshape(E, B, self.T, self.p * Fd)
-        h = self.proj(x)
+        if self.revin is not None:
+            x = self.revin(x)
+        if self.feat_drop is not None:
+            x = self.feat_drop(x)
+        if self.input_noise is not None:
+            x = self.input_noise(x)
+        if self.kind == "multiscale":
+            hc = self.proj_coarse(_extract_patch_features(x, self.p_coarse, self.T_coarse))
+            xf = x[:, :, -self.W_fine:, :]
+            hf = self.proj_fine(xf if self.p_fine == 1 else _extract_patch_features(xf, self.p_fine, self.T_fine))
+            h = torch.cat((hc, hf), dim=2)
+        elif self.p > 1:
+            h = self.proj(_extract_patch_features(x, self.p, self.T))
+        else:
+            h = self.proj(x)
         if self.pos is not None:
             h = h + self.pos.p[:, None].to(h.dtype)
         return h
 
 
 class Block(nn.Module):
-    def __init__(self, E: int, d: int, T: int, spec: dict, norm: str, p_res: float, p_attn: float):
+    def __init__(self, E: int, d: int, T: int, spec: dict, norm: str, p_res: float, p_attn: float,
+                 d_in: int | None = None, p_drop_path: float = 0.0):
         super().__init__()
         ms = spec["mixers"]
         if not 1 <= len(ms) <= 2:
             raise ValueError("a block has one or two mixers")
+        d_in = d if d_in is None else int(d_in)
+        self.in_proj = Linear(E, d_in, d, init="xavier") if d_in != d else None
         self.n1 = Norm(E, d, norm)
         self.mix = nn.ModuleList([BL.mixer(E, d, T, m, p_attn) for m in ms])
         self.combine = spec.get("combine", "sum") if len(ms) == 2 else None
@@ -86,8 +221,11 @@ class Block(nn.Module):
         self.ffn = None if f["kind"] == "none" else BL.FFN(E, d, f["kind"], float(f["mult"]), f.get("act", "GELU"))
         self.n2 = Norm(E, d, norm) if self.ffn is not None else None
         self.drop = Drop(p_res)
+        self.drop_path = DropPath(p_drop_path) if p_drop_path > 0.0 else None
 
     def forward(self, h):
+        if self.in_proj is not None:
+            h = self.in_proj(h)
         u = self.n1(h)
         if len(self.mix) == 1:
             y = self.mix[0](u)
@@ -100,9 +238,11 @@ class Block(nn.Module):
                 y = gt * a + (1.0 - gt) * b
             else:
                 y = self.cat(torch.cat([a, b], dim=-1))
-        h = h + self.drop(y)
+        ry = self.drop(y)
+        h = h + (self.drop_path(ry) if self.drop_path is not None else ry)
         if self.ffn is not None:
-            h = h + self.drop(self.ffn(self.n2(h)))
+            rf = self.drop(self.ffn(self.n2(h)))
+            h = h + (self.drop_path(rf) if self.drop_path is not None else rf)
         return h
 
 
@@ -133,16 +273,27 @@ class EnsembleNet(nn.Module):
         super().__init__()
         g = dict(genome)
         self.genome, self.E, self.L, self.n_feat = g, int(E), int(g["window"]), int(n_feat)
-        d, T = int(g["d"]), n_tokens(g)
+        d0, T = int(g["d"]), n_tokens(g)
+        self.d_z = int(g.get("d_z", D_Z))
         dp = g.get("dropout", {})
+        p_res = float(dp.get("res", 0.0))
+        p_attn = float(dp.get("attn", 0.0))
+        p_dp_max = float(dp.get("drop_path", 0.0))
         self.stem = Stem(E, n_feat, g)
-        self.blocks = nn.ModuleList([Block(E, d, T, b, g["norm"], float(dp.get("res", 0.0)),
-                                           float(dp.get("attn", 0.0))) for b in g["blocks"]])
-        self.out_norm = Norm(E, d, g["norm"])
-        self.readout = Readout(E, d, g["readout"])
-        self.z = Linear(E, d, D_Z)
-        self.fc1 = Linear(E, D_Z, D_Z)
-        self.fc2 = Linear(E, D_Z, N_CLASSES)
+        blks = []
+        n_b = len(g["blocks"])
+        d_cur = d0
+        for i, b in enumerate(g["blocks"]):
+            d_blk = int(b.get("d", d0))
+            p_dp = p_dp_max * (i + 1) / n_b if (p_dp_max > 0.0 and n_b >= 2) else 0.0
+            blks.append(Block(E, d_blk, T, b, g["norm"], p_res, p_attn, d_in=d_cur, p_drop_path=p_dp))
+            d_cur = d_blk
+        self.blocks = nn.ModuleList(blks)
+        self.out_norm = Norm(E, d_cur, g["norm"])
+        self.readout = Readout(E, d_cur, g["readout"])
+        self.z = Linear(E, d_cur, self.d_z)
+        self.fc1 = Linear(E, self.d_z, self.d_z)
+        self.fc2 = Linear(E, self.d_z, N_CLASSES)
         self.head_act = act_fn(g.get("head_act", "GELU"))
         self.head_drop = Drop(float(dp.get("head", 0.0)))
 
@@ -200,7 +351,7 @@ class PolicyNet(nn.Module):
         del self.enc.fc1, self.enc.fc2                 # the encoder's 3-class head is not used
         self.E, self.L, self.out_dim = int(E), self.enc.L, int(out)
         self.acc_norm = Norm(E, account_dim, "ln")
-        self.h1 = Linear(E, D_Z + account_dim, hidden)
+        self.h1 = Linear(E, self.enc.d_z + account_dim, hidden)
         self.h2 = Linear(E, hidden, out)
         self.act = act_fn(act)
 

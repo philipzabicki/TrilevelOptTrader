@@ -14,18 +14,52 @@ from trilevel_v1.extopt import common as C
 
 
 def _describe(genome: dict) -> str:
-    st = f"p{genome['stem']['patch']}" if genome["stem"]["kind"] == "patch" else "1m"
+    s = genome["stem"]
+    if s["kind"] == "patch":
+        st = f"p{s['patch']}"
+    elif s["kind"] == "multiscale":
+        st = f"ms{s['patches'][0]}+{s['patches'][1]}"
+    else:
+        st = "1m"
+    d0 = int(genome["d"])
+    blk_ds = [int(b.get("d", d0)) for b in genome["blocks"]]
+    d_tag = f"d{d0}" if all(x == d0 for x in blk_ds) else ("d[" + "->".join(str(x) for x in blk_ds) + "]")
     bdesc = []
     for blk in genome["blocks"]:
         ms = "+".join(m["type"] for m in blk["mixers"])
         if len(blk["mixers"]) == 2:
             ms = f"({ms}:{blk.get('combine', 'sum')})"
         bdesc.append(ms)
-    return f"W{genome['window']}/{st} d{genome['d']} [{', '.join(bdesc)}] -> {genome['readout']}"
+    extras = []
+    if int(genome.get("d_z", 128)) != 128:
+        extras.append(f"z{genome['d_z']}")
+    reg = genome.get("input_reg") or {}
+    if reg.get("revin"):
+        extras.append("RevIN")
+    if float(reg.get("noise_std", 0.0)) > 0:
+        extras.append(f"ns={reg['noise_std']}")
+    dp = genome.get("dropout") or {}
+    if float(dp.get("feat", 0.0)) > 0:
+        extras.append(f"fd={dp['feat']}")
+    if float(dp.get("drop_path", 0.0)) > 0:
+        extras.append(f"dp={dp['drop_path']}")
+    ex_s = (" {" + ",".join(extras) + "}") if extras else ""
+    return f"W{genome['window']}/{st} {d_tag} [{', '.join(bdesc)}] -> {genome['readout']}{ex_s}"
+
+
+def _fmt_tr(tr: dict) -> str:
+    s = f"lr={tr['lr']} B={tr['batch']} wd={tr['weight_decay']}"
+    if tr.get("ema_decay"):
+        s += f" ema={tr['ema_decay']}"
+    if tr.get("label_smoothing"):
+        s += f" ls={tr['label_smoothing']}"
+    if tr.get("beta2"):
+        s += f" b2={tr['beta2']}"
+    return s
 
 
 def _best_ce(t: dict):
-    for k in ("rung2_ce_drop", "rung1_ce_drop", "fold1_ce_drop"):
+    for k in ("rung2_ce_drop", "rung1_ce_drop"):
         v = t.get(k)
         if v is not None and np.isfinite(v):
             return float(v)
@@ -75,7 +109,7 @@ def main(argv=None) -> int:
                 f"{'—' if pnl is None else f'{pnl:+7.1f}':>7} "
                 f"{ced*100:+7.2f}% {t.get('n_params', 0):8d} "
                 f"{'—' if vram is None else f'{vram:4.2f}G':>5} | "
-                f"{_describe(gm)} | lr={tr['lr']} B={tr['batch']} wd={tr['weight_decay']}"
+                f"{_describe(gm)} | {_fmt_tr(tr)}"
             )
 
     if r1:
