@@ -98,6 +98,41 @@ Na mocy decyzji użytkownika z 2026-12-25/26 (**1.a**: czysta ewolucja po 3-fold
   5. **Odblokowanie cięższych skanów dla długich okien:** równoległe skany (`mamba2`, `mlstm`, `lru`) odblokowane do `T = 128` (`W = 128/1m`) oraz dla wszystkich `W = 256–1024` przez patchowanie/`multiscale` (`T ≤ 64`); tylko sekwencyjna pętla `slstm` pozostaje ograniczona do `T ≤ 64`. Pełna zgodność wsteczna z genomami `v1`.
 - **[search.py](../src/trilevel_v1/nets2/search.py) (`nets2_search-2.0`) i [nets2_stage2_t105_v2.json](../configs/nets2_stage2_t105_v2.json):** start od 6 liderów `v1` (`n005, n033, n000, n009, n016, n011`) przez `startup.seed_from`, zatwierdzony budżet `64` próby (`6` bazowych `v1` + `10` losowych + `48` ewolucji), świeże ziarna `[66, 67, 68] -> [69, 70, 71]`. Szablon: [nets2_stage2_template_v1.json](../configs/nets2_stage2_template_v1.json).
 
+### Wyniki `nets2_stage2_t105_v2` (`64/64` prób, `5 h 50 min`, `0/64` błędów, 2026-12-26)
+
+Zakończone wszystkie **`64/64`** próby w **`5 h 50 min 07 s`** (`14` pełnych finalistów Rung 2 na 6 świeżych ziarnach `66–71`, `27` ukończonych Rung 1, `23` przyciętych po Foldzie 1; szczyt VRAM `5,705 GB`, mediana `2,692 GB`, p90 `4,109 GB`; **`0 / 44` rodziców ewolucji z `PRUNED_FOLD1`** — `28` z `COMPLETE_RUNG2`, `16` z `COMPLETE_RUNG1`). `13/14` finalistów Rung 2 miało dodatni średni SQN (`76/83 = 91,6%` dopuszczalnych pojedynczych ziaren na plusie):
+
+| # | Próba (`v2`) | Źródło | SQN (`66–71`) | `sd` (`+/6`) | Zespół `EnsSQN` (`EnsPnL`) | PnL/m (6s) | CE (6s) | Param. | Architektura i trening |
+|---:|---|---|---:|---:|---|---:|---:|---:|---|
+| **1** | **`n000`** | baza (`v1:n005`) | **`+0,713`** | 0,331 (6/6) | `+0,633` (`+49,8$`) | **`+56,5$`** | `+9,88%` | 359k | `W32/1m d128 rms [(lru+conv:sum)+SwiGLU]×2 -> last`, `lr=3e-4, B=512, wd=1e-4` |
+| **2** | **`n053`** | mut. (`n023`) | `+0,634` | 0,234 (6/6) | `+0,014` (`+1,0$`) | `+50,5$` | `+10,64%` | 260k | `W32/1m d128 ln [(lru+conv:sum), (lru+conv:sum)+SwiGLU] -> last`, `lr=3e-4, B=512, wd=1e-4` |
+| **3** | **`n062`** | krzyż. (`n027×n049`) | `+0,625` | 0,404 (6/6) | `+0,206` (`+14,8$`) | `+46,3$` | `+9,81%` | 271k | `W16/ms1+4 d48 [(gru+mlstm:gate)+SwiGLU, (gru+tsmixer:gate)+SwiGLU] -> attn`, `lr=3,64e-4, B=512, wd=3,19e-3` |
+| **4** | **`n002`** | baza (`v1:n000`) | `+0,588` | 0,153 (6/6) | **`+0,707` (`+55,7$`)** | `+44,6$` | `+9,96%` | 193k | `W16/1m d128 ln [gru] -> last`, `lr=3e-4, B=512, wd=1e-4` |
+| 5 | `n021` | mut. (`n005`) | `+0,555` | 0,295 (6/6) | `+0,251` (`+19,0$`) | `+42,5$` | `+10,33%` | 271k | `W16/ms1+4 d48 [(gru+mlstm:gate)+SwiGLU, (gru+tsmixer:gate)+SwiGLU] -> attn`, `lr=3,64e-4, B=512, wd=1,72e-6` |
+| 6 | `n023` | mut. (`n000`) | `+0,542` | 0,387 (6/6) | `+0,077` (`+5,6$`) | `+42,2$` | `+9,79%` | 360k | `W32/1m d128 ln [(lru+conv:sum)+SwiGLU]×2 -> last` (`R1 CE +12,09%`) |
+| 7 | `n001` | baza (`v1:n033`) | `+0,525` | **0,125** (6/6) | `+0,435` (`+35,1$`) | `+42,5$` | `+10,75%` | 178k | `W64/p4 d48 rms [tsmixer+MLP, tsmixer+MLP, conv, (mamba2+tsmixer:sum)+MLP] -> attn`, `lr=8,66e-5, B=1024, wd=4,30e-3` |
+| 8 | **`n027`** | mut. (`n021`) | `+0,523` | 0,305 (5/6) | `+0,662` (`+51,7$`) | `+36,8$` | `+10,20%` | 271k | `W16/ms1+4 d48 [(gru+mlstm:gate)+SwiGLU, (gru+tsmixer:gate)+SwiGLU] -> attn` (`R1 CE +12,10%`) |
+| 9 | **`n016`** | mut. (`n000`) | `+0,486` | 0,490 (5/6) | `+0,670` (`+51,2$`) | `+38,1$` | `+9,26%` | 363k | `W32/1m d128 [(lru+conv:sum)+SwiGLU]×2 -> last` |
+| 10 | `n041` | mut. (`n027`) | `+0,401` | 0,343 (5/6) | `+0,554` (`+43,8$`) | `+32,2$` | `+9,73%` | 271k | `W16/ms1+4 d48 [(gru+mlstm:gate), (gru+tsmixer:gate)] -> attn {dp=0.16}` (**`R1 CE +12,21%`**) |
+| 11 | `n044` | mut. (`n027`) | `+0,400` | 0,379 (5/6) | `+0,658` (`+51,3$`) | `+29,0$` | `+10,46%` | 271k | `W16/ms1+4 d48 [(gru+mlstm:gate), (gru+tsmixer:gate)] -> attn`, `wd=2,17e-6` |
+| 12 | **`n049`** | krzyż. (`n038×n043`) | `+0,257` | 0,323 (5/6) | `+0,147` (`+12,0$`) | `+22,6$` | **`+11,98%`** | 293k | `W16/ms1+4 d48 [(gru+mlstm:gate), tsmixer, (conv+gru:gate), (mamba2+tsmixer:sum)] -> attn {ns=0.111}` (**rekord 6s CE**) |
+| 13 | `n005` | baza (`v1:n011`) | `+0,107` | 0,369 (4/6) | `+0,239` (`+18,9$`) | `+13,1$` | `+0,04%` | 136k | `W16/1m d48 [(gru+tsmixer:gate)+SwiGLU]×2 -> attn` |
+| 14 | `n028` | mut. (`n021`) | `−1,000` (`+0,259` 5/5) | 0,240 (5/5) | `+0,400` (`+30,9$`) | `+21,5$` | `+7,88%` | 250k | `W16/ms1+4 d48 [(gru+mlstm:gate), (gru+tsmixer:gate)] -> attn` (1 ziarno niedop.) |
+
+#### Łączny ranking 12-seedowy (`60–71` = `v1` + `v2`) i ocena rozszerzeń sekcji 6
+
+| Architektura (`v1` / `v2`) | 12-seed SQN (`v1` / `v2`) | `sd` (`+/12`) | Śr. PnL/m (12s) | Śr. `EnsSQN` (`v1` / `v2`) | Śr. `EnsPnL` | Param. |
+|---|---:|---:|---:|---:|---:|---:|
+| **`v1:n005` / `v2:n000` (`LRU+Conv W32/1m d128`)** | **`+0,730`** (`+0,746` / `+0,713`) | 0,258 (**12/12**) | **`+55,2$`** | `+0,739` (`+0,845` / `+0,633`) | `+57,9$` | 359k |
+| **`v1:n000` / `v2:n002` (`GRU W16/1m d128`)** | `+0,649` (`+0,711` / `+0,588`) | **0,163 (12/12)** | `+49,0$` | **`+0,756`** (`+0,806` / `+0,707`) | **`+61,5$`** | 193k |
+| **`v1:n033` / `v2:n001` (`TSMix+Conv+Mamba2 W64/p4`)** | `+0,582` (`+0,639` / `+0,525`) | 0,185 (**12/12**) | `+46,8$` | `+0,647` (`+0,859` / `+0,435`) | `+52,7$` | 178k |
+| `v1:n011` / `v2:n005` (`GRU+TSMix W16/1m d48`) | `+0,324` (`+0,541` / `+0,107`) | 0,383 (10/12) | `+25,2$` | `+0,533` (`+0,827` / `+0,239`) | `+39,3$` | 136k |
+
+Wnioski po łącznych **`192` architekturach (`v1` + `v2`, `0` błędów)**:
+1. **Naprawiona ewolucja (`asha-1.1`) zadziałała dokładnie zgodnie z celem CE:** `0/44` rodziców z `PRUNED_FOLD1`, nowy rekord 3s CE (`n041 +12,21%`) i 6s CE (`n049 +11,98%`). Jednocześnie drugi raz z rzędu potwierdziło się, że wewnątrz ścisłej czołówki dalsze podbijanie CE powyżej `~10%` nie poprawia już SQN (`Spearman(CE2, SQN) = +0,12`, `Spearman(CE2, EnsSQN) = −0,19`).
+2. **Co wygrało z rozszerzeń sekcji 6:** **`multiscale` stem (`W16/ms1+4`)** zdobył `7/14` miejsc Rung 2 (rekord 6s CE `n049 +11,98%`, `#3` SQN `n062 +0,625`, `#3` zespół `n027 +0,662`), a `drop_path` i `noise_std` wsparły rekordy CE. Natomiast `W ≥ 256`, `RevIN`, `feat_drop`, `EMA`, `label_smoothing`, `beta2 ≠ 0,999` i piramida nie przebiły się do Rung 2 (na `t105 s53` długie horyzonty są już w cechach `RP/VP`, `RevIN` zaciera poziomy nierównowag, a `label_smoothing` zaniża surowy spadek CE).
+3. **Wyraźna dwójka liderów zweryfikowanych na 12 niezależnych ziarnach (`12/12+`):** **`v1:n005` (`LRU+Conv W32/1m d128`, `359k`, SQN `+0,730`, `+55,2 USDC/m`)** oraz **`v1:n000` (`GRU W16/1m d128`, `193k`, `EnsSQN +0,756`, `+61,5 USDC/m`, `sd = 0,163`)** — oba lekkie, stabilne i gotowe pod Etap 3 (PPO).
+
 ## 6. Zrealizowane rozszerzenia przestrzeni Etapu 2 (2026-12-26)
 
 Wszystkie punkty (0–4) z pierwotnej listy „Na przyszłość” z 2026-12-24 zostały zaimplementowane w `nets2-1.1` / `nets2_space-2.0` / `nets2_asha-1.1` / `nets2_search-2.0` i zweryfikowane testami jednostkowymi (`50/50`) oraz rzeczywistym przebiegiem GPU na RTX 4060 (`E = 6`, `F = 468`).

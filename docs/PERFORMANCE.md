@@ -3056,6 +3056,13 @@ Pomiar smoke na rzeczywistej karcie NVIDIA RTX 4060 Laptop 8 GB (`PyTorch 2.14.1
 
 Optymalizacja pre-cap `mb` w `train.py` (ograniczenie początkowego `E·mb·W·F·4 ≤ 750 MB` przed pierwszą kompilacją Triton) nie zmienia `mb` dla krótkich okien `W ≤ 64` (pełna zgodność z `v1`), a dla skrajnych okien `W = 1024` przyspiesza zimny start **`2,85×`** i zmniejsza szczyt VRAM **`2,84×`** z zachowaniem identycznego efektywnego rozmiaru partii `B`.
 
+#### 5. Drugie study produkcyjne Etapu 2: `nets2_stage2_t105_v2` (`64/64` architektur, 2026-12-26)
+
+Pomiar pełnego study ([configs/nets2_stage2_t105_v2.json](../configs/nets2_stage2_t105_v2.json), commit `02b558d`, `F = 468` cech z `meta9/t105 s53`, rozszerzona przestrzeń `nets2_space-2.0` + naprawiona ewolucja `nets2_asha-1.1`, i7-13650HX + RTX 4060 Laptop 8 GB):
+- **Czas całkowity (`64/64` architektur):** **`5 h 50 min 07 s`** (suma czasów prób `18 830,9 s = 5,23 h`; `23` przycięte po Foldzie 1 przez ASHA, `27` pełne Rung 1, `14` pełne Rung 2 na `E = 6` + wsadowy replay `hlsim`).
+- **Stabilność pamięci i obliczeń:** **`0/64` błędów OOM i `0/64` NaN** (łącznie **`0/192` błędów** przez całe `v1 + v2`!); szczyt VRAM **`5,705 GB`** (jeszcze niżej niż w `v1` `7,134 GB` dzięki pre-cap `mb`), mediana **`2,692 GB`**, p90 **`4,109 GB`**.
+- **Weryfikacja naprawy ewolucji:** `0/44` rodziców z `PRUNED_FOLD1` (`28` `COMPLETE_RUNG2`, `16` `COMPLETE_RUNG1`); nowy rekord 6-seedowego CE `n049 +11,98%` (`W16/ms1+4`, `293k`, `4,50 GB`); liderzy SQN/zespołu po 12 niezależnych ziarnach (`60–71`): `v1:n005 / v2:n000` (`LRU+Conv`, SQN `+0,730`, `12/12+`) i `v1:n000 / v2:n002` (`GRU`, `EnsSQN +0,756`, `12/12+`, `sd = 0,163`).
+
 
 
 
