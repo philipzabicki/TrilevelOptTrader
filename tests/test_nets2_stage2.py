@@ -548,3 +548,76 @@ def test_v1_genome_canonical_id_and_parity_preserved():
     assert any("ema_decay" in c["training"] for c in pool)
     assert any("d_z" in c["genome"] for c in pool)
     assert any(any("d" in b for b in c["genome"]["blocks"]) for c in pool)
+
+
+# ------------------------------------------------------------------------------------------------ Stage-3 PPO
+def test_frozen_head_policy_net_member_independence_and_stack_members():
+    """FrozenHeadPolicyNet must be member-independent, match ppo.build / ppo.stack_members, and work for L=1."""
+    from trilevel_v1.nets2 import ens as EN, ppo as PPO
+
+    sig_dim, acc_dim, out_dim = 140, 24, 17
+    seeds = [80, 81, 82]
+    net = MOD.build_frozen_policy(sig_dim, seeds, acc_dim, 64, out_dim, "SiLU", device="cpu", layers=2)
+    assert net.L == 1 and net.E == 3
+    # Member 1 initialized alone must match slice 1 of ensemble
+    solo = MOD.build_frozen_policy(sig_dim, [81], acc_dim, 64, out_dim, "SiLU", device="cpu", layers=2)
+    x = torch.randn(3, 5, 1, sig_dim)
+    acc = torch.randn(3, 5, acc_dim)
+    y_ens = net(x, acc)
+    y_solo = solo(x[1:2], acc[1:2])
+    assert y_ens.shape == (3, 5, out_dim) and torch.allclose(y_ens[1], y_solo[0], atol=1e-6)
+
+    # stack_members reproduces exact outputs
+    states = [EN.member_state(net, e) for e in range(3)]
+    sp = {"sizes": [3, 4, 2, 2, 2, 2, 2]}
+    # Verify ppo._build_one_policy + load_member round-trip
+    spec = {"kind": "frozen_head", "head_hidden": 64, "head_layers": 2, "head_act": "SiLU"}
+    net2 = PPO._build_one_policy(spec, sig_dim, [0, 1, 2], out_dim, "cpu")
+    for e, st in enumerate(states):
+        EN.load_member(net2, e, st)
+    assert torch.allclose(net2(x, acc), y_ens, atol=1e-6)
+
+
+def test_extract_frozen_signals_exact_parity_with_live_encoder():
+    """extract_frozen_signals must match live EnsembleNet embed/probs/std/logits bit-closely and load v2:n000."""
+    from trilevel_v1.nets2 import ppo_stage3 as P3
+
+    gm = SP.reference_baselines()[5]["genome"]  # ref_lru_conv_w32
+    n_feat, N = 16, 120
+    rng = np.random.default_rng(123)
+    Xn = rng.standard_normal((N, n_feat)).astype(np.float32)
+    net = MOD.build(gm, n_feat, [60, 61, 62], "cpu")
+    net.eval()
+    Z, names = P3.extract_frozen_signals(net, Xn, N, e_best=1, device="cpu", batch=16)
+    assert Z.shape == (N, net.d_z + 12) and len(names) == net.d_z + 12
+    assert np.isfinite(Z).all()
+    chk = np.array([31, 45, 77, 119], dtype=np.int64)
+    ar = torch.arange(-net.L + 1, 1)
+    xw = torch.as_tensor(Xn)[torch.as_tensor(chk)[:, None] + ar]
+    with torch.inference_mode():
+        z_live = net.embed(xw).float()
+        logits = net(xw).float()
+        probs = torch.softmax(logits, dim=-1)
+    assert np.allclose(Z[chk, :net.d_z], z_live[1].numpy(), atol=1e-5)
+    assert np.allclose(Z[chk, net.d_z:net.d_z + 3], probs.mean(0).numpy(), atol=1e-6)
+    assert np.allclose(Z[chk, net.d_z + 3:net.d_z + 6], probs.std(0, unbiased=False).numpy(), atol=1e-6)
+    assert np.allclose(Z[chk, net.d_z + 9:net.d_z + 12], probs[1].numpy(), atol=1e-6)
+
+    # Checkpoint choice rule: requires closes >= 1, picks highest pnl_usd, ties -> earlier
+    es_map = {
+        100: {"closes": 0, "pnl_usd": 50.0},
+        200: {"closes": 2, "pnl_usd": 12.0},
+        300: {"closes": 5, "pnl_usd": 12.0},
+        400: {"closes": 3, "pnl_usd": -5.0},
+    }
+    assert P3._choose_es_checkpoint(es_map, [100, 200, 300, 400], min_closes=1) == 200
+    assert P3._choose_es_checkpoint({100: {"closes": 0, "pnl_usd": 0.0}}, [100], min_closes=1) is None
+
+    # Config loads v2:n000 cleanly
+    cfg = C.jread(C.ROOT / "configs" / "ppo_stage3_t105_lruconv_pilot_v1.json")
+    assert cfg is not None
+    v2_path = C.ROOT / cfg["encoder"]["trials_path"]
+    if v2_path.exists():
+        cand, lab = P3.load_encoder_candidate(cfg["encoder"])
+        assert lab == "nets2_stage2_t105_v2:n000"
+        assert cand["genome"]["window"] == 32 and cand["genome"]["d"] == 128

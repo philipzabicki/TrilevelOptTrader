@@ -1,0 +1,99 @@
+{
+ "protocol_version": "ppo_stage3_t105_lruconv_pilot_v1",
+ "_comment": "Etap 3 (PPO) — szybki pilot diagnostyczny na zamrozonym enkoderze LRU+Conv (lider v2:n000 / v1:n005, Oracle t105 + s53). Zatwierdzone przez uzytkownika 2026-12-26/27: zamrozone pelne wyjscie enkodera (z_best 128 + 6-kopiowe ens_probs/std/logits + best_probs = 140 cech), 3 swieze seedy PPO rownolegle [80, 81, 82], 3 warianty entropii (0.005 / 0.02 / 0.05), 3 foldy (VIII/IX/X 2026; holdout XI zamkniety). Przyszla praca: wyjscia OOF bez leakowania na treningu.",
+ "run": {
+  "root": "data/results/trilevel",
+  "run_label": "ppo_stage3_t105_lruconv_pilot_v1"
+ },
+ "source": {
+  "driver": "meta9",
+  "study_config": "configs/meta9_v1.json",
+  "trial": "t105",
+  "feature_seed": 53,
+  "selection_rounds_path": "data/results/trilevel/trilevel_meta_v9/runs/xo_adfe8cc998153097/s53/selection/rounds.json",
+  "rp_semantics": "rp-2.2"
+ },
+ "encoder": {
+  "trials_path": "data/results/trilevel/nets2_stage2_t105_v2/trials.json",
+  "trial_name": "n000",
+  "seeds": [
+   60,
+   61,
+   62,
+   63,
+   64,
+   65
+  ]
+ },
+ "env": {
+  "account_usd": 1000.0,
+  "min_equity_terminate_usd": 10.0,
+  "liquidation_model": "taker_backstop_v1"
+ },
+ "head": {
+  "hidden": 128,
+  "layers": 2,
+  "act": "SiLU"
+ },
+ "ppo_seeds": [
+  80,
+  81,
+  82
+ ],
+ "folds": [
+  1,
+  2,
+  3
+ ],
+ "thresholds": [
+  1003520,
+  2007040,
+  3010560,
+  4014080,
+  5017600,
+  6021120
+ ],
+ "ppo_base": {
+  "num_envs": 1024,
+  "rollout_len": 60,
+  "ppo_epochs": 4,
+  "minibatch": 4096,
+  "gamma": 0.999,
+  "gae_lambda": 0.95,
+  "clip_epsilon": 0.2,
+  "entropy_coef": 0.02,
+  "critic_loss": "smooth_l1",
+  "critic_coef": 1.0,
+  "value_clip": null,
+  "adv_norm": "both",
+  "grad_clip": 1.0,
+  "optimizer": "adam",
+  "lr_actor": 0.0003,
+  "lr_critic": 0.0003,
+  "weight_decay": 0.0,
+  "beta1": 0.9,
+  "beta2": 0.999,
+  "adam_eps": 1e-08,
+  "reward": "log_growth_open_free_no_funding"
+ },
+ "variants": {
+  "ent0.005": {
+   "entropy_coef": 0.005
+  },
+  "ent0.02": {
+   "entropy_coef": 0.02
+  },
+  "ent0.05": {
+   "entropy_coef": 0.05
+  }
+ },
+ "rules": {
+  "min_closes": 1,
+  "inadmissible_value": -1.0
+ },
+ "execution": {
+  "env_threads": 6,
+  "stepper_threads": 12,
+  "replay_threads": 6
+ }
+}

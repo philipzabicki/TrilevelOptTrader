@@ -1,0 +1,571 @@
+"""Stage-3 PPO driver with precomputed frozen Stage-2 signal encoder (`nets2`).
+
+Architecture & workflow:
+  1. `build_encoder_signals(cfg)`:
+     For each common expanding fold k in {1, 2, 3} (Aug / Sep / Oct 2026; holdout Nov 2026 strictly untouched):
+       * fits the fold's causal feature scaler on training rows only (`43_200 .. es_start`),
+       * trains `E_enc` copies (default 6) of the chosen Stage-2 signal network (e.g. `LRU+Conv` `v2:n000` / `v1:n005`)
+         strictly on Fold k's training rows (early stopping on Fold k's ES rows),
+       * selects `e_best = argmin(es_ce)` strictly on ES (zero Val look-ahead),
+       * sweeps every usable row up to `val_end` in eval mode (`dropout = 0`, float32, TF32 off) to precompute the
+         full frozen encoder output `Z_sig` (shape `(val_end, D_sig)`):
+           - `z_best` (`d_z`, e.g. 128): full latent representation `embed(X[r-W+1..r])` of `e_best`,
+           - `ens_probs` (3): 6-copy ensemble mean probabilities `[p_short, p_flat, p_long]`,
+           - `ens_prob_std` (3): 6-copy ensemble std across members (uncertainty / agreement),
+           - `ens_logits_c` (3): 6-copy ensemble mean centered logits,
+           - `best_probs` (3): probabilities of `e_best` matching `z_best`.
+       * verifies bit-level parity of `Z_sig` vs live `EnsembleNet` on 16 random rows, then saves compressed `.npz`
+         via `hlhist.array_cache.write_npz` + `fold<k>_weights.pt` + `fold<k>_meta.json`.
+  2. `run_pilot(cfg)`:
+     Trains `E_ppo` independent PPO seeds simultaneously on GPU via `nets2.ppo.EnsTrainer` with `FrozenHeadPolicyNet`
+     (`L = 1` over `Z_sig`, `exec_model = "curve"`, `1000 USDC`, continuous `1-40x` SL/TP actions, `taker_backstop_v1`,
+     `log_growth_open_free_no_funding`), evaluates all `E_ppo * n_ckpts` checkpoints on ES in ONE batched `ppo.replay`
+     call, selects each seed's best admissible ES checkpoint (`closes >= min_closes`, max PnL, ties -> earlier),
+     and evaluates chosen checkpoints on the validation month (reporting `log_growth`, `pnl_usd`, `sqn`, `closes`,
+     `max_drawdown`, `liquidations`, `fees_usd`, `funding_usd`, `sl_exits`, `tp_exits`, `minutes_in_position`).
+
+Future work (user 2026-12-27, docs/ppo_stage3_plan.md):
+  Replace in-sample training-range frozen encoder outputs with expanding/purged out-of-fold (OOF) encoder predictions
+  so PPO trains on realistic OOS signal sharpness matching ES / Val / live.
+
+    python -m trilevel_v1.nets2.ppo_stage3 --config configs/ppo_stage3_t105_lruconv_pilot_v1.json --encode | --run | --status
+"""
+from __future__ import annotations
+
+import argparse
+import gc
+import hashlib
+import json
+import math
+import os
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from hlhist.array_cache import write_npz
+
+from ..extopt import common as C, meta5 as M, meta5_pnl as MP, meta5_pnl_measures as PM, meta6 as B
+from ..rl import cont_action as CA, ppo_n155 as PN155
+from . import ens as EN, inputs as INP, model as MOD, ppo as PPO, search as S, space as SP, train as TR
+
+VERSION = "nets2_ppo_stage3-1.0"
+NS = 10 ** 9
+
+
+def load_encoder_candidate(enc_cfg: dict) -> tuple[dict, str]:
+    """Load the chosen Stage-2 architecture `(candidate, label)` from a saved Stage-2 ledger."""
+    tp = Path(enc_cfg["trials_path"])
+    if not tp.is_absolute():
+        tp = C.ROOT / tp
+    led = C.jread(tp)
+    if led is None:
+        raise FileNotFoundError(f"missing Stage-2 trials ledger: {tp}")
+    name = str(enc_cfg["trial_name"])
+    tr = next((t for t in led["trials"] if t["name"] == name), None)
+    if tr is None:
+        raise KeyError(f"trial {name!r} not found in {tp}")
+    cand = {
+        "genome": SP.repair_genome(tr["candidate"]["genome"]),
+        "training": SP.repair_training(tr["candidate"]["training"]),
+    }
+    return cand, f"{led.get('protocol_version', 'stage2')}:{name}"
+
+
+def ppo_env_cfg(cfg: dict) -> dict:
+    """Build and verify the official Stage-3 PPO hlsim environment config."""
+    env = dict(PN155.env_cfg())
+    u = cfg["env"]
+    env["equity0_usd"] = float(u["account_usd"])
+    env["min_equity_terminate_usd"] = float(u.get("min_equity_terminate_usd", 10.0))
+    env["liquidation_model"] = str(u["liquidation_model"])
+    if env.get("exec_model") != "curve":
+        raise RuntimeError(f"expected exec_model='curve', got {env.get('exec_model')!r}")
+    if env.get("action_mode") != "continuous" or int(env.get("lev_max", 0)) != 40:
+        raise RuntimeError(f"unexpected action space in env_cfg: mode={env.get('action_mode')} lev_max={env.get('lev_max')}")
+    return env
+
+
+def run_dir(cfg: dict) -> Path:
+    r = cfg["run"]
+    return C.ROOT / r["root"] / r["run_label"]
+
+
+@torch.inference_mode()
+def extract_frozen_signals(
+    net: MOD.EnsembleNet,
+    Xn: np.ndarray,
+    n_rows: int,
+    e_best: int,
+    device: str = "cuda",
+    batch: int | None = None,
+) -> tuple[np.ndarray, list[str]]:
+    """Sweep rows `[L-1, n_rows)` in eval mode (float32, TF32 off) -> `(Z_sig (n_rows, D_sig), col_names)`.
+
+    Rows `0..L-2` are zero-filled and never read (PPO starts at warmup row 43_200 >> L).
+    """
+    was = net.training
+    net.eval()
+    prev = (torch.backends.cuda.matmul.allow_tf32, torch.backends.cudnn.allow_tf32)
+    torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = False
+    try:
+        E, L, d_z = net.E, net.L, net.d_z
+        d_sig = d_z + 12
+        Z = np.zeros((int(n_rows), d_sig), dtype=np.float32)
+        X_t = torch.as_tensor(np.ascontiguousarray(Xn[:n_rows], dtype=np.float32), device=device)
+        ar = torch.arange(-L + 1, 1, device=device)
+        rows = np.arange(L - 1, int(n_rows), dtype=np.int64)
+        g_all = torch.as_tensor(rows, device=device)
+        bs = max(32, min(4096 // max(1, E), 131072 // max(1, E * L))) if batch is None else int(batch)
+
+        k = 0
+        while k < len(rows):
+            try:
+                g = g_all[k:k + bs]
+                xw = X_t[g[:, None] + ar]                        # (nb, L, F)
+                z_all = net.embed(xw).float()                    # (E, nb, d_z)
+                logits = net.fc2(net.head_drop(net.head_act(net.fc1(z_all)))).float()  # (E, nb, 3)
+                probs = F.softmax(logits, dim=-1)                # (E, nb, 3)
+
+                z_best = z_all[e_best]                           # (nb, d_z)
+                ens_p = probs.mean(dim=0)                        # (nb, 3)
+                ens_std = probs.std(dim=0, unbiased=False)       # (nb, 3)
+                logits_c = (logits - logits.mean(dim=-1, keepdim=True)).mean(dim=0)    # (nb, 3)
+                best_p = probs[e_best]                           # (nb, 3)
+                pack = torch.cat([z_best, ens_p, ens_std, logits_c, best_p], dim=-1)   # (nb, d_z + 12)
+                Z[rows[k]:rows[k] + len(g)] = pack.cpu().numpy()
+                k += len(g)
+            except torch.OutOfMemoryError:
+                torch.cuda.empty_cache()
+                if bs <= 32:
+                    raise
+                bs = max(32, bs // 2)
+
+        names = (
+            [f"z_{i}" for i in range(d_z)]
+            + ["ens_p_short", "ens_p_flat", "ens_p_long"]
+            + ["ens_std_short", "ens_std_flat", "ens_std_long"]
+            + ["ens_logit_short", "ens_logit_flat", "ens_logit_long"]
+            + ["best_p_short", "best_p_flat", "best_p_long"]
+        )
+        return Z, names
+    finally:
+        torch.backends.cuda.matmul.allow_tf32, torch.backends.cudnn.allow_tf32 = prev
+        net.train(was)
+
+
+def build_encoder_signals(cfg: dict, device: str = "cuda", compile_: bool = True) -> dict[int, dict]:
+    """Train & freeze the Stage-2 leader per fold and cache full precomputed signals atomically."""
+    S.setup_off_c_caches()
+    C.high_qos()
+    B.keep_awake()
+
+    rdir = run_dir(cfg)
+    edir = rdir / "encoder"
+    edir.mkdir(parents=True, exist_ok=True)
+    enc_cfg = cfg["encoder"]
+    cand, label = load_encoder_candidate(enc_cfg)
+    gm = cand["genome"]
+    enc_seeds = [int(s) for s in enc_cfg["seeds"]]
+    cand_id = SP.candidate_id(cand)
+
+    # Quick check if all 3 folds already exist & match candidate_id + seeds
+    metas: dict[int, dict] = {}
+    need_folds = []
+    for k in (1, 2, 3):
+        mp = edir / f"fold{k}_meta.json"
+        sp = edir / f"fold{k}_sig.npz"
+        if mp.exists() and sp.exists():
+            m = C.jread(mp)
+            if m and m.get("candidate_id") == cand_id and m.get("seeds") == enc_seeds and m.get("version") == VERSION:
+                metas[k] = m
+                continue
+        need_folds.append(k)
+    if not need_folds:
+        C.log(f"All 3 frozen encoder signal caches up-to-date in {C.rel(edir)}")
+        return metas
+
+    inp = INP.load_stage2_inputs(cfg["source"], load_hlsim=False)
+    tc = S.make_tcfg(cand["training"], inp.training_base, lr_min_ratio=float(cfg.get("encoder_lr_min_ratio", 0.01)))
+    avail_all = np.asarray(inp.grid.t_ns, np.int64) + 60 * NS
+    L_q = int(inp.q.shape[0])
+    sup_start = inp.grid.row(M.ns(B.config()["calendar"]["supervised_start"]))
+
+    for f in inp.calendar_folds:
+        k = int(f["fold"])
+        if k not in need_folds:
+            continue
+        t0 = time.perf_counter()
+        e0 = inp.grid.row(M.ns(f["es_utc"][0]))
+        v0 = inp.grid.row(M.ns(f["valid_utc"][0]))
+        v1 = inp.grid.row(M.ns(f["valid_utc"][1]))
+        tr_rows = M._score_rows(inp.grid, inp.data, sup_start, e0, L_q)
+        es_rows = M._score_rows(inp.grid, inp.data, e0, v0, L_q)
+        va_rows = M._score_rows(inp.grid, inp.data, v0, v1, L_q)
+        Xn = S._fit_apply_fold_scaler(inp.X[:v1], tr_rows)
+        spe = math.ceil(len(tr_rows) / int(tc["batch"]))
+
+        C.log(f"[Encoder Fold {k}] Training {len(enc_seeds)} seeds of {label} | {SP.describe(gm)}")
+        res = TR.train_fold(
+            gm, enc_seeds, Xn, tr_rows, inp.q, es_rows, np.empty(0, np.int64),
+            inp.checkpoint_rule, M.checkpoint_steps(inp.checkpoint_rule, spe), tc,
+            device=device, compile_=S._should_compile(gm, compile_),
+            log=lambda *_: None, val_rows=va_rows, keep_scores=False,
+        )
+        best_ce = [float(x) for x in res["best_ce"]]
+        best_val_ce = [float(x) for x in res["best_val_ce"]]
+        ce_c = inp.ce_const[k]
+        drops = [INP.relative_ce_drop(v, ce_c) for v in best_val_ce]
+        e_best = int(np.argmin(best_ce))
+
+        # Load every member's best ES-CE checkpoint into a fresh eval EnsembleNet
+        net = MOD.build(gm, Xn.shape[1], enc_seeds, device)
+        for e, st in enumerate(res["best_state"]):
+            EN.load_member(net, e, st)
+        net.eval()
+
+        Z_sig, col_names = extract_frozen_signals(net, Xn, v1, e_best, device=device)
+
+        # Bit-level parity check on 16 random usable rows vs live EnsembleNet forward
+        rng = np.random.default_rng(1000 + k)
+        chk_rows = rng.integers(max(43_200, net.L), v1, size=16)
+        X_t = torch.as_tensor(Xn[:v1], device=device)
+        ar = torch.arange(-net.L + 1, 1, device=device)
+        with torch.inference_mode():
+            prev = (torch.backends.cuda.matmul.allow_tf32, torch.backends.cudnn.allow_tf32)
+            torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = False
+            try:
+                xw = X_t[torch.as_tensor(chk_rows, device=device)[:, None] + ar]
+                z_live = net.embed(xw).float()[e_best].cpu().numpy()
+                p_live = F.softmax(net(xw).float(), dim=-1).mean(dim=0).cpu().numpy()
+            finally:
+                torch.backends.cuda.matmul.allow_tf32, torch.backends.cudnn.allow_tf32 = prev
+        max_z_err = float(np.max(np.abs(Z_sig[chk_rows, :net.d_z] - z_live)))
+        max_p_err = float(np.max(np.abs(Z_sig[chk_rows, net.d_z:net.d_z + 3] - p_live)))
+        if max_z_err > 1e-5 or max_p_err > 1e-6 or not np.isfinite(Z_sig).all():
+            raise RuntimeError(f"Fold {k} frozen signal parity failed: max_z_err={max_z_err}, max_p_err={max_p_err}")
+
+        sig_path = edir / f"fold{k}_sig.npz"
+        write_npz(sig_path, Z=Z_sig, available_at=avail_all[:v1])
+        w_path = edir / f"fold{k}_weights.pt"
+        torch.save({
+            "genome": gm, "seeds": enc_seeds, "e_best": e_best,
+            "best_state": [{kk: vv.cpu() for kk, vv in st.items()} for st in res["best_state"]],
+        }, w_path)
+        sha = hashlib.sha256(np.ascontiguousarray(Z_sig).tobytes()).hexdigest()[:16]
+        meta = {
+            "version": VERSION, "fold": k, "label": label, "candidate_id": cand_id,
+            "genome": gm, "training": cand["training"], "seeds": enc_seeds, "e_best": e_best,
+            "best_seed": enc_seeds[e_best], "best_checkpoint": res["best_checkpoint"],
+            "best_es_ce": [round(x, 6) for x in best_ce],
+            "best_val_ce": [round(x, 6) for x in best_val_ce],
+            "ce_drop_by_seed": [round(x, 6) for x in drops],
+            "ce_drop_mean": float(np.mean(drops)),
+            "n_rows": int(v1), "sig_dim": int(Z_sig.shape[1]), "col_names": col_names,
+            "sig_sha256": sha, "parity_max_z_err": max_z_err, "parity_max_p_err": max_p_err,
+            "train_s": round(res["train_seconds"], 1), "total_s": round(time.perf_counter() - t0, 1),
+            "peak_vram_gb": None if res["peak_vram_gb"] is None else round(res["peak_vram_gb"], 3),
+            "created_at": C.now(),
+        }
+        C.jwrite(meta, edir / f"fold{k}_meta.json")
+        metas[k] = meta
+        C.log(f"[Encoder Fold {k}] DONE in {meta['total_s']}s | CE drop={meta['ce_drop_mean']*100:.2f}% | "
+              f"best_seed={meta['best_seed']} | Z={Z_sig.shape} | parity err={max_z_err:.1e}/{max_p_err:.1e}")
+        del Xn, X_t, net, res, Z_sig
+        gc.collect()
+        if str(device).startswith("cuda"):
+            torch.cuda.empty_cache()
+
+    return metas
+
+
+def _sqn_from_replay(item: dict, e0: float) -> tuple[float | None, int]:
+    """Compute exact trade SQN (t-stat of log trade returns, `meta5_pnl.trades_of`) from replay records."""
+    rec = item["records"]
+    trs = MP.trades_of(rec, float(e0))
+    if not trs:
+        return None, 0
+    rets = np.asarray([t[3] for t in trs], dtype=np.float64)
+    sqn = PM.m_trade_t(rets)
+    return (float(sqn) if math.isfinite(sqn) else None), len(trs)
+
+
+def _slim_summary(item: dict, e0: float) -> dict:
+    sqn, n_tr = _sqn_from_replay(item, e0)
+    e_end = float(item["equity_end"])
+    out = {k: v for k, v in item.items() if k not in ("records", "daily_returns")}
+    out["log_growth"] = float(math.log(max(e_end, 1e-6) / float(e0)))
+    out["sqn"] = sqn
+    out["n_trades"] = int(n_tr)
+    return out
+
+
+def _choose_es_checkpoint(es_by_thr: dict[int, dict], thresholds: list[int], min_closes: int) -> int | None:
+    """User rule (2026-12-11): best ES net PnL among checkpoints with >= min_closes; ties -> earlier."""
+    elig = [t for t in thresholds if int(es_by_thr[t]["closes"]) >= int(min_closes)]
+    if not elig:
+        return None
+    return max(elig, key=lambda t: (float(es_by_thr[t]["pnl_usd"]), -int(t)))
+
+
+def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> dict:
+    """Run all `(variant, fold)` pairs of the Stage-3 PPO diagnostic pilot cleanly with atomic resume."""
+    S.setup_off_c_caches()
+    C.high_qos()
+    B.keep_awake()
+    cfg = C.jread(cfg_path)
+    if cfg is None:
+        raise FileNotFoundError(cfg_path)
+
+    rdir = run_dir(cfg)
+    rdir.mkdir(parents=True, exist_ok=True)
+    enc_metas = build_encoder_signals(cfg, device=device, compile_=compile_)
+
+    env_c = ppo_env_cfg(cfg)
+    e0 = float(env_c["equity0_usd"])
+    ppo_seeds = [int(s) for s in cfg["ppo_seeds"]]
+    E = len(ppo_seeds)
+    thresholds = [int(t) for t in cfg["thresholds"]]
+    min_closes = int(cfg["rules"]["min_closes"])
+    folds_cal = PN155.folds()
+    fold_ids = [int(x) for x in cfg.get("folds", [1, 2, 3])]
+    variants = cfg["variants"]
+    head_cfg = cfg["head"]
+
+    res_path = rdir / "pilot_results.json"
+    ledger = C.jread(res_path) or {
+        "protocol_version": cfg["protocol_version"],
+        "version": VERSION,
+        "config_path": C.rel(cfg_path),
+        "ppo_seeds": ppo_seeds,
+        "thresholds": thresholds,
+        "encoder": {str(k): {kk: v for kk, v in m.items() if kk not in ("genome", "col_names")}
+                    for k, m in enc_metas.items()},
+        "runs": {},
+        "created_at": C.now(),
+    }
+
+    dev = torch.device(device)
+    sp = CA.spec(env_c)
+    step_threads = int(cfg.get("execution", {}).get("stepper_threads", 12))
+    replay_threads = int(cfg.get("execution", {}).get("replay_threads", 6))
+
+    # Run fold by fold so the 450 MB signal tensor loads to GPU only once per fold!
+    for fid in fold_ids:
+        fold = next(f for f in folds_cal if int(f["id"]) == fid)
+        todo_vars = [v for v in variants if f"{v}/fold{fid}" not in ledger["runs"]]
+        if not todo_vars:
+            continue
+        sig_npz = np.load(rdir / "encoder" / f"fold{fid}_sig.npz")
+        Z_np = np.ascontiguousarray(sig_npz["Z"], dtype=np.float32)
+        avail_at = np.asarray(sig_npz["available_at"], dtype=np.int64)
+        rows = PN155.Rows(avail_at)
+        X_gpu = torch.from_numpy(Z_np).to(dev)
+        frags = PN155.fold_fragments(fold)
+        per = {kk: PN155.segment(vv) for kk, vv in PN155.eval_periods(fold).items()}
+
+        for vname in todo_vars:
+            key = f"{vname}/fold{fid}"
+            pp = dict(cfg["ppo_base"])
+            pp.update(variants[vname])
+            actor_spec = {
+                "kind": "frozen_head",
+                "head_hidden": int(head_cfg["hidden"]),
+                "head_layers": int(head_cfg.get("layers", 2)),
+                "head_act": str(head_cfg["act"]),
+            }
+            P = {"actor": actor_spec, "critic": dict(actor_spec), "ppo": pp}
+
+            t_all = time.perf_counter()
+            if dev.type == "cuda":
+                torch.cuda.reset_peak_memory_stats()
+            C.log(f"[PPO {key}] Starting E={E} seeds {ppo_seeds} -> {thresholds[-1]:,} dec/seed | "
+                  f"ent={pp['entropy_coef']} lr={pp['lr_actor']} H={head_cfg['hidden']}x{head_cfg.get('layers', 2)}")
+
+            tr = PPO.EnsTrainer(
+                P, ppo_seeds, X_gpu, rows, env_c, frags,
+                threads=int(cfg.get("execution", {}).get("env_threads", 6)),
+                device=dev, log=lambda m: None, n_dev=rows.n_dev,
+                compile_=compile_, stepper_threads=step_threads,
+            )
+
+            ck_states: dict[int, list[dict]] = {}
+            ck_times: dict[int, float] = {}
+            t_last = time.perf_counter()
+
+            def _on_ck(trainer: PPO.EnsTrainer):
+                nonlocal t_last
+                dec = int(trainer.decisions // trainer.E)
+                dt = time.perf_counter() - t_last
+                t_last = time.perf_counter()
+                ck_states[dec] = [
+                    {kk: vv.detach().cpu().clone() for kk, vv in EN.member_state(trainer.actor, e).items()}
+                    for e in range(E)
+                ]
+                ck_times[dec] = round(dt, 1)
+                mr = trainer.metrics[-1]["mean_reward"] if trainer.metrics else []
+                C.log(f"  [{key}] ckpt {dec:>7,d} ({dt:5.1f}s) | mean_rew={[round(x, 6) for x in mr]}")
+
+            try:
+                tr.train_to(thresholds[-1], on_checkpoint=_on_ck, checkpoints=thresholds)
+                train_s = round(time.perf_counter() - t_all, 1)
+                peak_vram = round(torch.cuda.max_memory_allocated() / 2 ** 30, 3) if dev.type == "cuda" else 0.0
+                timing = {kk: round(vv, 1) for kk, vv in tr.timing.items()}
+                final_metrics = tr.metrics[-1] if tr.metrics else {}
+            finally:
+                tr.pool.shutdown(wait=False)
+                tr._prep.shutdown(wait=False)
+                tr.store.pool.shutdown(wait=False)
+                del tr
+                gc.collect()
+                if dev.type == "cuda":
+                    torch._dynamo.reset()
+                    torch.cuda.empty_cache()
+
+            # Batched ES replay: stack ALL (E * len(thresholds)) checkpoints into ONE PolicyNet pass!
+            t_ev = time.perf_counter()
+            flat_states = [ck_states[th][e] for e in range(E) for th in thresholds]
+            es_net = PPO.stack_members(flat_states, actor_spec, int(Z_np.shape[1]), sp, dev)
+            es_raw = PPO.replay(es_net, X_gpu, [per["es"]], env_c, rows, dev, threads=replay_threads, records=True)
+            del es_net
+            if dev.type == "cuda":
+                torch.cuda.empty_cache()
+
+            es_by_seed: dict[str, dict[str, dict]] = {}
+            chosen_by_seed: dict[str, int | None] = {}
+            val_states: list[dict] = []
+            val_seed_order: list[int] = []
+            for e, s in enumerate(ppo_seeds):
+                es_map = {}
+                for ti, th in enumerate(thresholds):
+                    es_map[th] = _slim_summary(es_raw[e * len(thresholds) + ti][0], e0)
+                es_by_seed[str(s)] = {str(th): es_map[th] for th in thresholds}
+                ch = _choose_es_checkpoint(es_map, thresholds, min_closes)
+                chosen_by_seed[str(s)] = ch
+                if ch is not None:
+                    val_states.append(ck_states[ch][e])
+                    val_seed_order.append(e)
+
+            # Batched Val replay for all admissible seeds
+            val_by_seed: dict[str, dict | None] = {str(s): None for s in ppo_seeds}
+            if val_states:
+                val_net = PPO.stack_members(val_states, actor_spec, int(Z_np.shape[1]), sp, dev)
+                val_raw = PPO.replay(val_net, X_gpu, [per["val"]], env_c, rows, dev, threads=replay_threads, records=True)
+                del val_net
+                for idx_v, e in enumerate(val_seed_order):
+                    s = ppo_seeds[e]
+                    val_item = _slim_summary(val_raw[idx_v][0], e0)
+                    val_item["checkpoint"] = chosen_by_seed[str(s)]
+                    val_by_seed[str(s)] = val_item
+
+            eval_s = round(time.perf_counter() - t_ev, 1)
+            run_rec = {
+                "variant": vname, "fold": fid, "ppo": pp, "head": head_cfg,
+                "train_s": train_s, "eval_s": eval_s, "timing": timing, "ck_times": ck_times,
+                "peak_vram_gb": peak_vram,
+                "final_mean_reward": final_metrics.get("mean_reward"),
+                "es": es_by_seed, "chosen": chosen_by_seed, "val": val_by_seed,
+                "done_at": C.now(),
+            }
+            ledger["runs"][key] = run_rec
+            ledger["updated_at"] = C.now()
+            C.jwrite(ledger, res_path)
+
+            # Concise summary log
+            val_pnls = [None if val_by_seed[str(s)] is None else round(val_by_seed[str(s)]["pnl_usd"], 1) for s in ppo_seeds]
+            val_cls = [0 if val_by_seed[str(s)] is None else val_by_seed[str(s)]["closes"] for s in ppo_seeds]
+            val_sqns = [None if val_by_seed[str(s)] is None or val_by_seed[str(s)]["sqn"] is None else round(val_by_seed[str(s)]["sqn"], 3) for s in ppo_seeds]
+            C.log(f"[PPO {key}] DONE train={train_s}s eval={eval_s}s VRAM={peak_vram}G | "
+                  f"chosen={[chosen_by_seed[str(s)] for s in ppo_seeds]} | val_pnl={val_pnls} closes={val_cls} sqn={val_sqns}")
+
+        del X_gpu, Z_np, sig_npz
+        gc.collect()
+        if dev.type == "cuda":
+            torch.cuda.empty_cache()
+
+    return ledger
+
+
+def summarize_pilot(cfg: dict) -> dict:
+    """Aggregate per-variant 3-fold × E-seed diagnostic summary."""
+    rdir = run_dir(cfg)
+    led = C.jread(rdir / "pilot_results.json")
+    if led is None:
+        return {"protocol": cfg["protocol_version"], "state": "NOT_STARTED"}
+    seeds = [int(s) for s in led["ppo_seeds"]]
+    out = {"protocol": cfg["protocol_version"], "completed_jobs": len(led["runs"]), "variants": {}}
+    for vname in cfg["variants"]:
+        v_rec: dict[str, Any] = {"by_seed": {}, "folds_done": 0}
+        f_done = [fid for fid in cfg.get("folds", [1, 2, 3]) if f"{vname}/fold{fid}" in led["runs"]]
+        v_rec["folds_done"] = len(f_done)
+        logs_all, pnls_all, sqns_all, closes_all, adm_cnt = [], [], [], [], 0
+        for s in seeds:
+            s_logs, s_pnls, s_cls, s_sqns, s_liqs = [], [], [], [], []
+            ok = len(f_done) == len(cfg.get("folds", [1, 2, 3]))
+            for fid in f_done:
+                vi = led["runs"][f"{vname}/fold{fid}"]["val"].get(str(s))
+                if vi is None or int(vi["closes"]) < int(cfg["rules"]["min_closes"]):
+                    ok = False
+                if vi is not None:
+                    s_logs.append(float(vi["log_growth"]))
+                    s_pnls.append(float(vi["pnl_usd"]))
+                    s_cls.append(int(vi["closes"]))
+                    s_liqs.append(int(vi["liquidations"]))
+                    if vi.get("sqn") is not None:
+                        s_sqns.append(float(vi["sqn"]))
+            v_rec["by_seed"][str(s)] = {
+                "admissible_all_folds": ok,
+                "mean_log_growth": round(float(np.mean(s_logs)), 5) if s_logs else None,
+                "mean_pnl_usd": round(float(np.mean(s_pnls)), 2) if s_pnls else None,
+                "mean_sqn": round(float(np.mean(s_sqns)), 4) if s_sqns else None,
+                "closes_by_fold": s_cls,
+                "liquidations_by_fold": s_liqs,
+            }
+            if ok and s_logs:
+                adm_cnt += 1
+                logs_all.append(float(np.mean(s_logs)))
+                pnls_all.append(float(np.mean(s_pnls)))
+                if s_sqns:
+                    sqns_all.append(float(np.mean(s_sqns)))
+                closes_all.extend(s_cls)
+        v_rec["admissible_seeds"] = f"{adm_cnt}/{len(seeds)}"
+        v_rec["mean_log_growth_adm"] = round(float(np.mean(logs_all)), 5) if logs_all else None
+        v_rec["mean_pnl_usd_adm"] = round(float(np.mean(pnls_all)), 2) if pnls_all else None
+        v_rec["mean_sqn_adm"] = round(float(np.mean(sqns_all)), 4) if sqns_all else None
+        out["variants"][vname] = v_rec
+    return out
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", required=True)
+    ap.add_argument("--encode", action="store_true")
+    ap.add_argument("--run", action="store_true")
+    ap.add_argument("--status", action="store_true")
+    ap.add_argument("--device", default="cuda")
+    ap.add_argument("--no-compile", action="store_true")
+    a = ap.parse_args(argv)
+
+    cfg_path = C.ROOT / a.config if not Path(a.config).is_absolute() else Path(a.config)
+    cfg = C.jread(cfg_path)
+    if cfg is None:
+        raise SystemExit(f"missing config: {cfg_path}")
+    if a.status:
+        print(json.dumps(summarize_pilot(cfg), indent=2, ensure_ascii=False))
+        return 0
+    if a.encode:
+        build_encoder_signals(cfg, device=a.device, compile_=not a.no_compile)
+        return 0
+    if a.run:
+        run_pilot(cfg_path, device=a.device, compile_=not a.no_compile)
+        print(json.dumps(summarize_pilot(cfg), indent=2, ensure_ascii=False))
+        return 0
+    ap.print_help()
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

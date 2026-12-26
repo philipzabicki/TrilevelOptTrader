@@ -50,13 +50,23 @@ def critic_seed(s: int) -> int:
     return int(np.random.SeedSequence([int(s), 1]).generate_state(1, np.uint64)[0] % (2 ** 63))
 
 
+def _build_one_policy(spec: dict, F_: int, seeds, out_dim: int, device):
+    if spec.get("kind") == "frozen_head":
+        return M.build_frozen_policy(
+            F_, seeds, ACCOUNT_DIM, int(spec["head_hidden"]), int(out_dim),
+            spec["head_act"], device, layers=int(spec.get("head_layers", 2)),
+        )
+    return M.build_policy(
+        spec["genome"], F_, seeds, ACCOUNT_DIM, int(spec["head_hidden"]),
+        int(out_dim), spec["head_act"], device,
+    )
+
+
 def build(P: dict, F_: int, seeds, sp: dict, device):
-    """P["actor"] / P["critic"] = {"genome": ..., "head_hidden": H, "head_act": a}."""
+    """P["actor"] / P["critic"] = {"genome": ..., "head_hidden": H, "head_act": a} or {"kind": "frozen_head", ...}."""
     a, c = P["actor"], P["critic"]
-    actor = M.build_policy(a["genome"], F_, seeds, ACCOUNT_DIM, int(a["head_hidden"]), sum(CA.sizes(sp)),
-                           a["head_act"], device)
-    critic = M.build_policy(c["genome"], F_, [critic_seed(s) for s in seeds], ACCOUNT_DIM, int(c["head_hidden"]), 1,
-                            c["head_act"], device)
+    actor = _build_one_policy(a, F_, seeds, sum(CA.sizes(sp)), device)
+    critic = _build_one_policy(c, F_, [critic_seed(s) for s in seeds], 1, device)
     return actor, critic
 
 
@@ -676,11 +686,10 @@ def replay(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: d
     return res
 
 
-def stack_members(states: list[dict], P_actor: dict, F_: int, sp: dict, device) -> M.PolicyNet:
+def stack_members(states: list[dict], P_actor: dict, F_: int, sp: dict, device):
     """Ensemble actor whose member j holds states[j] (ens.member_state of any trained ensemble): all checkpoints of
     all seeds replayed in one pass."""
-    net = M.build_policy(P_actor["genome"], F_, list(range(len(states))), ACCOUNT_DIM, int(P_actor["head_hidden"]),
-                         sum(CA.sizes(sp)), P_actor["head_act"], device)
+    net = _build_one_policy(P_actor, F_, list(range(len(states))), sum(CA.sizes(sp)), device)
     for j, st in enumerate(states):
         EN.load_member(net, j, st)
     return net

@@ -365,3 +365,41 @@ def build_policy(genome: dict, n_feat: int, seeds, account_dim: int, hidden: int
     m = PolicyNet(genome, n_feat, len(seeds), account_dim, hidden, out, act)
     initialize(m, seeds)
     return m.to(device)
+
+
+class FrozenHeadPolicyNet(nn.Module):
+    """PPO actor or critic of E members consuming precomputed frozen Stage-2 encoder outputs (L = 1).
+
+    Mathematically identical to a frozen encoder evaluated at every step (since dropout = 0 in eval mode and
+    weights are frozen), while eliminating redundant sequence forward passes during PPO rollouts and updates.
+    forward(x (E, N, 1, D_sig) or (E, N, D_sig), account (E, N, A)) -> (E, N, out).
+    """
+
+    def __init__(self, sig_dim: int, E: int, account_dim: int, hidden: int, out: int, act: str, layers: int = 2):
+        super().__init__()
+        self.E, self.L, self.sig_dim, self.out_dim = int(E), 1, int(sig_dim), int(out)
+        self.layers = int(layers)
+        if self.layers not in (1, 2):
+            raise ValueError(f"FrozenHeadPolicyNet layers must be 1 or 2, got {layers}")
+        self.sig_norm = Norm(E, self.sig_dim, "ln")
+        self.acc_norm = Norm(E, account_dim, "ln")
+        self.h1 = Linear(E, self.sig_dim + account_dim, hidden)
+        self.h2 = Linear(E, hidden, hidden) if self.layers == 2 else None
+        self.out = Linear(E, hidden, out)
+        self.act = act_fn(act)
+
+    def forward(self, x, account):
+        sig = x.squeeze(2) if x.dim() == 4 else x
+        s = self.sig_norm(sig)
+        a = self.acc_norm(account).to(s.dtype)
+        h = self.act(self.h1(torch.cat([s, a], dim=-1)))
+        if self.h2 is not None:
+            h = self.act(self.h2(h))
+        return self.out(h)
+
+
+def build_frozen_policy(sig_dim: int, seeds, account_dim: int, hidden: int, out: int, act: str,
+                        device="cuda", layers: int = 2) -> FrozenHeadPolicyNet:
+    m = FrozenHeadPolicyNet(sig_dim, len(seeds), account_dim, hidden, out, act, layers=layers)
+    initialize(m, seeds)
+    return m.to(device)
