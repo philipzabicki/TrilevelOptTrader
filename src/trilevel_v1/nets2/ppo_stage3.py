@@ -113,11 +113,12 @@ def extract_frozen_signals(
     torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = False
     try:
         E, L, d_z = net.E, net.L, net.d_z
+        n_rows = min(int(n_rows), int(Xn.shape[0]))
         d_sig = d_z + 12
-        Z = np.zeros((int(n_rows), d_sig), dtype=np.float32)
+        Z = np.zeros((n_rows, d_sig), dtype=np.float32)
         X_t = torch.as_tensor(np.ascontiguousarray(Xn[:n_rows], dtype=np.float32), device=device)
         ar = torch.arange(-L + 1, 1, device=device)
-        rows = np.arange(L - 1, int(n_rows), dtype=np.int64)
+        rows = np.arange(L - 1, n_rows, dtype=np.int64)
         g_all = torch.as_tensor(rows, device=device)
         bs = max(32, min(4096 // max(1, E), 131072 // max(1, E * L))) if batch is None else int(batch)
 
@@ -203,7 +204,7 @@ def build_encoder_signals(cfg: dict, device: str = "cuda", compile_: bool = True
         t0 = time.perf_counter()
         e0 = inp.grid.row(M.ns(f["es_utc"][0]))
         v0 = inp.grid.row(M.ns(f["valid_utc"][0]))
-        v1 = inp.grid.row(M.ns(f["valid_utc"][1]))
+        v1 = min(inp.grid.row(M.ns(f["valid_utc"][1])), int(inp.X.shape[0]))
         tr_rows = training_rows(inp.grid, inp.data, e0, Lw)
         pp = prep_fit(inp.X[:e0], tr_rows)
         Xn = prep_apply(inp.X[:v1], pp)
