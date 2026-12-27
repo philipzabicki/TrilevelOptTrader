@@ -64,3 +64,24 @@ Kontrola na tych samych plikach `fold{1,2,3}_sig.npz` potwierdza w 100%, że w p
 - **Opcja 1 (czyste PPO po naprawie 3 przyczyn):** bezpieczna inicjalizacja biasów głowy aktora (startowa dźwignia w pobliżu `1–3×`, wysoki startowy `NOOP` w pozycji i `SL/TP KEEP`, z pełnym dostępem do `1–40×` i `SL/TP`), naprawa `HybridActionDist.entropy()` (odcięcie gradientu po `P(order)` od ujemnej entropii `Beta` + normalizacja skal entropii między głowami) oraz wydłużenie epizodu treningowego do `12–24 h` (`720–1440` min).
 - **Opcja 2 (krótki warm-start `1×` + pełne PPO po naprawach):** ~10-sekundowe wstępne dopasowanie głowy aktora (Behavior Cloning wyłącznie na treningu folda, zero przecieku ES/Val) do reguły `1×` `LRU+Conv` (`θ = 0,5`, bez SL/TP), tak aby PPO od kroku 0 startowało z dodatniej polityki (`V(w pozycji) > 0`, `SQN ≈ +0,68`) i uczyło się dynamicznej dźwigni `1–40×`, rozmiaru oraz SL/TP.
 - **Opcja 3 (szybki test porównawczy Opcja 1 vs Opcja 2):** przy obecnej szybkości `~2,5 min` na 3 seedy oba podejścia można porównać ramię w ramię po zatwierdzeniu zakresu przez użytkownika.
+
+## 5. Pilot v2 czystego PPO (`ppo_stage3_t105_lruconv_pilot_v2`, 2026-12-27) — 14-dniowe epizody, naprawiona entropia i bezpieczny start
+
+Zgodnie z decyzją użytkownika (odrzucono warm-start / imitację; wybrano czyste PPO z 14-dniowymi ciągłymi epizodami, naprawioną entropią `normalized_detached` i bezpiecznymi biasami startowymi w kroku 0 — bez zmiany dźwigni `1–40×`, SL/TP ani reguł Hyperliquid), wdrożono zmiany (`8676416`, `55/55` testów) i wykonano pełny 3-foldowy pilot ([configs/ppo_stage3_t105_lruconv_pilot_v2.json](../configs/ppo_stage3_t105_lruconv_pilot_v2.json), [pilot_results.json](../data/results/trilevel/ppo_stage3_t105_lruconv_pilot_v2/pilot_results.json)):
+- **Scalone ciągłe rynki na fold (`load_fold_continuous_markets`):** 65–74 fragmentów scalanych w pamięci w 2 ciągłe grupy na fold (`13,63 d` przed zmianą prowizji 2025-05-05 + `439–500 d` po zmianie) w `5–6 s` (`~6,6 GB` RAM), `0` pominiętych dni, `0` sztucznych resetów co 60 min; `B = 256`, `H = 240` (`4 h` rollout, `16,3` dnia/konto na `6,02M` decyzji).
+- **Krok 0 przed treningiem:** prowizje spadły **`38,5×`** (`$167 410 → $4 353`), średnia dźwignia **`2,34×`** (zamiast `24,1×`), `pos% = 65%`, `0` likwidacji.
+- **Czas całości (`9/9` zadań / `162,6 mln` decyzji):** **`48 min 59 s`** (`226–295 s` trening + `52–56 s` ewaluacja na zadanie, **`0,62–0,67 GB` VRAM**, `0` błędów, `0` likwidacji we wszystkich 27 przebiegach).
+
+### 5.1. Wyniki pilota v2 (`ent 0,005 / 0,015 / 0,04` × 3 foldy × 3 seedy `80, 81, 82`)
+
+| Wariant | Fold 1 (trening @ 6M: `pos%`, `lev`, `rew`) | Fold 2 (trening @ 6M) | Fold 3 (trening @ 6M) | Ewaluacja ES (`argmax`) |
+| --- | --- | --- | --- | --- |
+| **`ent0.005`** | `pos%=[0.1, 90.2, 46.2]`, `lev=[2.1, 2.6, 3.1]`, `fees=[1, 15, 10]$`, **`rew=[0, +5.0e-6, +1.4e-6]`** | `pos%=[0.4, 0.0, 0.0]`, `lev=[3.1, 2.7, 4.0]`, `fees=[1, 3, 1]$` | **`pos%=[72.6, 54.6, 9.4]`** (odbiło w górę między 4M a 6M!), `lev=[1.9, 2.2, 2.9]`, `fees=[22, 22, 17]$` | Tylko F1 `s80` @ 5M (`1 cl`, `-14,9 $` → Val `0` tr.); **wszystkie 5 aktywnych na treningu seedów (`9%–90%` w pozycji) miało `0` transakcji pod `argmax`!** |
+| `ent0.015` | `pos%=[0.0, 0.0, 0.0]`, `lev=[4.9, 3.4, 2.9]` | `pos%=[0.3, 0.4, 0.0]`, `lev=[5.3, 4.2, 4.9]` | `pos%=[0.0, 0.0, 0.4]`, `lev=[4.0, 4.7, 3.7]` | `0 / 9` (uciekły do 3M) |
+| `ent0.04` | `pos%=[0.0, 0.0, 0.1]`, `lev=[9.3, 8.8, 6.6]` | `pos%=[0.1, 0.0, 0.0]`, `lev=[12.2, 7.6, 6.0]` | `pos%=[0.0, 0.0, 0.0]`, `lev=[7.3, 10.7, 13.0]` | `0 / 9` (wysoka entropia wyciągnęła dźwignię do `7–13×` i zgasiła handel) |
+
+### 5.2. Główne wnioski z pilota v2
+
+1. **Przełom na treningu przy niskiej entropii (`ent0.005`):** na Foldzie 1 (`s81 90,2%`, `s82 46,2%`, dodatnia nagroda `+5,0e-6` i `+1,4e-6/min`) i Foldzie 3 (`s80 72,6%`, `s81 54,6%`, `s82 9,4%`, silny wzrost aktywności 4M→6M) czyste PPO **utrzymało aktywny handel na niskiej dźwigni (`1,9–3,1×`) przy śladowych prowizjach (`10–22 $`) i `0` likwidacji**.
+2. **Wyższa entropia (`0,015` i `0,04`) jest szkodliwa:** gdy pozycja spada do `0%`, zmiana dźwigni nic nie kosztuje, więc bonus entropii swobodnie ciągnie dźwignię z `2×` w stronę `13–20×`, co zabija próby otwarcia.
+3. **Paradoks `pos% = 55–90%` na treningu vs `0` transakcji na ES (`argmax`):** do bezpośredniej weryfikacji po zapisaniu wag checkpointu (`~150 KB`), czy sieć faktycznie reaguje na sygnał `LRU+Conv` z szansą otwarcia `< 50%` (którą ucina sztywny `argmax`), czy wchodzi zbyt rzadko / słabo warunkowana sygnałem (tylko `98` aktualizacji PPO w `6M` decyzji, przy stosunku sygnał/szum `1:220` na minutę i `128` wymiarach `z_best` rozcieńczających `12` wyjść prawdopodobieństw).

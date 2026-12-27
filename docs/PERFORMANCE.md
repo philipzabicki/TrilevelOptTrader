@@ -3078,6 +3078,13 @@ Pomiar pilota diagnostycznego ([configs/ppo_stage3_t105_lruconv_pilot_v1.json](.
 - **Znalezisko merytoryczne (diagnostyka wyniku `0/3` dopuszczalnych — ucieczka w FLAT):** szczegóły i pomiary przyczyn (`$167 410/h` prowizji na losowym starcie przy `24,1×` zapadce dźwigni, epizod `60 min` vs `694 min` Oracle’a, ujemna entropia `Beta` w `HybridActionDist.entropy()`) w [docs/ppo_stage3_plan.md](ppo_stage3_plan.md) §4.
 - **Odtworzenie:** `python -m trilevel_v1.nets2.ppo_stage3 --config configs/ppo_stage3_t105_lruconv_pilot_v1.json --run` oraz `pytest tests/test_nets2_stage2.py tests/test_perf_policy.py` (`20/20` zaliczonych).
 
+### Etap 3 (PPO v2 — 14-dniowe ciągłe rynki, `normalized_detached`, krok 0 `~2×`), 2026-12-27
+
+Pomiar pilota v2 ([configs/ppo_stage3_t105_lruconv_pilot_v2.json](../configs/ppo_stage3_t105_lruconv_pilot_v2.json), commit `8676416`, `B = 256`, `H = 240`, `episode_days = 14`, i7-13650HX + RTX 4060 8 GB, `.venv-rl`, `55/55` testów `pytest`):
+- **Scalanie gotowych fragmentów `curve` w pamięci (`load_fold_continuous_markets`, pomijanie kolumn arkusza i `tr_block/oid`):** Fold 1 (`65` fragm.) `5,3 s`, Fold 2 (`70` fragm.) `6,0 s`, Fold 3 (`74` fragm.) `~6 s`; szczyt RSS procesu `~7,4 GB` RAM (współdzielone przez Rust `Arc<Market>` między wszystkimi seedami i wariantami folda), `0` zapisów na dysk, `0` przeładowań rynku podczas treningu.
+- **Trening PPO (`E = 3` seedy × `6,02M` = `18,06 mln` decyzji/zadanie, `B = 256`, `H = 240`):** **`225,7 – 294,5 s`** (mediana `255,7 s`, po rozgrzaniu `~42–45 s / 1M decyzji` na 3 seedy naraz), szczyt VRAM **`0,620 – 0,666 GB`**, wsadowa ewaluacja ES `52,0 – 56,5 s` (`171,7 s` z aktywnym Val). Całe `9/9` zadań (`162,6 mln` decyzji): **`48 min 59 s`**, `0` błędów.
+- **Efekt inicjalizacji kroku 0 (61 440 minut-kont, porównanie przed/po):** prowizje **`$167 410 → $4 353` (−38,5×)**, średnia dźwignia **`24,1× → 2,34×`**, `episodes_done` po 4h **`1024 → 0`** (brak sztucznych resetów co 60 min). Wyniki merytoryczne w [docs/ppo_stage3_plan.md](ppo_stage3_plan.md) §5.
+
 
 
 
