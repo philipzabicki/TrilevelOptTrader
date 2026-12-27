@@ -403,3 +403,47 @@ def build_frozen_policy(sig_dim: int, seeds, account_dim: int, hidden: int, out:
     m = FrozenHeadPolicyNet(sig_dim, len(seeds), account_dim, hidden, out, act, layers=layers)
     initialize(m, seeds)
     return m.to(device)
+
+
+def apply_actor_init_prior(actor: nn.Module, sp: dict, prior: dict) -> None:
+    """Apply a safe step-0 output bias/scale prior to an actor head (all 1..lev_max and SL/TP stay fully trainable).
+
+    Keys in `prior`:
+      * weight_scale   (float, default 0.1): scales the final linear layer's weights so initial logits reflect the prior
+        cleanly without noisy random initial spikes;
+      * noop_bias      (float, default 2.5): initial logit offset for order=NOOP relative to CLOSE/BUY/SELL (0.0);
+      * lev_decay      (float, default 0.7): initial leverage logit offset `-lev_decay * (lev - 1)` so step-0 draws
+        concentrate near 1-3x (~2.0x mean) instead of ~24x while keeping all 1..lev_max probabilities strictly > 0;
+      * tpsl_keep_bias (float, default 2.5): initial logit offset for SL/TP KEEP relative to CANCEL/SET (0.0).
+    """
+    from ..rl import cont_action as CA
+
+    head = actor.out if hasattr(actor, "out") else actor.h2
+    sz = CA.sizes(sp)  # [4, lev_max, 3, 3, 2, 2, 2]
+    if head.o != sum(sz):
+        raise ValueError(f"actor head out_dim {head.o} != sum(cont_action.sizes) {sum(sz)}")
+    w_scale = float(prior.get("weight_scale", 0.1))
+    noop_b = float(prior.get("noop_bias", 2.5))
+    lev_decay = float(prior.get("lev_decay", 0.7))
+    keep_b = float(prior.get("tpsl_keep_bias", 2.5))
+
+    bias = torch.zeros(head.o, dtype=torch.float32)
+    off = 0
+    # order: [NOOP, CLOSE, BUY, SELL]
+    bias[off + 0] = noop_b
+    off += sz[0]
+    # leverage: [1x .. lev_max]
+    bias[off:off + sz[1]] = -lev_decay * torch.arange(sz[1], dtype=torch.float32)
+    off += sz[1]
+    # SL kind: [KEEP, CANCEL, SET]
+    bias[off + 0] = keep_b
+    off += sz[2]
+    # TP kind: [KEEP, CANCEL, SET]
+    bias[off + 0] = keep_b
+    off += sz[3]
+    # Beta raw params [size_ab, slv_ab, tpv_ab] stay neutral at 0.0
+
+    with torch.no_grad():
+        head.weight.mul_(w_scale)
+        if head.bias is not None:
+            head.bias.copy_(bias.to(head.bias.device, head.bias.dtype).unsqueeze(0).expand_as(head.bias))

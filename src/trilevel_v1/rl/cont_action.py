@@ -110,6 +110,19 @@ class HybridActionDist(torch.distributions.Distribution):
         w = [po[..., BUY] + po[..., SELL], ps[..., SET], pt[..., SET]]
         return h + sum(wi * b.entropy() for wi, b in zip(w, self.betas))
 
+    def entropy_normalized(self):
+        """Balanced exploration entropy for continuous taker actions:
+          * each of the 4 categorical heads (order, leverage, SL, TP) is divided by its constant max entropy ln(K)
+            so all four sit on [0, 1] and 40-way leverage (ln 40 = 3.69) cannot drown out order choice (ln 4 = 1.39);
+          * the activation weights P(BUY|SELL), P(SL SET), P(TP SET) multiplying the 3 Beta differential entropies
+            are detached so strictly-negative Beta entropy (a, b = 1 + softplus > 1 => H(Beta) < 0) never penalizes
+            opening positions or setting SL/TP relative to NOOP/KEEP.
+        """
+        h = sum(p.entropy() / math.log(p.logits.shape[-1]) for p in self.cats)
+        po, ps, pt = self.cats[0].probs, self.cats[2].probs, self.cats[3].probs
+        w = [(po[..., BUY] + po[..., SELL]).detach(), ps[..., SET].detach(), pt[..., SET].detach()]
+        return h + sum(wi * b.entropy() for wi, b in zip(w, self.betas))
+
     @property
     def mode(self):
         c = [p.mode.float() for p in self.cats]

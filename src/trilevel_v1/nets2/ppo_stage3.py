@@ -33,6 +33,7 @@ Future work (user 2026-12-27, docs/ppo_stage3_plan.md):
 from __future__ import annotations
 
 import argparse
+import concurrent.futures as cf
 import gc
 import hashlib
 import json
@@ -49,11 +50,16 @@ import torch.nn.functional as F
 from hlhist.array_cache import write_npz
 
 from ..extopt import common as C, meta5 as M, meta5_pnl as MP, meta5_pnl_measures as PM, meta6 as B
-from ..rl import cont_action as CA, ppo_n155 as PN155
+from ..rl import cont_action as CA, data as rldata, ppo_n155 as PN155
 from . import ens as EN, inputs as INP, model as MOD, ppo as PPO, search as S, space as SP, train as TR
 
 VERSION = "nets2_ppo_stage3-1.0"
 NS = 10 ** 9
+CURVE_NPZ_KEYS = (
+    "snap_t", "tr_t", "tr_px", "tr_sz", "tr_side", "tr_tid",
+    "mk_t", "mark_px", "oracle_px", "ctx_funding",
+    "fund_t", "fund_rate", "fund_ref_px",
+)
 
 
 def load_encoder_candidate(enc_cfg: dict) -> tuple[dict, str]:
@@ -92,6 +98,156 @@ def ppo_env_cfg(cfg: dict) -> dict:
 def run_dir(cfg: dict) -> Path:
     r = cfg["run"]
     return C.ROOT / r["root"] / r["run_label"]
+
+
+def encoder_dir(cfg: dict) -> Path:
+    """Encoder cache directory: either explicit `encoder.cache_dir` (reused across pilots) or `<run_dir>/encoder`."""
+    cd = cfg.get("encoder", {}).get("cache_dir")
+    if cd:
+        p = Path(cd)
+        return p if p.is_absolute() else (C.ROOT / p)
+    return run_dir(cfg) / "encoder"
+
+
+def _load_frag_curve_arrays(name: str) -> tuple[dict, dict]:
+    """Load only the exact arrays needed by `hlsim.HlMarket` under `exec_model='curve'` (no book / oid arrays)."""
+    d = rldata.RL_ROOT / "fragments" / name
+    meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    with np.load(d / "market.npz") as z:
+        arr = {k: z[k] for k in CURVE_NPZ_KEYS}
+    arr["snap_t"] = np.ascontiguousarray(arr["snap_t"][[0, -1]], dtype=np.int64)
+    return arr, meta
+
+
+def merge_curve_fragments(parts: list[tuple[dict, dict]]) -> tuple[dict, dict]:
+    """Concatenate chronological curve-mode fragments sharing the same fee schedule into one seamless market."""
+    if not parts:
+        raise ValueError("cannot merge empty fragment list")
+    m0 = dict(parts[0][1])
+    for _, m in parts[1:]:
+        for k in ("taker_rate", "maker_rate", "levels", "max_leverage",
+                  "maintenance_margin_rate", "min_order_notional_usd"):
+            if m[k] != m0[k]:
+                raise ValueError(f"cannot merge fragments with differing {k}: {m0[k]} vs {m[k]}")
+
+    lv = int(m0["levels"])
+    out: dict[str, np.ndarray] = {
+        "snap_t": np.ascontiguousarray([int(parts[0][0]["snap_t"][0]), int(parts[-1][0]["snap_t"][-1])], dtype=np.int64),
+        "bid_px": np.zeros((2, lv), dtype=np.int64),
+        "bid_sz": np.zeros((2, lv), dtype=np.int64),
+        "ask_px": np.zeros((2, lv), dtype=np.int64),
+        "ask_sz": np.zeros((2, lv), dtype=np.int64),
+    }
+    for k in ("tr_t", "tr_px", "tr_sz", "tr_side", "tr_tid"):
+        out[k] = np.ascontiguousarray(np.concatenate([p[0][k] for p in parts]))
+    if len(out["tr_t"]) > 1 and (np.diff(out["tr_t"]) < 0).any():
+        raise ValueError("merged trades are not monotonically sorted in time")
+
+    # Mark/oracle snapshots: adjacent fragments seed one snapshot <= boundary; deduplicate exact timestamps.
+    mk_t = np.concatenate([p[0]["mk_t"] for p in parts])
+    mark_px = np.concatenate([p[0]["mark_px"] for p in parts])
+    oracle_px = np.concatenate([p[0]["oracle_px"] for p in parts])
+    ctx_f = np.concatenate([p[0]["ctx_funding"] for p in parts])
+    if len(mk_t) > 1 and (np.diff(mk_t) < 0).any():
+        ord_ = np.argsort(mk_t, kind="stable")
+        mk_t, mark_px, oracle_px, ctx_f = mk_t[ord_], mark_px[ord_], oracle_px[ord_], ctx_f[ord_]
+    keep_mk = np.ones(len(mk_t), dtype=bool)
+    if len(mk_t) > 1:
+        keep_mk[1:] = mk_t[1:] > mk_t[:-1]
+    out["mk_t"] = np.ascontiguousarray(mk_t[keep_mk])
+    out["mark_px"] = np.ascontiguousarray(mark_px[keep_mk])
+    out["oracle_px"] = np.ascontiguousarray(oracle_px[keep_mk])
+    out["ctx_funding"] = np.ascontiguousarray(ctx_f[keep_mk])
+
+    fund_t = np.concatenate([p[0]["fund_t"] for p in parts])
+    fund_r = np.concatenate([p[0]["fund_rate"] for p in parts])
+    fund_p = np.concatenate([p[0]["fund_ref_px"] for p in parts])
+    if len(fund_t) > 1 and (np.diff(fund_t) < 0).any():
+        ord_ = np.argsort(fund_t, kind="stable")
+        fund_t, fund_r, fund_p = fund_t[ord_], fund_r[ord_], fund_p[ord_]
+    keep_f = np.ones(len(fund_t), dtype=bool)
+    if len(fund_t) > 1:
+        keep_f[1:] = fund_t[1:] > fund_t[:-1]
+    out["fund_t"] = np.ascontiguousarray(fund_t[keep_f])
+    out["fund_rate"] = np.ascontiguousarray(fund_r[keep_f])
+    out["fund_ref_px"] = np.ascontiguousarray(fund_p[keep_f])
+
+    m0["end"] = parts[-1][1]["end"]
+    if "t_end_ns" in parts[-1][1]:
+        m0["t_end_ns"] = int(parts[-1][1]["t_end_ns"])
+    return out, m0
+
+
+def load_fold_continuous_markets(
+    fold: dict,
+    env_cfg: dict,
+    num_envs: int,
+    episode_days: float,
+    workers: int = 8,
+) -> tuple[list[tuple[object, dict, int]], list[dict]]:
+    """Build seamless continuous `hlsim.HlMarket` groups for a fold (split only at fee-schedule boundaries) so
+    accounts run full multi-day episodes (e.g. 14 days) with zero dropped days and zero artificial 1-hour resets."""
+    import hlsim
+
+    t0 = time.perf_counter()
+    frags = PN155.fold_fragments(fold)
+    with cf.ThreadPoolExecutor(max_workers=int(workers)) as ex:
+        loaded = list(ex.map(_load_frag_curve_arrays, frags))
+
+    # Partition chronologically into maximal contiguous fee-schedule runs (e.g. pre-2025-05-05 + main span)
+    groups_raw: list[list[tuple[dict, dict]]] = []
+    for item in loaded:
+        key = (item[1]["taker_rate"], item[1]["maker_rate"])
+        if not groups_raw or (groups_raw[-1][-1][1]["taker_rate"], groups_raw[-1][-1][1]["maker_rate"]) != key:
+            groups_raw.append([item])
+        else:
+            groups_raw[-1].append(item)
+
+    mkts_meta = []
+    spans_ms = []
+    for grp in groups_raw:
+        arr, meta = merge_curve_fragments(grp)
+        mkt = hlsim.HlMarket(arr, meta)
+        span_ms = (int(mkt.t_end) - int(mkt.t_start)) / 1e6
+        mkts_meta.append((mkt, meta, len(grp)))
+        spans_ms.append(span_ms)
+        del arr
+
+    # Proportional account allocation across groups (>= 1 account per group, exact sum = num_envs)
+    tot_span = sum(spans_ms)
+    raw_n = [max(1, int(round(num_envs * (s / tot_span)))) for s in spans_ms]
+    diff = int(num_envs) - sum(raw_n)
+    if diff != 0:
+        largest = int(np.argmax(spans_ms))
+        raw_n[largest] += diff
+    if sum(raw_n) != int(num_envs) or any(n < 1 for n in raw_n):
+        raise RuntimeError(f"invalid account allocation {raw_n} for num_envs={num_envs}")
+
+    target_ms = float(episode_days) * 86_400_000.0
+    warmup_ms = float(env_cfg["warmup_ms"])
+    markets: list[tuple[object, dict, int]] = []
+    infos: list[dict] = []
+    for (mkt, meta, n_frags), span_ms, n_acc in zip(mkts_meta, spans_ms, raw_n):
+        max_ms = math.floor((span_ms - warmup_ms - 60_000.0) / 60_000.0) * 60_000.0
+        if max_ms < 60_000.0:
+            raise ValueError(f"continuous market span {span_ms} ms too short for warmup {warmup_ms}")
+        ep_ms = min(target_ms, max_ms)
+        ec = dict(env_cfg)
+        ec["episode_len_ms"] = float(ep_ms)
+        markets.append((mkt, ec, int(n_acc)))
+        infos.append({
+            "n_frags": n_frags,
+            "start": meta["start"],
+            "end": meta["end"],
+            "span_days": round(span_ms / 86_400_000.0, 2),
+            "episode_days": round(ep_ms / 86_400_000.0, 2),
+            "accounts": int(n_acc),
+            "taker_rate": float(meta["taker_rate"]),
+        })
+    C.log(f"[Fold {fold['id']} markets] Merged {len(frags)} fragments -> {len(markets)} continuous group(s) in "
+          f"{time.perf_counter() - t0:.1f}s: "
+          + ", ".join(f"{x['span_days']}d(ep={x['episode_days']}d, B={x['accounts']})" for x in infos))
+    return markets, infos
 
 
 @torch.inference_mode()
@@ -165,7 +321,7 @@ def build_encoder_signals(cfg: dict, device: str = "cuda", compile_: bool = True
     B.keep_awake()
 
     rdir = run_dir(cfg)
-    edir = rdir / "encoder"
+    edir = encoder_dir(cfg)
     edir.mkdir(parents=True, exist_ok=True)
     enc_cfg = cfg["encoder"]
     cand, label = load_encoder_candidate(enc_cfg)
@@ -357,19 +513,29 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
     step_threads = int(cfg.get("execution", {}).get("stepper_threads", 12))
     replay_threads = int(cfg.get("execution", {}).get("replay_threads", 6))
 
-    # Run fold by fold so the 450 MB signal tensor loads to GPU only once per fold!
+    # Run fold by fold so the 450 MB signal tensor (and continuous markets) load only once per fold!
+    edir = encoder_dir(cfg)
+    ep_days = cfg.get("env", {}).get("episode_days")
     for fid in fold_ids:
         fold = next(f for f in folds_cal if int(f["id"]) == fid)
         todo_vars = [v for v in variants if f"{v}/fold{fid}" not in ledger["runs"]]
         if not todo_vars:
             continue
-        sig_npz = np.load(rdir / "encoder" / f"fold{fid}_sig.npz")
+        sig_npz = np.load(edir / f"fold{fid}_sig.npz")
         Z_np = np.ascontiguousarray(sig_npz["Z"], dtype=np.float32)
         avail_at = np.asarray(sig_npz["available_at"], dtype=np.int64)
         rows = PN155.Rows(avail_at)
         X_gpu = torch.from_numpy(Z_np).to(dev)
         frags = PN155.fold_fragments(fold)
         per = {kk: PN155.segment(vv) for kk, vv in PN155.eval_periods(fold).items()}
+
+        cont_markets, cont_info = None, None
+        if ep_days is not None:
+            base_B = int(cfg["ppo_base"]["num_envs"])
+            cont_markets, cont_info = load_fold_continuous_markets(
+                fold, env_c, base_B, float(ep_days),
+                workers=int(cfg.get("execution", {}).get("load_workers", 8)),
+            )
 
         for vname in todo_vars:
             key = f"{vname}/fold{fid}"
@@ -381,23 +547,37 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
                 "head_layers": int(head_cfg.get("layers", 2)),
                 "head_act": str(head_cfg["act"]),
             }
-            P = {"actor": actor_spec, "critic": dict(actor_spec), "ppo": pp}
+            critic_spec = dict(actor_spec)
+            if cfg.get("actor_init"):
+                actor_spec["init_prior"] = dict(cfg["actor_init"])
+            P = {"actor": actor_spec, "critic": critic_spec, "ppo": pp}
+
+            # If a variant overrides num_envs in continuous mode, rebuild proportional account counts
+            v_markets = cont_markets
+            if cont_markets is not None and int(pp["num_envs"]) != int(cfg["ppo_base"]["num_envs"]):
+                v_markets, _ = load_fold_continuous_markets(
+                    fold, env_c, int(pp["num_envs"]), float(ep_days),
+                    workers=int(cfg.get("execution", {}).get("load_workers", 8)),
+                )
 
             t_all = time.perf_counter()
             if dev.type == "cuda":
                 torch.cuda.reset_peak_memory_stats()
             C.log(f"[PPO {key}] Starting E={E} seeds {ppo_seeds} -> {thresholds[-1]:,} dec/seed | "
-                  f"ent={pp['entropy_coef']} lr={pp['lr_actor']} H={head_cfg['hidden']}x{head_cfg.get('layers', 2)}")
+                  f"B={pp['num_envs']} H={pp['rollout_len']} ep={ep_days or '1h'} ent={pp['entropy_coef']} "
+                  f"({pp.get('entropy_mode', 'legacy')}) lr={pp['lr_actor']}")
 
             tr = PPO.EnsTrainer(
                 P, ppo_seeds, X_gpu, rows, env_c, frags,
                 threads=int(cfg.get("execution", {}).get("env_threads", 6)),
                 device=dev, log=lambda m: None, n_dev=rows.n_dev,
                 compile_=compile_, stepper_threads=step_threads,
+                markets=v_markets,
             )
 
             ck_states: dict[int, list[dict]] = {}
             ck_times: dict[int, float] = {}
+            ck_train_stats: dict[str, dict] = {}
             t_last = time.perf_counter()
 
             def _on_ck(trainer: PPO.EnsTrainer):
@@ -410,8 +590,22 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
                     for e in range(E)
                 ]
                 ck_times[dec] = round(dt, 1)
-                mr = trainer.metrics[-1]["mean_reward"] if trainer.metrics else []
-                C.log(f"  [{key}] ckpt {dec:>7,d} ({dt:5.1f}s) | mean_rew={[round(x, 6) for x in mr]}")
+                m = trainer.metrics[-1] if trainer.metrics else {}
+                mr = m.get("mean_reward", [])
+                env_s = m.get("env", [])
+                pos_pct = [round(100.0 * s.get("pos_active_steps", 0) / max(1, s.get("steps_total", 1)), 1) for s in env_s]
+                mean_lev = [round(s.get("lev_sum", 0.0) / max(1, s.get("steps_total", 1)), 2) for s in env_s]
+                fees_r = [round(s.get("fees", 0.0), 0) for s in env_s]
+                liqs_r = [int(s.get("liquidated", 0)) for s in env_s]
+                ck_train_stats[str(dec)] = {
+                    "mean_reward": [round(x, 7) for x in mr],
+                    "pos_pct": pos_pct,
+                    "mean_lev": mean_lev,
+                    "fees_last_rollout": fees_r,
+                    "liqs_last_rollout": liqs_r,
+                }
+                C.log(f"  [{key}] ckpt {dec:>7,d} ({dt:5.1f}s) | rew={[round(x, 6) for x in mr]} | "
+                      f"pos%={pos_pct} lev={mean_lev} fees={fees_r} liq={liqs_r}")
 
             try:
                 tr.train_to(thresholds[-1], on_checkpoint=_on_ck, checkpoints=thresholds)
@@ -420,9 +614,7 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
                 timing = {kk: round(vv, 1) for kk, vv in tr.timing.items()}
                 final_metrics = tr.metrics[-1] if tr.metrics else {}
             finally:
-                tr.pool.shutdown(wait=False)
-                tr._prep.shutdown(wait=False)
-                tr.store.pool.shutdown(wait=False)
+                tr.close()
                 del tr
                 gc.collect()
                 if dev.type == "cuda":
@@ -468,7 +660,10 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
             eval_s = round(time.perf_counter() - t_ev, 1)
             run_rec = {
                 "variant": vname, "fold": fid, "ppo": pp, "head": head_cfg,
+                "actor_init": cfg.get("actor_init"),
+                "markets": cont_info,
                 "train_s": train_s, "eval_s": eval_s, "timing": timing, "ck_times": ck_times,
+                "ckpt_train_stats": ck_train_stats,
                 "peak_vram_gb": peak_vram,
                 "final_mean_reward": final_metrics.get("mean_reward"),
                 "es": es_by_seed, "chosen": chosen_by_seed, "val": val_by_seed,
@@ -485,7 +680,7 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
             C.log(f"[PPO {key}] DONE train={train_s}s eval={eval_s}s VRAM={peak_vram}G | "
                   f"chosen={[chosen_by_seed[str(s)] for s in ppo_seeds]} | val_pnl={val_pnls} closes={val_cls} sqn={val_sqns}")
 
-        del X_gpu, Z_np, sig_npz
+        del cont_markets, X_gpu, Z_np, sig_npz
         gc.collect()
         if dev.type == "cuda":
             torch.cuda.empty_cache()

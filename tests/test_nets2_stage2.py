@@ -621,3 +621,134 @@ def test_extract_frozen_signals_exact_parity_with_live_encoder():
         cand, lab = P3.load_encoder_candidate(cfg["encoder"])
         assert lab == "nets2_stage2_t105_v2:n000"
         assert cand["genome"]["window"] == 32 and cand["genome"]["d"] == 128
+
+
+def test_entropy_normalized_detaches_beta_and_balances_cats():
+    """entropy_normalized() must normalize categorical heads to [0, 1] and give exact zero Beta-entropy
+    gradient to order/SL/TP logits while preserving exact Beta-entropy gradient on Beta parameters."""
+    from trilevel_v1.rl import cont_action as CA
+
+    sp = {"lev_max": 40, "size_frac_min": 0.01, "sl_bps_min": 1.0, "sl_bps_max": 10000.0,
+          "tp_bps_min": 1.0, "tp_bps_max": 100000.0}
+    B = 8
+    torch.manual_seed(7)
+    o = torch.randn(B, 4, requires_grad=True)
+    lv = torch.randn(B, 40, requires_grad=True)
+    sl = torch.randn(B, 3, requires_grad=True)
+    tp = torch.randn(B, 3, requires_grad=True)
+    # Sharpened Beta params (strongly negative differential entropy!)
+    sab = (torch.randn(B, 2) + 3.0).detach().requires_grad_(True)
+    slab = (torch.randn(B, 2) + 3.0).detach().requires_grad_(True)
+    tpab = (torch.randn(B, 2) + 3.0).detach().requires_grad_(True)
+    mo = torch.ones(B, 4, dtype=torch.bool)
+    mo[:, 1] = False  # flat: CLOSE masked
+    ml = torch.ones(B, 40, dtype=torch.bool)
+    ms = torch.ones(B, 3, dtype=torch.bool)
+    mt = torch.ones(B, 3, dtype=torch.bool)
+
+    d = CA.HybridActionDist(o, mo, lv, ml, sl, ms, tp, mt, sab, slab, tpab)
+    h_norm = d.entropy_normalized().sum()
+    cat_only = sum(p.entropy() / math.log(p.logits.shape[-1]) for p in d.cats).sum()
+
+    # Exact zero gradient from negative Beta entropy into order / lev / sl / tp logits!
+    g_full = torch.autograd.grad(h_norm, (o, lv, sl, tp), retain_graph=True)
+    g_cat = torch.autograd.grad(cat_only, (o, lv, sl, tp), retain_graph=True)
+    for gf, gc in zip(g_full, g_cat):
+        assert torch.equal(gf, gc), "negative Beta entropy leaked gradient into categorical logits!"
+
+    # Beta parameters STILL get non-zero gradient toward broader exploration!
+    g_betas = torch.autograd.grad(h_norm, (sab, slab, tpab))
+    for gb in g_betas:
+        assert gb.abs().sum().item() > 0.0
+
+    # Uniform logits yield normalized categorical entropy = 1.0 for every unmasked head (including 40-way lev!)
+    d_unif = CA.HybridActionDist(
+        torch.zeros(1, 4), torch.ones(1, 4, dtype=torch.bool),
+        torch.zeros(1, 40), torch.ones(1, 40, dtype=torch.bool),
+        torch.zeros(1, 3), torch.ones(1, 3, dtype=torch.bool),
+        torch.zeros(1, 3), torch.ones(1, 3, dtype=torch.bool),
+        torch.full((1, 2), -10.0), torch.full((1, 2), -10.0), torch.full((1, 2), -10.0),
+    )
+    assert abs(float(d_unif.entropy_normalized()) - 4.0) < 1e-3
+
+
+def test_actor_init_prior_step0_distribution():
+    """apply_actor_init_prior must concentrate step-0 leverage near ~2x while keeping all 1..40x > 0 and trainable."""
+    from trilevel_v1.nets2 import ppo as PPO
+    from trilevel_v1.rl import cont_action as CA
+
+    sp = {"lev_max": 40, "size_frac_min": 0.01, "sl_bps_min": 1.0, "sl_bps_max": 10000.0,
+          "tp_bps_min": 1.0, "tp_bps_max": 100000.0}
+    prior = {"weight_scale": 0.1, "noop_bias": 2.5, "lev_decay": 0.7, "tpsl_keep_bias": 2.5}
+    actor = MOD.build_frozen_policy(140, [80, 81, 82], 24, 128, sum(CA.sizes(sp)), "SiLU", "cpu", layers=2)
+    MOD.apply_actor_init_prior(actor, sp, prior)
+
+    torch.manual_seed(0)
+    x = torch.randn(3, 64, 1, 140)
+    acc = torch.randn(3, 64, 24)
+    with torch.no_grad():
+        out = actor(x, acc)
+        masks = {
+            "action_mask": torch.tensor([True, False, True, True]).expand(3, 64, 4),
+            "lev_mask": torch.ones(3, 64, 40, dtype=torch.bool),
+            "sl_mask": torch.tensor([True, False, True]).expand(3, 64, 3),
+            "tp_mask": torch.tensor([True, False, True]).expand(3, 64, 3),
+        }
+        d = PPO.dist(out, masks, sp)
+        p_lev = d.cats[1].probs
+        levs = torch.arange(1, 41, dtype=torch.float32)
+        mean_lev = float((p_lev * levs).sum(-1).mean())
+        assert 1.7 <= mean_lev <= 2.4, f"expected ~2.0x step-0 leverage, got {mean_lev:.3f}"
+        assert float(p_lev.min()) > 0.0, "every leverage 1..40x must stay strictly reachable"
+        p_noop = float(d.cats[0].probs[..., 0].mean())
+        assert 0.80 <= p_noop <= 0.92, f"expected ~86% NOOP when flat, got {p_noop:.3f}"
+        p_keep = float(d.cats[2].probs[..., 0].mean())
+        assert 0.88 <= p_keep <= 0.96, f"expected ~92% SL KEEP, got {p_keep:.3f}"
+    assert actor.out.weight.requires_grad and actor.out.bias.requires_grad
+
+
+def test_merge_curve_fragments_dedup_and_fee_guard():
+    """merge_curve_fragments must merge chronological parts, deduplicate boundary mk_t, and refuse fee changes."""
+    from trilevel_v1.nets2 import ppo_stage3 as P3
+
+    def _mk(t0, t1, taker=0.00045):
+        arr = {
+            "snap_t": np.array([t0, t1], np.int64),
+            "tr_t": np.array([t0 + 10, t1 - 10], np.int64),
+            "tr_px": np.array([1000000, 1000100], np.int64),
+            "tr_sz": np.array([100, 200], np.int64),
+            "tr_side": np.array([1, -1], np.int8),
+            "tr_tid": np.array([1, 2], np.int64),
+            "mk_t": np.array([t0, t1], np.int64),
+            "mark_px": np.array([100000.0, 100010.0], np.float64),
+            "oracle_px": np.array([100000.0, 100010.0], np.float64),
+            "ctx_funding": np.array([0.0001, 0.0001], np.float64),
+            "fund_t": np.array([t0 + 100], np.int64),
+            "fund_rate": np.array([0.0001], np.float64),
+            "fund_ref_px": np.array([100000.0], np.float64),
+        }
+        meta = {
+            "start": "a", "end": "b", "t_end_ns": t1, "levels": 20,
+            "taker_rate": taker, "maker_rate": 0.00015, "max_leverage": 40,
+            "maintenance_margin_rate": 0.0125, "min_order_notional_usd": 10.0,
+        }
+        return arr, meta
+
+    p1 = _mk(1000, 2000)
+    p2 = _mk(2000, 3000)
+    arr, meta = P3.merge_curve_fragments([p1, p2])
+    assert arr["snap_t"].tolist() == [1000, 3000]
+    assert arr["mk_t"].tolist() == [1000, 2000, 3000]  # boundary 2000 deduplicated!
+    assert arr["tr_t"].tolist() == [1010, 1990, 2010, 2990]
+    assert arr["fund_t"].tolist() == [1100, 2100]
+    assert meta["t_end_ns"] == 3000
+    assert arr["bid_px"].shape == (2, 20)
+
+    # Mismatched fee schedule MUST raise ValueError
+    p_bad = _mk(2000, 3000, taker=0.00035)
+    try:
+        P3.merge_curve_fragments([p1, p_bad])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("expected ValueError on fee-rate mismatch")

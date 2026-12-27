@@ -66,6 +66,8 @@ def build(P: dict, F_: int, seeds, sp: dict, device):
     """P["actor"] / P["critic"] = {"genome": ..., "head_hidden": H, "head_act": a} or {"kind": "frozen_head", ...}."""
     a, c = P["actor"], P["critic"]
     actor = _build_one_policy(a, F_, seeds, sum(CA.sizes(sp)), device)
+    if a.get("init_prior"):
+        M.apply_actor_init_prior(actor, sp, a["init_prior"])
     critic = _build_one_policy(c, F_, [critic_seed(s) for s in seeds], 1, device)
     return actor, critic
 
@@ -161,6 +163,48 @@ class MemberEnv:
         return merge(parts)
 
 
+class ContinuousMemberEnv:
+    """Long-horizon continuous-market member env: holds fixed `hlsim.HlEnv` engines over prebuilt market groups
+    (e.g. pre-fee-cut + continuous main training span) with NO artificial 60-min round resets. Each account resets
+    independently via deterministic `splitmix` only on `terminated` or natural `episode_len_ms` `truncated`."""
+
+    def __init__(self, seed: int, markets: list[tuple[object, dict, int]], threads: int):
+        self.seed = int(seed)
+        self.threads = int(threads)
+        self.markets = markets
+        self.B = sum(int(n) for _, _, n in markets)
+        self.sp = CA.spec(markets[0][1])
+        self.cores = [hlsim.HlEnv(mkt, ecfg, int(n), self.threads) for mkt, ecfg, n in markets]
+        self.ep = np.zeros(self.B, np.int64)
+
+    def reset_all(self) -> dict:
+        self.ep[:] = 0
+        parts = []
+        for gi, ((_, _, n), core) in enumerate(zip(self.markets, self.cores)):
+            base = HT.env_base_seed(self.seed, gi)
+            parts.append(core.reset_masked([ENV.splitmix(base, i, 0) for i in range(n)], [True] * n))
+        return merge(parts)
+
+    def step(self, act: np.ndarray) -> dict:
+        parts, j = [], 0
+        for core in self.cores:
+            n = core.batch
+            parts.append(CA.step(core, act[j:j + n], self.sp))
+            j += n
+        return merge(parts)
+
+    def reset_done(self, _r: int, done: np.ndarray) -> dict:
+        parts, j = [], 0
+        for gi, ((_, _, n), core) in enumerate(zip(self.markets, self.cores)):
+            d = done[j:j + n]
+            base = HT.env_base_seed(self.seed, gi)
+            seeds = [ENV.splitmix(base, i, int(self.ep[j + i]) + 1) if d[i] else 0 for i in range(n)]
+            self.ep[j:j + n][d] += 1
+            parts.append(core.reset_masked(seeds, d.tolist()))
+            j += n
+        return merge(parts)
+
+
 def digest(out: dict) -> str:
     """sha256 over every field of an engine output (name, dtype, shape, bytes), in name order."""
     h = hashlib.sha256()
@@ -213,7 +257,8 @@ class EnsTrainer:
     def __init__(self, P: dict, seeds, X: torch.Tensor, fs, env_cfg: dict, frags, threads: int, device,
                  log=print, n_dev: int | None = None, compile_: bool = True, micro: int | None = None,
                  vram_margin_gb: float | None = 0.6, step_threads: int | None = None,
-                 stepper: bool | None = None, stepper_threads: int | None = None):
+                 stepper: bool | None = None, stepper_threads: int | None = None,
+                 markets: list[tuple[object, dict, int]] | None = None):
         self.P, self.pp = P, P["ppo"]
         self.seeds = [int(s) for s in seeds]
         self.E = len(self.seeds)
@@ -242,8 +287,15 @@ class EnsTrainer:
         # and were slower where they ran.
         self.fa = torch.compile(self.actor, dynamic=False) if compile_ else self.actor
         self.fc = torch.compile(self.critic, dynamic=False) if compile_ else self.critic
-        self.store = MarketStore(min(8, 2 * self.E), book=needs_book(env_cfg))
-        self.envs = [MemberEnv(s, self.B, frags, env_cfg, threads, self.store) for s in self.seeds]
+        self.continuous = markets is not None
+        if self.continuous:
+            if sum(int(n) for _, _, n in markets) != self.B:
+                raise ValueError(f"continuous market account counts sum != num_envs ({self.B})")
+            self.store = None
+            self.envs = [ContinuousMemberEnv(s, markets, threads) for s in self.seeds]
+        else:
+            self.store = MarketStore(min(8, 2 * self.E), book=needs_book(env_cfg))
+            self.envs = [MemberEnv(s, self.B, frags, env_cfg, threads, self.store) for s in self.seeds]
         self.pool = cf.ThreadPoolExecutor(max_workers=self.E if step_threads is None else int(step_threads))
         # one hlsim call steps the engines of all members on one shared pool (hlsim.HlStepper); None = when the
         # installed hlsim has it, False = per-member calls, True = required
@@ -255,7 +307,7 @@ class EnsTrainer:
         self.stepper = (hlsim.HlStepper(int(stepper_threads or os.cpu_count() or 1))
                         if (stepper if stepper is not None else has) else None)
         self.trace = None            # list: sha256 of every member's step / reset output (bit-identity checks)
-        self._prep = cf.ThreadPoolExecutor(max_workers=self.E)
+        self._prep = None if self.continuous else cf.ThreadPoolExecutor(max_workers=self.E)
         self._next = None                                   # (round, futures of MemberEnv.prepare)
         self.prof = collections.defaultdict(float)          # wall seconds by rollout section (diagnostics)
         self.g, self.decisions, self.updates = 0, 0, 0
@@ -334,12 +386,24 @@ class EnsTrainer:
         stats = [dict() for _ in range(E)]
         kind = self.pp.get("reward", "equity_delta_usd")
         for _ in range(h):
-            r = self.g // EP
-            if self.g % EP == 0:
-                ts = time.perf_counter()
-                self.cur_out = self._start_round(r)
-                self.cur = self._td(self.cur_out)
-                self.prof["round start (wait)"] += time.perf_counter() - ts
+            if self.continuous:
+                r = 0
+                if self.cur is None:
+                    ts = time.perf_counter()
+                    self.cur_out = list(self.pool.map(lambda e: e.reset_all(), self.envs))
+                    if self.trace is not None:
+                        self.trace.extend(("start", 0, e, digest(o)) for e, o in enumerate(self.cur_out))
+                    self.cur = self._td(self.cur_out)
+                    self.prof["round start (wait)"] += time.perf_counter() - ts
+                round_end = False
+            else:
+                r = self.g // EP
+                if self.g % EP == 0:
+                    ts = time.perf_counter()
+                    self.cur_out = self._start_round(r)
+                    self.cur = self._td(self.cur_out)
+                    self.prof["round start (wait)"] += time.perf_counter() - ts
+                round_end = self.g % EP == EP - 1
             P_ = self.prof; t0 = time.perf_counter()
             cur = self.cur
             with torch.no_grad():
@@ -349,7 +413,6 @@ class EnsTrainer:
                 v = self._value(cur["feat_idx"], cur["account"])
             act = a.float().cpu().numpy()
             t1 = time.perf_counter(); P_["policy+value+sync"] += t1 - t0
-            round_end = self.g % EP == EP - 1
             outs, nxt_outs, rews, dones, terms = [], [], [], [], []
             # the engines release the GIL: members step in parallel threads (independent accounts, same results)
             if self.stepper is not None:
@@ -376,6 +439,10 @@ class EnsTrainer:
                 for f in STEP_FIELDS_SUM:
                     stats[e][f] = stats[e].get(f, 0.0) + float(np.asarray(o[f], np.float64).sum())
                 stats[e]["episodes_done"] = stats[e].get("episodes_done", 0) + int(done.sum())
+                stats[e]["pos_active_steps"] = stats[e].get("pos_active_steps", 0) + int((np.asarray(o["pos_after"]) != 0).sum())
+                if "lev_after" in o:
+                    stats[e]["lev_sum"] = stats[e].get("lev_sum", 0.0) + float(np.asarray(o["lev_after"], np.float64).sum())
+                stats[e]["steps_total"] = stats[e].get("steps_total", 0) + int(self.B)
                 rw = reward(kind, o, stats[e])
                 stats[e]["reward_sum"] = stats[e].get("reward_sum", 0.0) + float(rw.sum())
                 rews.append(rw)
@@ -472,7 +539,14 @@ class EnsTrainer:
         loss = -torch.minimum(ratio * adv, ratio.clamp(1.0 - eps, 1.0 + eps) * adv)
         ent = float(pp["entropy_coef"])
         if ent > 0:
-            loss = loss - ent * d.entropy()
+            emode = pp.get("entropy_mode", "legacy")
+            if emode == "legacy":
+                ent_val = d.entropy()
+            elif emode == "normalized_detached":
+                ent_val = d.entropy_normalized()
+            else:
+                raise ValueError(f"unknown entropy_mode {emode!r}")
+            loss = loss - ent * ent_val
         v = self._value(m["feat_idx"], m["account"])
         tgt = m["value_target"]
         dist_ = (lambda a, b: (a - b) ** 2) if pp["critic_loss"] == "l2" else \
@@ -572,6 +646,13 @@ class EnsTrainer:
 
     def member_weights(self, e: int) -> dict:
         return {"actor": EN.member_state(self.actor, e), "critic": EN.member_state(self.critic, e)}
+
+    def close(self) -> None:
+        self.pool.shutdown(wait=False)
+        if self._prep is not None:
+            self._prep.shutdown(wait=False)
+        if self.store is not None:
+            self.store.pool.shutdown(wait=False)
 
 
 # ---------------------------------------------------------------------------------------------- evaluation
