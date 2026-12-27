@@ -85,3 +85,24 @@ Zgodnie z decyzją użytkownika (odrzucono warm-start / imitację; wybrano czyst
 1. **Przełom na treningu przy niskiej entropii (`ent0.005`):** na Foldzie 1 (`s81 90,2%`, `s82 46,2%`, dodatnia nagroda `+5,0e-6` i `+1,4e-6/min`) i Foldzie 3 (`s80 72,6%`, `s81 54,6%`, `s82 9,4%`, silny wzrost aktywności 4M→6M) czyste PPO **utrzymało aktywny handel na niskiej dźwigni (`1,9–3,1×`) przy śladowych prowizjach (`10–22 $`) i `0` likwidacji**.
 2. **Wyższa entropia (`0,015` i `0,04`) jest szkodliwa:** gdy pozycja spada do `0%`, zmiana dźwigni nic nie kosztuje, więc bonus entropii swobodnie ciągnie dźwignię z `2×` w stronę `13–20×`, co zabija próby otwarcia.
 3. **Paradoks `pos% = 55–90%` na treningu vs `0` transakcji na ES (`argmax`):** do bezpośredniej weryfikacji po zapisaniu wag checkpointu (`~150 KB`), czy sieć faktycznie reaguje na sygnał `LRU+Conv` z szansą otwarcia `< 50%` (którą ucina sztywny `argmax`), czy wchodzi zbyt rzadko / słabo warunkowana sygnałem (tylko `98` aktualizacji PPO w `6M` decyzji, przy stosunku sygnał/szum `1:220` na minutę i `128` wymiarach `z_best` rozcieńczających `12` wyjść prawdopodobieństw).
+
+## 6. Test diagnostyczny Fold 1 v3 z zapisem wag (`ppo_stage3_t105_lruconv_diag_f1_v3`, 2026-12-27)
+
+Konfiguracja ([configs/ppo_stage3_t105_lruconv_diag_f1_v3.json](../configs/ppo_stage3_t105_lruconv_diag_f1_v3.json), commit `5075a16`, `12,04 mln` decyzji/seed, `B = 256`, `H = 120`, `mb = 2048` → `392` aktualizacji PPO, `entropy_mode = "normalized_active_lev"`, liniowe wygaszanie `0,005 → 0,0`, zapis wag co `2M`, czas całości `25m 56s`, `0,52–0,54 GB` VRAM):
+
+### 6.1. Wyniki replayu ES / Walidacji oraz inspekcji zapisanych wag
+
+| Wariant | ES (`argmax`) | Walidacja Fold 1 (`2026-08`) | Inspekcja zapisanych wag (`P(BUY)`, `P(SELL)` vs `LRU+Conv`) |
+| --- | --- | --- | --- |
+| `sig12_anneal` (`12` wyjść zespołu) | `0 / 3` (`s81` był `46–99,6%` w pozycji na treningu, `lev 1,7–2,5×`, `fees 0–10 $`, `rew +8e-6..+13e-6`) | brak | **Przełom diagnostyczny (`s81` @ 6M–8M):** **`corr(P(BUY), p_long) = +0,97 .. +0,98`**, ale **`max P(BUY) = 0,052 .. 0,089`** (`< 50%` → sztywny `argmax` daje `0` transakcji!), `IN-LONG maxCLOSE = 0,000` |
+| `sig140_anneal` (`140` cech z `z_best`) | **`2 / 3` aktywne na ES:** `s81` @ 8M `+42,1 $` (`SQN +0,64`), @ 10M `+41,8 $` (`SL`); `s82` @ 12M `2 cl`, `+7,6 $` (`SQN +2,79`) | **`s82` @ 12M: `6` zamknięć agenta (`0` liq, opłaty `2,7 $`, `DD 8%`), `−47,1 $` (`SQN −0,80`)**; `s81` @ 8M `−106,7 $` (`0` cl) | Przeuczenie do bessy treningowej Foldu 1 (`BTC 87,2k → 63,9k`, `−26,7%`): `s81/s82` nauczyły się niemal wyłącznie `SELL` (`max P(SELL) = 1,00 / 0,85`, `corr(SELL, p_short) = −0,71 / −0,13`), co na wzrostowym sierpniu (`+23,6%`) przyniosło stratę |
+
+### 6.2. Zmierzone sedno problemu — horyzont sygnału `t105` vs pamięć GAE przy kroku 1-minutowym
+
+Pomiar przyszłych stóp zwrotu BTC na przedziale treningowym Foldu 1 (`43 200..694 871`) wobec zapisanych prawdopodobieństw `LRU+Conv` (`p_long > 0,75` vs `p_short > 0,75`):
+- **Horyzont `1 h` (`60` min):** `bull = +0,8 bp`, `bear = −1,7 bp` (`corr = +0,017`) — wielokrotnie poniżej kosztu transakcji (`~10 bp`).
+- **Horyzont `4 h` (`240` min):** `bull = +2,7 bp`, `bear = −4,7 bp` (`corr = +0,033`) — nadal poniżej kosztu `10 bp`.
+- **Horyzont `12 h` (`720` min):** `bull = +9,3 bp`, `bear = −6,0 bp` (`corr = +0,057`) — dopiero próg rentowności.
+- **Horyzont `24 h` (`1440` min):** **`bull = +16,7 bp`, `bear = −20,1 bp`** (rozpiętość **`+36,8 bp`**, `corr = +0,079`) — wyraźny zysk netto po kosztach.
+
+Tymczasem obecne GAE (`γ = 0,999`, `λ = 0,95`) przy kroku **1-minutowym** ma efektywną pamięć **`1 / (1 − 0,949) = 19,6 minuty`** (połowa wagi po **`13,3` minutach**; waga po `24 h` wynosi `0,949^1440 = 10^-33`). Z kolei `normalized_active_lev` zadziałało wzorowo — we wszystkich 6 przebiegach dźwignia pozostała w ryzach (`1,0–3,0×`, `0` likwidacji). Dalszy wybór między dłuższą pamięcią GAE na kroku 1-minutowym a rzadszym krokiem decyzyjnym (`15–30 min`, z tickowym SL/TP w `hlsim`) pozostaje decyzją użytkownika.
