@@ -3063,6 +3063,21 @@ Pomiar pełnego study ([configs/nets2_stage2_t105_v2.json](../configs/nets2_stag
 - **Stabilność pamięci i obliczeń:** **`0/64` błędów OOM i `0/64` NaN** (łącznie **`0/192` błędów** przez całe `v1 + v2`!); szczyt VRAM **`5,705 GB`** (jeszcze niżej niż w `v1` `7,134 GB` dzięki pre-cap `mb`), mediana **`2,692 GB`**, p90 **`4,109 GB`**.
 - **Weryfikacja naprawy ewolucji:** `0/44` rodziców z `PRUNED_FOLD1` (`28` `COMPLETE_RUNG2`, `16` `COMPLETE_RUNG1`); nowy rekord 6-seedowego CE `n049 +11,98%` (`W16/ms1+4`, `293k`, `4,50 GB`); liderzy SQN/zespołu po 12 niezależnych ziarnach (`60–71`): `v1:n005 / v2:n000` (`LRU+Conv`, SQN `+0,730`, `12/12+`) i `v1:n000 / v2:n002` (`GRU`, `EnsSQN +0,756`, `12/12+`, `sd = 0,163`).
 
+### Etap 3 (PPO z zamrożonym enkoderem `LRU+Conv`) — pilot diagnostyczny, 2026-12-27
+
+Pomiar pilota diagnostycznego ([configs/ppo_stage3_t105_lruconv_pilot_v1.json](../configs/ppo_stage3_t105_lruconv_pilot_v1.json), `src/trilevel_v1/nets2/ppo_stage3.py` + `FrozenHeadPolicyNet`, commit `8192670`, i7-13650HX + NVIDIA RTX 4060 Laptop 8 GB, `.venv-rl`, `hlsim.HlStepper` + `exec_model = "curve"`):
+- **Jednorazowe zamrożenie enkodera `LRU+Conv` (`E = 6` ziaren `60–65`, pełny wycinek `Z_sig` o wymiarze `140`):**
+  - Fold 1: `170,4 s` (`train 96,8 s`, `2,82 GB` VRAM, `Z = (759 672, 140)`, błąd zgodności `max |Δz| = 9,5e-7`, `max |Δp| = 1,2e-7`, `CE_drop = +17,19%`).
+  - Fold 2: `148,5 s` (`train 71,1 s`, `2,90 GB` VRAM, `Z = (802 872, 140)`, błąd `9,5e-7 / 1,2e-7`, `CE_drop = +8,45%`).
+  - Fold 3: `199,7 s` (`train 118,7 s`, `2,99 GB` VRAM, `Z = (847 511, 140)`, błąd `1,4e-6 / 6,0e-8`, `CE_drop = +4,08%`).
+  - Zapis atomowy kompresowany przez `hlhist.array_cache.write_npz` (`~250–300 MB/fold`).
+- **Trening PPO `FrozenHeadPolicyNet` (`L = 1`, `128×2 SiLU`, `E = 3` seedy `[80, 81, 82]` jednocześnie, `6 021 120` decyzji/seed = `18,06 mln` decyzji/zadanie):**
+  - **Czas treningu jednego zadania (`3` seedy × `6,02M`):** **`146,9 – 163,6 s` (`~2,5 min`, mediana `148,8 s`)** — z czego ok. `~74 s` zbieranie `hlsim.HlStepper` (`12` wątków) i `~74 s` aktualizacje PPO na RTX 4060 (`torch.compile` + `bf16`, `0,637 – 0,723 GB` VRAM!). Pierwszy 1M (z kompilacją Triton): `44,1 s`; kolejne po rozgrzaniu: **`23,2 – 25,5 s / 1 mln decyzji na 3 seedy naraz` (~`124 tys. decyzji/s` łącznie)**.
+  - **Wsadowy replay ewaluacji (`18` checkpointów naraz na ES + wybrane na Val):** **`45,6 – 53,9 s`** (gdy aktywny handel na F1 `ent0.05` + Val: `149,2 s`).
+  - **Cały 9-zadaniowy pilot (`162,6 mln` decyzji PPO + ewaluacje + enkoder F3):** **`35 min 32 s`**, `0/9` błędów OOM/NaN.
+- **Znalezisko merytoryczne (diagnostyka wyniku `0/3` dopuszczalnych — ucieczka w FLAT):** szczegóły i pomiary przyczyn (`$167 410/h` prowizji na losowym starcie przy `24,1×` zapadce dźwigni, epizod `60 min` vs `694 min` Oracle’a, ujemna entropia `Beta` w `HybridActionDist.entropy()`) w [docs/ppo_stage3_plan.md](ppo_stage3_plan.md) §4.
+- **Odtworzenie:** `python -m trilevel_v1.nets2.ppo_stage3 --config configs/ppo_stage3_t105_lruconv_pilot_v1.json --run` oraz `pytest tests/test_nets2_stage2.py tests/test_perf_policy.py` (`20/20` zaliczonych).
+
 
 
 

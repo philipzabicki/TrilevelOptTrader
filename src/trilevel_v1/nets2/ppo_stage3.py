@@ -10,7 +10,7 @@ Architecture & workflow:
        * sweeps every usable row up to `val_end` in eval mode (`dropout = 0`, float32, TF32 off) to precompute the
          full frozen encoder output `Z_sig` (shape `(val_end, D_sig)`):
            - `z_best` (`d_z`, e.g. 128): full latent representation `embed(X[r-W+1..r])` of `e_best`,
-           - `ens_probs` (3): 6-copy ensemble mean probabilities `[p_short, p_flat, p_long]`,
+           - `ens_probs` (3): 6-copy ensemble mean probabilities `[p_flat, p_long, p_short]`,
            - `ens_prob_std` (3): 6-copy ensemble std across members (uncertainty / agreement),
            - `ens_logits_c` (3): 6-copy ensemble mean centered logits,
            - `best_probs` (3): probabilities of `e_best` matching `z_best`.
@@ -147,10 +147,10 @@ def extract_frozen_signals(
 
         names = (
             [f"z_{i}" for i in range(d_z)]
-            + ["ens_p_short", "ens_p_flat", "ens_p_long"]
-            + ["ens_std_short", "ens_std_flat", "ens_std_long"]
-            + ["ens_logit_short", "ens_logit_flat", "ens_logit_long"]
-            + ["best_p_short", "best_p_flat", "best_p_long"]
+            + ["ens_p_flat", "ens_p_long", "ens_p_short"]
+            + ["ens_std_flat", "ens_std_long", "ens_std_short"]
+            + ["ens_logit_flat", "ens_logit_long", "ens_logit_short"]
+            + ["best_p_flat", "best_p_long", "best_p_short"]
         )
         return Z, names
     finally:
