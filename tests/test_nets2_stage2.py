@@ -671,6 +671,26 @@ def test_entropy_normalized_detaches_beta_and_balances_cats():
     )
     assert abs(float(d_unif.entropy_normalized()) - 4.0) < 1e-3
 
+    # normalized_active_lev: zero gradient leak into order/SL/TP logits AND zero leverage entropy gradient when flat/NOOP!
+    h_act = d.entropy_normalized_active_lev().sum()
+    g_act = torch.autograd.grad(h_act, (o, sl, tp), retain_graph=True)
+    cat_ost = (d.cats[0].entropy() / math.log(4) + d.cats[2].entropy() / math.log(3) + d.cats[3].entropy() / math.log(3)).sum()
+    g_ost = torch.autograd.grad(cat_ost, (o, sl, tp), retain_graph=True)
+    for gf, gc in zip(g_act, g_ost):
+        assert torch.equal(gf, gc), "active-lev/Beta entropy leaked gradient into order/SL/TP logits!"
+
+    o_flat = torch.tensor([[100.0, 0.0, -100.0, -100.0]], requires_grad=True)
+    lv_bias = torch.linspace(0.0, -10.0, 40).unsqueeze(0).requires_grad_(True)
+    d_idle = CA.HybridActionDist(
+        o_flat, torch.tensor([[True, False, True, True]]),
+        lv_bias, torch.ones(1, 40, dtype=torch.bool),
+        torch.zeros(1, 3), torch.ones(1, 3, dtype=torch.bool),
+        torch.zeros(1, 3), torch.ones(1, 3, dtype=torch.bool),
+        torch.zeros(1, 2), torch.zeros(1, 2), torch.zeros(1, 2),
+    )
+    g_lev_idle = torch.autograd.grad(d_idle.entropy_normalized_active_lev().sum(), lv_bias)[0]
+    assert float(g_lev_idle.abs().max()) == 0.0, "idle NOOP must give zero entropy gradient to leverage!"
+
 
 def test_actor_init_prior_step0_distribution():
     """apply_actor_init_prior must concentrate step-0 leverage near ~2x while keeping all 1..40x > 0 and trainable."""

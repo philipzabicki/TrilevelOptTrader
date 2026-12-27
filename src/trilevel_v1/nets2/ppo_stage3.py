@@ -539,8 +539,16 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
 
         for vname in todo_vars:
             key = f"{vname}/fold{fid}"
+            v_override = dict(variants[vname])
+            sig_slice = v_override.pop("signal_slice", cfg.get("encoder", {}).get("signal_slice", "all"))
+            if sig_slice == "all":
+                X_v = X_gpu
+            elif sig_slice == "summary12":
+                X_v = X_gpu[:, -12:].contiguous()
+            else:
+                raise ValueError(f"unknown signal_slice {sig_slice!r}")
             pp = dict(cfg["ppo_base"])
-            pp.update(variants[vname])
+            pp.update(v_override)
             actor_spec = {
                 "kind": "frozen_head",
                 "head_hidden": int(head_cfg["hidden"]),
@@ -563,12 +571,13 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
             t_all = time.perf_counter()
             if dev.type == "cuda":
                 torch.cuda.reset_peak_memory_stats()
+            ent_desc = f"{pp['entropy_coef']}->{pp['entropy_coef_end']}" if pp.get("entropy_coef_end") is not None else str(pp["entropy_coef"])
             C.log(f"[PPO {key}] Starting E={E} seeds {ppo_seeds} -> {thresholds[-1]:,} dec/seed | "
-                  f"B={pp['num_envs']} H={pp['rollout_len']} ep={ep_days or '1h'} ent={pp['entropy_coef']} "
-                  f"({pp.get('entropy_mode', 'legacy')}) lr={pp['lr_actor']}")
+                  f"sig={sig_slice}({X_v.shape[1]}) B={pp['num_envs']} H={pp['rollout_len']} mb={pp['minibatch']} "
+                  f"ep={ep_days or '1h'} ent={ent_desc} ({pp.get('entropy_mode', 'legacy')}) lr={pp['lr_actor']}")
 
             tr = PPO.EnsTrainer(
-                P, ppo_seeds, X_gpu, rows, env_c, frags,
+                P, ppo_seeds, X_v, rows, env_c, frags,
                 threads=int(cfg.get("execution", {}).get("env_threads", 6)),
                 device=dev, log=lambda m: None, n_dev=rows.n_dev,
                 compile_=compile_, stepper_threads=step_threads,
@@ -578,6 +587,10 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
             ck_states: dict[int, list[dict]] = {}
             ck_times: dict[int, float] = {}
             ck_train_stats: dict[str, dict] = {}
+            save_ckpts = bool(cfg.get("save_checkpoints", False))
+            ck_dir = rdir / "ckpts" / f"{vname}_fold{fid}"
+            if save_ckpts:
+                ck_dir.mkdir(parents=True, exist_ok=True)
             t_last = time.perf_counter()
 
             def _on_ck(trainer: PPO.EnsTrainer):
@@ -585,10 +598,16 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
                 dec = int(trainer.decisions // trainer.E)
                 dt = time.perf_counter() - t_last
                 t_last = time.perf_counter()
-                ck_states[dec] = [
+                states_dec = [
                     {kk: vv.detach().cpu().clone() for kk, vv in EN.member_state(trainer.actor, e).items()}
                     for e in range(E)
                 ]
+                ck_states[dec] = states_dec
+                if save_ckpts:
+                    torch.save({
+                        "decisions": dec, "seeds": ppo_seeds, "actor_spec": actor_spec,
+                        "sig_slice": sig_slice, "sig_dim": int(X_v.shape[1]), "states": states_dec,
+                    }, ck_dir / f"ckpt_{dec}.pt")
                 ck_times[dec] = round(dt, 1)
                 m = trainer.metrics[-1] if trainer.metrics else {}
                 mr = m.get("mean_reward", [])
@@ -597,14 +616,16 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
                 mean_lev = [round(s.get("lev_sum", 0.0) / max(1, s.get("steps_total", 1)), 2) for s in env_s]
                 fees_r = [round(s.get("fees", 0.0), 0) for s in env_s]
                 liqs_r = [int(s.get("liquidated", 0)) for s in env_s]
+                ent_now = round(float(m.get("entropy_coef", pp["entropy_coef"])), 5)
                 ck_train_stats[str(dec)] = {
+                    "entropy_coef": ent_now,
                     "mean_reward": [round(x, 7) for x in mr],
                     "pos_pct": pos_pct,
                     "mean_lev": mean_lev,
                     "fees_last_rollout": fees_r,
                     "liqs_last_rollout": liqs_r,
                 }
-                C.log(f"  [{key}] ckpt {dec:>7,d} ({dt:5.1f}s) | rew={[round(x, 6) for x in mr]} | "
+                C.log(f"  [{key}] ckpt {dec:>8,d} ({dt:5.1f}s) ent={ent_now:.4f} | rew={[round(x, 6) for x in mr]} | "
                       f"pos%={pos_pct} lev={mean_lev} fees={fees_r} liq={liqs_r}")
 
             try:
@@ -624,8 +645,8 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
             # Batched ES replay: stack ALL (E * len(thresholds)) checkpoints into ONE PolicyNet pass!
             t_ev = time.perf_counter()
             flat_states = [ck_states[th][e] for e in range(E) for th in thresholds]
-            es_net = PPO.stack_members(flat_states, actor_spec, int(Z_np.shape[1]), sp, dev)
-            es_raw = PPO.replay(es_net, X_gpu, [per["es"]], env_c, rows, dev, threads=replay_threads, records=True)
+            es_net = PPO.stack_members(flat_states, actor_spec, int(X_v.shape[1]), sp, dev)
+            es_raw = PPO.replay(es_net, X_v, [per["es"]], env_c, rows, dev, threads=replay_threads, records=True)
             del es_net
             if dev.type == "cuda":
                 torch.cuda.empty_cache()
@@ -648,8 +669,8 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
             # Batched Val replay for all admissible seeds
             val_by_seed: dict[str, dict | None] = {str(s): None for s in ppo_seeds}
             if val_states:
-                val_net = PPO.stack_members(val_states, actor_spec, int(Z_np.shape[1]), sp, dev)
-                val_raw = PPO.replay(val_net, X_gpu, [per["val"]], env_c, rows, dev, threads=replay_threads, records=True)
+                val_net = PPO.stack_members(val_states, actor_spec, int(X_v.shape[1]), sp, dev)
+                val_raw = PPO.replay(val_net, X_v, [per["val"]], env_c, rows, dev, threads=replay_threads, records=True)
                 del val_net
                 for idx_v, e in enumerate(val_seed_order):
                     s = ppo_seeds[e]
@@ -659,7 +680,8 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
 
             eval_s = round(time.perf_counter() - t_ev, 1)
             run_rec = {
-                "variant": vname, "fold": fid, "ppo": pp, "head": head_cfg,
+                "variant": vname, "fold": fid, "signal_slice": sig_slice, "sig_dim": int(X_v.shape[1]),
+                "ppo": pp, "head": head_cfg,
                 "actor_init": cfg.get("actor_init"),
                 "markets": cont_info,
                 "train_s": train_s, "eval_s": eval_s, "timing": timing, "ck_times": ck_times,

@@ -312,6 +312,8 @@ class EnsTrainer:
         self.prof = collections.defaultdict(float)          # wall seconds by rollout section (diagnostics)
         self.g, self.decisions, self.updates = 0, 0, 0
         self.cur, self.cur_out = None, None
+        self.cur_ent = float(self.pp["entropy_coef"])
+        self._target_T: int | None = None
         self.metrics: list[dict] = []
         self.timing = {"collect_s": 0.0, "update_s": 0.0}
         # samples per member in one chunk: the whole minibatch unless given, halved on CUDA out-of-memory (memory, not
@@ -537,13 +539,15 @@ class EnsTrainer:
         ratio = torch.exp(lp - m["lp"])
         eps = float(pp["clip_epsilon"])
         loss = -torch.minimum(ratio * adv, ratio.clamp(1.0 - eps, 1.0 + eps) * adv)
-        ent = float(pp["entropy_coef"])
+        ent = float(self.cur_ent)
         if ent > 0:
             emode = pp.get("entropy_mode", "legacy")
             if emode == "legacy":
                 ent_val = d.entropy()
             elif emode == "normalized_detached":
                 ent_val = d.entropy_normalized()
+            elif emode == "normalized_active_lev":
+                ent_val = d.entropy_normalized_active_lev()
             else:
                 raise ValueError(f"unknown entropy_mode {emode!r}")
             loss = loss - ent * ent_val
@@ -606,9 +610,18 @@ class EnsTrainer:
                 self.micro //= 2
                 self.log(json.dumps({"micro_batch_reduced_to": self.micro}))
 
+    def _current_entropy_coef(self) -> float:
+        e0 = float(self.pp["entropy_coef"])
+        e1 = self.pp.get("entropy_coef_end")
+        if e1 is None or not self._target_T:
+            return e0
+        frac = min(1.0, max(0.0, (self.decisions // self.E) / float(self._target_T)))
+        return e0 + (float(e1) - e0) * frac
+
     # ------------------------------------------------------------------------------------------ run
     def train_to(self, T: int, on_checkpoint=None, checkpoints=()) -> None:
         """Train until T decisions PER MEMBER; on_checkpoint(self) when the per-member count hits a checkpoint."""
+        self._target_T = int(T)
         ck = set(int(c) for c in checkpoints)
         while self.decisions // self.E < T:
             per = self.decisions // self.E
@@ -621,6 +634,7 @@ class EnsTrainer:
             with torch.no_grad():
                 self._gae(b)
             t1 = time.perf_counter()
+            self.cur_ent = self._current_entropy_coef()
             upd = self._update(b)
             if self.device.type == "cuda":
                 torch.cuda.synchronize()
@@ -631,7 +645,7 @@ class EnsTrainer:
             vt, val = b["value_target"].reshape(self.E, -1), b["value"].reshape(self.E, -1)
             ev = (1.0 - (vt - val).var(1) / vt.var(1).clamp_min(1e-12)).tolist()
             row = {"update": self.updates, "decisions_per_member": self.decisions // self.E, "steps": h,
-                   "collect_s": t1 - t0, "update_s": t2 - t1,
+                   "entropy_coef": self.cur_ent, "collect_s": t1 - t0, "update_s": t2 - t1,
                    "mean_reward": b["reward"].mean(dim=(1, 2)).tolist(), "explained_variance_pre": ev,
                    "env": self._last_stats, **upd,
                    "cuda_max_alloc_gb": torch.cuda.max_memory_allocated() / 2 ** 30 if self.device.type == "cuda"

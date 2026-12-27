@@ -123,6 +123,20 @@ class HybridActionDist(torch.distributions.Distribution):
         w = [(po[..., BUY] + po[..., SELL]).detach(), ps[..., SET].detach(), pt[..., SET].detach()]
         return h + sum(wi * b.entropy() for wi, b in zip(w, self.betas))
 
+    def entropy_normalized_active_lev(self):
+        """Same as `entropy_normalized`, except the leverage head's normalized entropy is weighted by detached
+        `P(BUY) + P(SELL)`: leverage is explored when trading, never pushed upward toward 20.5x while sitting flat."""
+        po, ps, pt = self.cats[0].probs, self.cats[2].probs, self.cats[3].probs
+        p_trade = (po[..., BUY] + po[..., SELL]).detach()
+        h = (
+            self.cats[0].entropy() / math.log(self.cats[0].logits.shape[-1])
+            + p_trade * (self.cats[1].entropy() / math.log(self.cats[1].logits.shape[-1]))
+            + self.cats[2].entropy() / math.log(self.cats[2].logits.shape[-1])
+            + self.cats[3].entropy() / math.log(self.cats[3].logits.shape[-1])
+        )
+        w = [p_trade, ps[..., SET].detach(), pt[..., SET].detach()]
+        return h + sum(wi * b.entropy() for wi, b in zip(w, self.betas))
+
     @property
     def mode(self):
         c = [p.mode.float() for p in self.cats]

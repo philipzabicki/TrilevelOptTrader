@@ -1,0 +1,106 @@
+{
+ "protocol_version": "ppo_stage3_t105_lruconv_diag_f1_v3",
+ "_comment": "Etap 3 (PPO) — szybki test diagnostyczny na Foldzie 1 z zapisem wag checkpointow (zgoda uzytkownika 2026-12-27): (A) porownanie 12 skondensowanych wyjsc zespolu LRU+Conv (summary12) vs pelne 140 cech; (B) wygaszanie entropii 0.005->0.0 + normalized_active_lev (entropia dzwigni wylacznie przy handlu, nigdy na pusto); (C) 4x wiecej aktualizacji PPO (B=256, H=120, mb=2048, 12M decyzji = 392 aktualizacje) na 14-dniowych ciaglych epizodach.",
+ "run": {
+  "root": "data/results/trilevel",
+  "run_label": "ppo_stage3_t105_lruconv_diag_f1_v3"
+ },
+ "source": {
+  "driver": "meta9",
+  "study_config": "configs/meta9_v1.json",
+  "trial": "t105",
+  "feature_seed": 53,
+  "selection_rounds_path": "data/results/trilevel/trilevel_meta_v9/runs/xo_adfe8cc998153097/s53/selection/rounds.json",
+  "rp_semantics": "rp-2.2"
+ },
+ "encoder": {
+  "trials_path": "data/results/trilevel/nets2_stage2_t105_v2/trials.json",
+  "trial_name": "n000",
+  "seeds": [
+   60,
+   61,
+   62,
+   63,
+   64,
+   65
+  ],
+  "cache_dir": "data/results/trilevel/ppo_stage3_t105_lruconv_pilot_v1/encoder"
+ },
+ "env": {
+  "account_usd": 1000.0,
+  "min_equity_terminate_usd": 10.0,
+  "liquidation_model": "taker_backstop_v1",
+  "episode_days": 14.0
+ },
+ "head": {
+  "hidden": 128,
+  "layers": 2,
+  "act": "SiLU"
+ },
+ "actor_init": {
+  "weight_scale": 0.1,
+  "noop_bias": 2.5,
+  "lev_decay": 0.7,
+  "tpsl_keep_bias": 2.5
+ },
+ "save_checkpoints": true,
+ "ppo_seeds": [
+  80,
+  81,
+  82
+ ],
+ "folds": [
+  1
+ ],
+ "thresholds": [
+  2007040,
+  4014080,
+  6021120,
+  8028160,
+  10035200,
+  12042240
+ ],
+ "ppo_base": {
+  "num_envs": 256,
+  "rollout_len": 120,
+  "ppo_epochs": 4,
+  "minibatch": 2048,
+  "gamma": 0.999,
+  "gae_lambda": 0.95,
+  "clip_epsilon": 0.2,
+  "entropy_coef": 0.005,
+  "entropy_coef_end": 0.0,
+  "entropy_mode": "normalized_active_lev",
+  "critic_loss": "smooth_l1",
+  "critic_coef": 1.0,
+  "value_clip": null,
+  "adv_norm": "both",
+  "grad_clip": 1.0,
+  "optimizer": "adam",
+  "lr_actor": 0.0003,
+  "lr_critic": 0.0003,
+  "weight_decay": 0.0,
+  "beta1": 0.9,
+  "beta2": 0.999,
+  "adam_eps": 1e-08,
+  "reward": "log_growth_open_free_no_funding"
+ },
+ "variants": {
+  "sig12_anneal": {
+   "signal_slice": "summary12"
+  },
+  "sig140_anneal": {
+   "signal_slice": "all"
+  }
+ },
+ "rules": {
+  "min_closes": 1,
+  "inadmissible_value": -1.0
+ },
+ "execution": {
+  "env_threads": 6,
+  "stepper_threads": 12,
+  "replay_threads": 6,
+  "load_workers": 8
+ }
+}
