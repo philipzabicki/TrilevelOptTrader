@@ -105,4 +105,30 @@ Pomiar przyszłych stóp zwrotu BTC na przedziale treningowym Foldu 1 (`43 200..
 - **Horyzont `12 h` (`720` min):** `bull = +9,3 bp`, `bear = −6,0 bp` (`corr = +0,057`) — dopiero próg rentowności.
 - **Horyzont `24 h` (`1440` min):** **`bull = +16,7 bp`, `bear = −20,1 bp`** (rozpiętość **`+36,8 bp`**, `corr = +0,079`) — wyraźny zysk netto po kosztach.
 
-Tymczasem obecne GAE (`γ = 0,999`, `λ = 0,95`) przy kroku **1-minutowym** ma efektywną pamięć **`1 / (1 − 0,949) = 19,6 minuty`** (połowa wagi po **`13,3` minutach**; waga po `24 h` wynosi `0,949^1440 = 10^-33`). Z kolei `normalized_active_lev` zadziałało wzorowo — we wszystkich 6 przebiegach dźwignia pozostała w ryzach (`1,0–3,0×`, `0` likwidacji). Dalszy wybór między dłuższą pamięcią GAE na kroku 1-minutowym a rzadszym krokiem decyzyjnym (`15–30 min`, z tickowym SL/TP w `hlsim`) pozostaje decyzją użytkownika.
+Tymczasem obecne GAE (`γ = 0,999`, `λ = 0,95`) przy kroku **1-minutowym** ma efektywną pamięć **`1 / (1 − 0,949) = 19,6 minuty`** (połowa wagi po **`13,3` minutach**; waga po `24 h` wynosi `0,949^1440 = 10^-33`). Z kolei `normalized_active_lev` zadziałało wzorowo — we wszystkich 6 przebiegach dźwignia pozostała w ryzach (`1,0–3,0×`, `0` likwidacji).
+
+Uzupełnienie diagnostyki na ścisłych danych walidacyjnych (`VAL1+VAL2+VAL3`, 92 dni, bez danych treningowych): pomiar średniego zwrotu BTC **bezpośrednio po zmianie kierunku sygnału `LRU+Conv`** potwierdził silną przewagę czasową już w pierwszych minutach po przełączeniu (`+5,5 bp / 59,7%` w `5 min`, `+11,3 bp / 59,7%` w `30 min`, `+15,8 bp / 62,5%` w `60 min`, **`+21,5 bp / 68,1%` w `120 min`**), podczas gdy w „starym” wielogodzinnym sygnale przewaga spada do `+0,8 bp`. Dlatego aktor i krytyk muszą widzieć **okno czasowe** nad zamrożonymi wyjściami enkodera (zamiast pojedynczej minuty `L = 1`), aby odróżnić świeże przełączenie sygnału od starego stanu — przy zachowaniu **1-minutowego kroku decyzji**.
+
+## 7. Wspólne study Etapu 3 (`ppo_stage3_study_v1`, 2026-12-28) — architektura + okno + hiperparametry PPO
+
+Zgodnie z decyzjami użytkownika (2026-12-27/28) wdrożono pełny, wznawialny silnik wspólnego study PPO (`src/trilevel_v1/nets2/ppo_space.py`, `src/trilevel_v1/nets2/ppo_study.py`, `FlatWindowPolicyNet` w `model.py`, konfiguracja szablonu `configs/ppo_stage3_study_v1.json`, `61/61` testów):
+
+1. **Jedno wspólne study (Optuna TPE wielowymiarowe grupowe, 64 próby):**
+   - Wspólne przeszukiwanie wejścia enkodera (`12` wyjść zespołu vs pełne `140` cech `z_best + wyjścia`), **niezależnej** architektury i okna dla aktora oraz **niezależnej** architektury i okna dla krytyka, a także pełnych hiperparametrów PPO (liczba kont `128/256/512`, długość zbierania `60–480 min`, paczka `1024–4096`, epoki `2–6`, horyzont oceny `γ ∈ 0,99–0,9998`, `λ ∈ 0,85–0,997`, krok uczenia aktora i krytyka, entropia `normalized_active_lev` z wygaszaniem do `0` lub stała/wyłączona, strata krytyka `smooth_l1/l2`, `adam/adamw`, opcjonalny spokojny start kroku 0).
+2. **5 rodzin architektur (wszystkie zweryfikowane na RTX 4060):**
+   - `MLP` (spłaszczone okno `1–32` min dla `12` wyjść lub `1–16` min dla `140` cech, `1–2` warstwy),
+   - `GRU` (1–2 bloki cuDNN, okno `4–128` min),
+   - `ConvNeXt-1D` (1–2 przyczynowe bloki splotowe z rozszerzeniem + SwiGLU, okno `4–128` min),
+   - `LRU` (1–2 bloki liniowej rekurencji równoległej, okno `4–128` min),
+   - `Attention` (1–2 przyczynowe bloki Transformera z RoPE, okno `4–128` min).
+   - Dla długich okien (`32 / 64 / 128` min) bezstratne grupowanie minut (`patch = 2 / 4 / 8`) utrzymuje `T ≤ 16` kroków sekwencji, dając **`2×` szybszy trening i `3×` niższy VRAM** bez utraty rozdzielczości 1-minutowej.
+3. **Cel, dopuszczalność i drabinka `3 → 6` ziaren z odcinaniem na Foldzie 1:**
+   - Cel: średni logarytmiczny wzrost kapitału (`log(kapitał_końcowy / 1000)`) na walidacji 3 foldów (VIII / IX / X 2026; holdout XI 2026 zamknięty); dodatkowo raportowane `PnL USD`, `SQN`, `maks. obsunięcie`, `liczba zamknięć`, `opłaty`, `funding`, `czas w pozycji`, `likwidacje`.
+   - Wybór checkpointu na ES: najwyższy zysk netto wśród checkpointów z `≥ 1` zamknięciem (remis → wcześniejszy). Para `(ziarno, fold)` bez zamknięć na walidacji dostaje karę `−1,0`.
+   - **Szczebel 1 (`3` świeże ziarna `[90, 91, 92]`):** uruchamia najpierw Fold 1; jeśli liczba dopuszczalnych ziaren na Foldzie 1 jest mniejsza od progu `fold1_min_admissible_seeds`, próba jest odcinana (`PRUNED_FOLD1`) i pomija Foldy 2–3 (oszczędność `67%` czasu na martwych konfiguracjach).
+   - **Szczebel 2 (`6` świeżych ziaren `[90..95]` w dwóch partiach po `3` ziarna, wyższy budżet decyzji + checkpointy pośrednie):** najlepsza czołówka Szczebla 1 awansuje samokalibrująco (`eta = 4`, `max_promotions = 8`).
+   - Zapisywane są wyłącznie wybrane na ES wagi checkpointów (`ckpts/<próba>/`), a pełny stan zapisuje się atomowo w `trials.json`.
+4. **Zmierzona wydajność na RTX 4060 (`scripts/bench_ppo_stage3_families.py`, szczegóły w [PERFORMANCE.md](PERFORMANCE.md)):**
+   - Wszystkie 5 rodzin (6 baz startowych): **`52–111 s / 1M decyzji`** (3 seedy naraz), **`0,60–1,48 GB` VRAM**, replay `12` checkpointów na ES **`50–56 s`**.
+   - Najcięższe testy stresowe (`okno 128`, `140` cech, `2` bloki `d = 192`): **`0` OOM, `0` NaN, szczyt VRAM `≤ 1,96 GB`**.
+   - Konfiguracja `configs/ppo_stage3_study_v1.json` zachowuje `null` w polach budżetu decyzji na szczebel, `n_startup` i progu odcinania na Foldzie 1 aż do ostatecznego zatwierdzenia przez użytkownika (strażnik w `ppo_study.py` blokuje uruchomienie bez ich uzupełnienia).

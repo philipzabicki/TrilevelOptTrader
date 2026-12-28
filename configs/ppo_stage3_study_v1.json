@@ -1,0 +1,66 @@
+{
+ "protocol_version": "ppo_stage3_study_v1",
+ "_comment": "Etap 3 (PPO) — wspólne study architektury, okna i hiperparametrów PPO (decyzje użytkownika 2026-12-27/28): 64 próby, 5 rodzin (MLP, GRU, Conv, LRU, Attention), niezależne sieci i okna dla aktora oraz krytyka, 2 szczeble (3 -> 6 świeżych ziaren z checkpointami pośrednimi i odcinaniem na Foldzie 1). Pola z wartością null czekają na ostateczne zatwierdzenie budżetu decyzji i start przez użytkownika.",
+ "run": {
+  "root": "data/results/trilevel",
+  "run_label": "ppo_stage3_study_v1"
+ },
+ "source": {
+  "driver": "meta9",
+  "study_config": "configs/meta9_v1.json",
+  "trial": "t105",
+  "feature_seed": 53,
+  "selection_rounds_path": "data/results/trilevel/trilevel_meta_v9/runs/xo_adfe8cc998153097/s53/selection/rounds.json",
+  "rp_semantics": "rp-2.2"
+ },
+ "encoder": {
+  "trials_path": "data/results/trilevel/nets2_stage2_t105_v2/trials.json",
+  "trial_name": "n000",
+  "seeds": [60, 61, 62, 63, 64, 65],
+  "cache_dir": "data/results/trilevel/ppo_stage3_t105_lruconv_pilot_v1/encoder"
+ },
+ "env": {
+  "account_usd": 1000.0,
+  "min_equity_terminate_usd": 10.0,
+  "liquidation_model": "taker_backstop_v1",
+  "episode_days": 14.0
+ },
+ "folds": [1, 2, 3],
+ "study": {
+  "total_trials": 64,
+  "n_startup": null,
+  "seed": 20261228,
+  "use_startup_anchors": true
+ },
+ "space": {
+  "signal_slices": ["summary12", "all"],
+  "families": ["mlp", "gru", "conv", "lru", "attn"]
+ },
+ "rung1": {
+  "seeds": [90, 91, 92],
+  "decisions_per_seed": null,
+  "checkpoint_step": null
+ },
+ "rung2": {
+  "seeds": [90, 91, 92, 93, 94, 95],
+  "decisions_per_seed": null,
+  "checkpoint_step": null,
+  "eta": 4.0,
+  "min_completed": 8,
+  "max_promotions": 8
+ },
+ "rules": {
+  "min_closes": 1,
+  "inadmissible_value": -1.0,
+  "fold1_min_admissible_seeds": null
+ },
+ "save_chosen_checkpoints": true,
+ "execution": {
+  "seed_batch_size": 3,
+  "env_threads": 6,
+  "stepper_threads": 12,
+  "replay_threads": 6,
+  "load_workers": 8,
+  "cache_all_folds_in_ram": true
+ }
+}

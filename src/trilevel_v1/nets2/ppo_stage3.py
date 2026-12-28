@@ -178,15 +178,15 @@ def merge_curve_fragments(parts: list[tuple[dict, dict]]) -> tuple[dict, dict]:
     return out, m0
 
 
-def load_fold_continuous_markets(
+def load_fold_base_markets(
     fold: dict,
-    env_cfg: dict,
-    num_envs: int,
-    episode_days: float,
     workers: int = 8,
-) -> tuple[list[tuple[object, dict, int]], list[dict]]:
-    """Build seamless continuous `hlsim.HlMarket` groups for a fold (split only at fee-schedule boundaries) so
-    accounts run full multi-day episodes (e.g. 14 days) with zero dropped days and zero artificial 1-hour resets."""
+) -> list[tuple[object, dict, int, float]]:
+    """Load and merge a fold's curve-mode fragments into contiguous fee-schedule `hlsim.HlMarket` groups.
+
+    Independent of `num_envs` / `episode_days` so a study can cache these once in RAM and re-allocate accounts
+    for any `num_envs` in <0.1 ms with zero disk reloads.
+    """
     import hlsim
 
     t0 = time.perf_counter()
@@ -194,7 +194,6 @@ def load_fold_continuous_markets(
     with cf.ThreadPoolExecutor(max_workers=int(workers)) as ex:
         loaded = list(ex.map(_load_frag_curve_arrays, frags))
 
-    # Partition chronologically into maximal contiguous fee-schedule runs (e.g. pre-2025-05-05 + main span)
     groups_raw: list[list[tuple[dict, dict]]] = []
     for item in loaded:
         key = (item[1]["taker_rate"], item[1]["maker_rate"])
@@ -203,17 +202,26 @@ def load_fold_continuous_markets(
         else:
             groups_raw[-1].append(item)
 
-    mkts_meta = []
-    spans_ms = []
+    base: list[tuple[object, dict, int, float]] = []
     for grp in groups_raw:
         arr, meta = merge_curve_fragments(grp)
         mkt = hlsim.HlMarket(arr, meta)
         span_ms = (int(mkt.t_end) - int(mkt.t_start)) / 1e6
-        mkts_meta.append((mkt, meta, len(grp)))
-        spans_ms.append(span_ms)
+        base.append((mkt, meta, len(grp), span_ms))
         del arr
+    C.log(f"[Fold {fold['id']} markets] Merged {len(frags)} fragments -> {len(base)} continuous group(s) in "
+          f"{time.perf_counter() - t0:.1f}s")
+    return base
 
-    # Proportional account allocation across groups (>= 1 account per group, exact sum = num_envs)
+
+def allocate_continuous_markets(
+    base_groups: list[tuple[object, dict, int, float]],
+    env_cfg: dict,
+    num_envs: int,
+    episode_days: float,
+) -> tuple[list[tuple[object, dict, int]], list[dict]]:
+    """Allocate `num_envs` accounts proportionally across cached continuous `HlMarket` groups."""
+    spans_ms = [s for _, _, _, s in base_groups]
     tot_span = sum(spans_ms)
     raw_n = [max(1, int(round(num_envs * (s / tot_span)))) for s in spans_ms]
     diff = int(num_envs) - sum(raw_n)
@@ -227,7 +235,7 @@ def load_fold_continuous_markets(
     warmup_ms = float(env_cfg["warmup_ms"])
     markets: list[tuple[object, dict, int]] = []
     infos: list[dict] = []
-    for (mkt, meta, n_frags), span_ms, n_acc in zip(mkts_meta, spans_ms, raw_n):
+    for (mkt, meta, n_frags, span_ms), n_acc in zip(base_groups, raw_n):
         max_ms = math.floor((span_ms - warmup_ms - 60_000.0) / 60_000.0) * 60_000.0
         if max_ms < 60_000.0:
             raise ValueError(f"continuous market span {span_ms} ms too short for warmup {warmup_ms}")
@@ -244,8 +252,21 @@ def load_fold_continuous_markets(
             "accounts": int(n_acc),
             "taker_rate": float(meta["taker_rate"]),
         })
-    C.log(f"[Fold {fold['id']} markets] Merged {len(frags)} fragments -> {len(markets)} continuous group(s) in "
-          f"{time.perf_counter() - t0:.1f}s: "
+    return markets, infos
+
+
+def load_fold_continuous_markets(
+    fold: dict,
+    env_cfg: dict,
+    num_envs: int,
+    episode_days: float,
+    workers: int = 8,
+) -> tuple[list[tuple[object, dict, int]], list[dict]]:
+    """Build seamless continuous `hlsim.HlMarket` groups for a fold (split only at fee-schedule boundaries) so
+    accounts run full multi-day episodes (e.g. 14 days) with zero dropped days and zero artificial 1-hour resets."""
+    base = load_fold_base_markets(fold, workers=workers)
+    markets, infos = allocate_continuous_markets(base, env_cfg, num_envs, episode_days)
+    C.log(f"[Fold {fold['id']} markets] Allocated B={num_envs}: "
           + ", ".join(f"{x['span_days']}d(ep={x['episode_days']}d, B={x['accounts']})" for x in infos))
     return markets, infos
 

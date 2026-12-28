@@ -3085,6 +3085,34 @@ Pomiar pilota v2 ([configs/ppo_stage3_t105_lruconv_pilot_v2.json](../configs/ppo
 - **Trening PPO (`E = 3` seedy × `6,02M` = `18,06 mln` decyzji/zadanie, `B = 256`, `H = 240`):** **`225,7 – 294,5 s`** (mediana `255,7 s`, po rozgrzaniu `~42–45 s / 1M decyzji` na 3 seedy naraz), szczyt VRAM **`0,620 – 0,666 GB`**, wsadowa ewaluacja ES `52,0 – 56,5 s` (`171,7 s` z aktywnym Val). Całe `9/9` zadań (`162,6 mln` decyzji): **`48 min 59 s`**, `0` błędów.
 - **Efekt inicjalizacji kroku 0 (61 440 minut-kont, porównanie przed/po):** prowizje **`$167 410 → $4 353` (−38,5×)**, średnia dźwignia **`24,1× → 2,34×`**, `episodes_done` po 4h **`1024 → 0`** (brak sztucznych resetów co 60 min). Wyniki merytoryczne w [docs/ppo_stage3_plan.md](ppo_stage3_plan.md) §5.
 
+### Etap 3 (wspólne study PPO — 5 rodzin sekwencyjnych, optymalizacja i benchmark RTX 4060), 2026-12-28
+
+Pomiar na rzeczywistej karcie NVIDIA RTX 4060 Laptop 8 GB (`PyTorch 2.14.1+cu130`, Triton 3.9, `bf16`, `.venv-rl`, realne dane Foldu 1 `fold1_sig.npz` + ciągły 14-dniowy rynek `hlsim`, `E = 3` równoległe seedy `[90, 91, 92]`, skrypt [scripts/bench_ppo_stage3_families.py](../scripts/bench_ppo_stage3_families.py), surowe wyniki: `reports/bench_ppo_stage3_families_eager.json` i `reports/bench_ppo_stage3_families_compiled.json`, `61/61` testów `pytest`):
+
+**Wdrożone bezstratne optymalizacje (przed → po):**
+1. **Bezstratne pakowanie długich okien (`patch < 16` → `T ≤ 16` tokenów, pełna informacja o każdej minucie przez `Linear(p·F, d)`):** skróciło `GRU W32/64` **`2,08–2,18×`** (`229,9 → 110,7 s/1M` przy `F=12` oraz `327,2 → 150,2 s/1M` przy `F=140`) i zbiło szczyt VRAM **`2,98–3,56×`** (`4,45 → 1,25 GB` oraz `3,55 → 1,19 GB`).
+2. **Rzadki bootstrap wartości w `_rollout()` (`src/trilevel_v1/nets2/ppo.py`):** zamiast liczyć `critic` dla wszystkich `B·H = 61 440` stanów w każdym rolloucie (wyrzucając 99,6% wyników przy 14-dniowych epizodach) i kompilować dodatkowy kształt `4·micro`, bootstrap wywołuje się tylko dla ostatniego kroku `t = H−1` (już skompilowany kształt `B`) oraz ewentualnych wczesnych `done`. Skróciło zimny start Triton dla `ConvNeXt` z `127,2 s → 77,8 s` (**`1,63×`**) i ograniczyło szczyt VRAM.
+3. **Przesuwny bufor enkodera w `PPO.replay()` dla `PolicyNet` (`2048` wierszy / segment):** eliminuje `20 160` osobnych wywołań `enc.embed` z `B = 1` podczas ewaluacji ES/Val — zbiło replay `12` checkpointów `GRU` z **`112,8–117,3 s → 52,9–55,2 s` (`2,1–2,2×`, do poziomu czystej pętli `hlsim`)**, przy zachowaniu pełnej zgodności z `replay_reference` (`test_ens_ppo_replay_matches_reference`).
+4. **Utrzymanie pamięci podręcznej rynków w RAM (`FoldResourceCache`, `load_fold_base_markets` + `allocate_continuous_markets`) oraz brak zbędnego `torch._dynamo.reset()` między foldami tej samej próby:** eliminuje przeładowywanie fragmentów z dysku (`~5,5 s/fold`) i powtórną kompilację na Foldach 2–3.
+
+| Konfiguracja (`E = 3`, Fold 1 ciągły 14d) | Wejście `F` | Okna `Wa/Wc` | Tryb | Zimny krok 1 [s] | Ciepło [s / 1M dec.] | Szac. `4M` / `12M` [s] | Replay ES×12 [s] | Szczyt VRAM [GB] |
+|---|---:|---|---|---:|---:|---:|---:|---:|
+| `anchor_mlp_w16_sig12` (`MLP 2×128`) | 12 | 16 / 32 | Triton | 13,1 | **52,2** (eager: 54,4) | 222 / 639 | 53,9 | **0,60** |
+| `anchor_lru_w64_sig12` (`LRU 1b`) | 12 | 64 / 128 | Triton | 52,2 | **97,4** (eager: 185,7, **1,91×**) | 442 / 1221 | 50,1 | **1,25** (eager: 1,76) |
+| `anchor_attn_w64_sig12` (`RoPE Attn 1b`) | 12 | 64 / 64 | Triton | 39,5 | **103,4** (eager: 163,0, **1,58×**) | 453 / 1280 | 52,1 | **1,48** (eager: 1,72) |
+| `anchor_conv_w64_sig12` (`ConvNeXt 2b`) | 12 | 64 / 64 | Triton | 77,8 | **103,7** (eager: 173,8, **1,68×**) | 492 / 1322 | 54,2 | **1,25** (eager: 1,79) |
+| `anchor_gru_w32_sig12` (`GRU 1b`) | 12 | 32 / 64 | cuDNN eager | 8,3 | **110,7** (przed: 229,9, **2,08×**) | 451 / 1337 | 55,2 | **1,25** (przed: 4,45) |
+| `anchor_gru_w32_sig140` (`GRU 1b`) | 140 | 32 / 64 | cuDNN eager | 9,0 | **150,2** (przed: 327,2, **2,18×**) | 610 / 1811 | 52,9 | **1,19** (przed: 3,55) |
+| `worst_mlp_w16_sig140` (`B=512, 2×192`) | 140 | 16 / 16 | eager | 5,9 | 46,8 | 193 / 567 | 56,1 | **1,33** |
+| `worst_conv_w128_sig140` (`2b d=192`) | 140 | 128 / 128 | eager | 25,6 | 417,9 | 1697 / 5041 | 54,4 | **1,64** |
+| `worst_attn_w128_sig140` (`B=512, 2b d=192`) | 140 | 128 / 128 | eager | 59,8 | 474,7 | 1959 / 5756 | 53,1 | **1,96** |
+| `worst_lru_w128_sig140` (`2b d=192 s=128`) | 140 | 128 / 128 | eager | 32,3 | 526,8 | 2140 / 6354 | 54,0 | **1,96** |
+| `worst_gru_w128_sig140` (`2b d=192`) | 140 | 128 / 128 | cuDNN eager | 32,7 | 535,2 | 2173 / 6455 | 66,0 | **1,95** |
+
+- **Stabilność:** `0/11` OOM, `0/11` NaN (`finite=True` w każdym przypadku), szczyt VRAM w całym zakresie (w tym najcięższe `W=128, F=140, d=192, 2 bloki`) nie przekroczył **`1,96 GB`** z `8 GB`.
+- **Wybrany backend w kodzie (`_should_compile_policy` w `ppo.py`):** `cuDNN eager` dla `GRU`, `torch.compile(dynamic=False)` (Triton) dla `MLP`, `ConvNeXt`, `LRU` i `RoPE Attention` (`1,58–1,91×` szybciej w ciepłym treningu i niższy VRAM niż eager).
+- **Odtworzenie:** `python scripts/bench_ppo_stage3_families.py --device cuda --n-updates 4` oraz `pytest -p no:cacheprovider tests/test_ppo_stage3_study.py tests/test_nets2_stage2.py tests/test_nets2.py tests/test_perf_policy.py` (`61/61`).
+
 
 
 

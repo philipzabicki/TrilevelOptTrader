@@ -405,6 +405,48 @@ def build_frozen_policy(sig_dim: int, seeds, account_dim: int, hidden: int, out:
     return m.to(device)
 
 
+class FlatWindowPolicyNet(nn.Module):
+    """PPO actor or critic of E members over a flattened signal window `(E, N, W, F)` + current account `(E, N, A)`.
+
+    Each member normalizes its flattened window `LayerNorm(W * F)` and account `LayerNorm(A)` independently,
+    then applies a 1- or 2-layer MLP (`hidden -> [hidden] -> out`). Setting `W = 1` reduces to `FrozenHeadPolicyNet`.
+    """
+
+    def __init__(self, sig_dim: int, window: int, E: int, account_dim: int, hidden: int, out: int,
+                 act: str, layers: int = 2):
+        super().__init__()
+        self.E, self.L, self.sig_dim, self.out_dim = int(E), int(window), int(sig_dim), int(out)
+        self.layers = int(layers)
+        if self.L < 1:
+            raise ValueError(f"FlatWindowPolicyNet window must be >= 1, got {window}")
+        if self.layers not in (1, 2):
+            raise ValueError(f"FlatWindowPolicyNet layers must be 1 or 2, got {layers}")
+        flat_dim = self.L * self.sig_dim
+        self.sig_norm = Norm(E, flat_dim, "ln")
+        self.acc_norm = Norm(E, account_dim, "ln")
+        self.h1 = Linear(E, flat_dim + account_dim, hidden)
+        self.h2 = Linear(E, hidden, hidden) if self.layers == 2 else None
+        self.out = Linear(E, hidden, out)
+        self.act = act_fn(act)
+
+    def forward(self, x, account):
+        E, N = x.shape[0], x.shape[1]
+        flat = x.reshape(E, N, self.L * self.sig_dim)
+        s = self.sig_norm(flat)
+        a = self.acc_norm(account).to(s.dtype)
+        h = self.act(self.h1(torch.cat([s, a], dim=-1)))
+        if self.h2 is not None:
+            h = self.act(self.h2(h))
+        return self.out(h)
+
+
+def build_flat_window_policy(sig_dim: int, window: int, seeds, account_dim: int, hidden: int, out: int,
+                             act: str, device="cuda", layers: int = 2) -> FlatWindowPolicyNet:
+    m = FlatWindowPolicyNet(sig_dim, window, len(seeds), account_dim, hidden, out, act, layers=layers)
+    initialize(m, seeds)
+    return m.to(device)
+
+
 def apply_actor_init_prior(actor: nn.Module, sp: dict, prior: dict) -> None:
     """Apply a safe step-0 output bias/scale prior to an actor head (all 1..lev_max and SL/TP stay fully trainable).
 

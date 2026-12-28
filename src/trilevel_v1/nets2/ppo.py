@@ -50,10 +50,27 @@ def critic_seed(s: int) -> int:
     return int(np.random.SeedSequence([int(s), 1]).generate_state(1, np.uint64)[0] % (2 ** 63))
 
 
+def _should_compile_policy(spec: dict) -> bool:
+    """cuDNN GRU runs faster and cleaner in eager mode; all other nets2 policy families compile with Triton."""
+    gm = spec.get("genome")
+    if isinstance(gm, dict):
+        for blk in gm.get("blocks", []):
+            for mx in blk.get("mixers", []):
+                if mx.get("type") == "gru":
+                    return False
+    return True
+
+
 def _build_one_policy(spec: dict, F_: int, seeds, out_dim: int, device):
-    if spec.get("kind") == "frozen_head":
+    kind = spec.get("kind")
+    if kind == "frozen_head":
         return M.build_frozen_policy(
             F_, seeds, ACCOUNT_DIM, int(spec["head_hidden"]), int(out_dim),
+            spec["head_act"], device, layers=int(spec.get("head_layers", 2)),
+        )
+    if kind == "flat_mlp":
+        return M.build_flat_window_policy(
+            F_, int(spec["window"]), seeds, ACCOUNT_DIM, int(spec["head_hidden"]), int(out_dim),
             spec["head_act"], device, layers=int(spec.get("head_layers", 2)),
         )
     return M.build_policy(
@@ -285,8 +302,8 @@ class EnsTrainer:
         # static shapes: every call has one of a few fixed sizes (B accounts, the chunk, 4 x the chunk; partial chunks
         # are padded). Dynamic-shape kernels of the installed Triton build fail with misaligned addresses at some sizes
         # and were slower where they ran.
-        self.fa = torch.compile(self.actor, dynamic=False) if compile_ else self.actor
-        self.fc = torch.compile(self.critic, dynamic=False) if compile_ else self.critic
+        self.fa = torch.compile(self.actor, dynamic=False) if (compile_ and _should_compile_policy(P["actor"])) else self.actor
+        self.fc = torch.compile(self.critic, dynamic=False) if (compile_ and _should_compile_policy(P["critic"])) else self.critic
         self.continuous = markets is not None
         if self.continuous:
             if sum(int(n) for _, _, n in markets) != self.B:
@@ -316,9 +333,18 @@ class EnsTrainer:
         self._target_T: int | None = None
         self.metrics: list[dict] = []
         self.timing = {"collect_s": 0.0, "update_s": 0.0}
-        # samples per member in one chunk: the whole minibatch unless given, halved on CUDA out-of-memory (memory, not
-        # a fixed size, sets it: a small net runs its minibatch in one pass, a large one in several)
-        self.micro = int(micro) if micro else int(self.pp["minibatch"])
+        # samples per member in one chunk: the whole minibatch unless given (or pre-capped for large windows so we
+        # avoid cold OOM Triton recompilations on W=64..128), still halved on CUDA out-of-memory if needed.
+        if micro:
+            self.micro = int(micro)
+        else:
+            mb0 = int(self.pp["minibatch"])
+            in_bytes = max(1, self.E * self.Wmax * int(X.shape[1]) * 4)
+            cap_samples = max(64, (200 * 1024 * 1024) // in_bytes)
+            m_cap = mb0
+            while m_cap > 64 and m_cap > cap_samples:
+                m_cap //= 2
+            self.micro = m_cap
         if device.type == "cuda" and vram_margin_gb is not None:
             # an allocation past the cap raises out-of-memory (the chunk is halved) instead of spilling into shared
             # system memory, which the Windows driver does silently and at a fraction of the speed. The cap is the
@@ -482,20 +508,44 @@ class EnsTrainer:
         b = {k: torch.stack(v, 2) for k, v in keep.items()}              # (E, B, h, ...)
         nv = torch.empty_like(b["value"])
         nv[:, :, :-1] = b["value"][:, :, 1:]
-        need = b["done"].clone()
-        need[:, :, -1] = True
-        vb = self._values(b["next_feat_idx"].reshape(E, -1), b["next_account"].reshape(E, -1, ACCOUNT_DIM))
-        nv = torch.where(need, vb.view_as(nv), nv)
+        with torch.no_grad():
+            # Final step t = h - 1 always uses the already-compiled (E, B) rollout shape.
+            nv[:, :, -1] = self._value(b["next_feat_idx"][:, :, -1], b["next_account"][:, :, -1])
+            early_done = b["done"][:, :, :-1]
+            if early_done.any():
+                # Only evaluate sparse mid-rollout resets (typically 0 on 14-day continuous episodes),
+                # avoiding both redundant 61k-state inference and an extra Triton compile shape.
+                e_coords = [early_done[e].nonzero(as_tuple=False) for e in range(E)]
+                k_max = max(int(c.shape[0]) for c in e_coords)
+                if k_max > 0:
+                    fi_d = torch.empty((E, k_max), dtype=b["next_feat_idx"].dtype, device=self.device)
+                    ac_d = torch.empty((E, k_max, ACCOUNT_DIM), dtype=b["next_account"].dtype, device=self.device)
+                    for e, co in enumerate(e_coords):
+                        ke = int(co.shape[0])
+                        if ke > 0:
+                            fi_d[e, :ke] = b["next_feat_idx"][e, co[:, 0], co[:, 1]]
+                            ac_d[e, :ke] = b["next_account"][e, co[:, 0], co[:, 1]]
+                        if ke < k_max:
+                            fi_d[e, ke:] = b["next_feat_idx"][e, 0, -1]
+                            ac_d[e, ke:] = b["next_account"][e, 0, -1]
+                    if k_max <= self.B:
+                        vb_d = self._value(pad(fi_d, self.B), pad(ac_d, self.B))[:, :k_max]
+                    else:
+                        vb_d = self._values(fi_d, ac_d)
+                    for e, co in enumerate(e_coords):
+                        ke = int(co.shape[0])
+                        if ke > 0:
+                            nv[e, co[:, 0], co[:, 1]] = vb_d[e, :ke]
         b["next_value"] = nv
         self._last_stats = stats
         return b
 
     @torch.no_grad()
     def _values(self, fi: torch.Tensor, ac: torch.Tensor) -> torch.Tensor:
-        """Critic values of (E, n) states in chunks of 4 x micro per member (no activations kept)."""
+        """Critic values of (E, n) states in chunks of self.micro per member (reuses update shape, no extra compile)."""
         while True:
             try:
-                c, n = 4 * self.micro, fi.shape[1]
+                c, n = self.micro, fi.shape[1]
                 out = []
                 for s in range(0, n, c):
                     k = min(c, n - s)
@@ -539,7 +589,7 @@ class EnsTrainer:
         ratio = torch.exp(lp - m["lp"])
         eps = float(pp["clip_epsilon"])
         loss = -torch.minimum(ratio * adv, ratio.clamp(1.0 - eps, 1.0 + eps) * adv)
-        ent = float(self.cur_ent)
+        ent = float(getattr(self, "cur_ent", pp["entropy_coef"]))
         if ent > 0:
             emode = pp.get("entropy_mode", "legacy")
             if emode == "legacy":
@@ -748,6 +798,40 @@ def replay(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: d
     done = np.zeros((S, E), bool)
     last = np.tile(np.asarray(n_steps)[:, None], (1, E))
     flat = CA.flat_action(E)
+    # For PolicyNet (enc.embed depends only on X, independent of account), precompute enc.embed in 2048-row
+    # GPU chunks per segment instead of 20k-45k tiny B=1 launches (exact eval parity, 4-8x faster replay).
+    use_embed_cache = isinstance(actor, M.PolicyNet)
+    seg_cache: list[tuple[int, int, torch.Tensor] | None] = [None] * S
+    ar_w = torch.arange(-actor.L + 1, 1, device=device) if use_embed_cache else None
+    cache_chunk = 2048
+    embed_sub = max(32, min(256, 4096 // max(1, E)))
+
+    def _actor_out_cached(idx_t: torch.Tensor, acc_t: torch.Tensor, live_segs: list[int]) -> torch.Tensor:
+        zs = []
+        for j, seg_i in enumerate(live_segs):
+            col = idx_t[:, j]                                          # (E,)
+            lo, hi = int(col.min()), int(col.max())
+            if hi - lo >= cache_chunk:
+                zs.append(actor.enc.embed(windows(X, col[:, None], actor.L))[:, 0])
+                continue
+            sc = seg_cache[seg_i]
+            if sc is None or lo < sc[0] or hi >= sc[1]:
+                c_lo = lo
+                c_hi = min(int(X.shape[0]), c_lo + cache_chunk)
+                rows_c = torch.arange(c_lo, c_hi, device=device)
+                parts = []
+                for u in range(0, len(rows_c), embed_sub):
+                    rc = rows_c[u:u + embed_sub]
+                    parts.append(actor.enc.embed(X[rc[:, None] + ar_w]))
+                z_buf = torch.cat(parts, dim=1)                        # (E, c_hi - c_lo, d_z)
+                seg_cache[seg_i] = (c_lo, c_hi, z_buf)
+                sc = seg_cache[seg_i]
+            c_lo, _, z_buf = sc
+            rel = (col - c_lo).view(E, 1, 1).expand(E, 1, z_buf.shape[-1])
+            zs.append(torch.gather(z_buf, 1, rel)[:, 0])
+        z_all = torch.stack(zs, dim=1)                                 # (E, live, d_z)
+        return actor.h2(actor.act(actor.h1(torch.cat([z_all, actor.acc_norm(acc_t).to(z_all.dtype)], -1))))
+
     for k in range(max(n_steps)):
         live = [i for i in range(S) if k < n_steps[i] and not done[i].all()]
         if not live:
@@ -756,7 +840,8 @@ def replay(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: d
         idx = torch.stack([t["feat_idx"] for t in tds], 1)                # (E, live)
         acc = torch.stack([t["account"] for t in tds], 1)
         mk = {m: torch.stack([t[m] for t in tds], 1) for m in MASK_KEYS}
-        a = dist(actor(windows(X, idx, actor.L), acc), mk, sp).mode.float().cpu().numpy()   # (E, live, 7)
+        raw_out = _actor_out_cached(idx, acc, live) if use_embed_cache else actor(windows(X, idx, actor.L), acc)
+        a = dist(raw_out, mk, sp).mode.float().cpu().numpy()              # (E, live, 7)
         for j, i in enumerate(live):
             act = np.where(done[i][:, None], flat, a[:, j])
             o = CA.step(cores[i], np.ascontiguousarray(act, np.float32), sp)
