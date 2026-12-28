@@ -850,8 +850,7 @@ def replay(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: d
             rel = (col - c_lo).view(E, 1, 1).expand(E, 1, z_buf.shape[-1])
             zs.append(torch.gather(z_buf, 1, rel)[:, 0])
         z_all = torch.stack(zs, dim=1)                                 # (E, live, d_z)
-        out = actor.h2(actor.act(actor.h1(torch.cat([z_all, actor.acc_norm(acc_t).to(z_all.dtype)], -1))))
-        return M._apply_stay_bonus(out, acc_t, getattr(actor, "stay_bonus", None))
+        return actor.head_from_z(z_all, acc_t)
 
     for k in range(max(n_steps)):
         live = [i for i in range(S) if k < n_steps[i] and not done[i].all()]
@@ -894,7 +893,7 @@ def replay(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: d
 def stack_members(states: list[dict], P_actor: dict, F_: int, sp: dict, device, action_style: str = "impulse"):
     """Ensemble actor whose member j holds states[j] (ens.member_state of any trained ensemble): all checkpoints of
     all seeds replayed in one pass."""
-    is_tgt = (action_style == "target_side") or ("stay_bonus.p" in states[0])
+    is_tgt = (action_style == "target_side") or ("dir_h1.weight" in states[0])
     astyle = "target_side" if is_tgt else "impulse"
     net = _build_one_policy(P_actor, F_, list(range(len(states))), sum(CA.sizes(sp, action_style=astyle)), device,
                             target_side=is_tgt)

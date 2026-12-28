@@ -643,8 +643,6 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
                 fees_r = [round(s.get("fees", 0.0), 0) for s in env_s]
                 liqs_r = [int(s.get("liquidated", 0)) for s in env_s]
                 ent_now = round(float(m.get("entropy_coef", pp["entropy_coef"])), 5)
-                sb = getattr(trainer.actor, "stay_bonus", None)
-                stay_v = [round(float(x), 2) for x in sb.p.detach().cpu().view(-1).tolist()] if sb is not None else None
                 ck_train_stats[str(dec)] = {
                     "entropy_coef": ent_now,
                     "mean_reward": [round(x, 7) for x in mr],
@@ -652,11 +650,9 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
                     "mean_lev": mean_lev,
                     "fees_last_rollout": fees_r,
                     "liqs_last_rollout": liqs_r,
-                    **({"stay_bonus": stay_v} if stay_v is not None else {}),
                 }
-                sb_s = f" stay={stay_v}" if stay_v is not None else ""
                 C.log(f"  [{key}] ckpt {dec:>8,d} ({dt:5.1f}s) ent={ent_now:.4f} | rew={[round(x, 6) for x in mr]} | "
-                      f"pos%={pos_pct} lev={mean_lev} fees={fees_r} liq={liqs_r}{sb_s}")
+                      f"pos%={pos_pct} lev={mean_lev} fees={fees_r} liq={liqs_r}")
 
             try:
                 tr.train_to(thresholds[-1], on_checkpoint=_on_ck, checkpoints=thresholds)

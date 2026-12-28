@@ -340,23 +340,16 @@ class Member(nn.Module):
         return self.net(xe)[self.e]
 
 
-def _apply_stay_bonus(out: torch.Tensor, account: torch.Tensor, stay_bonus: BL.Param | None) -> torch.Tensor:
-    """Add learnable per-member `stay_bonus` to the target-side logit matching current `pos_side` (out-of-place)."""
-    if stay_bonus is None:
-        return out
-    p = account[..., 0]
-    is_long = p > 0.0
-    is_short = p < 0.0
-    is_flat = ~(is_long | is_short)
-    oh = torch.stack((is_flat, is_long, is_short), dim=-1).to(out.dtype)
-    b = stay_bonus.p[:, None, :].to(out.dtype) * oh
-    return torch.cat((out[..., :3] + b, out[..., 3:]), dim=-1)
-
-
 class PolicyNet(nn.Module):
     """PPO actor or critic of E members: the genome's encoder of the signal-table window (embed -> D_Z), concatenated
     with the member's LayerNorm-ed account block, then Linear(D_Z + A, H) -> act -> Linear(H, out) (the head of the
-    n155 PPO nets, ppo_nets.Net). forward(x (E, N, W, F), account (E, N, A)) -> (E, N, out)."""
+    n155 PPO nets, ppo_nets.Net). forward(x (E, N, W, F), account (E, N, A)) -> (E, N, out).
+
+    When `target_side=True`, splits the actor head cleanly:
+      * direction logits `[FLAT, LONG, SHORT]` (3) come strictly from market representation `z` (no `account` input,
+        preventing the 1-minute stochastic shortcut where `P(open|FLAT) << 50%` while `P(hold|IN_POS) ~ 99.9%`);
+      * risk/execution outputs (`lev`, `SL`, `TP`, `size_ab`, `slv_ab`, `tpv_ab`, `out - 3`) receive `[z, acc_norm(account)]`.
+    """
 
     def __init__(self, genome: dict, n_feat: int, E: int, account_dim: int, hidden: int, out: int, act: str,
                  target_side: bool = False):
@@ -366,15 +359,29 @@ class PolicyNet(nn.Module):
         self.E, self.L, self.out_dim = int(E), self.enc.L, int(out)
         self.target_side = bool(target_side)
         self.acc_norm = Norm(E, account_dim, "ln")
-        self.h1 = Linear(E, self.enc.d_z + account_dim, hidden)
-        self.h2 = Linear(E, hidden, out)
         self.act = act_fn(act)
-        self.stay_bonus = BL.Param(E, (1,), lambda s, g: torch.zeros(s)) if self.target_side else None
+        if self.target_side:
+            if self.out_dim <= 3:
+                raise ValueError(f"target_side actor needs out > 3, got {out}")
+            self.dir_h1 = Linear(E, self.enc.d_z, hidden)
+            self.dir_h2 = Linear(E, hidden, 3)
+            self.h1 = Linear(E, self.enc.d_z + account_dim, hidden)
+            self.h2 = Linear(E, hidden, self.out_dim - 3)
+        else:
+            self.dir_h1 = self.dir_h2 = None
+            self.h1 = Linear(E, self.enc.d_z + account_dim, hidden)
+            self.h2 = Linear(E, hidden, self.out_dim)
+
+    def head_from_z(self, z: torch.Tensor, account: torch.Tensor) -> torch.Tensor:
+        risk_in = torch.cat([z, self.acc_norm(account).to(z.dtype)], -1)
+        risk = self.h2(self.act(self.h1(risk_in)))
+        if not self.target_side:
+            return risk
+        direction = self.dir_h2(self.act(self.dir_h1(z)))
+        return torch.cat([direction, risk], dim=-1)
 
     def forward(self, x, account):
-        z = self.enc.embed(x)
-        out = self.h2(self.act(self.h1(torch.cat([z, self.acc_norm(account).to(z.dtype)], -1))))
-        return _apply_stay_bonus(out, account, self.stay_bonus)
+        return self.head_from_z(self.enc.embed(x), account)
 
 
 def build_policy(genome: dict, n_feat: int, seeds, account_dim: int, hidden: int, out: int, act: str,
@@ -387,9 +394,8 @@ def build_policy(genome: dict, n_feat: int, seeds, account_dim: int, hidden: int
 class FrozenHeadPolicyNet(nn.Module):
     """PPO actor or critic of E members consuming precomputed frozen Stage-2 encoder outputs (L = 1).
 
-    Mathematically identical to a frozen encoder evaluated at every step (since dropout = 0 in eval mode and
-    weights are frozen), while eliminating redundant sequence forward passes during PPO rollouts and updates.
-    forward(x (E, N, 1, D_sig) or (E, N, D_sig), account (E, N, A)) -> (E, N, out).
+    When `target_side=True`, direction logits `[FLAT, LONG, SHORT]` use only normalized market signals `s`
+    (no `account`), while leverage / size / SL / TP use `[s, acc_norm(account)]`.
     """
 
     def __init__(self, sig_dim: int, E: int, account_dim: int, hidden: int, out: int, act: str, layers: int = 2,
@@ -402,11 +408,21 @@ class FrozenHeadPolicyNet(nn.Module):
             raise ValueError(f"FrozenHeadPolicyNet layers must be 1 or 2, got {layers}")
         self.sig_norm = Norm(E, self.sig_dim, "ln")
         self.acc_norm = Norm(E, account_dim, "ln")
-        self.h1 = Linear(E, self.sig_dim + account_dim, hidden)
-        self.h2 = Linear(E, hidden, hidden) if self.layers == 2 else None
-        self.out = Linear(E, hidden, out)
         self.act = act_fn(act)
-        self.stay_bonus = BL.Param(E, (1,), lambda s, g: torch.zeros(s)) if self.target_side else None
+        if self.target_side:
+            if self.out_dim <= 3:
+                raise ValueError(f"target_side actor needs out > 3, got {out}")
+            self.dir_h1 = Linear(E, self.sig_dim, hidden)
+            self.dir_h2 = Linear(E, hidden, hidden) if self.layers == 2 else None
+            self.dir_out = Linear(E, hidden, 3)
+            self.h1 = Linear(E, self.sig_dim + account_dim, hidden)
+            self.h2 = Linear(E, hidden, hidden) if self.layers == 2 else None
+            self.out = Linear(E, hidden, self.out_dim - 3)
+        else:
+            self.dir_h1 = self.dir_h2 = self.dir_out = None
+            self.h1 = Linear(E, self.sig_dim + account_dim, hidden)
+            self.h2 = Linear(E, hidden, hidden) if self.layers == 2 else None
+            self.out = Linear(E, hidden, self.out_dim)
 
     def forward(self, x, account):
         sig = x.squeeze(2) if x.dim() == 4 else x
@@ -415,7 +431,13 @@ class FrozenHeadPolicyNet(nn.Module):
         h = self.act(self.h1(torch.cat([s, a], dim=-1)))
         if self.h2 is not None:
             h = self.act(self.h2(h))
-        return _apply_stay_bonus(self.out(h), account, self.stay_bonus)
+        risk = self.out(h)
+        if not self.target_side:
+            return risk
+        hd = self.act(self.dir_h1(s))
+        if self.dir_h2 is not None:
+            hd = self.act(self.dir_h2(hd))
+        return torch.cat([self.dir_out(hd), risk], dim=-1)
 
 
 def build_frozen_policy(sig_dim: int, seeds, account_dim: int, hidden: int, out: int, act: str,
@@ -429,8 +451,8 @@ def build_frozen_policy(sig_dim: int, seeds, account_dim: int, hidden: int, out:
 class FlatWindowPolicyNet(nn.Module):
     """PPO actor or critic of E members over a flattened signal window `(E, N, W, F)` + current account `(E, N, A)`.
 
-    Each member normalizes its flattened window `LayerNorm(W * F)` and account `LayerNorm(A)` independently,
-    then applies a 1- or 2-layer MLP (`hidden -> [hidden] -> out`). Setting `W = 1` reduces to `FrozenHeadPolicyNet`.
+    When `target_side=True`, direction logits `[FLAT, LONG, SHORT]` use only the normalized signal window `s`
+    (no `account`), while leverage / size / SL / TP use `[s, acc_norm(account)]`.
     """
 
     def __init__(self, sig_dim: int, window: int, E: int, account_dim: int, hidden: int, out: int,
@@ -446,11 +468,21 @@ class FlatWindowPolicyNet(nn.Module):
         flat_dim = self.L * self.sig_dim
         self.sig_norm = Norm(E, flat_dim, "ln")
         self.acc_norm = Norm(E, account_dim, "ln")
-        self.h1 = Linear(E, flat_dim + account_dim, hidden)
-        self.h2 = Linear(E, hidden, hidden) if self.layers == 2 else None
-        self.out = Linear(E, hidden, out)
         self.act = act_fn(act)
-        self.stay_bonus = BL.Param(E, (1,), lambda s, g: torch.zeros(s)) if self.target_side else None
+        if self.target_side:
+            if self.out_dim <= 3:
+                raise ValueError(f"target_side actor needs out > 3, got {out}")
+            self.dir_h1 = Linear(E, flat_dim, hidden)
+            self.dir_h2 = Linear(E, hidden, hidden) if self.layers == 2 else None
+            self.dir_out = Linear(E, hidden, 3)
+            self.h1 = Linear(E, flat_dim + account_dim, hidden)
+            self.h2 = Linear(E, hidden, hidden) if self.layers == 2 else None
+            self.out = Linear(E, hidden, self.out_dim - 3)
+        else:
+            self.dir_h1 = self.dir_h2 = self.dir_out = None
+            self.h1 = Linear(E, flat_dim + account_dim, hidden)
+            self.h2 = Linear(E, hidden, hidden) if self.layers == 2 else None
+            self.out = Linear(E, hidden, self.out_dim)
 
     def forward(self, x, account):
         E, N = x.shape[0], x.shape[1]
@@ -460,7 +492,13 @@ class FlatWindowPolicyNet(nn.Module):
         h = self.act(self.h1(torch.cat([s, a], dim=-1)))
         if self.h2 is not None:
             h = self.act(self.h2(h))
-        return _apply_stay_bonus(self.out(h), account, self.stay_bonus)
+        risk = self.out(h)
+        if not self.target_side:
+            return risk
+        hd = self.act(self.dir_h1(s))
+        if self.dir_h2 is not None:
+            hd = self.act(self.dir_h2(hd))
+        return torch.cat([self.dir_out(hd), risk], dim=-1)
 
 
 def build_flat_window_policy(sig_dim: int, window: int, seeds, account_dim: int, hidden: int, out: int,
@@ -478,48 +516,53 @@ def apply_actor_init_prior(actor: nn.Module, sp: dict, prior: dict, action_style
     Keys in `prior`:
       * weight_scale   (float, default 0.1): scales the final linear layer's weights so initial logits reflect the prior
         cleanly without noisy random initial spikes;
-      * noop_bias      (float, default 2.5): impulse mode: initial logit offset for order=NOOP relative to CLOSE/BUY/SELL;
-      * stay_bias      (float, default 3.5): target_side mode: initial learnable `stay_bonus` applied to current pos_side
-        (symmetric across FLAT/LONG/SHORT so step-0 holds calmly without 1-minute chatter);
+      * noop_bias      (float, default 2.5): impulse mode only — initial logit offset for order=NOOP;
       * lev_decay      (float, default 0.7): initial leverage logit offset `-lev_decay * (lev - 1)` so step-0 draws
         concentrate near 1-3x (~2.0x mean) instead of ~24x while keeping all 1..lev_max probabilities strictly > 0;
       * tpsl_keep_bias (float, default 2.5): initial logit offset for SL/TP KEEP relative to CANCEL/SET (0.0).
     """
     from ..rl import cont_action as CA
 
-    head = actor.out if hasattr(actor, "out") else actor.h2
     sz = CA.sizes(sp, action_style=action_style)
-    if head.o != sum(sz):
-        raise ValueError(f"actor head out_dim {head.o} != sum(cont_action.sizes) {sum(sz)}")
     w_scale = float(prior.get("weight_scale", 0.1))
     noop_b = float(prior.get("noop_bias", 2.5))
-    stay_b = float(prior.get("stay_bias", prior.get("noop_bias", 3.5)))
     lev_decay = float(prior.get("lev_decay", 0.7))
     keep_b = float(prior.get("tpsl_keep_bias", 2.5))
 
+    if action_style == "target_side":
+        dir_head = actor.dir_out if getattr(actor, "dir_out", None) is not None else actor.dir_h2
+        risk_head = actor.out if hasattr(actor, "out") else actor.h2
+        if dir_head.o != sz[0] or risk_head.o != sum(sz[1:]):
+            raise ValueError(f"target_side head dims ({dir_head.o}, {risk_head.o}) != ({sz[0]}, {sum(sz[1:])})")
+        risk_bias = torch.zeros(risk_head.o, dtype=torch.float32)
+        off = 0
+        risk_bias[off:off + sz[1]] = -lev_decay * torch.arange(sz[1], dtype=torch.float32)
+        off += sz[1]
+        risk_bias[off + 0] = keep_b
+        off += sz[2]
+        risk_bias[off + 0] = keep_b
+        with torch.no_grad():
+            dir_head.weight.mul_(w_scale)
+            if dir_head.bias is not None:
+                dir_head.bias.zero_()
+            risk_head.weight.mul_(w_scale)
+            if risk_head.bias is not None:
+                risk_head.bias.copy_(risk_bias.to(risk_head.bias.device, risk_head.bias.dtype).unsqueeze(0).expand_as(risk_head.bias))
+        return
+
+    head = actor.out if hasattr(actor, "out") else actor.h2
+    if head.o != sum(sz):
+        raise ValueError(f"actor head out_dim {head.o} != sum(cont_action.sizes) {sum(sz)}")
     bias = torch.zeros(head.o, dtype=torch.float32)
     off = 0
-    if action_style == "target_side":
-        # Symmetric [FLAT, LONG, SHORT] = 0.0; learnable inertia goes into actor.stay_bonus
-        off += sz[0]
-    else:
-        # impulse order: [NOOP, CLOSE, BUY, SELL]
-        bias[off + 0] = noop_b
-        off += sz[0]
-    # leverage: [1x .. lev_max]
+    bias[off + 0] = noop_b
+    off += sz[0]
     bias[off:off + sz[1]] = -lev_decay * torch.arange(sz[1], dtype=torch.float32)
     off += sz[1]
-    # SL kind: [KEEP, CANCEL, SET]
     bias[off + 0] = keep_b
     off += sz[2]
-    # TP kind: [KEEP, CANCEL, SET]
     bias[off + 0] = keep_b
-    off += sz[3]
-    # Beta raw params [size_ab, slv_ab, tpv_ab] stay neutral at 0.0
-
     with torch.no_grad():
         head.weight.mul_(w_scale)
         if head.bias is not None:
             head.bias.copy_(bias.to(head.bias.device, head.bias.dtype).unsqueeze(0).expand_as(head.bias))
-        if action_style == "target_side" and getattr(actor, "stay_bonus", None) is not None:
-            actor.stay_bonus.p.fill_(stay_b)

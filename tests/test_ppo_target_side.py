@@ -83,9 +83,9 @@ def test_target_action_dist_log_prob_inactive_size_and_entropy_grad():
     assert torch.all(size_ab.grad[1:3] == 0.0)
 
 
-def test_target_side_stay_bonus_prior_gradient_and_stack_parity():
+def test_target_side_split_head_account_invariance_and_stack_parity():
     sp = _sp()
-    prior = {"weight_scale": 0.1, "stay_bias": 3.5, "lev_decay": 0.7, "tpsl_keep_bias": 2.5}
+    prior = {"weight_scale": 0.1, "lev_decay": 0.7, "tpsl_keep_bias": 2.5}
     spec_conv = {
         "kind": "seq_genome", "family": "conv", "window": 8,
         "genome": {
@@ -103,33 +103,40 @@ def test_target_side_stay_bonus_prior_gradient_and_stack_parity():
     for spec in (spec_conv, spec_mlp, spec_froz):
         P = {"actor": spec, "critic": dict(spec, init_prior=None), "ppo": {"action_style": "target_side"}}
         actor, critic = PPO.build(P, 12, [10, 11, 12], sp, torch.device("cpu"))
-        assert actor.target_side and actor.stay_bonus is not None
-        assert not critic.target_side and critic.stay_bonus is None
+        assert actor.target_side and actor.dir_h1 is not None and not hasattr(actor, "stay_bonus")
+        assert not critic.target_side and critic.dir_h1 is None
 
-        # 3 samples: FLAT (acc=0), LONG (acc=+1.5), SHORT (acc=-1.5)
-        x = torch.randn(3, 3, actor.L, 12)
-        acc = torch.zeros(3, 3, PPO.ACCOUNT_DIM)
-        acc[:, 0, 0] = 0.0
-        acc[:, 1, 0] = 1.5
-        acc[:, 2, 0] = -1.5
+        x = torch.randn(3, 4, actor.L, 12)
+        acc_flat = torch.zeros(3, 4, PPO.ACCOUNT_DIM)
+        acc_flat[..., 6] = 1.0  # free_rel = 1.0 (FLAT)
+        acc_long = torch.randn(3, 4, PPO.ACCOUNT_DIM)
+        acc_long[..., 0] = 2.5  # in LONG position
 
-        out = actor(x, acc)
-        assert out.shape == (3, 3, sum(CA.sizes(sp, action_style="target_side")))
-        # At step 0 with stay_bias=3.5, argmax must stay in the current state symmetrically!
-        side_argmax = out[..., :3].argmax(dim=-1)
-        assert torch.equal(side_argmax, torch.tensor([[0, 1, 2], [0, 1, 2], [0, 1, 2]]))
+        out_flat = actor(x, acc_flat)
+        out_long = actor(x, acc_long)
+        assert out_flat.shape == (3, 4, sum(CA.sizes(sp, action_style="target_side")))
 
-        # stay_bonus must receive finite gradients
-        out[..., :3].sum().backward()
-        assert actor.stay_bonus.p.grad is not None and torch.isfinite(actor.stay_bonus.p.grad).all()
-        assert float(actor.stay_bonus.p.grad.abs().sum()) > 0.0
+        # Direction logits [FLAT, LONG, SHORT] MUST be BITWISE INVARIANT to account state!
+        assert torch.equal(out_flat[..., :3], out_long[..., :3])
+        # Risk/execution logits (leverage, SL, TP, size) MUST still respond to account state!
+        assert not torch.allclose(out_flat[..., 3:], out_long[..., 3:])
+
+        # Step-0 leverage prior still active (~2x calm start), direction logits symmetric near 0
+        lev_logits = out_flat[..., 3:3 + int(sp["lev_max"])].detach()
+        assert float(lev_logits[..., 0].mean()) > float(lev_logits[..., -1].mean()) + 15.0
+        assert float(out_flat[..., :3].detach().abs().mean()) < 0.5
+
+        # Finite gradients flow to BOTH direction head and risk head
+        out_long.sum().backward()
+        for p in actor.parameters():
+            assert p.grad is not None and torch.isfinite(p.grad).all()
 
         # stack_members auto-detects target_side and reproduces outputs identically
         states = [EN.member_state(actor, e) for e in range(3)]
         rebuilt = PPO.stack_members(states, spec, 12, sp, torch.device("cpu"))
         assert rebuilt.target_side
         with torch.no_grad():
-            assert torch.allclose(rebuilt(x, acc), out.detach(), atol=1e-5)
+            assert torch.allclose(rebuilt(x, acc_long), out_long.detach(), atol=1e-5)
 
 
 def test_target_side_real_hlsim_hold_zero_fees_and_clean_reversal():
