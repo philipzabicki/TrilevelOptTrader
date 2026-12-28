@@ -136,7 +136,19 @@ def test_template_config_null_guard():
     cfg_path = C.ROOT / "configs" / "ppo_stage3_study_v1.json"
     cfg = C.jread(cfg_path)
     assert cfg is not None
-    miss = PS.missing_decisions(cfg)
+    # Approved study config must pass validation cleanly
+    assert PS.missing_decisions(cfg) == []
+    PS.validate_run_config(cfg)
+
+    # Any undecided (null) budget field must still be rejected by the null-guard
+    blank = copy.deepcopy(cfg)
+    blank["study"]["n_startup"] = None
+    blank["rung1"]["decisions_per_seed"] = None
+    blank["rung1"]["checkpoint_step"] = None
+    blank["rung2"]["decisions_per_seed"] = None
+    blank["rung2"]["checkpoint_step"] = None
+    blank["rules"]["fold1_min_admissible_seeds"] = None
+    miss = PS.missing_decisions(blank)
     assert set(miss) == {
         "study.n_startup",
         "rung1.decisions_per_seed",
@@ -146,7 +158,7 @@ def test_template_config_null_guard():
         "rules.fold1_min_admissible_seeds",
     }
     with pytest.raises(RuntimeError, match="undecided"):
-        PS.validate_run_config(cfg)
+        PS.validate_run_config(blank)
 
 
 def test_thresholds_validation():
