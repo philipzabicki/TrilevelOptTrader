@@ -27,8 +27,10 @@ from torch.distributions import Beta
 from torchrl.modules import MaskedCategorical
 
 ORDER = ("NOOP", "CLOSE", "BUY", "SELL")
+TARGET_SIDES = ("FLAT", "LONG", "SHORT")
 TPSL = ("KEEP", "CANCEL", "SET")
 BUY, SELL, SET = 2, 3, 2
+TGT_FLAT, TGT_LONG, TGT_SHORT = 0, 1, 2
 EPS = 1e-6                      # Beta samples are kept in [EPS, 1 - EPS] (stored value = the clamped one)
 HEADS = ("logits", "lev_logits", "sl_logits", "tp_logits", "size_ab", "slv_ab", "tpv_ab")
 MASKS = {"mask": "action_mask", "lev_mask": "lev_mask", "sl_mask": "sl_mask", "tp_mask": "tp_mask"}
@@ -43,9 +45,38 @@ def spec(env_cfg: dict) -> dict:
     return {k: env_cfg[k] for k in SPEC_KEYS}
 
 
-def sizes(sp: dict) -> list[int]:
-    """Output sizes of the actor network: 4 + lev_max + 3 + 3 logits, then (alpha, beta) raw pairs x 3."""
-    return [len(ORDER), int(sp["lev_max"]), len(TPSL), len(TPSL), 2, 2, 2]
+def sizes(sp: dict, action_style: str = "impulse") -> list[int]:
+    """Output sizes of the actor network: order/target logits + lev_max + 3 + 3 logits, then 3 x (alpha, beta)."""
+    n_ord = len(TARGET_SIDES) if action_style == "target_side" else len(ORDER)
+    return [n_ord, int(sp["lev_max"]), len(TPSL), len(TPSL), 2, 2, 2]
+
+
+def pos_side_from_account(account: torch.Tensor) -> torch.Tensor:
+    """Exact current position side `0=FLAT, 1=LONG, 2=SHORT` from `account[..., 0]` (`pos_notional_rel`)."""
+    p = account[..., 0]
+    return torch.where(p > 0.0, torch.ones_like(p, dtype=torch.long),
+                       torch.where(p < 0.0, torch.full_like(p, 2, dtype=torch.long),
+                                   torch.zeros_like(p, dtype=torch.long)))
+
+
+def pos_side_from_account_np(account: np.ndarray) -> np.ndarray:
+    p = np.asarray(account)[..., 0]
+    return np.where(p > 0.0, 1, np.where(p < 0.0, 2, 0)).astype(np.int64)
+
+
+def target_mask_from_order_mask(order_mask: torch.Tensor, pos_side: torch.Tensor) -> torch.Tensor:
+    """Map engine 4-action mask `[NOOP, CLOSE, BUY, SELL]` + `pos_side` -> legal 3-state `[FLAT, LONG, SHORT]` mask."""
+    is_flat = pos_side == TGT_FLAT
+    is_long = pos_side == TGT_LONG
+    is_short = pos_side == TGT_SHORT
+    m_noop = order_mask[..., 0]
+    m_close = order_mask[..., 1]
+    m_buy = order_mask[..., 2]
+    m_sell = order_mask[..., 3]
+    ok_flat = torch.where(is_flat, m_noop, m_close)
+    ok_long = torch.where(is_long, m_noop, torch.where(is_flat, m_buy, m_close))
+    ok_short = torch.where(is_short, m_noop, torch.where(is_flat, m_sell, m_close))
+    return torch.stack((ok_flat, ok_long, ok_short), dim=-1)
 
 
 def _beta(ab: torch.Tensor) -> Beta:
@@ -145,6 +176,76 @@ class HybridActionDist(torch.distributions.Distribution):
     @property
     def deterministic_sample(self):
         return self.mode
+
+
+class TargetActionDist(HybridActionDist):
+    """State-based continuous action distribution: head 0 chooses target side `[0=FLAT, 1=LONG, 2=SHORT]`.
+
+    Eliminates the 99.9% NOOP vs 0.05% CLOSE impulse asymmetry on 1-minute bars:
+      * holding the current side (`tgt == pos_side`) sends engine `NOOP` ($0 order fees),
+      * opening from FLAT (`pos_side == 0 & tgt in (1, 2)`) sends `BUY`/`SELL` with `(lev, size, SL, TP)`,
+      * exiting or reversing (`pos_side != 0 & tgt != pos_side`) sends `CLOSE` cleanly (freeing 100% margin so
+        an opposite-side target opens cleanly 1 minute later at the actor's exact leverage & size).
+    `size Beta` enters `log_prob` strictly when opening from FLAT; leverage entropy in `entropy_normalized_active_lev`
+    is weighted strictly by detached `P(open from FLAT)`.
+    """
+
+    def __init__(self, logits, order_mask, pos_side, lev_logits, lev_mask, sl_logits, sl_mask, tp_logits, tp_mask,
+                 size_ab, slv_ab, tpv_ab):
+        self.pos_side = pos_side.long()
+        tgt_mask = target_mask_from_order_mask(order_mask, self.pos_side)
+        super().__init__(logits, tgt_mask, lev_logits, lev_mask, sl_logits, sl_mask, tp_logits, tp_mask,
+                         size_ab, slv_ab, tpv_ab)
+
+    def active(self, value: torch.Tensor) -> list[torch.Tensor]:
+        tgt, s, t = value[..., 0].long(), value[..., 2].long(), value[..., 3].long()
+        is_open = (self.pos_side == TGT_FLAT) & ((tgt == TGT_LONG) | (tgt == TGT_SHORT))
+        return [is_open, s == SET, t == SET]
+
+    def entropy(self):
+        h = sum(p.entropy() for p in self.cats)
+        po, ps, pt = self.cats[0].probs, self.cats[2].probs, self.cats[3].probs
+        is_flat = (self.pos_side == TGT_FLAT).to(po.dtype)
+        w = [is_flat * (po[..., TGT_LONG] + po[..., TGT_SHORT]), ps[..., SET], pt[..., SET]]
+        return h + sum(wi * b.entropy() for wi, b in zip(w, self.betas))
+
+    def entropy_normalized(self):
+        h = sum(p.entropy() / math.log(p.logits.shape[-1]) for p in self.cats)
+        po, ps, pt = self.cats[0].probs, self.cats[2].probs, self.cats[3].probs
+        is_flat = (self.pos_side == TGT_FLAT).to(po.dtype)
+        w = [(is_flat * (po[..., TGT_LONG] + po[..., TGT_SHORT])).detach(), ps[..., SET].detach(), pt[..., SET].detach()]
+        return h + sum(wi * b.entropy() for wi, b in zip(w, self.betas))
+
+    def entropy_normalized_active_lev(self):
+        po, ps, pt = self.cats[0].probs, self.cats[2].probs, self.cats[3].probs
+        is_flat = (self.pos_side == TGT_FLAT).to(po.dtype)
+        p_open = (is_flat * (po[..., TGT_LONG] + po[..., TGT_SHORT])).detach()
+        h = (
+            self.cats[0].entropy() / math.log(self.cats[0].logits.shape[-1])
+            + p_open * (self.cats[1].entropy() / math.log(self.cats[1].logits.shape[-1]))
+            + self.cats[2].entropy() / math.log(self.cats[2].logits.shape[-1])
+            + self.cats[3].entropy() / math.log(self.cats[3].logits.shape[-1])
+        )
+        w = [p_open, ps[..., SET].detach(), pt[..., SET].detach()]
+        return h + sum(wi * b.entropy() for wi, b in zip(w, self.betas))
+
+
+def target_to_engine_action(action: np.ndarray, pos_side: np.ndarray) -> np.ndarray:
+    """Translate `[N, 7]` target-side actions (`0=FLAT, 1=LONG, 2=SHORT`) + `pos_side [N]` into engine
+    `cont_action` `[N, 7]` (`0=NOOP, 1=CLOSE, 2=BUY, 3=SELL`) without mutating `action`."""
+    a = np.asarray(action, dtype=np.float32).copy()
+    tgt = np.rint(a[..., 0]).astype(np.int64)
+    ps = np.asarray(pos_side, dtype=np.int64)
+    eng = np.zeros_like(tgt)                                      # default: 0 = NOOP (hold current side)
+    eng[(ps == TGT_FLAT) & (tgt == TGT_LONG)] = BUY               # 2 = BUY
+    eng[(ps == TGT_FLAT) & (tgt == TGT_SHORT)] = SELL             # 3 = SELL
+    eng[(ps != TGT_FLAT) & (tgt != ps)] = 1                       # 1 = CLOSE (exit or step-1 of clean reversal)
+    a[..., 0] = eng.astype(np.float32)
+    return a
+
+
+def step_target(core, action: np.ndarray, pos_side: np.ndarray, sp: dict) -> dict:
+    return step(core, target_to_engine_action(action, pos_side), sp)
 
 
 # ------------------------------------------------------------------------------------------- engine values

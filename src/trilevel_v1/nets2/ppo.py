@@ -61,36 +61,44 @@ def _should_compile_policy(spec: dict) -> bool:
     return True
 
 
-def _build_one_policy(spec: dict, F_: int, seeds, out_dim: int, device):
+def _build_one_policy(spec: dict, F_: int, seeds, out_dim: int, device, target_side: bool = False):
     kind = spec.get("kind")
     if kind == "frozen_head":
         return M.build_frozen_policy(
             F_, seeds, ACCOUNT_DIM, int(spec["head_hidden"]), int(out_dim),
-            spec["head_act"], device, layers=int(spec.get("head_layers", 2)),
+            spec["head_act"], device, layers=int(spec.get("head_layers", 2)), target_side=target_side,
         )
     if kind == "flat_mlp":
         return M.build_flat_window_policy(
             F_, int(spec["window"]), seeds, ACCOUNT_DIM, int(spec["head_hidden"]), int(out_dim),
-            spec["head_act"], device, layers=int(spec.get("head_layers", 2)),
+            spec["head_act"], device, layers=int(spec.get("head_layers", 2)), target_side=target_side,
         )
     return M.build_policy(
         spec["genome"], F_, seeds, ACCOUNT_DIM, int(spec["head_hidden"]),
-        int(out_dim), spec["head_act"], device,
+        int(out_dim), spec["head_act"], device, target_side=target_side,
     )
 
 
 def build(P: dict, F_: int, seeds, sp: dict, device):
     """P["actor"] / P["critic"] = {"genome": ..., "head_hidden": H, "head_act": a} or {"kind": "frozen_head", ...}."""
     a, c = P["actor"], P["critic"]
-    actor = _build_one_policy(a, F_, seeds, sum(CA.sizes(sp)), device)
+    action_style = str(P.get("ppo", {}).get("action_style", P.get("action_style", "impulse")))
+    is_tgt = action_style == "target_side"
+    actor = _build_one_policy(a, F_, seeds, sum(CA.sizes(sp, action_style=action_style)), device, target_side=is_tgt)
     if a.get("init_prior"):
-        M.apply_actor_init_prior(actor, sp, a["init_prior"])
-    critic = _build_one_policy(c, F_, [critic_seed(s) for s in seeds], 1, device)
+        M.apply_actor_init_prior(actor, sp, a["init_prior"], action_style=action_style)
+    critic = _build_one_policy(c, F_, [critic_seed(s) for s in seeds], 1, device, target_side=False)
     return actor, critic
 
 
-def dist(out: torch.Tensor, masks: dict, sp: dict) -> CA.HybridActionDist:
-    h = torch.split(out.float(), CA.sizes(sp), dim=-1)
+def dist(out: torch.Tensor, masks: dict, sp: dict, action_style: str = "impulse",
+         pos_side: torch.Tensor | None = None) -> CA.HybridActionDist:
+    h = torch.split(out.float(), CA.sizes(sp, action_style=action_style), dim=-1)
+    if action_style == "target_side":
+        if pos_side is None:
+            raise ValueError("pos_side is required for action_style='target_side'")
+        return CA.TargetActionDist(h[0], masks["action_mask"], pos_side, h[1], masks["lev_mask"],
+                                   h[2], masks["sl_mask"], h[3], masks["tp_mask"], h[4], h[5], h[6])
     return CA.HybridActionDist(h[0], masks["action_mask"], h[1], masks["lev_mask"], h[2], masks["sl_mask"], h[3],
                                masks["tp_mask"], h[4], h[5], h[6])
 
@@ -277,6 +285,9 @@ class EnsTrainer:
                  stepper: bool | None = None, stepper_threads: int | None = None,
                  markets: list[tuple[object, dict, int]] | None = None):
         self.P, self.pp = P, P["ppo"]
+        self.action_style = str(self.pp.get("action_style", P.get("action_style", "impulse")))
+        if self.action_style not in ("impulse", "target_side"):
+            raise ValueError(f"unknown action_style {self.action_style!r}")
         self.seeds = [int(s) for s in seeds]
         self.E = len(self.seeds)
         self.B, self.H = int(self.pp["num_envs"]), int(self.pp["rollout_len"])
@@ -386,7 +397,9 @@ class EnsTrainer:
     def _policy(self, td: dict):
         with self._ac():
             out = self.fa(windows(self.X, td["feat_idx"], self.Wa), td["account"])
-        return dist(out, {k: td[k] for k in MASK_KEYS}, self.sp)
+        astyle = getattr(self, "action_style", "impulse")
+        ps = CA.pos_side_from_account(td["account"]) if astyle == "target_side" else None
+        return dist(out, {k: td[k] for k in MASK_KEYS}, self.sp, action_style=astyle, pos_side=ps)
 
     def _value(self, idx: torch.Tensor, acc: torch.Tensor) -> torch.Tensor:
         with self._ac():
@@ -440,13 +453,18 @@ class EnsTrainer:
                 lp = d.log_prob(a)
                 v = self._value(cur["feat_idx"], cur["account"])
             act = a.float().cpu().numpy()
+            if self.action_style == "target_side":
+                ps_np = CA.pos_side_from_account_np(cur["account"].float().cpu().numpy())
+                act_eng = CA.target_to_engine_action(act, ps_np)
+            else:
+                act_eng = act
             t1 = time.perf_counter(); P_["policy+value+sync"] += t1 - t0
             outs, nxt_outs, rews, dones, terms = [], [], [], [], []
             # the engines release the GIL: members step in parallel threads (independent accounts, same results)
             if self.stepper is not None:
-                stepped = self._step_all(act)
+                stepped = self._step_all(act_eng)
             else:
-                stepped = list(self.pool.map(lambda e: self.envs[e].step(act[e]), range(E)))
+                stepped = list(self.pool.map(lambda e: self.envs[e].step(act_eng[e]), range(E)))
             P_["engine step"] += time.perf_counter() - t1
             resets = {}
             if not round_end:
@@ -801,6 +819,8 @@ def replay(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: d
     # For PolicyNet (enc.embed depends only on X, independent of account), precompute enc.embed in 2048-row
     # GPU chunks per segment instead of 20k-45k tiny B=1 launches (exact eval parity, 4-8x faster replay).
     use_embed_cache = isinstance(actor, M.PolicyNet)
+    is_target = bool(getattr(actor, "target_side", False))
+    action_style = "target_side" if is_target else "impulse"
     seg_cache: list[tuple[int, int, torch.Tensor] | None] = [None] * S
     ar_w = torch.arange(-actor.L + 1, 1, device=device) if use_embed_cache else None
     cache_chunk = 2048
@@ -830,7 +850,8 @@ def replay(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: d
             rel = (col - c_lo).view(E, 1, 1).expand(E, 1, z_buf.shape[-1])
             zs.append(torch.gather(z_buf, 1, rel)[:, 0])
         z_all = torch.stack(zs, dim=1)                                 # (E, live, d_z)
-        return actor.h2(actor.act(actor.h1(torch.cat([z_all, actor.acc_norm(acc_t).to(z_all.dtype)], -1))))
+        out = actor.h2(actor.act(actor.h1(torch.cat([z_all, actor.acc_norm(acc_t).to(z_all.dtype)], -1))))
+        return M._apply_stay_bonus(out, acc_t, getattr(actor, "stay_bonus", None))
 
     for k in range(max(n_steps)):
         live = [i for i in range(S) if k < n_steps[i] and not done[i].all()]
@@ -841,7 +862,11 @@ def replay(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: d
         acc = torch.stack([t["account"] for t in tds], 1)
         mk = {m: torch.stack([t[m] for t in tds], 1) for m in MASK_KEYS}
         raw_out = _actor_out_cached(idx, acc, live) if use_embed_cache else actor(windows(X, idx, actor.L), acc)
-        a = dist(raw_out, mk, sp).mode.float().cpu().numpy()              # (E, live, 7)
+        ps = CA.pos_side_from_account(acc) if is_target else None
+        a = dist(raw_out, mk, sp, action_style=action_style, pos_side=ps).mode.float().cpu().numpy()   # (E, live, 7)
+        if is_target:
+            ps_np = ps.cpu().numpy()
+            a = CA.target_to_engine_action(a, ps_np)
         for j, i in enumerate(live):
             act = np.where(done[i][:, None], flat, a[:, j])
             o = CA.step(cores[i], np.ascontiguousarray(act, np.float32), sp)
@@ -866,10 +891,13 @@ def replay(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: d
     return res
 
 
-def stack_members(states: list[dict], P_actor: dict, F_: int, sp: dict, device):
+def stack_members(states: list[dict], P_actor: dict, F_: int, sp: dict, device, action_style: str = "impulse"):
     """Ensemble actor whose member j holds states[j] (ens.member_state of any trained ensemble): all checkpoints of
     all seeds replayed in one pass."""
-    net = _build_one_policy(P_actor, F_, list(range(len(states))), sum(CA.sizes(sp)), device)
+    is_tgt = (action_style == "target_side") or ("stay_bonus.p" in states[0])
+    astyle = "target_side" if is_tgt else "impulse"
+    net = _build_one_policy(P_actor, F_, list(range(len(states))), sum(CA.sizes(sp, action_style=astyle)), device,
+                            target_side=is_tgt)
     for j, st in enumerate(states):
         EN.load_member(net, j, st)
     return net

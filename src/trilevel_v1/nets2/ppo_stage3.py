@@ -562,6 +562,9 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
             key = f"{vname}/fold{fid}"
             v_override = dict(variants[vname])
             sig_slice = v_override.pop("signal_slice", cfg.get("encoder", {}).get("signal_slice", "all"))
+            actor_override = v_override.pop("actor", None)
+            critic_override = v_override.pop("critic", None)
+            actor_init_override = v_override.pop("actor_init", None)
             if sig_slice == "all":
                 X_v = X_gpu
             elif sig_slice == "summary12":
@@ -570,15 +573,17 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
                 raise ValueError(f"unknown signal_slice {sig_slice!r}")
             pp = dict(cfg["ppo_base"])
             pp.update(v_override)
-            actor_spec = {
+            default_spec = {
                 "kind": "frozen_head",
                 "head_hidden": int(head_cfg["hidden"]),
                 "head_layers": int(head_cfg.get("layers", 2)),
                 "head_act": str(head_cfg["act"]),
             }
-            critic_spec = dict(actor_spec)
-            if cfg.get("actor_init"):
-                actor_spec["init_prior"] = dict(cfg["actor_init"])
+            actor_spec = dict(actor_override) if actor_override is not None else dict(default_spec)
+            critic_spec = dict(critic_override) if critic_override is not None else dict(default_spec)
+            ai = actor_init_override if actor_init_override is not None else cfg.get("actor_init")
+            if ai:
+                actor_spec["init_prior"] = dict(ai)
             P = {"actor": actor_spec, "critic": critic_spec, "ppo": pp}
 
             # If a variant overrides num_envs in continuous mode, rebuild proportional account counts
@@ -638,6 +643,8 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
                 fees_r = [round(s.get("fees", 0.0), 0) for s in env_s]
                 liqs_r = [int(s.get("liquidated", 0)) for s in env_s]
                 ent_now = round(float(m.get("entropy_coef", pp["entropy_coef"])), 5)
+                sb = getattr(trainer.actor, "stay_bonus", None)
+                stay_v = [round(float(x), 2) for x in sb.p.detach().cpu().view(-1).tolist()] if sb is not None else None
                 ck_train_stats[str(dec)] = {
                     "entropy_coef": ent_now,
                     "mean_reward": [round(x, 7) for x in mr],
@@ -645,9 +652,11 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
                     "mean_lev": mean_lev,
                     "fees_last_rollout": fees_r,
                     "liqs_last_rollout": liqs_r,
+                    **({"stay_bonus": stay_v} if stay_v is not None else {}),
                 }
+                sb_s = f" stay={stay_v}" if stay_v is not None else ""
                 C.log(f"  [{key}] ckpt {dec:>8,d} ({dt:5.1f}s) ent={ent_now:.4f} | rew={[round(x, 6) for x in mr]} | "
-                      f"pos%={pos_pct} lev={mean_lev} fees={fees_r} liq={liqs_r}")
+                      f"pos%={pos_pct} lev={mean_lev} fees={fees_r} liq={liqs_r}{sb_s}")
 
             try:
                 tr.train_to(thresholds[-1], on_checkpoint=_on_ck, checkpoints=thresholds)

@@ -340,29 +340,46 @@ class Member(nn.Module):
         return self.net(xe)[self.e]
 
 
+def _apply_stay_bonus(out: torch.Tensor, account: torch.Tensor, stay_bonus: BL.Param | None) -> torch.Tensor:
+    """Add learnable per-member `stay_bonus` to the target-side logit matching current `pos_side` (out-of-place)."""
+    if stay_bonus is None:
+        return out
+    p = account[..., 0]
+    is_long = p > 0.0
+    is_short = p < 0.0
+    is_flat = ~(is_long | is_short)
+    oh = torch.stack((is_flat, is_long, is_short), dim=-1).to(out.dtype)
+    b = stay_bonus.p[:, None, :].to(out.dtype) * oh
+    return torch.cat((out[..., :3] + b, out[..., 3:]), dim=-1)
+
+
 class PolicyNet(nn.Module):
     """PPO actor or critic of E members: the genome's encoder of the signal-table window (embed -> D_Z), concatenated
     with the member's LayerNorm-ed account block, then Linear(D_Z + A, H) -> act -> Linear(H, out) (the head of the
     n155 PPO nets, ppo_nets.Net). forward(x (E, N, W, F), account (E, N, A)) -> (E, N, out)."""
 
-    def __init__(self, genome: dict, n_feat: int, E: int, account_dim: int, hidden: int, out: int, act: str):
+    def __init__(self, genome: dict, n_feat: int, E: int, account_dim: int, hidden: int, out: int, act: str,
+                 target_side: bool = False):
         super().__init__()
         self.enc = EnsembleNet(genome, n_feat, E)
         del self.enc.fc1, self.enc.fc2                 # the encoder's 3-class head is not used
         self.E, self.L, self.out_dim = int(E), self.enc.L, int(out)
+        self.target_side = bool(target_side)
         self.acc_norm = Norm(E, account_dim, "ln")
         self.h1 = Linear(E, self.enc.d_z + account_dim, hidden)
         self.h2 = Linear(E, hidden, out)
         self.act = act_fn(act)
+        self.stay_bonus = BL.Param(E, (1,), lambda s, g: torch.zeros(s)) if self.target_side else None
 
     def forward(self, x, account):
         z = self.enc.embed(x)
-        return self.h2(self.act(self.h1(torch.cat([z, self.acc_norm(account).to(z.dtype)], -1))))
+        out = self.h2(self.act(self.h1(torch.cat([z, self.acc_norm(account).to(z.dtype)], -1))))
+        return _apply_stay_bonus(out, account, self.stay_bonus)
 
 
 def build_policy(genome: dict, n_feat: int, seeds, account_dim: int, hidden: int, out: int, act: str,
-                 device="cuda") -> PolicyNet:
-    m = PolicyNet(genome, n_feat, len(seeds), account_dim, hidden, out, act)
+                 device="cuda", target_side: bool = False) -> PolicyNet:
+    m = PolicyNet(genome, n_feat, len(seeds), account_dim, hidden, out, act, target_side=target_side)
     initialize(m, seeds)
     return m.to(device)
 
@@ -375,10 +392,12 @@ class FrozenHeadPolicyNet(nn.Module):
     forward(x (E, N, 1, D_sig) or (E, N, D_sig), account (E, N, A)) -> (E, N, out).
     """
 
-    def __init__(self, sig_dim: int, E: int, account_dim: int, hidden: int, out: int, act: str, layers: int = 2):
+    def __init__(self, sig_dim: int, E: int, account_dim: int, hidden: int, out: int, act: str, layers: int = 2,
+                 target_side: bool = False):
         super().__init__()
         self.E, self.L, self.sig_dim, self.out_dim = int(E), 1, int(sig_dim), int(out)
         self.layers = int(layers)
+        self.target_side = bool(target_side)
         if self.layers not in (1, 2):
             raise ValueError(f"FrozenHeadPolicyNet layers must be 1 or 2, got {layers}")
         self.sig_norm = Norm(E, self.sig_dim, "ln")
@@ -387,6 +406,7 @@ class FrozenHeadPolicyNet(nn.Module):
         self.h2 = Linear(E, hidden, hidden) if self.layers == 2 else None
         self.out = Linear(E, hidden, out)
         self.act = act_fn(act)
+        self.stay_bonus = BL.Param(E, (1,), lambda s, g: torch.zeros(s)) if self.target_side else None
 
     def forward(self, x, account):
         sig = x.squeeze(2) if x.dim() == 4 else x
@@ -395,12 +415,13 @@ class FrozenHeadPolicyNet(nn.Module):
         h = self.act(self.h1(torch.cat([s, a], dim=-1)))
         if self.h2 is not None:
             h = self.act(self.h2(h))
-        return self.out(h)
+        return _apply_stay_bonus(self.out(h), account, self.stay_bonus)
 
 
 def build_frozen_policy(sig_dim: int, seeds, account_dim: int, hidden: int, out: int, act: str,
-                        device="cuda", layers: int = 2) -> FrozenHeadPolicyNet:
-    m = FrozenHeadPolicyNet(sig_dim, len(seeds), account_dim, hidden, out, act, layers=layers)
+                        device="cuda", layers: int = 2, target_side: bool = False) -> FrozenHeadPolicyNet:
+    m = FrozenHeadPolicyNet(sig_dim, len(seeds), account_dim, hidden, out, act, layers=layers,
+                            target_side=target_side)
     initialize(m, seeds)
     return m.to(device)
 
@@ -413,10 +434,11 @@ class FlatWindowPolicyNet(nn.Module):
     """
 
     def __init__(self, sig_dim: int, window: int, E: int, account_dim: int, hidden: int, out: int,
-                 act: str, layers: int = 2):
+                 act: str, layers: int = 2, target_side: bool = False):
         super().__init__()
         self.E, self.L, self.sig_dim, self.out_dim = int(E), int(window), int(sig_dim), int(out)
         self.layers = int(layers)
+        self.target_side = bool(target_side)
         if self.L < 1:
             raise ValueError(f"FlatWindowPolicyNet window must be >= 1, got {window}")
         if self.layers not in (1, 2):
@@ -428,6 +450,7 @@ class FlatWindowPolicyNet(nn.Module):
         self.h2 = Linear(E, hidden, hidden) if self.layers == 2 else None
         self.out = Linear(E, hidden, out)
         self.act = act_fn(act)
+        self.stay_bonus = BL.Param(E, (1,), lambda s, g: torch.zeros(s)) if self.target_side else None
 
     def forward(self, x, account):
         E, N = x.shape[0], x.shape[1]
@@ -437,23 +460,27 @@ class FlatWindowPolicyNet(nn.Module):
         h = self.act(self.h1(torch.cat([s, a], dim=-1)))
         if self.h2 is not None:
             h = self.act(self.h2(h))
-        return self.out(h)
+        return _apply_stay_bonus(self.out(h), account, self.stay_bonus)
 
 
 def build_flat_window_policy(sig_dim: int, window: int, seeds, account_dim: int, hidden: int, out: int,
-                             act: str, device="cuda", layers: int = 2) -> FlatWindowPolicyNet:
-    m = FlatWindowPolicyNet(sig_dim, window, len(seeds), account_dim, hidden, out, act, layers=layers)
+                             act: str, device="cuda", layers: int = 2,
+                             target_side: bool = False) -> FlatWindowPolicyNet:
+    m = FlatWindowPolicyNet(sig_dim, window, len(seeds), account_dim, hidden, out, act, layers=layers,
+                            target_side=target_side)
     initialize(m, seeds)
     return m.to(device)
 
 
-def apply_actor_init_prior(actor: nn.Module, sp: dict, prior: dict) -> None:
+def apply_actor_init_prior(actor: nn.Module, sp: dict, prior: dict, action_style: str = "impulse") -> None:
     """Apply a safe step-0 output bias/scale prior to an actor head (all 1..lev_max and SL/TP stay fully trainable).
 
     Keys in `prior`:
       * weight_scale   (float, default 0.1): scales the final linear layer's weights so initial logits reflect the prior
         cleanly without noisy random initial spikes;
-      * noop_bias      (float, default 2.5): initial logit offset for order=NOOP relative to CLOSE/BUY/SELL (0.0);
+      * noop_bias      (float, default 2.5): impulse mode: initial logit offset for order=NOOP relative to CLOSE/BUY/SELL;
+      * stay_bias      (float, default 3.5): target_side mode: initial learnable `stay_bonus` applied to current pos_side
+        (symmetric across FLAT/LONG/SHORT so step-0 holds calmly without 1-minute chatter);
       * lev_decay      (float, default 0.7): initial leverage logit offset `-lev_decay * (lev - 1)` so step-0 draws
         concentrate near 1-3x (~2.0x mean) instead of ~24x while keeping all 1..lev_max probabilities strictly > 0;
       * tpsl_keep_bias (float, default 2.5): initial logit offset for SL/TP KEEP relative to CANCEL/SET (0.0).
@@ -461,19 +488,24 @@ def apply_actor_init_prior(actor: nn.Module, sp: dict, prior: dict) -> None:
     from ..rl import cont_action as CA
 
     head = actor.out if hasattr(actor, "out") else actor.h2
-    sz = CA.sizes(sp)  # [4, lev_max, 3, 3, 2, 2, 2]
+    sz = CA.sizes(sp, action_style=action_style)
     if head.o != sum(sz):
         raise ValueError(f"actor head out_dim {head.o} != sum(cont_action.sizes) {sum(sz)}")
     w_scale = float(prior.get("weight_scale", 0.1))
     noop_b = float(prior.get("noop_bias", 2.5))
+    stay_b = float(prior.get("stay_bias", prior.get("noop_bias", 3.5)))
     lev_decay = float(prior.get("lev_decay", 0.7))
     keep_b = float(prior.get("tpsl_keep_bias", 2.5))
 
     bias = torch.zeros(head.o, dtype=torch.float32)
     off = 0
-    # order: [NOOP, CLOSE, BUY, SELL]
-    bias[off + 0] = noop_b
-    off += sz[0]
+    if action_style == "target_side":
+        # Symmetric [FLAT, LONG, SHORT] = 0.0; learnable inertia goes into actor.stay_bonus
+        off += sz[0]
+    else:
+        # impulse order: [NOOP, CLOSE, BUY, SELL]
+        bias[off + 0] = noop_b
+        off += sz[0]
     # leverage: [1x .. lev_max]
     bias[off:off + sz[1]] = -lev_decay * torch.arange(sz[1], dtype=torch.float32)
     off += sz[1]
@@ -489,3 +521,5 @@ def apply_actor_init_prior(actor: nn.Module, sp: dict, prior: dict) -> None:
         head.weight.mul_(w_scale)
         if head.bias is not None:
             head.bias.copy_(bias.to(head.bias.device, head.bias.dtype).unsqueeze(0).expand_as(head.bias))
+        if action_style == "target_side" and getattr(actor, "stay_bonus", None) is not None:
+            actor.stay_bonus.p.fill_(stay_b)

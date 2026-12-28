@@ -1,0 +1,179 @@
+"""Tests for state-based Target-Side PPO action space (`action_style = "target_side"`, Option A)."""
+from __future__ import annotations
+
+import numpy as np
+import pytest
+import torch
+
+from trilevel_v1.nets2 import ens as EN, model as MOD, ppo as PPO
+from trilevel_v1.rl import cont_action as CA, data as rldata, env as ENV, ppo_n155 as PN155
+
+
+def _sp():
+    return CA.spec(PN155.env_cfg())
+
+
+def test_target_to_engine_all_nine_transitions():
+    # Rows: all 9 combinations of (pos_side, target_side) in {0=FLAT, 1=LONG, 2=SHORT}
+    pos = np.array([0, 0, 0, 1, 1, 1, 2, 2, 2], dtype=np.int64)
+    tgt = np.array([0, 1, 2, 0, 1, 2, 0, 1, 2], dtype=np.int64)
+    act = np.zeros((9, 7), dtype=np.float32)
+    act[:, 0] = tgt.astype(np.float32)
+    act[:, 1] = 3.0   # lev idx -> 4x
+    act[:, 4:] = 0.6
+
+    eng = CA.target_to_engine_action(act, pos)
+    # Expected engine kinds: 0=NOOP, 1=CLOSE, 2=BUY, 3=SELL
+    # FLAT->FLAT=NOOP, FLAT->LONG=BUY, FLAT->SHORT=SELL
+    # LONG->FLAT=CLOSE, LONG->LONG=NOOP, LONG->SHORT=CLOSE (clean 1-step margin release)
+    # SHORT->FLAT=CLOSE, SHORT->LONG=CLOSE, SHORT->SHORT=NOOP
+    expected = np.array([0, 2, 3, 1, 0, 1, 1, 1, 0], dtype=np.int64)
+    np.testing.assert_array_equal(np.rint(eng[:, 0]).astype(np.int64), expected)
+    # Other action fields preserved verbatim; input array untouched
+    np.testing.assert_array_equal(eng[:, 1:], act[:, 1:])
+    np.testing.assert_array_equal(np.rint(act[:, 0]).astype(np.int64), tgt)
+
+
+def test_target_action_dist_log_prob_inactive_size_and_entropy_grad():
+    sp = _sp()
+    B = 4
+    logits = torch.zeros(B, 3, requires_grad=True)
+    lev_l = torch.zeros(B, int(sp["lev_max"]), requires_grad=True)
+    sl_l = torch.zeros(B, 3, requires_grad=True)
+    tp_l = torch.zeros(B, 3, requires_grad=True)
+    size_ab = torch.zeros(B, 2, requires_grad=True)
+    slv_ab = torch.zeros(B, 2, requires_grad=True)
+    tpv_ab = torch.zeros(B, 2, requires_grad=True)
+
+    # Row 0: FLAT, Row 1: LONG, Row 2: SHORT, Row 3: FLAT
+    pos_side = torch.tensor([0, 1, 2, 0], dtype=torch.long)
+    order_mask = torch.tensor([
+        [True, False, True, True],   # FLAT: CLOSE illegal
+        [True, True, True, True],    # LONG
+        [True, True, True, True],    # SHORT
+        [True, False, True, True],   # FLAT
+    ])
+    lev_mask = torch.ones(B, int(sp["lev_max"]), dtype=torch.bool)
+    sl_mask = torch.tensor([[True, False, False], [True, True, True], [True, True, True], [True, False, False]])
+    tp_mask = sl_mask.clone()
+
+    d = CA.TargetActionDist(logits, order_mask, pos_side, lev_l, lev_mask, sl_l, sl_mask, tp_l, tp_mask,
+                            size_ab, slv_ab, tpv_ab)
+
+    # Action: row 0 FLAT->LONG (open!), row 1 LONG->LONG (hold!), row 2 SHORT->FLAT (close!), row 3 FLAT->FLAT (hold!)
+    val1 = torch.tensor([
+        [1.0, 2.0, 0.0, 0.0, 0.25, 0.5, 0.5],
+        [1.0, 2.0, 0.0, 0.0, 0.25, 0.5, 0.5],
+        [0.0, 2.0, 0.0, 0.0, 0.25, 0.5, 0.5],
+        [0.0, 2.0, 0.0, 0.0, 0.25, 0.5, 0.5],
+    ])
+    val2 = val1.clone()
+    val2[:, 4] = 0.85  # perturb u_size on ALL rows!
+
+    lp1 = d.log_prob(val1)
+    lp2 = d.log_prob(val2)
+    # Row 0 opened from FLAT -> size WAS active (log_prob changes if Beta non-uniform; let's check with non-zero ab)
+    # Rows 1, 2, 3 did NOT open from FLAT -> log_prob MUST be bitwise identical when u_size changes!
+    assert torch.equal(lp1[1:], lp2[1:])
+
+    # Check entropy_normalized_active_lev has ZERO gradient into leverage when holding LONG (row 1) or SHORT (row 2)
+    h = d.entropy_normalized_active_lev()
+    h[1:3].sum().backward()
+    assert torch.all(lev_l.grad[1:3] == 0.0)
+    assert torch.all(size_ab.grad[1:3] == 0.0)
+
+
+def test_target_side_stay_bonus_prior_gradient_and_stack_parity():
+    sp = _sp()
+    prior = {"weight_scale": 0.1, "stay_bias": 3.5, "lev_decay": 0.7, "tpsl_keep_bias": 2.5}
+    spec_conv = {
+        "kind": "seq_genome", "family": "conv", "window": 8,
+        "genome": {
+            "window": 8, "d": 32, "d_z": 32, "stem": {"kind": "minute", "pos": "none"}, "norm": "ln",
+            "blocks": [{"mixers": [{"type": "conv", "kernel": 3, "dilation": 1}],
+                        "ffn": {"kind": "swiglu", "mult": 1.5}}],
+            "readout": "last", "dropout": {"res": 0.0, "attn": 0.0, "head": 0.0}, "head_act": "SiLU",
+        },
+        "head_hidden": 32, "head_act": "SiLU", "init_prior": prior,
+    }
+    spec_mlp = {"kind": "flat_mlp", "family": "mlp", "window": 4, "head_hidden": 32, "head_layers": 2,
+                "head_act": "SiLU", "init_prior": prior}
+    spec_froz = {"kind": "frozen_head", "head_hidden": 32, "head_layers": 2, "head_act": "SiLU", "init_prior": prior}
+
+    for spec in (spec_conv, spec_mlp, spec_froz):
+        P = {"actor": spec, "critic": dict(spec, init_prior=None), "ppo": {"action_style": "target_side"}}
+        actor, critic = PPO.build(P, 12, [10, 11, 12], sp, torch.device("cpu"))
+        assert actor.target_side and actor.stay_bonus is not None
+        assert not critic.target_side and critic.stay_bonus is None
+
+        # 3 samples: FLAT (acc=0), LONG (acc=+1.5), SHORT (acc=-1.5)
+        x = torch.randn(3, 3, actor.L, 12)
+        acc = torch.zeros(3, 3, PPO.ACCOUNT_DIM)
+        acc[:, 0, 0] = 0.0
+        acc[:, 1, 0] = 1.5
+        acc[:, 2, 0] = -1.5
+
+        out = actor(x, acc)
+        assert out.shape == (3, 3, sum(CA.sizes(sp, action_style="target_side")))
+        # At step 0 with stay_bias=3.5, argmax must stay in the current state symmetrically!
+        side_argmax = out[..., :3].argmax(dim=-1)
+        assert torch.equal(side_argmax, torch.tensor([[0, 1, 2], [0, 1, 2], [0, 1, 2]]))
+
+        # stay_bonus must receive finite gradients
+        out[..., :3].sum().backward()
+        assert actor.stay_bonus.p.grad is not None and torch.isfinite(actor.stay_bonus.p.grad).all()
+        assert float(actor.stay_bonus.p.grad.abs().sum()) > 0.0
+
+        # stack_members auto-detects target_side and reproduces outputs identically
+        states = [EN.member_state(actor, e) for e in range(3)]
+        rebuilt = PPO.stack_members(states, spec, 12, sp, torch.device("cpu"))
+        assert rebuilt.target_side
+        with torch.no_grad():
+            assert torch.allclose(rebuilt(x, acc), out.detach(), atol=1e-5)
+
+
+def test_target_side_real_hlsim_hold_zero_fees_and_clean_reversal():
+    hlsim = pytest.importorskip("hlsim")
+    frag = "s3_es1"
+    if not (rldata.RL_ROOT / "fragments" / frag / "market.npz").exists():
+        pytest.skip(f"fragment {frag} not present")
+    env_c = PN155.env_cfg()
+    sp = CA.spec(env_c)
+    mkt, _ = ENV.make_market(frag, book=False)
+    core = hlsim.HlEnv(mkt, env_c, 1, 2)
+    o = core.reset_masked([42], [True])
+    assert int(CA.pos_side_from_account_np(o["obs"])[0]) == 0
+
+    def _step(tgt_side: int, lev_idx: int = 1):
+        nonlocal o
+        ps = CA.pos_side_from_account_np(o["obs"])
+        a = np.array([[float(tgt_side), float(lev_idx), 0.0, 0.0, 0.5, 0.5, 0.5]], dtype=np.float32)
+        o = CA.step_target(core, a, ps, sp)
+        return o
+
+    # 1. FLAT -> LONG opens position
+    o1 = _step(1, lev_idx=1)
+    assert float(o1["pos_after"][0]) > 0.0
+    assert int(CA.pos_side_from_account_np(o1["obs"])[0]) == 1
+
+    # 2. LONG -> LONG holds with EXACTLY 0 fees and unchanged position!
+    pos_long = float(o1["pos_after"][0])
+    o2 = _step(1, lev_idx=1)
+    assert float(o2["fees"][0]) == 0.0
+    assert float(o2["pos_after"][0]) == pos_long
+
+    # 3. LONG -> SHORT closes cleanly to FLAT first, then next minute opens SHORT cleanly!
+    o3 = _step(2, lev_idx=1)
+    assert float(o3["pos_after"][0]) == 0.0
+    o4 = _step(2, lev_idx=1)
+    assert float(o4["pos_after"][0]) < 0.0
+    assert int(CA.pos_side_from_account_np(o4["obs"])[0]) == 2
+
+    # 4. SHORT -> SHORT holds with EXACTLY 0 fees!
+    o5 = _step(2, lev_idx=1)
+    assert float(o5["fees"][0]) == 0.0
+    assert float(o5["pos_after"][0]) == float(o4["pos_after"][0])
+
+    # 5. SHORT -> FLAT closes cleanly to 0
+    o6 = _step(0, lev_idx=1)
+    assert float(o6["pos_after"][0]) == 0.0
