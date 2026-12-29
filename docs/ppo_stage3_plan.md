@@ -242,3 +242,27 @@ Zatwierdzona architektura study ([configs/ppo_stage3_study_v2.json](../configs/p
    - **Sekwencyjne foldy `Fold 1 → Fold 2 → Fold 3` z natychmiastowym stopem:** jeśli na bieżącym foldzie choć jedno z `2` ziaren nie ma dopuszczalnego checkpointu ES albo ma `val_closes < 1`, kolejne foldy są pomijane (`state = "INFEASIBLE"`, `violation = 6 − passed_pairs`).
    - **Cel walidacji (`pooled_sqn`):** dla prób zaliczających wszystkie `6/6` par `(fold, ziarno)` łączymy zwroty transakcji (`MP.trades_of`) **osobno dla każdego ziarna** przez 3 rozłączne miesiące walidacji (`VIII + IX + X 2026`; **nigdy** nie łączymy transakcji między różnymi ziarnami, bo dublowałoby to ten sam miesiąc i fałszywie zawyżało `√N`), liczymy `SQN_100` i `SQN_101` przez `PM.m_trade_t`, a wynikiem próby dla TPE jest **`mean([SQN_100, SQN_101])`**. Holdout (`XI 2026`) pozostaje ściśle zamknięty.
 
+### 10.1. Wyniki pierwszej transzy (`24/24`, `8 h 04 min`, 2026-12-29)
+
+Wszystkie `24` próby ukończyły się czysto (`0` błędów, `0` OOM, `0` likwidacji w całym study, szczyt VRAM `0,52–2,03 GB`, [trials.json](../data/results/trilevel/ppo_stage3_study_v2/trials.json)):
+
+- **Skuteczność constrained TPE (Optuna 5 `constraints` bez kary `−1,0`):**
+  - Bazy startowe (`p000–p004`, `5` prób): **`2/5` (`40%`)** dopuszczalnych `6/6` (`1` dodatnia: `p003`), `3/5` aktywnych (`> 0/6`).
+  - Losowe (`p005–p014`, `10` prób): **`0/10` (`0%`)** dopuszczalnych `6/6`, tylko `1/10` zaliczyło choć 1 parę (`p014`).
+  - **TPE (`p015–p023`, `9` prób): `3/9` (`33%`) dopuszczalnych `6/6` (`2` dodatnie!), `6/9` (`67%`) aktywnych — a ostatnie 4 próby TPE z rzędu (`p020–p023`) dały `6/6, 5/6, 6/6, 6/6` (`23/24` zaliczonych par!).**
+
+| Miejsce | Próba | Źródło | `pooled_sqn` (`s100` / `s101`) | PnL 3m (śr./ziarno) | Maks. DD | Zamkn. (`SL/TP`) | Śr. dźw. | Architektura i kluczowe parametry |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | --- |
+| **#1** | **`p020`** | **TPE** | **`+0,4035`** (`+0,398` / `+0,409`) | **`+2,36 $`** (`+0,03` / `+4,70`) | `1,14%` | `153` (`0/18`) | `1,04×` | `Conv(W=8, d=128)` / `Conv(W=8, 2×d=128)`, `B=256 H=240`, **horyzont `~337m` (`γ=0,9998, λ=0,997`)**, `lr 1,9e-4/3,5e-4`, `ent 0,0087→0` (`31,4m`) |
+| **#2** | **`p003`** | anchor | **`+0,3774`** (`+1,337` / `−0,582`) | `−0,13 $` (`+1,58` / `−1,83`) | `0,28%` | `135` (`18/12`) | `1,01×` | `MLP(W=8, 2×128)` / `MLP(W=12, 2×128)`, `B=128 H=240`, horyzont `~97m` (`γ=0,9997, λ=0,990`), `ent 0,025→0` (`33,3m`) |
+| **#3** | **`p022`** | **TPE** | **`+0,0615`** (`+0,951` / `−0,828`) | **`+2,17 $`** (`+9,43` / `−5,08`) | `0,91%` | `195` (`8/3`) | `1,08×` | `Conv(W=16, d=128)` / `LRU(W=40/krok=4, 2×d=128)`, `B=128 H=480`, horyzont `~60m`, `ent 0,0386→0` (`45,7m`) |
+| #4 | `p000` | anchor | `−1,9114` (`−1,329` / `−2,493`) | `−8,37 $` | `0,73%` | `591` (`46/20`) | `1,08×` | `Conv(W=32/krok=2)` / `Conv(W=32/krok=2)`, `B=128 H=240`, `ent 0,040→0` (overtrading na F3) |
+| #5 | `p023` | **TPE** | `−2,1685` (`−2,102` / `−2,235`) | `−74,34 $` | `4,65%` | `1561` (`58/7`) | `1,22×` | `Attn(W=8)` / `MLP(W=14)`, `B=128 H=240`, `ep=6`, horyzont `~257m` (pierwsze dopuszczalne `Attention`, ale overtrading) |
+| *blisko* | `p021` | **TPE** | `5/6` (`viol=1`, F3 `s101` odpadło) | `s100 +1,44 $` (`+1,215`), `s101 +2,72 $` (F1+F2) | `0,32%` | `48` (`9/5`) | `1,07×` | `MLP(W=10, 2×128)` / `MLP(W=1, 1×128)`, `B=128 H=240`, `ent 0,0257→0` |
+
+- **Kluczowe wnioski po 24 próbach:**
+  1. **Spójny dodatni lider `p020` (`TPE`):** oba niezależne ziarna `[100, 101]` osiągnęły niemal identyczny dodatni 3-miesięczny SQN (`+0,398` i `+0,409`), `p020` skaluje już pozycje powyżej podłogi `1%` (śr. nominał `106–126 $` na Foldzie 1), wykorzystuje późniejsze checkpointy (`3M–6M`), ma długi horyzont GAE (`~337 min`, `λ = 0,997`) i przy `B = 256` liczy pełne 3 foldy w zaledwie `31,4 min`.
+  2. **Krótkie okno aktora `W ∈ [8, 16]` (1-minutowe bez pakowania) zdecydowanie wygrywa:** wszystkie 4 najlepsze konfiguracje (`p020 W=8`, `p003 W=8`, `p022 W=16`, `p021 W=10`) mają `W ≤ 16`, podczas gdy przy `W ≥ 40` odpadło `12/12` prób już na Foldzie 1 (`0` zaliczonych par).
+  3. Study jest wstrzymane na `24/24` zgodnie z planem — gotowe do wznowienia do pełnych `64` prób (`--total 64`, ok. `12–15 h` po zawężeniu TPE w okolice szybkich `Conv/MLP` przy `B = 128/256`) po akceptacji użytkownika.
+
+
