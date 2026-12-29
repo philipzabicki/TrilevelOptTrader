@@ -10,8 +10,8 @@ import optuna
 import pytest
 import torch
 
-from trilevel_v1.extopt import common as C
-from trilevel_v1.nets2 import ens as EN, model as MOD, ppo as PPO, ppo_space as PSP, ppo_study as PS
+from trilevel_v1.extopt import common as C, meta5_pnl_measures as PM
+from trilevel_v1.nets2 import ens as EN, model as MOD, ppo as PPO, ppo_space as PSP, ppo_stage3 as P3, ppo_study as PS
 from trilevel_v1.rl import cont_action as CA, ppo_n155 as PN155
 
 
@@ -303,3 +303,279 @@ def test_study_fold1_pruning_promotion_and_resume(tmp_path: Path):
     assert len(r2_calls) == 2
     assert len(st["top_rung2"]) == 2
     assert st["top_rung2"][0]["score_log_growth"] > st["top_rung2"][1]["score_log_growth"]
+
+
+def test_integer_window_ranges_and_lossless_patching_all_families():
+    sp = _sp()
+    # 1. Every multiple-of-8 window in [8, 128] must map losslessly with 8 <= T <= 16
+    for W in range(8, 129, 8):
+        stem = PSP.seq_stem_for_window(W)
+        patch = 1 if stem["kind"] == "minute" else int(stem["patch"])
+        assert W % patch == 0
+        T = W // patch
+        assert 8 <= T <= 16
+
+    # 2. Spot-check real forward/backward across odd/non-power-of-2 token counts (T=9, 10, 11, 12, 15, 16)
+    test_windows = [8, 24, 40, 48, 72, 88, 120, 128]
+    for fam in ("gru", "conv", "lru", "attn"):
+        for W in test_windows:
+            params = {
+                "signal_slice": "all",
+                "actor_family": fam, "actor_head_hidden": 64, "actor_seq_w": W,
+                "actor_d": 64, "actor_blocks": 1, "actor_readout": "attn" if W == 72 else "last",
+                "critic_family": "mlp", "critic_head_hidden": 64, "critic_mlp_w_all": 7, "critic_mlp_layers": 1,
+                "prior_lev_decay": 0.7, "rollout_len": 240, "num_envs": 64, "minibatch": 1024, "ppo_epochs": 2,
+                "one_minus_gamma": 0.0003, "one_minus_gae_lambda": 0.01, "clip_epsilon": 0.2,
+                "entropy_coef": 0.02, "critic_coef": 1.0, "lr_actor": 3e-4, "lr_critic_ratio": 1.0,
+                "lr_anneal": True, "weight_decay": 0.0,
+            }
+            if fam == "conv":
+                params["actor_conv_k"] = 5
+            elif fam == "lru":
+                params["actor_lru_rmin"] = 0.95
+            elif fam == "attn":
+                params["actor_attn_heads"] = 4
+            cfg, _ = PSP.materialize(params, {"signal_slices": ["all"]})
+            assert cfg["actor"]["window"] == W
+            assert cfg["critic"]["window"] == 7
+            actor, critic = PPO.build(cfg, 140, [100, 101], sp, torch.device("cpu"))
+            xa = torch.randn(2, 2, W, 140)
+            xc = torch.randn(2, 2, 7, 140)
+            acc = torch.randn(2, 2, PPO.ACCOUNT_DIM)
+            ya, yc = actor(xa, acc), critic(xc, acc)
+            assert torch.isfinite(ya).all() and torch.isfinite(yc).all()
+            (ya.mean() + yc.mean()).backward()
+
+    # 3. 140-feature-only startup anchors: exactly 5 anchors (1 per family), all signal_slice == "all"
+    anchors_all = PSP.default_startup_baselines({"signal_slices": ["all"]})
+    assert len(anchors_all) == 5
+    assert {c["actor"]["family"] for _, _, c in anchors_all} == set(PSP.FAMILIES)
+    assert {c["signal_slice"] for _, _, c in anchors_all} == {"all"}
+    assert anchors_all[0][0] == "anchor_conv_w32_sig140"
+
+
+def test_sharpe_h_and_es_checkpoint_selection():
+    e0 = 1000.0
+    rng = np.random.default_rng(123)
+    # 14-day synthetic 1-minute equity curve (20,160 steps) with positive drift
+    n_steps = 14 * 1440
+    r_1m = rng.normal(5e-6, 2e-4, size=n_steps)
+    eq_after = e0 * np.exp(np.cumsum(r_1m))
+    item = {"days": 14, "equity_end": float(eq_after[-1]), "records": {"equity_after": eq_after}}
+    sh = P3._sharpe_h_from_replay(item, e0)
+    assert sh is not None and np.isfinite(sh)
+
+    # Exact parity with meta5_pnl.py hourly equity extraction + PM.m_sharpe
+    eq_full = np.concatenate([[e0], eq_after])
+    eq_h = eq_full[np.arange(14 * 24 + 1) * 60]
+    expected = PM.m_sharpe(PM.hourly(eq_h), None)
+    assert sh == pytest.approx(expected, rel=1e-12, abs=1e-12)
+
+    # Early-terminated account (exhausted at hour 10) carries final equity through 14 days
+    eq_short = np.linspace(e0, 8.0, 600)
+    item_exh = {"days": 14, "equity_end": 8.0, "records": {"equity_after": eq_short}}
+    sh_exh = P3._sharpe_h_from_replay(item_exh, e0)
+    assert sh_exh is not None and sh_exh < 0.0
+
+    # ES checkpoint selection with es_min_closes = 2 and metric = "sharpe_h"
+    thrs = [1_024_000, 2_048_000, 3_072_000, 4_096_000]
+    es_map = {
+        1_024_000: {"closes": 1, "sharpe_h": 9.9, "pnl_usd": 50.0},   # excluded: closes < 2
+        2_048_000: {"closes": 4, "sharpe_h": 1.8, "pnl_usd": 10.0},   # eligible, tied best sharpe_h -> wins tie!
+        3_072_000: {"closes": 6, "sharpe_h": 1.8, "pnl_usd": 25.0},   # tied sharpe_h, later ckpt -> loses tie
+        4_096_000: {"closes": 5, "sharpe_h": None, "pnl_usd": 30.0},  # excluded: non-finite sharpe_h
+    }
+    assert P3._choose_es_checkpoint(es_map, thrs, min_closes=2, metric="sharpe_h") == 2_048_000
+    assert P3._choose_es_checkpoint(es_map, thrs, min_closes=10, metric="sharpe_h") is None
+
+
+def test_flat_pooled_sqn_per_seed_never_pools_across_seeds():
+    seeds = [100, 101]
+    folds = [1, 2, 3]
+    # Distinct per-(fold, seed) trade return lists
+    tr_map = {
+        (1, 100): [0.012, -0.004, 0.009, 0.005],
+        (2, 100): [0.007, 0.015, -0.006],
+        (3, 100): [0.010, -0.002, 0.008],
+        (1, 101): [0.006, 0.008, -0.003],
+        (2, 101): [0.011, -0.005, 0.004, 0.009],
+        (3, 101): [0.005, 0.007, -0.001],
+    }
+    fold_results = {}
+    for fid in folds:
+        val_d = {}
+        for s in seeds:
+            rets = tr_map[(fid, s)]
+            val_d[str(s)] = {
+                "log_growth": float(np.sum(np.log1p(rets))),
+                "pnl_usd": float(1000.0 * (np.prod(1.0 + np.asarray(rets)) - 1.0)),
+                "closes": len(rets),
+                "max_drawdown": 0.03,
+                "liquidations": 0,
+                "sl_exits": 1,
+                "tp_exits": 1,
+                "fees_usd": 2.0,
+                "minutes_in_position": 4000.0,
+                "mean_lev_in_pos": 1.5,
+                "trade_rets": rets,
+            }
+        fold_results[str(fid)] = {
+            "chosen": {str(s): 2_048_000 for s in seeds},
+            "val": val_d,
+            "admissible_seeds": 2,
+        }
+
+    agg = PS.aggregate_flat_metrics(fold_results, folds, seeds, val_min_closes=1, val_objective="pooled_sqn")
+    assert agg["admissible"] is True
+    assert agg["violation"] == 0
+    assert agg["passed_pairs"] == 6
+
+    s100_all = tr_map[(1, 100)] + tr_map[(2, 100)] + tr_map[(3, 100)]
+    s101_all = tr_map[(1, 101)] + tr_map[(2, 101)] + tr_map[(3, 101)]
+    sqn_100 = PM.m_trade_t(np.asarray(s100_all, dtype=np.float64))
+    sqn_101 = PM.m_trade_t(np.asarray(s101_all, dtype=np.float64))
+    expected_mean = float(np.mean([sqn_100, sqn_101]))
+    wrong_cross_seed = PM.m_trade_t(np.asarray(s100_all + s101_all, dtype=np.float64))
+
+    assert agg["pooled_sqn"] == pytest.approx(expected_mean, rel=1e-5)
+    assert agg["objective"] == pytest.approx(expected_mean, rel=1e-5)
+    assert abs(agg["pooled_sqn"] - wrong_cross_seed) > 0.5  # proves we NEVER inflate sqrt(N) across seeds!
+
+
+def test_flat_study_config_validation_and_null_guard():
+    cfg_path = C.ROOT / "configs" / "ppo_stage3_study_v2.json"
+    cfg = C.jread(cfg_path)
+    assert cfg is not None
+    assert PS.is_flat_mode(cfg) is True
+    assert PS.missing_decisions(cfg) == []
+    PS.validate_run_config(cfg)
+    plan = PS.summarize_plan(cfg_path, cfg)
+    assert plan["mode"] == "flat"
+    assert len(plan["startup_anchors"]) == 5
+
+    blank = copy.deepcopy(cfg)
+    blank["eval"]["decisions_per_seed"] = None
+    blank["rules"]["es_metric"] = None
+    assert set(PS.missing_decisions(blank)) == {"eval.decisions_per_seed", "rules.es_metric"}
+    with pytest.raises(RuntimeError, match="undecided"):
+        PS.validate_run_config(blank)
+
+
+def test_flat_study_early_stop_constrained_tpe_and_resume(tmp_path: Path):
+    base_cfg = C.jread(C.ROOT / "configs" / "ppo_stage3_study_v2.json")
+    cfg = copy.deepcopy(base_cfg)
+    cfg["run"] = {"root": str(tmp_path), "run_label": "synth_flat"}
+    cfg["study"]["total_trials"] = 20
+    cfg["study"]["n_startup"] = 10  # 5 anchors + 5 random -> then constrained TPE
+    cfg_path = tmp_path / "study_v2.json"
+    cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+
+    seeds = cfg["eval"]["seeds"]
+    folds = cfg["folds"]
+
+    def _val_ok(rets):
+        return {
+            "log_growth": float(np.sum(np.log1p(rets))),
+            "pnl_usd": float(1000.0 * (np.prod(1.0 + np.asarray(rets)) - 1.0)),
+            "closes": len(rets),
+            "max_drawdown": 0.04,
+            "liquidations": 0,
+            "sl_exits": 1,
+            "tp_exits": 1,
+            "fees_usd": 3.0,
+            "minutes_in_position": 4500.0,
+            "mean_lev_in_pos": 1.4,
+            "trade_rets": list(rets),
+        }
+
+    # Mock flat evaluator:
+    # - actor_family == "conv" or "lru": feasible 6/6 with positive pooled_sqn (conv highest)
+    # - actor_family == "attn": passes Fold 1 (2/2), fails Fold 2 (1/2) -> early stop at Fold 2 (violation = 3)
+    # - actor_family == "mlp" or "gru": fails Fold 1 (0/2) -> early stop at Fold 1 (violation = 6)
+    def mock_flat(t: dict):
+        fam = t["config"]["actor"]["family"]
+        t["eval_folds"] = {}
+        if fam in ("mlp", "gru"):
+            t["eval_folds"]["1"] = {
+                "chosen": {str(s): None for s in seeds},
+                "val": {str(s): None for s in seeds},
+                "admissible_seeds": 0,
+            }
+            agg = PS.aggregate_flat_metrics(t["eval_folds"], folds, seeds, 1, "pooled_sqn")
+            t["eval"] = agg
+            t["admissible"] = False
+            t["violation"] = agg["violation"]
+            t["failed_fold"] = 1
+            t["state"] = "INFEASIBLE"
+            t["tpe_score"] = None
+            return
+        if fam == "attn":
+            t["eval_folds"]["1"] = {
+                "chosen": {str(s): 2_048_000 for s in seeds},
+                "val": {str(s): _val_ok([0.01, -0.002, 0.005]) for s in seeds},
+                "admissible_seeds": 2,
+            }
+            t["eval_folds"]["2"] = {
+                "chosen": {str(seeds[0]): 2_048_000, str(seeds[1]): None},
+                "val": {str(seeds[0]): _val_ok([0.008, -0.003]), str(seeds[1]): None},
+                "admissible_seeds": 1,
+            }
+            agg = PS.aggregate_flat_metrics(t["eval_folds"], folds, seeds, 1, "pooled_sqn")
+            t["eval"] = agg
+            t["admissible"] = False
+            t["violation"] = agg["violation"]
+            t["failed_fold"] = 2
+            t["state"] = "INFEASIBLE"
+            t["tpe_score"] = None
+            return
+        # Feasible 6/6 ("conv" higher SQN than "lru")
+        base_r = [0.015, 0.010, -0.002] if fam == "conv" else [0.008, 0.005, -0.004]
+        for fid in folds:
+            t["eval_folds"][str(fid)] = {
+                "chosen": {str(s): 3_072_000 for s in seeds},
+                "val": {str(s): _val_ok([r + 0.0005 * fid for r in base_r]) for s in seeds},
+                "admissible_seeds": 2,
+            }
+        agg = PS.aggregate_flat_metrics(t["eval_folds"], folds, seeds, 1, "pooled_sqn")
+        t["eval"] = agg
+        t["admissible"] = True
+        t["violation"] = 0
+        t["state"] = "COMPLETE"
+        t["tpe_score"] = float(agg["objective"])
+
+    # Run first 8 trials (5 anchors + 3 random), pause, resume to 20 (hits constrained TPE!)
+    led1 = PS.run_study(cfg_path, total_override=8, device="cpu", compile_=False, eval_flat_fn=mock_flat)
+    assert len(led1["trials"]) == 8
+    assert [t["origin"] for t in led1["trials"][:5]] == ["anchor"] * 5
+    assert [t["origin"] for t in led1["trials"][5:8]] == ["random_startup"] * 3
+
+    led2 = PS.run_study(cfg_path, total_override=20, device="cpu", compile_=False, eval_flat_fn=mock_flat)
+    assert len(led2["trials"]) == 20
+    assert [t["origin"] for t in led2["trials"][8:10]] == ["random_startup"] * 2
+    assert all(t["origin"] == "tpe" for t in led2["trials"][10:])
+
+    # Verify strict violation counts & zero artificial -1.0 tpe_scores on infeasible trials
+    for t in led2["trials"]:
+        if t["state"] == "INFEASIBLE":
+            assert t["tpe_score"] is None
+            assert t["admissible"] is False
+            if t["failed_fold"] == 1:
+                assert t["violation"] == 6 and len(t["eval_folds"]) == 1
+            elif t["failed_fold"] == 2:
+                assert t["violation"] == 3 and len(t["eval_folds"]) == 2
+        else:
+            assert t["state"] == "COMPLETE"
+            assert t["admissible"] is True and t["violation"] == 0
+            assert t["tpe_score"] > 0.0
+
+    # Verify constrained TPE strongly favors feasible families (conv/lru) over infeasible ones (mlp/gru/attn)
+    tpe_fams = [t["config"]["actor"]["family"] for t in led2["trials"][10:]]
+    feasible_tpe_hits = sum(1 for f in tpe_fams if f in ("conv", "lru"))
+    assert feasible_tpe_hits >= 5, f"constrained TPE should favor feasible families, got {tpe_fams}"
+
+    st = PS.summarize_status(cfg)
+    assert st["mode"] == "flat"
+    assert st["feasible_trials"] >= 2
+    assert st["top_feasible"][0]["pooled_sqn"] > 0.0
+    assert st["near_misses"][0]["violation"] == 3  # attn Fold-2 near-miss ranks ahead of Fold-1 viol=6!
+    assert "1" in st["infeasible_by_failed_fold"] and "2" in st["infeasible_by_failed_fold"]

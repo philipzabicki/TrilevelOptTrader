@@ -1,21 +1,25 @@
-"""Unified Stage-3 PPO Study driver: joint Optuna TPE search over frozen Stage-2 encoder slice (12 vs 140),
-independent actor & critic architectures/windows (MLP, GRU, ConvNeXt-1D, LRU, RoPE Attention), and full PPO
-hyperparameters, with 2-rung seed & decision ladder (3 -> 6 fresh seeds), intermediate checkpoints, and
-Fold-1 early pruning.
+"""Unified Stage-3 PPO Study driver: joint Optuna TPE search over frozen Stage-2 encoder outputs (`LRU+Conv`),
+independent actor & critic architectures/windows (MLP, GRU, ConvNeXt-1D, LRU, RoPE Attention), and PPO
+hyperparameters.
 
-Design rules (user decisions 2026-12-27/28, docs/STAN_PROJEKTU.md Section 5 & docs/ppo_stage3_plan.md):
-  * Frozen Stage-2 leader (`LRU+Conv W32/1m d128`, `v2:n000` / `v1:n005`) reused from verified cache.
-  * 3 common expanding folds (Aug / Sep / Oct 2026); holdout Nov 2026 strictly closed.
-  * Objective: mean validation `log_growth = log(equity_end / equity0)` across `(fold, seed)` pairs;
-    ES checkpoint selected by max ES net PnL among checkpoints with `closes >= min_closes` (ties -> earlier);
-    inadmissible `(seed, fold)` pair (`ES None` or `Val closes < min_closes`) scores `-1.0`.
-  * Strict null-guard: refuses `--run` while any undecided user-budget config field is `null`.
-  * Single atomic JSON ledger (`trials.json`) + saved ES-chosen checkpoint weights under `ckpts/`.
-  * Seamless continuous 14-day fold markets cached once in RAM across trials (zero disk reloads).
+Supports two study modes:
+  * `mode = "flat"` (v2, user decisions 2026-12-29, configs/ppo_stage3_study_v2.json):
+      - No rungs / no ASHA; every trial trains fresh seeds `[100, 101]` to `6 144 000` decisions/seed (checkpoints every
+        `1 024 000`) sequentially across Folds 1 -> 2 -> 3 (Aug / Sep / Oct 2026; holdout Nov 2026 closed).
+      - ES checkpoint selection: highest annualised hourly equity Sharpe (`sharpe_h`) among checkpoints with
+        `es_closes >= 2` (ties -> earlier).
+      - Strict feasibility + immediate early stop: if ANY seed fails on a fold (no eligible ES checkpoint or
+        `val_closes < 1`), remaining folds are skipped, the trial is marked `INFEASIBLE` with
+        `violation = total_pairs - passed_pairs_so_far` (`1..6`), and passed to Optuna 5 TPE via native `constraints`
+        (zero artificial `-1.0` score distortion).
+      - Validation objective (`val_objective = "pooled_sqn"`): for each seed independently, pool that seed's own trade
+        returns across the 3 disjoint validation months (Aug + Sep + Oct — NEVER pooled across different seeds!),
+        compute per-seed `SQN = m_trade_t`, and average across seeds.
+  * Legacy `mode = "ladder"` (v1, configs/ppo_stage3_study_v1.json): preserved for backward compatibility.
 
-    python -m trilevel_v1.nets2.ppo_study --config configs/ppo_stage3_study_v1.json --plan
-    python -m trilevel_v1.nets2.ppo_study --config configs/ppo_stage3_study_v1.json --status
-    python -m trilevel_v1.nets2.ppo_study --config configs/ppo_stage3_study_v1.json --run [--total N] [--device cuda]
+    python -m trilevel_v1.nets2.ppo_study --config configs/ppo_stage3_study_v2.json --plan
+    python -m trilevel_v1.nets2.ppo_study --config configs/ppo_stage3_study_v2.json --status
+    python -m trilevel_v1.nets2.ppo_study --config configs/ppo_stage3_study_v2.json --run [--total N] [--device cuda]
 """
 from __future__ import annotations
 
@@ -25,6 +29,7 @@ import json
 import math
 import time
 import traceback
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -32,14 +37,17 @@ import numpy as np
 import optuna
 import torch
 
-from ..extopt import common as C, meta6 as B
+from ..extopt import common as C, meta5_pnl_measures as PM, meta6 as B
 from ..rl import cont_action as CA, ppo_n155 as PN155
 from . import ens as EN, ppo as PPO, ppo_space as PSP, ppo_stage3 as P3, search as S
 
-VERSION = "nets2_ppo_study-1.0"
+VERSION = "nets2_ppo_study-2.0"
 
 INADMISSIBLE_PENALTY = -1.0
 FOLD1_PRUNE_SCORE_CAP = -0.50
+CONSTRAINT_NAME = "inadmissible_pairs"
+VALID_ES_METRICS = ("sharpe_h", "pnl_usd", "sqn", "log_growth")
+VALID_VAL_OBJECTIVES = ("pooled_sqn", "mean_log_growth")
 
 REQUIRED_DECISION_FIELDS = (
     "study.total_trials",
@@ -51,8 +59,27 @@ REQUIRED_DECISION_FIELDS = (
     "rules.fold1_min_admissible_seeds",
 )
 
+REQUIRED_DECISION_FIELDS_FLAT = (
+    "study.total_trials",
+    "study.n_startup",
+    "eval.seeds",
+    "eval.decisions_per_seed",
+    "eval.checkpoint_step",
+    "rules.es_metric",
+    "rules.es_min_closes",
+    "rules.val_min_closes",
+    "rules.val_objective",
+)
+
 
 # ------------------------------------------------------------------------------------------------ config & guards
+def is_flat_mode(cfg: dict) -> bool:
+    """Return True when config specifies a flat (no-rungs, constrained-TPE) study."""
+    if str(cfg.get("study", {}).get("mode", "")).lower() == "flat":
+        return True
+    return cfg.get("eval") is not None and cfg.get("rung2") is None
+
+
 def _get_path(d: dict, path: str) -> Any:
     cur: Any = d
     for k in path.split("."):
@@ -64,7 +91,8 @@ def _get_path(d: dict, path: str) -> Any:
 
 def missing_decisions(cfg: dict) -> list[str]:
     """Return dotted paths of all user-decided config fields that are still `null` / missing."""
-    return [p for p in REQUIRED_DECISION_FIELDS if _get_path(cfg, p) is None]
+    fields = REQUIRED_DECISION_FIELDS_FLAT if is_flat_mode(cfg) else REQUIRED_DECISION_FIELDS
+    return [p for p in fields if _get_path(cfg, p) is None]
 
 
 def make_thresholds(total_decisions: int, step: int) -> list[int]:
@@ -87,6 +115,26 @@ def validate_run_config(cfg: dict) -> None:
         raise RuntimeError(
             "Study cannot start: undecided (null) config fields: " + ", ".join(miss)
         )
+    if int(cfg["study"]["total_trials"]) < 1:
+        raise ValueError("study.total_trials must be >= 1")
+    if int(cfg["study"]["n_startup"]) < 0:
+        raise ValueError("study.n_startup must be >= 0")
+
+    if is_flat_mode(cfg):
+        ev = cfg["eval"]
+        make_thresholds(ev["decisions_per_seed"], ev["checkpoint_step"])
+        seeds = [int(s) for s in ev["seeds"]]
+        if len(seeds) < 1 or len(seeds) != len(set(seeds)):
+            raise ValueError("eval.seeds must be a non-empty list of distinct integers")
+        rules = cfg["rules"]
+        if str(rules["es_metric"]) not in VALID_ES_METRICS:
+            raise ValueError(f"rules.es_metric ({rules['es_metric']!r}) not in {VALID_ES_METRICS}")
+        if str(rules["val_objective"]) not in VALID_VAL_OBJECTIVES:
+            raise ValueError(f"rules.val_objective ({rules['val_objective']!r}) not in {VALID_VAL_OBJECTIVES}")
+        if int(rules["es_min_closes"]) < 1 or int(rules["val_min_closes"]) < 1:
+            raise ValueError("rules.es_min_closes and rules.val_min_closes must be >= 1")
+        return
+
     r1, r2 = cfg["rung1"], cfg["rung2"]
     t1 = make_thresholds(r1["decisions_per_seed"], r1["checkpoint_step"])
     t2 = make_thresholds(r2["decisions_per_seed"], r2["checkpoint_step"])
@@ -101,10 +149,6 @@ def validate_run_config(cfg: dict) -> None:
     f1_min = int(cfg["rules"]["fold1_min_admissible_seeds"])
     if not (1 <= f1_min <= len(s1)):
         raise ValueError(f"rules.fold1_min_admissible_seeds ({f1_min}) must be in 1..{len(s1)}")
-    if int(cfg["study"]["total_trials"]) < 1:
-        raise ValueError("study.total_trials must be >= 1")
-    if int(cfg["study"]["n_startup"]) < 0:
-        raise ValueError("study.n_startup must be >= 0")
 
 
 # ------------------------------------------------------------------------------------------------ scoring & promotion
@@ -189,6 +233,166 @@ def aggregate_rung_metrics(
     }
 
 
+def aggregate_flat_metrics(
+    fold_results: dict[str, dict],
+    folds: list[int],
+    seeds: list[int],
+    val_min_closes: int,
+    val_objective: str = "pooled_sqn",
+) -> dict:
+    """Aggregate flat-study validation metrics across disjoint months per seed.
+
+    CRITICAL STATISTICAL RULE:
+      Trade returns are pooled ONLY across disjoint validation months (Aug + Sep + Oct) for the SAME seed,
+      NEVER across different seeds (pooling across seeds would double-count the same month and inflate sqrt(N)!).
+      Trial `pooled_sqn` = mean over seeds of each seed's own 3-month pooled `SQN = m_trade_t(trades_s)`.
+    """
+    total_pairs = len(folds) * len(seeds)
+    passed_pairs = 0
+    folds_eval = sum(1 for fid in folds if str(fid) in fold_results)
+
+    pass_logs: list[float] = []
+    pass_pnls: list[float] = []
+    pass_dds: list[float] = []
+    pass_fees: list[float] = []
+    pass_mins: list[float] = []
+    pass_levs: list[float] = []
+    total_closes = 0
+    total_sl = 0
+    total_tp = 0
+    total_liqs = 0
+
+    by_seed: dict[str, dict] = {}
+    raw_sqns: list[float] = []
+    raw_seed_logs: list[float] = []
+    raw_seed_3m_pnls: list[float] = []
+
+    for s in seeds:
+        sk = str(s)
+        trades_s: list[float] = []
+        logs_s: list[float] = []
+        pnls_s: list[float] = []
+        dds_s: list[float] = []
+        cls_s: list[int] = []
+        sl_s: list[int] = []
+        tp_s: list[int] = []
+        liqs_s: list[int] = []
+        ckpts_s: list[int | None] = []
+        ok_s = True
+
+        for fid in folds:
+            fr = fold_results.get(str(fid))
+            if fr is None:
+                ok_s = False
+                continue
+            vi = fr["val"].get(sk)
+            ch = fr.get("chosen", {}).get(sk)
+            ckpts_s.append(ch)
+            if vi is not None and int(vi["closes"]) >= int(val_min_closes):
+                passed_pairs += 1
+                lg = float(vi["log_growth"])
+                pnl = float(vi["pnl_usd"])
+                dd = float(vi.get("max_drawdown", 0.0))
+                cl = int(vi["closes"])
+                sl_n = int(vi.get("sl_exits", 0))
+                tp_n = int(vi.get("tp_exits", 0))
+                lq = int(vi.get("liquidations", 0))
+
+                logs_s.append(lg)
+                pnls_s.append(pnl)
+                dds_s.append(dd)
+                cls_s.append(cl)
+                sl_s.append(sl_n)
+                tp_s.append(tp_n)
+                liqs_s.append(lq)
+                tr_list = vi.get("trade_rets")
+                if tr_list is not None:
+                    trades_s.extend(float(x) for x in tr_list)
+
+                pass_logs.append(lg)
+                pass_pnls.append(pnl)
+                pass_dds.append(dd)
+                pass_fees.append(float(vi.get("fees_usd", 0.0)))
+                pass_mins.append(float(vi.get("minutes_in_position", 0.0)))
+                if vi.get("mean_lev_in_pos") is not None:
+                    pass_levs.append(float(vi["mean_lev_in_pos"]))
+                total_closes += cl
+                total_sl += sl_n
+                total_tp += tp_n
+                total_liqs += lq
+            else:
+                ok_s = False
+                cls_s.append(0 if vi is None else int(vi["closes"]))
+                sl_s.append(0 if vi is None else int(vi.get("sl_exits", 0)))
+                tp_s.append(0 if vi is None else int(vi.get("tp_exits", 0)))
+                liqs_s.append(0 if vi is None else int(vi.get("liquidations", 0)))
+
+        sqn_s_raw: float | None = None
+        if ok_s:
+            if len(trades_s) >= 2:
+                val_sqn = PM.m_trade_t(np.asarray(trades_s, dtype=np.float64))
+                if math.isfinite(val_sqn):
+                    sqn_s_raw = float(val_sqn)
+            if val_objective == "pooled_sqn" and sqn_s_raw is None:
+                ok_s = False
+
+        if ok_s:
+            if sqn_s_raw is not None:
+                raw_sqns.append(sqn_s_raw)
+            raw_seed_logs.append(float(np.mean(logs_s)))
+            raw_seed_3m_pnls.append(float(sum(pnls_s)))
+
+        by_seed[sk] = {
+            "admissible_all_folds": ok_s,
+            "pooled_sqn": round(sqn_s_raw, 5) if sqn_s_raw is not None else None,
+            "n_trades_pooled": int(len(trades_s)),
+            "total_pnl_usd_3m": round(float(sum(pnls_s)), 2) if pnls_s else None,
+            "mean_pnl_usd": round(float(np.mean(pnls_s)), 2) if pnls_s else None,
+            "mean_log_growth": round(float(np.mean(logs_s)), 5) if logs_s else None,
+            "max_dd": round(float(max(dds_s)), 4) if dds_s else None,
+            "closes_by_fold": cls_s,
+            "sl_by_fold": sl_s,
+            "tp_by_fold": tp_s,
+            "liqs_by_fold": liqs_s,
+            "chosen_by_fold": ckpts_s,
+        }
+
+    all_ok = (passed_pairs == total_pairs) and all(by_seed[str(s)]["admissible_all_folds"] for s in seeds)
+    pooled_sqn_mean = float(np.mean(raw_sqns)) if (all_ok and len(raw_sqns) == len(seeds)) else None
+    if all_ok:
+        violation = 0
+        if val_objective == "pooled_sqn":
+            objective = pooled_sqn_mean
+        else:
+            objective = float(np.mean(raw_seed_logs))
+    else:
+        violation = max(1, int(total_pairs - passed_pairs))
+        objective = None
+
+    return {
+        "admissible": bool(all_ok),
+        "violation": int(violation),
+        "objective": round(float(objective), 6) if objective is not None else None,
+        "val_objective": str(val_objective),
+        "pooled_sqn": round(float(pooled_sqn_mean), 6) if pooled_sqn_mean is not None else None,
+        "passed_pairs": int(passed_pairs),
+        "total_pairs": int(total_pairs),
+        "folds_evaluated": int(folds_eval),
+        "mean_log_growth": round(float(np.mean(pass_logs)), 5) if pass_logs else None,
+        "mean_pnl_usd_per_month": round(float(np.mean(pass_pnls)), 2) if pass_pnls else None,
+        "total_pnl_usd_3m_mean": round(float(np.mean(raw_seed_3m_pnls)), 2) if (all_ok and raw_seed_3m_pnls) else None,
+        "max_dd": round(float(max(pass_dds)), 4) if pass_dds else None,
+        "total_closes": int(total_closes),
+        "total_sl_exits": int(total_sl),
+        "total_tp_exits": int(total_tp),
+        "total_liqs": int(total_liqs),
+        "mean_fees_usd": round(float(np.mean(pass_fees)), 2) if pass_fees else None,
+        "mean_mins_in_pos": round(float(np.mean(pass_mins)), 1) if pass_mins else None,
+        "mean_lev_in_pos": round(float(np.mean(pass_levs)), 3) if pass_levs else None,
+        "by_seed": by_seed,
+    }
+
+
 def select_rung2_promotions(
     trials: list[dict],
     rung2_cfg: dict,
@@ -252,30 +456,68 @@ def propose_next_trial(trials: list[dict], cfg: dict) -> tuple[dict, dict[str, A
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     study_seed = int(study_cfg.get("seed", 20261228))
     n_startup = int(study_cfg["n_startup"])
-    sampler = optuna.samplers.TPESampler(
-        seed=study_seed + 1009 * trial_number,
-        n_startup_trials=n_startup,
-        multivariate=True,
-        group=True,
-        constant_liar=True,
-    )
+    flat = is_flat_mode(cfg)
+    total_pairs = len(cfg.get("folds", [1, 2, 3])) * len(cfg["eval"]["seeds"]) if flat else 0
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        sampler = optuna.samplers.TPESampler(
+            seed=study_seed + 1009 * trial_number,
+            n_startup_trials=n_startup,
+            multivariate=True,
+            group=True,
+            constant_liar=True,
+        )
     study = optuna.create_study(direction="maximize", sampler=sampler)
     n_told = 0
     for t in trials:
         op = t.get("optuna_params")
-        sc = t.get("tpe_score")
-        if op is None or sc is None or not math.isfinite(float(sc)):
+        if op is None:
             continue
-        try:
-            _, dists = PSP.materialize(op, space_cfg)
-            study.add_trial(optuna.trial.create_trial(
-                params=dict(op),
-                distributions=dists,
-                value=float(sc),
-            ))
-            n_told += 1
-        except Exception:
-            continue
+        if flat:
+            st_name = t.get("state")
+            is_adm = bool(t.get("admissible"))
+            sc = t.get("tpe_score")
+            if st_name == "COMPLETE" and is_adm and sc is not None and math.isfinite(float(sc)):
+                try:
+                    _, dists = PSP.materialize(op, space_cfg)
+                    study.add_trial(optuna.trial.create_trial(
+                        params=dict(op),
+                        distributions=dists,
+                        value=float(sc),
+                        constraints={CONSTRAINT_NAME: 0.0},
+                    ))
+                    n_told += 1
+                except Exception:
+                    continue
+            elif st_name in ("INFEASIBLE", "FAILED") or t.get("admissible") is False:
+                viol = t.get("violation")
+                v_num = max(1.0, float(viol if viol is not None else total_pairs))
+                try:
+                    _, dists = PSP.materialize(op, space_cfg)
+                    # Optuna 5 c-TPE ignores objective value on infeasible trials and ranks them solely by violation.
+                    study.add_trial(optuna.trial.create_trial(
+                        params=dict(op),
+                        distributions=dists,
+                        value=0.0,
+                        constraints={CONSTRAINT_NAME: v_num},
+                    ))
+                    n_told += 1
+                except Exception:
+                    continue
+        else:
+            sc = t.get("tpe_score")
+            if sc is None or not math.isfinite(float(sc)):
+                continue
+            try:
+                _, dists = PSP.materialize(op, space_cfg)
+                study.add_trial(optuna.trial.create_trial(
+                    params=dict(op),
+                    distributions=dists,
+                    value=float(sc),
+                ))
+                n_told += 1
+            except Exception:
+                continue
 
     origin = "random_startup" if n_told < n_startup else "tpe"
     for _ in range(32):
@@ -369,7 +611,11 @@ def _run_seed_batch_on_fold(
     env_c = cache.env_cfg
     e0 = float(env_c["equity0_usd"])
     sp = CA.spec(env_c)
-    min_closes = int(cfg["rules"]["min_closes"])
+    rules = cfg["rules"]
+    flat = is_flat_mode(cfg)
+    es_metric = str(rules.get("es_metric", "pnl_usd"))
+    es_min_closes = int(rules.get("es_min_closes", rules.get("min_closes", 1)))
+    val_min_closes = int(rules.get("val_min_closes", rules.get("min_closes", 1)))
     exec_cfg = cfg.get("execution", {})
     env_threads = int(exec_cfg.get("env_threads", 6))
     step_threads = int(exec_cfg.get("stepper_threads", 12))
@@ -396,23 +642,39 @@ def _run_seed_batch_on_fold(
 
     ck_states: dict[int, list[dict]] = {}
     ck_stats: dict[str, dict] = {}
+    t_last = time.perf_counter()
 
     def _on_ck(trainer: PPO.EnsTrainer):
+        nonlocal t_last
         dec = int(trainer.decisions // trainer.E)
+        dt = time.perf_counter() - t_last
+        t_last = time.perf_counter()
         ck_states[dec] = [
             {kk: vv.detach().cpu().clone() for kk, vv in EN.member_state(trainer.actor, e).items()}
             for e in range(E)
         ]
         m = trainer.metrics[-1] if trainer.metrics else {}
         env_s = m.get("env", [])
+        ent_now = round(float(m.get("entropy_coef", pp["entropy_coef"])), 5)
+        lr_m = round(float(m.get("lr_mult", 1.0)), 3)
+        ev_r = [round(float(x), 3) for x in m.get("explained_variance_pre", [])]
+        pos_pct = [round(100.0 * s.get("pos_active_steps", 0) / max(1, s.get("steps_total", 1)), 1) for s in env_s]
+        mean_lev = [round(s.get("lev_sum", 0.0) / max(1, s.get("steps_total", 1)), 2) for s in env_s]
+        fees_r = [round(s.get("fees", 0.0), 0) for s in env_s]
+        liqs_r = [int(s.get("liquidated", 0)) for s in env_s]
         ck_stats[str(dec)] = {
-            "entropy_coef": round(float(m.get("entropy_coef", pp["entropy_coef"])), 5),
+            "dt_s": round(dt, 1),
+            "entropy_coef": ent_now,
+            "lr_mult": lr_m,
+            "explained_variance": ev_r,
             "mean_reward": [round(x, 7) for x in m.get("mean_reward", [])],
-            "pos_pct": [round(100.0 * s.get("pos_active_steps", 0) / max(1, s.get("steps_total", 1)), 1) for s in env_s],
-            "mean_lev": [round(s.get("lev_sum", 0.0) / max(1, s.get("steps_total", 1)), 2) for s in env_s],
-            "fees_last": [round(s.get("fees", 0.0), 0) for s in env_s],
-            "liqs_last": [int(s.get("liquidated", 0)) for s in env_s],
+            "pos_pct": pos_pct,
+            "mean_lev": mean_lev,
+            "fees_last": fees_r,
+            "liqs_last": liqs_r,
         }
+        C.log(f"    [{trial_name} F{fid}] ckpt {dec:>8,d} ({dt:5.1f}s) ent={ent_now:.4f} lr={lr_m:.2f}x "
+              f"ev={ev_r} pos%={pos_pct} lev={mean_lev} liq={liqs_r}")
 
     try:
         tr.train_to(thresholds[-1], on_checkpoint=_on_ck, checkpoints=thresholds)
@@ -424,6 +686,7 @@ def _run_seed_batch_on_fold(
         del tr
         gc.collect()
         if device.type == "cuda":
+            torch._dynamo.reset()
             torch.cuda.empty_cache()
 
     # Batched ES replay across all (E * len(thresholds)) checkpoints
@@ -443,9 +706,12 @@ def _run_seed_batch_on_fold(
     chosen_weights: dict[str, dict] = {}
 
     for e, s in enumerate(seeds):
-        es_map = {th: P3._slim_summary(es_raw[e * len(thresholds) + ti][0], e0) for ti, th in enumerate(thresholds)}
+        es_map = {
+            th: P3._slim_summary(es_raw[e * len(thresholds) + ti][0], e0, include_trade_rets=False)
+            for ti, th in enumerate(thresholds)
+        }
         es_by_seed[str(s)] = {str(th): es_map[th] for th in thresholds}
-        ch = P3._choose_es_checkpoint(es_map, thresholds, min_closes)
+        ch = P3._choose_es_checkpoint(es_map, thresholds, es_min_closes, metric=es_metric)
         chosen_by_seed[str(s)] = ch
         if ch is not None:
             val_states.append(ck_states[ch][e])
@@ -461,7 +727,7 @@ def _run_seed_batch_on_fold(
             torch.cuda.empty_cache()
         for idx_v, e in enumerate(val_seed_order):
             s = seeds[e]
-            v_item = P3._slim_summary(val_raw[idx_v][0], e0)
+            v_item = P3._slim_summary(val_raw[idx_v][0], e0, include_trade_rets=flat)
             v_item["checkpoint"] = chosen_by_seed[str(s)]
             val_by_seed[str(s)] = v_item
 
@@ -484,11 +750,11 @@ def _run_seed_batch_on_fold(
     adm_cnt = 0
     for s in seeds:
         vi = val_by_seed[str(s)]
-        if vi is not None and int(vi["closes"]) >= min_closes:
+        if vi is not None and int(vi["closes"]) >= val_min_closes:
             seed_scores[str(s)] = float(vi["log_growth"])
             adm_cnt += 1
         else:
-            seed_scores[str(s)] = float(INADMISSIBLE_PENALTY)
+            seed_scores[str(s)] = None if flat else float(INADMISSIBLE_PENALTY)
 
     return {
         "fold": fid,
@@ -678,6 +944,93 @@ def _eval_trial_rung2(
           f"pnl={agg['mean_pnl_usd_adm']} sqn={agg['mean_sqn_adm']} dd={agg['max_dd_adm']}")
 
 
+def _eval_trial_flat(
+    trial: dict, cfg: dict, led: dict, cache: FoldResourceCache, rdir: Path,
+    device: torch.device, compile_: bool,
+) -> None:
+    """Evaluate one flat-study trial across Folds 1 -> 2 -> 3 with immediate stop on first failing fold."""
+    ev = cfg["eval"]
+    seeds = [int(s) for s in ev["seeds"]]
+    thresholds = make_thresholds(ev["decisions_per_seed"], ev["checkpoint_step"])
+    folds = [int(x) for x in cfg.get("folds", [1, 2, 3])]
+    rules = cfg["rules"]
+    val_min_closes = int(rules["val_min_closes"])
+    val_objective = str(rules["val_objective"])
+    req_all = bool(rules.get("require_all_seeds_every_fold", True))
+    es_metric = str(rules["es_metric"])
+    batch_size = int(cfg.get("execution", {}).get("seed_batch_size", len(seeds)))
+
+    trial.setdefault("eval_folds", {})
+    trial["state"] = "RUNNING"
+    save_ledger(cfg, led)
+
+    for fid in folds:
+        fk = str(fid)
+        if fk not in trial["eval_folds"]:
+            batches = []
+            for bi in range(0, len(seeds), batch_size):
+                sub = seeds[bi:bi + batch_size]
+                batches.append(_run_seed_batch_on_fold(
+                    cfg, trial["config"], fid, sub, thresholds, cache, rdir,
+                    trial["name"], "flat", bi // batch_size, device, compile_,
+                ))
+            f_res = _merge_fold_batches(batches, fid, seeds, thresholds)
+            trial["eval_folds"][fk] = f_res
+            save_ledger(cfg, led)
+
+            v_pnls = [None if f_res["val"][str(s)] is None else round(f_res["val"][str(s)]["pnl_usd"], 2) for s in seeds]
+            v_cls = [0 if f_res["val"][str(s)] is None else f_res["val"][str(s)]["closes"] for s in seeds]
+            v_sqn = [
+                None if f_res["val"][str(s)] is None or f_res["val"][str(s)].get("sqn") is None
+                else round(float(f_res["val"][str(s)]["sqn"]), 3)
+                for s in seeds
+            ]
+            ch_list = [f_res["chosen"][str(s)] for s in seeds]
+            es_m = [
+                None if ch is None else round(float(f_res["es"][str(s)][str(ch)][es_metric]), 3)
+                for s, ch in zip(seeds, ch_list)
+            ]
+            C.log(f"  [{trial['name']} F{fid}] pass={f_res['admissible_seeds']}/{len(seeds)} | "
+                  f"ckpt={ch_list} es_{es_metric}={es_m} | val_pnl={v_pnls} cl={v_cls} sqn={v_sqn} | "
+                  f"{f_res['train_s']}s+{f_res['eval_s']}s VRAM={f_res['peak_vram_gb']}G")
+
+        f_cur = trial["eval_folds"][fk]
+        if req_all and int(f_cur["admissible_seeds"]) < len(seeds):
+            agg = aggregate_flat_metrics(trial["eval_folds"], folds, seeds, val_min_closes, val_objective)
+            trial["eval"] = agg
+            trial["admissible"] = False
+            trial["violation"] = int(agg["violation"])
+            trial["failed_fold"] = int(fid)
+            trial["state"] = "INFEASIBLE"
+            trial["tpe_score"] = None
+            trial["done_at"] = C.now()
+            save_ledger(cfg, led)
+            C.log(f"[{trial['name']}] INFEASIBLE na Fold {fid} (pass {agg['passed_pairs']}/{agg['total_pairs']}, "
+                  f"violation={agg['violation']}) — pomijam kolejne foldy")
+            return
+
+    agg = aggregate_flat_metrics(trial["eval_folds"], folds, seeds, val_min_closes, val_objective)
+    trial["eval"] = agg
+    trial["admissible"] = bool(agg["admissible"])
+    trial["violation"] = int(agg["violation"])
+    if agg["admissible"] and agg["objective"] is not None:
+        trial["state"] = "COMPLETE"
+        trial["tpe_score"] = float(agg["objective"])
+        trial["done_at"] = C.now()
+        save_ledger(cfg, led)
+        per_s = {s: agg["by_seed"][str(s)]["pooled_sqn"] for s in seeds}
+        C.log(f"[{trial['name']}] COMPLETE (FEASIBLE 6/6) | pooled_sqn={agg['pooled_sqn']:+.4f} (per_seed={per_s}) | "
+              f"pnl_3m_mean={agg['total_pnl_usd_3m_mean']} dd={agg['max_dd']} "
+              f"cl={agg['total_closes']} sl/tp={agg['total_sl_exits']}/{agg['total_tp_exits']} liq={agg['total_liqs']}")
+    else:
+        trial["state"] = "INFEASIBLE"
+        trial["tpe_score"] = None
+        trial["done_at"] = C.now()
+        save_ledger(cfg, led)
+        C.log(f"[{trial['name']}] INFEASIBLE po 3 foldach (pass {agg['passed_pairs']}/{agg['total_pairs']}, "
+              f"violation={agg['violation']})")
+
+
 def run_study(
     cfg_path: Path,
     total_override: int | None = None,
@@ -686,6 +1039,7 @@ def run_study(
     *,
     eval_r1_fn=None,
     eval_r2_fn=None,
+    eval_flat_fn=None,
 ) -> dict:
     """Run or resume the Stage-3 PPO study cleanly up to `total_trials` (or `total_override`)."""
     S.setup_off_c_caches()
@@ -702,6 +1056,66 @@ def run_study(
     led = load_or_init_ledger(cfg_path, cfg)
 
     dev = torch.device(device)
+    flat = is_flat_mode(cfg)
+
+    if flat:
+        total_pairs = len(cfg.get("folds", [1, 2, 3])) * len(cfg["eval"]["seeds"])
+        cache = None
+        if eval_flat_fn is None:
+            P3.build_encoder_signals(cfg, device=device, compile_=compile_)
+            cache = FoldResourceCache(cfg, P3.encoder_dir(cfg))
+        flat_runner = eval_flat_fn or (lambda t: _eval_trial_flat(t, cfg, led, cache, rdir, dev, compile_))
+
+        def _safe_flat(t: dict) -> None:
+            try:
+                flat_runner(t)
+                save_ledger(cfg, led)
+            except Exception as exc:
+                t["state"] = "FAILED"
+                t["admissible"] = False
+                t["violation"] = int(total_pairs + 1)
+                t["tpe_score"] = None
+                t["error"] = f"{type(exc).__name__}: {exc}"
+                t["traceback"] = traceback.format_exc()[-2000:]
+                t["done_at"] = C.now()
+                save_ledger(cfg, led)
+                C.log(f"[{t['name']}] FAILED: {t['error']}")
+            finally:
+                if dev.type == "cuda":
+                    torch._dynamo.reset()
+                    torch.cuda.empty_cache()
+
+        # 1. Resume any interrupted flat trial first
+        for t in led["trials"]:
+            if t.get("state") in ("PENDING", "RUNNING"):
+                _safe_flat(t)
+
+        # 2. Main flat loop: propose & evaluate until target_total
+        while len(led["trials"]) < target_total:
+            cfg_cand, opt_params, origin, meta = propose_next_trial(led["trials"], cfg)
+            num = len(led["trials"])
+            t_rec = {
+                "number": num,
+                "name": f"p{num:03d}",
+                "config_id": PSP.config_id(cfg_cand),
+                "origin": origin,
+                "meta": meta,
+                "state": "PENDING",
+                "admissible": None,
+                "violation": None,
+                "config": cfg_cand,
+                "optuna_params": opt_params,
+                "description": PSP.describe(cfg_cand),
+                "tpe_score": None,
+                "created_at": C.now(),
+            }
+            led["trials"].append(t_rec)
+            save_ledger(cfg, led)
+            C.log(f"[{t_rec['name']}] ({origin}) START | {t_rec['description']}")
+            _safe_flat(t_rec)
+
+        return led
+
     cache = None
     if eval_r1_fn is None or eval_r2_fn is None:
         P3.build_encoder_signals(cfg, device=device, compile_=compile_)
@@ -788,20 +1202,26 @@ def summarize_plan(cfg_path: Path, cfg: dict) -> dict:
         {"tag": tag, "description": PSP.describe(c)}
         for tag, _, c in PSP.default_startup_baselines(cfg.get("space"))
     ]
-    return {
+    out = {
         "protocol_version": cfg["protocol_version"],
         "version": VERSION,
+        "space_version": PSP.VERSION,
+        "mode": "flat" if is_flat_mode(cfg) else "ladder",
         "config_path": C.rel(cfg_path),
         "encoder_cache_dir": C.rel(edir),
         "encoder_cache_ready": enc_ready,
         "missing_user_decisions": missing_decisions(cfg),
         "study": cfg["study"],
-        "rung1": cfg["rung1"],
-        "rung2": cfg["rung2"],
         "rules": cfg["rules"],
         "space": cfg.get("space", {}),
         "startup_anchors": anchors,
     }
+    if is_flat_mode(cfg):
+        out["eval"] = cfg["eval"]
+    else:
+        out["rung1"] = cfg["rung1"]
+        out["rung2"] = cfg["rung2"]
+    return out
 
 
 def summarize_status(cfg: dict) -> dict:
@@ -809,17 +1229,82 @@ def summarize_status(cfg: dict) -> dict:
     if led is None:
         return {
             "protocol_version": cfg["protocol_version"],
+            "mode": "flat" if is_flat_mode(cfg) else "ladder",
             "state": "NOT_STARTED",
             "missing_user_decisions": missing_decisions(cfg),
         }
     trials = led["trials"]
     counts: dict[str, int] = {}
-    fam_counts: dict[str, dict[str, int]] = {}
     for t in trials:
         st = t.get("state", "UNKNOWN")
         counts[st] = counts.get(st, 0) + 1
+
+    if is_flat_mode(cfg):
+        fam_counts: dict[str, dict[str, Any]] = {}
+        infeas_by_fold: dict[str, int] = {}
+        feasible: list[dict] = []
+        infeasible: list[dict] = []
+        for t in trials:
+            af = t["config"]["actor"]["family"]
+            fc = fam_counts.setdefault(af, {"total": 0, "feasible": 0, "best_pooled_sqn": None})
+            fc["total"] += 1
+            if t.get("state") == "COMPLETE" and t.get("admissible") is True and t.get("eval"):
+                fc["feasible"] += 1
+                sqn = t["eval"].get("pooled_sqn")
+                if sqn is not None and (fc["best_pooled_sqn"] is None or float(sqn) > float(fc["best_pooled_sqn"])):
+                    fc["best_pooled_sqn"] = float(sqn)
+                feasible.append(t)
+            elif t.get("state") == "INFEASIBLE":
+                ff = str(t.get("failed_fold", "other"))
+                infeas_by_fold[ff] = infeas_by_fold.get(ff, 0) + 1
+                infeasible.append(t)
+
+        feasible.sort(key=lambda t: (-float(t["tpe_score"]), int(t["number"])))
+        infeasible.sort(key=lambda t: (int(t.get("violation") or 99), int(t["number"])))
+
+        def _fmt_flat(t: dict) -> dict:
+            ev = t.get("eval") or {}
+            per_s = {sk: sv.get("pooled_sqn") for sk, sv in (ev.get("by_seed") or {}).items()}
+            return {
+                "name": t["name"],
+                "origin": t["origin"],
+                "state": t["state"],
+                "pooled_sqn": ev.get("pooled_sqn"),
+                "per_seed_sqn": per_s,
+                "total_pnl_usd_3m_mean": ev.get("total_pnl_usd_3m_mean"),
+                "mean_pnl_usd_per_month": ev.get("mean_pnl_usd_per_month"),
+                "mean_log_growth_per_month": ev.get("mean_log_growth"),
+                "max_dd": ev.get("max_dd"),
+                "passed_pairs": f"{ev.get('passed_pairs', 0)}/{ev.get('total_pairs', 0)}",
+                "violation": t.get("violation"),
+                "total_closes": ev.get("total_closes"),
+                "sl_tp_exits": f"{ev.get('total_sl_exits', 0)}/{ev.get('total_tp_exits', 0)}",
+                "total_liqs": ev.get("total_liqs"),
+                "mean_lev_in_pos": ev.get("mean_lev_in_pos"),
+                "description": t.get("description") or PSP.describe(t["config"]),
+            }
+
+        return {
+            "protocol_version": cfg["protocol_version"],
+            "mode": "flat",
+            "total_trials_logged": len(trials),
+            "target_trials": cfg["study"].get("total_trials"),
+            "feasible_trials": len(feasible),
+            "infeasible_trials": len(infeasible),
+            "failed_trials": counts.get("FAILED", 0),
+            "state_counts": counts,
+            "infeasible_by_failed_fold": infeas_by_fold,
+            "by_actor_family": fam_counts,
+            "top_feasible": [_fmt_flat(t) for t in feasible[:5]],
+            "near_misses": [_fmt_flat(t) for t in infeasible[:3]],
+            "updated_at": led.get("updated_at"),
+        }
+
+    fam_counts_l: dict[str, dict[str, int]] = {}
+    for t in trials:
+        st = t.get("state", "UNKNOWN")
         af = t["config"]["actor"]["family"]
-        fc = fam_counts.setdefault(af, {"total": 0, "passed_f1": 0, "rung2": 0})
+        fc = fam_counts_l.setdefault(af, {"total": 0, "passed_f1": 0, "rung2": 0})
         fc["total"] += 1
         if st in ("COMPLETE_RUNG1", "RUNG2_RUNNING", "COMPLETE_RUNG2"):
             fc["passed_f1"] += 1
@@ -851,10 +1336,11 @@ def summarize_status(cfg: dict) -> dict:
 
     return {
         "protocol_version": cfg["protocol_version"],
+        "mode": "ladder",
         "total_trials_logged": len(trials),
         "target_trials": cfg["study"].get("total_trials"),
         "state_counts": counts,
-        "by_actor_family": fam_counts,
+        "by_actor_family": fam_counts_l,
         "top_rung2": [_fmt(t, "rung2") for t in r2_done[:5]],
         "top_rung1": [_fmt(t, "rung1") for t in r1_done[:5]],
         "updated_at": led.get("updated_at"),

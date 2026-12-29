@@ -1,12 +1,18 @@
-"""Stage-3 PPO joint search space (v2.0): independent actor & critic architectures/windows over frozen Stage-2
+"""Stage-3 PPO joint search space (v2.1): independent actor & critic architectures/windows over frozen Stage-2
 encoder outputs (`LRU+Conv`) plus focused PPO hyperparameters for 1-minute `target_side` continuous trading.
+
+v2.1 changes (user-approved 2026-12-29):
+  * Integer-range windows instead of coarse powers of two:
+    - MLP: `suggest_int(1, 16)` on 140-dim `all` (`1..32` on `summary12`),
+    - Sequence families (`gru`, `conv`, `lru`, `attn`): `suggest_int(8, 128, step=8)` with deterministic lossless
+      patching keeping `T <= 16` (`<=16 -> minute`, `<=32 -> patch 2`, `<=64 -> patch 4`, `<=128 -> patch 8`).
+  * Clean 5-family `140`-feature (`all`) startup anchors anchored on Pilot v7's 3/3-admissible `Conv W=32 d=128`.
 
 v2.0 changes (user-approved 2026-12-29, archived parameter list in docs/ppo_stage3_plan.md §9):
   * Extended GAE credit-assignment horizon (`gamma in [0.9980, 0.9999]`, `gae_lambda in [0.950, 0.999]`,
     `rollout_len in {120, 240, 480, 720}`, `num_envs in {64, 128, 256}`, `num_envs * rollout_len <= 65_536`).
   * Focused space (~20 high-impact dims instead of ~44) for 64-trial TPE sample efficiency while preserving all
-    5 architecture families (`mlp`, `gru`, `conv`, `lru`, `attn`), independent actor/critic windows, and `12` vs `140`
-    inputs. Pruned/frozen low-signal cosmetic knobs are documented in `docs/ppo_stage3_plan.md` §9 for easy rollback.
+    5 architecture families (`mlp`, `gru`, `conv`, `lru`, `attn`), independent actor/critic windows.
   * Linear entropy annealing (`entropy_coef in [5e-4, 5e-2] -> 0.0`), optional linear LR annealing (`lr_end_frac = 0.1`),
     `lr_actor in [5e-5, 1e-3]`, and `reward_scale = 100.0` (percent log-growth scale for `smooth_l1` critic stability).
   * Unified single-head `target_side` (`FLAT / LONG / SHORT`, zero `stay_bonus`, full `market + account`).
@@ -20,18 +26,38 @@ from typing import Any
 
 import optuna
 
-VERSION = "nets2_ppo_space-2.0"
+VERSION = "nets2_ppo_space-2.1"
 FAMILIES = ("mlp", "gru", "conv", "lru", "attn")
 SIGNAL_SLICES = ("summary12", "all")
 WIDTHS = (64, 96, 128, 192)
 HEAD_HIDDENS = (64, 128, 192)
-WINDOWS_SEQ = (8, 16, 32, 64, 128)
-WINDOWS_MLP_12 = (1, 4, 8, 16, 32)
-WINDOWS_MLP_140 = (1, 4, 8, 16)
+WINDOW_SEQ_MIN = 8
+WINDOW_SEQ_MAX = 128
+WINDOW_SEQ_STEP = 8
+WINDOW_MLP_MAX_12 = 32
+WINDOW_MLP_MAX_140 = 16
 NUM_ENVS_CHOICES = (64, 128, 256)
 ROLLOUT_CHOICES = (120, 240, 480, 720)
 MAX_ROLLOUT_BATCH = 65_536
 MINIBATCH_CHOICES = (1024, 2048, 4096)
+
+
+def seq_stem_for_window(W: int) -> dict:
+    """Deterministic lossless patching keeping `8 <= T <= 16` for any multiple-of-8 window `W in [8, 128]`."""
+    W = int(W)
+    if W < WINDOW_SEQ_MIN or W > WINDOW_SEQ_MAX or W % WINDOW_SEQ_STEP != 0:
+        raise ValueError(
+            f"sequence window W={W} must be a multiple of {WINDOW_SEQ_STEP} in [{WINDOW_SEQ_MIN}, {WINDOW_SEQ_MAX}]"
+        )
+    if W <= 16:
+        return {"kind": "minute", "pos": "none"}
+    if W <= 32:
+        patch = 2
+    elif W <= 64:
+        patch = 4
+    else:
+        patch = 8
+    return {"kind": "patch", "patch": patch, "pos": "none"}
 
 
 def _suggest_net(trial: optuna.Trial, role: str, signal_slice: str,
@@ -42,8 +68,8 @@ def _suggest_net(trial: optuna.Trial, role: str, signal_slice: str,
     head_hidden = int(trial.suggest_categorical(f"{role}_head_hidden", list(HEAD_HIDDENS)))
 
     if fam == "mlp":
-        w_choices = list(WINDOWS_MLP_12 if signal_slice == "summary12" else WINDOWS_MLP_140)
-        W = int(trial.suggest_categorical(f"{role}_mlp_w_{signal_slice}", w_choices))
+        w_hi = WINDOW_MLP_MAX_12 if signal_slice == "summary12" else WINDOW_MLP_MAX_140
+        W = int(trial.suggest_int(f"{role}_mlp_w_{signal_slice}", 1, w_hi))
         layers = int(trial.suggest_categorical(f"{role}_mlp_layers", [1, 2]))
         return {
             "kind": "flat_mlp",
@@ -54,19 +80,13 @@ def _suggest_net(trial: optuna.Trial, role: str, signal_slice: str,
             "head_act": head_act,
         }
 
-    W = int(trial.suggest_categorical(f"{role}_seq_w", list(WINDOWS_SEQ)))
+    W = int(trial.suggest_int(f"{role}_seq_w", WINDOW_SEQ_MIN, WINDOW_SEQ_MAX, step=WINDOW_SEQ_STEP))
     d = int(trial.suggest_categorical(f"{role}_d", list(WIDTHS)))
     n_blocks = int(trial.suggest_categorical(f"{role}_blocks", [1, 2]))
     readout = str(trial.suggest_categorical(f"{role}_readout", ["last", "attn"]))
     norm = "ln"
     d_z = int(min(128, d))
-
-    # Deterministic lossless patching keeps sequence length T <= 16 across all 4 sequence families.
-    patch_map = {32: 2, 64: 4, 128: 8}
-    if W in patch_map:
-        stem = {"kind": "patch", "patch": patch_map[W], "pos": "none"}
-    else:
-        stem = {"kind": "minute", "pos": "none"}
+    stem = seq_stem_for_window(W)
 
     blocks = []
     if fam == "gru":
@@ -262,8 +282,9 @@ def describe(cfg: dict) -> str:
 
 
 def default_startup_baselines(space_cfg: dict | None = None) -> list[tuple[str, dict[str, Any], dict]]:
-    """6 clean, diverse anchor configurations (all 5 architecture families + both 12 and 140 inputs),
-    defined as exact Optuna parameter dicts so TPE learns from every anchor seamlessly."""
+    """Clean, diverse startup anchor configurations (one per architecture family on 140-dim `all`, led by Pilot v7's
+    3/3-admissible `Conv W=32 d=128`; plus an extra `summary12` anchor only when `summary12` is enabled in `space_cfg`).
+    Defined as exact Optuna parameter dicts so TPE learns from every anchor seamlessly."""
     sc = space_cfg or {}
     astyle = str(sc.get("action_style", "target_side"))
     common_ppo: dict[str, Any] = {
@@ -275,7 +296,7 @@ def default_startup_baselines(space_cfg: dict | None = None) -> list[tuple[str, 
         "one_minus_gamma": 0.0003,      # gamma = 0.9997 (~55h)
         "one_minus_gae_lambda": 0.01,   # lam   = 0.990 (~97m memory)
         "clip_epsilon": 0.2,
-        "entropy_coef": 0.005,
+        "entropy_coef": 0.025,
         "critic_coef": 1.0,
         "lr_actor": 3e-4,
         "lr_critic_ratio": 1.5,
@@ -286,55 +307,64 @@ def default_startup_baselines(space_cfg: dict | None = None) -> list[tuple[str, 
         common_ppo["prior_noop_bias"] = 2.2
 
     raw_anchors: list[tuple[str, dict[str, Any]]] = [
-        ("anchor_gru_w32_sig12", {
+        # Anchor 0: exact Pilot v7 3/3-admissible Conv W=32 d=128 (all 140 features, ent=0.04->0)
+        ("anchor_conv_w32_sig140", {
             **common_ppo,
-            "signal_slice": "summary12",
-            "actor_family": "gru", "actor_head_hidden": 128,
-            "actor_seq_w": 32, "actor_d": 96, "actor_blocks": 1, "actor_readout": "last",
-            "critic_family": "gru", "critic_head_hidden": 128,
-            "critic_seq_w": 64, "critic_d": 96, "critic_blocks": 1, "critic_readout": "last",
+            "entropy_coef": 0.04,
+            "lr_critic_ratio": 1.6667,
+            "signal_slice": "all",
+            "actor_family": "conv", "actor_head_hidden": 128,
+            "actor_seq_w": 32, "actor_d": 128, "actor_blocks": 1, "actor_readout": "last", "actor_conv_k": 5,
+            "critic_family": "conv", "critic_head_hidden": 128,
+            "critic_seq_w": 32, "critic_d": 128, "critic_blocks": 1, "critic_readout": "last", "critic_conv_k": 5,
         }),
+        # Anchor 1: LRU long-horizon (W=64/96, H=480, gamma=0.9998, lam=0.995)
+        ("anchor_lru_w64_sig140", {
+            **common_ppo,
+            "one_minus_gamma": 0.0002, "one_minus_gae_lambda": 0.005, "rollout_len": 480, "num_envs": 128,
+            "signal_slice": "all",
+            "actor_family": "lru", "actor_head_hidden": 128,
+            "actor_seq_w": 64, "actor_d": 128, "actor_blocks": 1, "actor_readout": "last", "actor_lru_rmin": 0.95,
+            "critic_family": "lru", "critic_head_hidden": 128,
+            "critic_seq_w": 96, "critic_d": 128, "critic_blocks": 1, "critic_readout": "last", "critic_lru_rmin": 0.95,
+        }),
+        # Anchor 2: RoPE Attention (W=48 non-power-of-2 window, attention readout)
+        ("anchor_attn_w48_sig140", {
+            **common_ppo,
+            "signal_slice": "all",
+            "actor_family": "attn", "actor_head_hidden": 128,
+            "actor_seq_w": 48, "actor_d": 128, "actor_blocks": 1, "actor_readout": "attn", "actor_attn_heads": 4,
+            "critic_family": "attn", "critic_head_hidden": 128,
+            "critic_seq_w": 48, "critic_d": 128, "critic_blocks": 1, "critic_readout": "attn", "critic_attn_heads": 4,
+        }),
+        # Anchor 3: Fast flat MLP (actor W=8, critic W=12)
+        ("anchor_mlp_w8_sig140", {
+            **common_ppo,
+            "signal_slice": "all",
+            "actor_family": "mlp", "actor_head_hidden": 128,
+            "actor_mlp_w_all": 8, "actor_mlp_layers": 2,
+            "critic_family": "mlp", "critic_head_hidden": 128,
+            "critic_mlp_w_all": 12, "critic_mlp_layers": 2,
+        }),
+        # Anchor 4: GRU (W=32/64, calmer ent=0.02->0)
         ("anchor_gru_w32_sig140", {
             **common_ppo,
+            "entropy_coef": 0.02,
             "signal_slice": "all",
             "actor_family": "gru", "actor_head_hidden": 128,
             "actor_seq_w": 32, "actor_d": 128, "actor_blocks": 1, "actor_readout": "last",
             "critic_family": "gru", "critic_head_hidden": 128,
             "critic_seq_w": 64, "critic_d": 128, "critic_blocks": 1, "critic_readout": "last",
         }),
-        ("anchor_conv_w64_sig12", {
+        # Optional legacy summary12 anchor (included only when summary12 is in allowed signal_slices)
+        ("anchor_gru_w32_sig12", {
             **common_ppo,
-            "one_minus_gamma": 0.0002, "one_minus_gae_lambda": 0.005, "rollout_len": 480, "num_envs": 128,
+            "entropy_coef": 0.005,
             "signal_slice": "summary12",
-            "actor_family": "conv", "actor_head_hidden": 128,
-            "actor_seq_w": 64, "actor_d": 96, "actor_blocks": 2, "actor_readout": "last", "actor_conv_k": 5,
-            "critic_family": "conv", "critic_head_hidden": 128,
-            "critic_seq_w": 64, "critic_d": 96, "critic_blocks": 1, "critic_readout": "last", "critic_conv_k": 5,
-        }),
-        ("anchor_lru_w64_sig12", {
-            **common_ppo,
-            "one_minus_gamma": 0.0002, "one_minus_gae_lambda": 0.004, "rollout_len": 480, "num_envs": 128,
-            "signal_slice": "summary12",
-            "actor_family": "lru", "actor_head_hidden": 128,
-            "actor_seq_w": 64, "actor_d": 96, "actor_blocks": 1, "actor_readout": "last", "actor_lru_rmin": 0.95,
-            "critic_family": "lru", "critic_head_hidden": 128,
-            "critic_seq_w": 128, "critic_d": 96, "critic_blocks": 1, "critic_readout": "last", "critic_lru_rmin": 0.95,
-        }),
-        ("anchor_attn_w64_sig12", {
-            **common_ppo,
-            "signal_slice": "summary12",
-            "actor_family": "attn", "actor_head_hidden": 128,
-            "actor_seq_w": 64, "actor_d": 96, "actor_blocks": 1, "actor_readout": "last", "actor_attn_heads": 4,
-            "critic_family": "attn", "critic_head_hidden": 128,
-            "critic_seq_w": 64, "critic_d": 96, "critic_blocks": 1, "critic_readout": "last", "critic_attn_heads": 4,
-        }),
-        ("anchor_mlp_w16_sig12", {
-            **common_ppo,
-            "signal_slice": "summary12",
-            "actor_family": "mlp", "actor_head_hidden": 128,
-            "actor_mlp_w_summary12": 16, "actor_mlp_layers": 2,
-            "critic_family": "mlp", "critic_head_hidden": 128,
-            "critic_mlp_w_summary12": 32, "critic_mlp_layers": 2,
+            "actor_family": "gru", "actor_head_hidden": 128,
+            "actor_seq_w": 32, "actor_d": 96, "actor_blocks": 1, "actor_readout": "last",
+            "critic_family": "gru", "critic_head_hidden": 128,
+            "critic_seq_w": 64, "critic_d": 96, "critic_blocks": 1, "critic_readout": "last",
         }),
     ]
 

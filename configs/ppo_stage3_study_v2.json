@@ -1,0 +1,65 @@
+{
+ "protocol_version": "ppo_stage3_study_v2",
+ "_comment": "Etap 3 (PPO v2 — płaskie study bez szczebli, decyzje użytkownika 2026-12-29): 64 próby (pierwsza transza --total 24), n_startup=15 (5 baz 140-cechowych po 1 na rodzinę + 10 losowych, dalej TPE z natywnymi ograniczeniami Optuny bez kary -1.0), wyłącznie pełne 140 cech (z_best + 12), jedna wspólna głowa target_side (zero stay_bonus, size_frac_min=0.01), nagroda mark-to-close (reward_scale=100), zakresy całkowite okien (MLP 1..16, sekwencyjne 8..128 co 8), 2 świeże ziarna [100, 101] x 6 144 000 decyzji (checkpointy co 1 024 000), wybór checkpointu ES według godzinowego Sharpe'a przy >=2 zamknięciach, wczesne zatrzymanie na pierwszym niezaliczonym foldzie, cel = średnia po ziarnach ze złączonego 3-miesięcznego SQN (rozłączne miesiące, nigdy mieszane między ziarnami).",
+ "run": {
+  "root": "data/results/trilevel",
+  "run_label": "ppo_stage3_study_v2"
+ },
+ "source": {
+  "driver": "meta9",
+  "study_config": "configs/meta9_v1.json",
+  "trial": "t105",
+  "feature_seed": 53,
+  "selection_rounds_path": "data/results/trilevel/trilevel_meta_v9/runs/xo_adfe8cc998153097/s53/selection/rounds.json",
+  "rp_semantics": "rp-2.2"
+ },
+ "encoder": {
+  "trials_path": "data/results/trilevel/nets2_stage2_t105_v2/trials.json",
+  "trial_name": "n000",
+  "seeds": [60, 61, 62, 63, 64, 65],
+  "cache_dir": "data/results/trilevel/ppo_stage3_t105_lruconv_pilot_v1/encoder"
+ },
+ "env": {
+  "account_usd": 1000.0,
+  "min_equity_terminate_usd": 10.0,
+  "size_frac_min": 0.01,
+  "liquidation_model": "taker_backstop_v1",
+  "episode_days": 14.0
+ },
+ "folds": [1, 2, 3],
+ "study": {
+  "mode": "flat",
+  "total_trials": 64,
+  "n_startup": 15,
+  "seed": 20261229,
+  "use_startup_anchors": true
+ },
+ "space": {
+  "signal_slices": ["all"],
+  "families": ["mlp", "gru", "conv", "lru", "attn"],
+  "action_style": "target_side",
+  "reward": "log_growth_mtc_no_funding",
+  "reward_scale": 100.0
+ },
+ "eval": {
+  "seeds": [100, 101],
+  "decisions_per_seed": 6144000,
+  "checkpoint_step": 1024000
+ },
+ "rules": {
+  "es_metric": "sharpe_h",
+  "es_min_closes": 2,
+  "val_min_closes": 1,
+  "val_objective": "pooled_sqn",
+  "require_all_seeds_every_fold": true
+ },
+ "save_chosen_checkpoints": true,
+ "execution": {
+  "seed_batch_size": 2,
+  "env_threads": 6,
+  "stepper_threads": 12,
+  "replay_threads": 6,
+  "load_workers": 8,
+  "cache_all_folds_in_ram": true
+ }
+}

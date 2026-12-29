@@ -221,3 +221,24 @@ Zatwierdzone zmiany względem `nets2_ppo_space-1.1` (z pełnym rejestrem wycięt
 | `grad_clip` | `{0,5; 1,0; 2,0}` | `1,0` | Stabilny standard PPO |
 | `entropy_on`, `entropy_anneal` | `{T, F}`, `{T, F}` | zawsze włączona, wygaszana `→ 0` | Zgodność eksploracji na starcie z `argmax` na końcu |
 | `use_weight_decay` + ciągłe `weight_decay` | `{F, T}` + `[1e-5; 1e-2]` log | jedna zmienna `{0,0; 1e-4; 1e-3}` | 2 zmienne scalone w 1 |
+
+## 10. Płaskie study Etapu 3 v2 (`ppo_stage3_study_v2`, 2026-12-29)
+
+Zatwierdzona architektura study ([configs/ppo_stage3_study_v2.json](../configs/ppo_stage3_study_v2.json), `nets2_ppo_space-2.1`, `nets2_ppo_study-2.0`, `54/54` testów `pytest`):
+
+1. **Płaskie study (bez szczebli / bez ASHA):** każda z **`64` prób** (pierwsza transza z zatrzymaniem do przeglądu przy **`--total 24`**) oceniana jest na **`2` świeżych ziarnach `[100, 101]`** (w jednym wsadzie `E = 2` na RTX 4060) do **`6 144 000` decyzji na ziarno**, z checkpointami co **`1 024 000`** (`6` punktów: `1M..6M`). Wyłonieni finaliści zostaną po zakończeniu study zweryfikowani osobno na **`3` nowych ziarnach `[102, 103, 104]`**.
+2. **Przestrzeń wejść i okien (`nets2_ppo_space-2.1`):**
+   - Wyłącznie pełne **`140` cech** (`signal_slices = ["all"]`: `128`-wymiarowe `z_best` + `12` wyjść zamrożonego enkodera `LRU+Conv`).
+   - Wszystkie `5` rodzin architektur (`MLP`, `GRU`, `Conv`, `LRU`, `Attention`), niezależna sieć i niezależne okno dla aktora i krytyka.
+   - **Zakresy całkowite okien** zamiast rzadkich potęg dwójki:
+     - `MLP`: `suggest_int(1, 16)` (każda liczba minut `1..16`),
+     - rodziny sekwencyjne (`GRU/Conv/LRU/Attention`): `suggest_int(8, 128, step=8)` z deterministycznym bezstratnym pakowaniem utrzymującym `8 ≤ T ≤ 16` (`W ≤ 16 → minuta`, `W ≤ 32 → patch 2`, `W ≤ 64 → patch 4`, `W ≤ 128 → patch 8`).
+   - Jedna wspólna głowa aktora `target_side` (`FLAT/LONG/SHORT`, pełny stan `rynek + account`, zero `stay_bonus`), `size_frac_min = 0,01`, nagroda **`log_growth_mtc_no_funding`** + `reward_scale = 100,0`.
+3. **Start i optymalizator TPE z natywnymi ograniczeniami (Optuna 5.0.0):**
+   - `n_startup = 15`: **`5` czystych baz 140-cechowych** (po jednej na rodzinę, otwiera dokładny zwycięzca pilota v7 `anchor_conv_w32_sig140`, następnie `LRU W=64/96`, `Attention W=48`, `MLP W=8/12`, `GRU W=32/64`) + **`10` prób losowych**, a od próby `p015` wielowymiarowe grupowe **constrained TPE**.
+   - **Brak sztucznej kary `−1,0`:** próby niedopuszczalne dostają `tpe_score = None` i są przekazywane do Optuny przez natywne `constraints={"inadmissible_pairs": violation}` (`violation = 6 − passed_pairs ∈ 1..6`). Zweryfikowano wprost na Optuna `5.0.0`, że `TPESampler` szereguje próby dopuszczalne (`violation = 0`) wyłącznie po rzeczywistym celu, a niedopuszczalne ściśle po nich — według rosnącego `violation` (dając gładki gradient `6 → 5 → ... → 1 → 0`).
+4. **Wybór checkpointu ES, wczesne zatrzymanie i statystycznie czysty cel walidacji:**
+   - **Wybór ES:** na 2-tygodniowym ES wybieramy checkpoint o najwyższym **godzinowym Sharpe (`sharpe_h`, identyczny z Etapem 1/2 `meta5_pnl.py` + `meta5_pnl_measures.m_sharpe`)** spośród checkpointów z **`es_closes ≥ 2`** (remis → wcześniejszy).
+   - **Sekwencyjne foldy `Fold 1 → Fold 2 → Fold 3` z natychmiastowym stopem:** jeśli na bieżącym foldzie choć jedno z `2` ziaren nie ma dopuszczalnego checkpointu ES albo ma `val_closes < 1`, kolejne foldy są pomijane (`state = "INFEASIBLE"`, `violation = 6 − passed_pairs`).
+   - **Cel walidacji (`pooled_sqn`):** dla prób zaliczających wszystkie `6/6` par `(fold, ziarno)` łączymy zwroty transakcji (`MP.trades_of`) **osobno dla każdego ziarna** przez 3 rozłączne miesiące walidacji (`VIII + IX + X 2026`; **nigdy** nie łączymy transakcji między różnymi ziarnami, bo dublowałoby to ten sam miesiąc i fałszywie zawyżało `√N`), liczymy `SQN_100` i `SQN_101` przez `PM.m_trade_t`, a wynikiem próby dla TPE jest **`mean([SQN_100, SQN_101])`**. Holdout (`XI 2026`) pozostaje ściśle zamknięty.
+

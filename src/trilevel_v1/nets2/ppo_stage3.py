@@ -469,33 +469,83 @@ def build_encoder_signals(cfg: dict, device: str = "cuda", compile_: bool = True
     return metas
 
 
-def _sqn_from_replay(item: dict, e0: float) -> tuple[float | None, int]:
-    """Compute exact trade SQN (t-stat of log trade returns, `meta5_pnl.trades_of`) from replay records."""
+def _trades_from_replay(item: dict, e0: float) -> tuple[list[float], float | None]:
+    """Return `(trade_rets, sqn)` from replay records (`meta5_pnl.trades_of` + `meta5_pnl_measures.m_trade_t`)."""
     rec = item["records"]
     trs = MP.trades_of(rec, float(e0))
     if not trs:
-        return None, 0
-    rets = np.asarray([t[3] for t in trs], dtype=np.float64)
-    sqn = PM.m_trade_t(rets)
-    return (float(sqn) if math.isfinite(sqn) else None), len(trs)
+        return [], None
+    rets = [float(t[3]) for t in trs]
+    sqn = PM.m_trade_t(np.asarray(rets, dtype=np.float64))
+    return rets, (float(sqn) if math.isfinite(sqn) else None)
 
 
-def _slim_summary(item: dict, e0: float) -> dict:
-    sqn, n_tr = _sqn_from_replay(item, e0)
+def _sqn_from_replay(item: dict, e0: float) -> tuple[float | None, int]:
+    """Compute exact trade SQN (t-stat of log trade returns, `meta5_pnl.trades_of`) from replay records."""
+    rets, sqn = _trades_from_replay(item, e0)
+    return sqn, len(rets)
+
+
+def _sharpe_h_from_replay(item: dict, e0: float) -> float | None:
+    """Exact annualised hourly equity Sharpe (`meta5_pnl.py` + `meta5_pnl_measures.m_sharpe(hourly(eq_h))`)."""
+    rec = item["records"]
+    eq_after = np.asarray(rec["equity_after"], dtype=np.float64)
+    n = int(len(eq_after))
+    if n < 60:
+        return None
+    days = item.get("days")
+    H = int(round(float(days) * 24.0)) if (days is not None and float(days) > 0.0) else (n // 60)
+    if H < 2:
+        return None
+    eq = np.concatenate([[float(e0)], eq_after])
+    idx = np.minimum(np.arange(H + 1, dtype=np.int64) * 60, len(eq) - 1)
+    eq_h = eq[idx]
+    sh = PM.m_sharpe(PM.hourly(eq_h), None)
+    return float(sh) if math.isfinite(sh) else None
+
+
+def _slim_summary(item: dict, e0: float, *, include_trade_rets: bool = False) -> dict:
+    rets, sqn = _trades_from_replay(item, e0)
+    sharpe_h = _sharpe_h_from_replay(item, e0)
     e_end = float(item["equity_end"])
+    rec = item.get("records") or {}
+    mean_lev_pos = None
+    if "lev_after" in rec and "pos_after" in rec:
+        pa = np.asarray(rec["pos_after"])
+        act_mask = pa != 0
+        if act_mask.any():
+            mean_lev_pos = round(float(np.asarray(rec["lev_after"], dtype=np.float64)[act_mask].mean()), 3)
     out = {k: v for k, v in item.items() if k not in ("records", "daily_returns")}
     out["log_growth"] = float(math.log(max(e_end, 1e-6) / float(e0)))
+    out["sharpe_h"] = sharpe_h
     out["sqn"] = sqn
-    out["n_trades"] = int(n_tr)
+    out["n_trades"] = int(len(rets))
+    out["mean_lev_in_pos"] = mean_lev_pos
+    if include_trade_rets:
+        out["trade_rets"] = rets
     return out
 
 
-def _choose_es_checkpoint(es_by_thr: dict[int, dict], thresholds: list[int], min_closes: int) -> int | None:
-    """User rule (2026-12-11): best ES net PnL among checkpoints with >= min_closes; ties -> earlier."""
-    elig = [t for t in thresholds if int(es_by_thr[t]["closes"]) >= int(min_closes)]
+def _choose_es_checkpoint(
+    es_by_thr: dict[int, dict],
+    thresholds: list[int],
+    min_closes: int,
+    metric: str = "pnl_usd",
+) -> int | None:
+    """Select best ES checkpoint with `closes >= min_closes` by `metric` (`pnl_usd`, `sharpe_h`, `sqn`, `log_growth`);
+    ties -> earlier checkpoint."""
+    elig = []
+    for t in thresholds:
+        item = es_by_thr[t]
+        if int(item["closes"]) < int(min_closes):
+            continue
+        val = item.get(metric)
+        if val is None or not math.isfinite(float(val)):
+            continue
+        elig.append((float(val), -int(t), int(t)))
     if not elig:
         return None
-    return max(elig, key=lambda t: (float(es_by_thr[t]["pnl_usd"]), -int(t)))
+    return max(elig)[2]
 
 
 def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> dict:
