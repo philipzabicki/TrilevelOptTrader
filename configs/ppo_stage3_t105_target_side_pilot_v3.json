@@ -1,0 +1,99 @@
+{
+ "protocol_version": "ppo_stage3_t105_target_side_pilot_v3",
+ "_comment": "Etap 3 (PPO, Opcja 1B + 2A — czysty target_side FLAT/LONG/SHORT z rozdzielonymi glowami i podniesiona podloga rozmiaru przy otwarciu size_frac_min=0.10, czyli 10% kapitalu = 100 USDC minimum przy zachowaniu FLAT=0% oraz pelnej dzwigni 1-40x i SL/TP). Szybki test kontrolny Foldu 1 porownawczy do pilota v2 (size_frac_min=0.01): identyczne MLP W=16 i Conv W=32, 3 ziarna 90-92 x 6,14M, czysty argmax.",
+ "run": {
+  "root": "data/results/trilevel",
+  "run_label": "ppo_stage3_t105_target_side_pilot_v3"
+ },
+ "source": {
+  "driver": "meta9",
+  "study_config": "configs/meta9_v1.json",
+  "trial": "t105",
+  "feature_seed": 53,
+  "selection_rounds_path": "data/results/trilevel/trilevel_meta_v9/runs/xo_adfe8cc998153097/s53/selection/rounds.json",
+  "rp_semantics": "rp-2.2"
+ },
+ "encoder": {
+  "trials_path": "data/results/trilevel/nets2_stage2_t105_v2/trials.json",
+  "trial_name": "n000",
+  "seeds": [60, 61, 62, 63, 64, 65],
+  "cache_dir": "data/results/trilevel/ppo_stage3_t105_lruconv_pilot_v1/encoder"
+ },
+ "env": {
+  "account_usd": 1000.0,
+  "min_equity_terminate_usd": 10.0,
+  "liquidation_model": "taker_backstop_v1",
+  "size_frac_min": 0.10,
+  "episode_days": 14.0
+ },
+ "head": {
+  "hidden": 128,
+  "layers": 2,
+  "act": "SiLU"
+ },
+ "actor_init": {
+  "weight_scale": 0.1,
+  "lev_decay": 0.7,
+  "tpsl_keep_bias": 2.5
+ },
+ "save_checkpoints": true,
+ "ppo_seeds": [90, 91, 92],
+ "folds": [1],
+ "thresholds": [1024000, 2048000, 3072000, 4096000, 5120000, 6144000],
+ "ppo_base": {
+  "action_style": "target_side",
+  "num_envs": 256,
+  "rollout_len": 120,
+  "ppo_epochs": 4,
+  "minibatch": 2048,
+  "gamma": 0.9993,
+  "gae_lambda": 0.985,
+  "clip_epsilon": 0.2,
+  "entropy_coef": 0.005,
+  "entropy_coef_end": 0.0,
+  "entropy_mode": "normalized_active_lev",
+  "critic_loss": "smooth_l1",
+  "critic_coef": 1.0,
+  "value_clip": null,
+  "adv_norm": "both",
+  "grad_clip": 1.0,
+  "optimizer": "adam",
+  "lr_actor": 0.0003,
+  "lr_critic": 0.0005,
+  "weight_decay": 0.0,
+  "beta1": 0.9,
+  "beta2": 0.999,
+  "adam_eps": 1e-08,
+  "reward": "log_growth_open_free_no_funding"
+ },
+ "variants": {
+  "split_mlp_w16_sig12": {
+   "signal_slice": "summary12",
+   "actor": {"kind": "flat_mlp", "family": "mlp", "window": 16, "head_hidden": 128, "head_layers": 2, "head_act": "SiLU"},
+   "critic": {"kind": "flat_mlp", "family": "mlp", "window": 32, "head_hidden": 128, "head_layers": 2, "head_act": "SiLU"}
+  },
+  "split_conv_w32_sig12": {
+   "signal_slice": "summary12",
+   "actor": {
+    "kind": "seq_genome", "family": "conv", "window": 32,
+    "genome": {
+     "window": 32, "d": 96, "d_z": 96, "stem": {"kind": "patch", "patch": 2, "pos": "none"}, "norm": "ln",
+     "blocks": [{"mixers": [{"type": "conv", "kernel": 5, "dilation": 1}], "ffn": {"kind": "swiglu", "mult": 2.0}}],
+     "readout": "last", "dropout": {"res": 0.0, "attn": 0.0, "head": 0.0}, "head_act": "SiLU"
+    },
+    "head_hidden": 128, "head_act": "SiLU"
+   },
+   "critic": {"kind": "flat_mlp", "family": "mlp", "window": 16, "head_hidden": 128, "head_layers": 2, "head_act": "SiLU"}
+  }
+ },
+ "rules": {
+  "min_closes": 1,
+  "inadmissible_value": -1.0
+ },
+ "execution": {
+  "env_threads": 6,
+  "stepper_threads": 12,
+  "replay_threads": 6,
+  "load_workers": 8
+ }
+}

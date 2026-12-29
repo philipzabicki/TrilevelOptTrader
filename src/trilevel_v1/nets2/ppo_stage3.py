@@ -88,6 +88,11 @@ def ppo_env_cfg(cfg: dict) -> dict:
     env["equity0_usd"] = float(u["account_usd"])
     env["min_equity_terminate_usd"] = float(u.get("min_equity_terminate_usd", 10.0))
     env["liquidation_model"] = str(u["liquidation_model"])
+    if u.get("size_frac_min") is not None:
+        fmin = float(u["size_frac_min"])
+        if not (0.0 < fmin <= 1.0):
+            raise ValueError(f"size_frac_min must be in (0, 1], got {fmin}")
+        env["size_frac_min"] = fmin
     if env.get("exec_model") != "curve":
         raise RuntimeError(f"expected exec_model='curve', got {env.get('exec_model')!r}")
     if env.get("action_mode") != "continuous" or int(env.get("lev_max", 0)) != 40:
@@ -600,7 +605,7 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
             ent_desc = f"{pp['entropy_coef']}->{pp['entropy_coef_end']}" if pp.get("entropy_coef_end") is not None else str(pp["entropy_coef"])
             C.log(f"[PPO {key}] Starting E={E} seeds {ppo_seeds} -> {thresholds[-1]:,} dec/seed | "
                   f"sig={sig_slice}({X_v.shape[1]}) B={pp['num_envs']} H={pp['rollout_len']} mb={pp['minibatch']} "
-                  f"ep={ep_days or '1h'} ent={ent_desc} ({pp.get('entropy_mode', 'legacy')}) lr={pp['lr_actor']}")
+                  f"ep={ep_days or '1h'} fmin={env_c['size_frac_min']:.2f} ent={ent_desc} ({pp.get('entropy_mode', 'legacy')}) lr={pp['lr_actor']}")
 
             tr = PPO.EnsTrainer(
                 P, ppo_seeds, X_v, rows, env_c, frags,
@@ -707,6 +712,7 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
             eval_s = round(time.perf_counter() - t_ev, 1)
             run_rec = {
                 "variant": vname, "fold": fid, "signal_slice": sig_slice, "sig_dim": int(X_v.shape[1]),
+                "size_frac_min": float(env_c["size_frac_min"]),
                 "ppo": pp, "head": head_cfg,
                 "actor_init": cfg.get("actor_init"),
                 "markets": cont_info,

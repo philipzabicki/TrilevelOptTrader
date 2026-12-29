@@ -184,3 +184,36 @@ def test_target_side_real_hlsim_hold_zero_fees_and_clean_reversal():
     # 5. SHORT -> FLAT closes cleanly to 0
     o6 = _step(0, lev_idx=1)
     assert float(o6["pos_after"][0]) == 0.0
+
+
+def test_ppo_env_cfg_size_frac_min_override_and_hlsim():
+    from trilevel_v1.nets2 import ppo_stage3 as P3
+
+    base_cfg = {"env": {"account_usd": 1000.0, "min_equity_terminate_usd": 10.0, "liquidation_model": "taker_backstop_v1"}}
+    e_def = P3.ppo_env_cfg(base_cfg)
+    assert e_def["size_frac_min"] == pytest.approx(0.01)
+
+    cfg_10 = {"env": {**base_cfg["env"], "size_frac_min": 0.10}}
+    e_10 = P3.ppo_env_cfg(cfg_10)
+    assert e_10["size_frac_min"] == pytest.approx(0.10)
+
+    for bad in (0.0, -0.05, 1.05):
+        with pytest.raises(ValueError, match="size_frac_min"):
+            P3.ppo_env_cfg({"env": {**base_cfg["env"], "size_frac_min": bad}})
+
+    hlsim = pytest.importorskip("hlsim")
+    frag = "s3_es1"
+    if not (rldata.RL_ROOT / "fragments" / frag / "market.npz").exists():
+        pytest.skip(f"fragment {frag} not present")
+    mkt, _ = ENV.make_market(frag, book=False)
+    core = hlsim.HlEnv(mkt, e_10, 1, 2)
+    o = core.reset_masked([42], [True])
+    ps = CA.pos_side_from_account_np(o["obs"])
+    # Open LONG at 1x leverage (lev_idx=0) with minimum u_size=EPS -> notional must be ~10% of $1000 (~$100), not ~$10
+    a = np.array([[1.0, 0.0, 0.0, 0.0, CA.EPS, 0.5, 0.5]], dtype=np.float32)
+    o1 = CA.step_target(core, a, ps, CA.spec(e_10))
+    notional = float(o1["turnover"][0])
+    pos_rel = float(o1["obs"][0, 0])
+    assert 85.0 <= notional <= 115.0
+    assert 0.085 <= pos_rel <= 0.115
+
