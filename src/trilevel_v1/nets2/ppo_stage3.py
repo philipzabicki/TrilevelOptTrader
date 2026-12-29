@@ -676,7 +676,8 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
             # Batched ES replay: stack ALL (E * len(thresholds)) checkpoints into ONE PolicyNet pass!
             t_ev = time.perf_counter()
             flat_states = [ck_states[th][e] for e in range(E) for th in thresholds]
-            es_net = PPO.stack_members(flat_states, actor_spec, int(X_v.shape[1]), sp, dev)
+            astyle = str(pp.get("action_style", "impulse"))
+            es_net = PPO.stack_members(flat_states, actor_spec, int(X_v.shape[1]), sp, dev, action_style=astyle)
             es_raw = PPO.replay(es_net, X_v, [per["es"]], env_c, rows, dev, threads=replay_threads, records=True)
             del es_net
             if dev.type == "cuda":
@@ -700,7 +701,7 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
             # Batched Val replay for all admissible seeds
             val_by_seed: dict[str, dict | None] = {str(s): None for s in ppo_seeds}
             if val_states:
-                val_net = PPO.stack_members(val_states, actor_spec, int(X_v.shape[1]), sp, dev)
+                val_net = PPO.stack_members(val_states, actor_spec, int(X_v.shape[1]), sp, dev, action_style=astyle)
                 val_raw = PPO.replay(val_net, X_v, [per["val"]], env_c, rows, dev, threads=replay_threads, records=True)
                 del val_net
                 for idx_v, e in enumerate(val_seed_order):

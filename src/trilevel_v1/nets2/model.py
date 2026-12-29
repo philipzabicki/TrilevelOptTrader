@@ -345,24 +345,26 @@ class PolicyNet(nn.Module):
     with the member's LayerNorm-ed account block, then Linear(D_Z + A, H) -> act -> Linear(H, out) (the head of the
     n155 PPO nets, ppo_nets.Net). forward(x (E, N, W, F), account (E, N, A)) -> (E, N, out).
 
-    When `target_side=True`, splits the actor head cleanly:
-      * direction logits `[FLAT, LONG, SHORT]` (3) come strictly from market representation `z` (no `account` input,
-        preventing the 1-minute stochastic shortcut where `P(open|FLAT) << 50%` while `P(hold|IN_POS) ~ 99.9%`);
-      * risk/execution outputs (`lev`, `SL`, `TP`, `size_ab`, `slv_ab`, `tpv_ab`, `out - 3`) receive `[z, acc_norm(account)]`.
+    Default (`split_direction=False`): one unified actor head receiving `[z, acc_norm(account)]` for all outputs
+    (both `impulse` and `target_side`). Optional legacy `split_direction=True` splits direction logits `[FLAT, LONG,
+    SHORT]` to see only `z` without `account` (kept for backward compatibility with pilot v2/v3 checkpoints).
     """
 
     def __init__(self, genome: dict, n_feat: int, E: int, account_dim: int, hidden: int, out: int, act: str,
-                 target_side: bool = False):
+                 target_side: bool = False, split_direction: bool = False):
         super().__init__()
         self.enc = EnsembleNet(genome, n_feat, E)
         del self.enc.fc1, self.enc.fc2                 # the encoder's 3-class head is not used
         self.E, self.L, self.out_dim = int(E), self.enc.L, int(out)
         self.target_side = bool(target_side)
+        self.split_direction = bool(split_direction)
+        if self.split_direction and not self.target_side:
+            raise ValueError("split_direction=True requires target_side=True")
         self.acc_norm = Norm(E, account_dim, "ln")
         self.act = act_fn(act)
-        if self.target_side:
+        if self.split_direction:
             if self.out_dim <= 3:
-                raise ValueError(f"target_side actor needs out > 3, got {out}")
+                raise ValueError(f"split_direction actor needs out > 3, got {out}")
             self.dir_h1 = Linear(E, self.enc.d_z, hidden)
             self.dir_h2 = Linear(E, hidden, 3)
             self.h1 = Linear(E, self.enc.d_z + account_dim, hidden)
@@ -375,7 +377,7 @@ class PolicyNet(nn.Module):
     def head_from_z(self, z: torch.Tensor, account: torch.Tensor) -> torch.Tensor:
         risk_in = torch.cat([z, self.acc_norm(account).to(z.dtype)], -1)
         risk = self.h2(self.act(self.h1(risk_in)))
-        if not self.target_side:
+        if not self.split_direction:
             return risk
         direction = self.dir_h2(self.act(self.dir_h1(z)))
         return torch.cat([direction, risk], dim=-1)
@@ -385,8 +387,9 @@ class PolicyNet(nn.Module):
 
 
 def build_policy(genome: dict, n_feat: int, seeds, account_dim: int, hidden: int, out: int, act: str,
-                 device="cuda", target_side: bool = False) -> PolicyNet:
-    m = PolicyNet(genome, n_feat, len(seeds), account_dim, hidden, out, act, target_side=target_side)
+                 device="cuda", target_side: bool = False, split_direction: bool = False) -> PolicyNet:
+    m = PolicyNet(genome, n_feat, len(seeds), account_dim, hidden, out, act,
+                  target_side=target_side, split_direction=split_direction)
     initialize(m, seeds)
     return m.to(device)
 
@@ -394,24 +397,27 @@ def build_policy(genome: dict, n_feat: int, seeds, account_dim: int, hidden: int
 class FrozenHeadPolicyNet(nn.Module):
     """PPO actor or critic of E members consuming precomputed frozen Stage-2 encoder outputs (L = 1).
 
-    When `target_side=True`, direction logits `[FLAT, LONG, SHORT]` use only normalized market signals `s`
-    (no `account`), while leverage / size / SL / TP use `[s, acc_norm(account)]`.
+    Default (`split_direction=False`): one unified head over `[s, acc_norm(account)]`. Optional legacy
+    `split_direction=True` feeds direction logits `[FLAT, LONG, SHORT]` from `s` alone.
     """
 
     def __init__(self, sig_dim: int, E: int, account_dim: int, hidden: int, out: int, act: str, layers: int = 2,
-                 target_side: bool = False):
+                 target_side: bool = False, split_direction: bool = False):
         super().__init__()
         self.E, self.L, self.sig_dim, self.out_dim = int(E), 1, int(sig_dim), int(out)
         self.layers = int(layers)
         self.target_side = bool(target_side)
+        self.split_direction = bool(split_direction)
+        if self.split_direction and not self.target_side:
+            raise ValueError("split_direction=True requires target_side=True")
         if self.layers not in (1, 2):
             raise ValueError(f"FrozenHeadPolicyNet layers must be 1 or 2, got {layers}")
         self.sig_norm = Norm(E, self.sig_dim, "ln")
         self.acc_norm = Norm(E, account_dim, "ln")
         self.act = act_fn(act)
-        if self.target_side:
+        if self.split_direction:
             if self.out_dim <= 3:
-                raise ValueError(f"target_side actor needs out > 3, got {out}")
+                raise ValueError(f"split_direction actor needs out > 3, got {out}")
             self.dir_h1 = Linear(E, self.sig_dim, hidden)
             self.dir_h2 = Linear(E, hidden, hidden) if self.layers == 2 else None
             self.dir_out = Linear(E, hidden, 3)
@@ -432,7 +438,7 @@ class FrozenHeadPolicyNet(nn.Module):
         if self.h2 is not None:
             h = self.act(self.h2(h))
         risk = self.out(h)
-        if not self.target_side:
+        if not self.split_direction:
             return risk
         hd = self.act(self.dir_h1(s))
         if self.dir_h2 is not None:
@@ -441,9 +447,10 @@ class FrozenHeadPolicyNet(nn.Module):
 
 
 def build_frozen_policy(sig_dim: int, seeds, account_dim: int, hidden: int, out: int, act: str,
-                        device="cuda", layers: int = 2, target_side: bool = False) -> FrozenHeadPolicyNet:
+                        device="cuda", layers: int = 2, target_side: bool = False,
+                        split_direction: bool = False) -> FrozenHeadPolicyNet:
     m = FrozenHeadPolicyNet(sig_dim, len(seeds), account_dim, hidden, out, act, layers=layers,
-                            target_side=target_side)
+                            target_side=target_side, split_direction=split_direction)
     initialize(m, seeds)
     return m.to(device)
 
@@ -451,16 +458,19 @@ def build_frozen_policy(sig_dim: int, seeds, account_dim: int, hidden: int, out:
 class FlatWindowPolicyNet(nn.Module):
     """PPO actor or critic of E members over a flattened signal window `(E, N, W, F)` + current account `(E, N, A)`.
 
-    When `target_side=True`, direction logits `[FLAT, LONG, SHORT]` use only the normalized signal window `s`
-    (no `account`), while leverage / size / SL / TP use `[s, acc_norm(account)]`.
+    Default (`split_direction=False`): one unified head over `[s, acc_norm(account)]`. Optional legacy
+    `split_direction=True` feeds direction logits `[FLAT, LONG, SHORT]` from `s` alone.
     """
 
     def __init__(self, sig_dim: int, window: int, E: int, account_dim: int, hidden: int, out: int,
-                 act: str, layers: int = 2, target_side: bool = False):
+                 act: str, layers: int = 2, target_side: bool = False, split_direction: bool = False):
         super().__init__()
         self.E, self.L, self.sig_dim, self.out_dim = int(E), int(window), int(sig_dim), int(out)
         self.layers = int(layers)
         self.target_side = bool(target_side)
+        self.split_direction = bool(split_direction)
+        if self.split_direction and not self.target_side:
+            raise ValueError("split_direction=True requires target_side=True")
         if self.L < 1:
             raise ValueError(f"FlatWindowPolicyNet window must be >= 1, got {window}")
         if self.layers not in (1, 2):
@@ -469,9 +479,9 @@ class FlatWindowPolicyNet(nn.Module):
         self.sig_norm = Norm(E, flat_dim, "ln")
         self.acc_norm = Norm(E, account_dim, "ln")
         self.act = act_fn(act)
-        if self.target_side:
+        if self.split_direction:
             if self.out_dim <= 3:
-                raise ValueError(f"target_side actor needs out > 3, got {out}")
+                raise ValueError(f"split_direction actor needs out > 3, got {out}")
             self.dir_h1 = Linear(E, flat_dim, hidden)
             self.dir_h2 = Linear(E, hidden, hidden) if self.layers == 2 else None
             self.dir_out = Linear(E, hidden, 3)
@@ -493,7 +503,7 @@ class FlatWindowPolicyNet(nn.Module):
         if self.h2 is not None:
             h = self.act(self.h2(h))
         risk = self.out(h)
-        if not self.target_side:
+        if not self.split_direction:
             return risk
         hd = self.act(self.dir_h1(s))
         if self.dir_h2 is not None:
@@ -503,9 +513,9 @@ class FlatWindowPolicyNet(nn.Module):
 
 def build_flat_window_policy(sig_dim: int, window: int, seeds, account_dim: int, hidden: int, out: int,
                              act: str, device="cuda", layers: int = 2,
-                             target_side: bool = False) -> FlatWindowPolicyNet:
+                             target_side: bool = False, split_direction: bool = False) -> FlatWindowPolicyNet:
     m = FlatWindowPolicyNet(sig_dim, window, len(seeds), account_dim, hidden, out, act, layers=layers,
-                            target_side=target_side)
+                            target_side=target_side, split_direction=split_direction)
     initialize(m, seeds)
     return m.to(device)
 
@@ -529,7 +539,7 @@ def apply_actor_init_prior(actor: nn.Module, sp: dict, prior: dict, action_style
     lev_decay = float(prior.get("lev_decay", 0.7))
     keep_b = float(prior.get("tpsl_keep_bias", 2.5))
 
-    if action_style == "target_side":
+    if getattr(actor, "split_direction", False):
         dir_head = actor.dir_out if getattr(actor, "dir_out", None) is not None else actor.dir_h2
         risk_head = actor.out if hasattr(actor, "out") else actor.h2
         if dir_head.o != sz[0] or risk_head.o != sum(sz[1:]):
@@ -555,7 +565,8 @@ def apply_actor_init_prior(actor: nn.Module, sp: dict, prior: dict, action_style
         raise ValueError(f"actor head out_dim {head.o} != sum(cont_action.sizes) {sum(sz)}")
     bias = torch.zeros(head.o, dtype=torch.float32)
     off = 0
-    bias[off + 0] = noop_b
+    if action_style == "impulse":
+        bias[off + 0] = noop_b
     off += sz[0]
     bias[off:off + sz[1]] = -lev_decay * torch.arange(sz[1], dtype=torch.float32)
     off += sz[1]

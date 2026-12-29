@@ -61,21 +61,24 @@ def _should_compile_policy(spec: dict) -> bool:
     return True
 
 
-def _build_one_policy(spec: dict, F_: int, seeds, out_dim: int, device, target_side: bool = False):
+def _build_one_policy(spec: dict, F_: int, seeds, out_dim: int, device, target_side: bool = False,
+                      split_direction: bool = False):
     kind = spec.get("kind")
     if kind == "frozen_head":
         return M.build_frozen_policy(
             F_, seeds, ACCOUNT_DIM, int(spec["head_hidden"]), int(out_dim),
-            spec["head_act"], device, layers=int(spec.get("head_layers", 2)), target_side=target_side,
+            spec["head_act"], device, layers=int(spec.get("head_layers", 2)),
+            target_side=target_side, split_direction=split_direction,
         )
     if kind == "flat_mlp":
         return M.build_flat_window_policy(
             F_, int(spec["window"]), seeds, ACCOUNT_DIM, int(spec["head_hidden"]), int(out_dim),
-            spec["head_act"], device, layers=int(spec.get("head_layers", 2)), target_side=target_side,
+            spec["head_act"], device, layers=int(spec.get("head_layers", 2)),
+            target_side=target_side, split_direction=split_direction,
         )
     return M.build_policy(
         spec["genome"], F_, seeds, ACCOUNT_DIM, int(spec["head_hidden"]),
-        int(out_dim), spec["head_act"], device, target_side=target_side,
+        int(out_dim), spec["head_act"], device, target_side=target_side, split_direction=split_direction,
     )
 
 
@@ -84,10 +87,13 @@ def build(P: dict, F_: int, seeds, sp: dict, device):
     a, c = P["actor"], P["critic"]
     action_style = str(P.get("ppo", {}).get("action_style", P.get("action_style", "impulse")))
     is_tgt = action_style == "target_side"
-    actor = _build_one_policy(a, F_, seeds, sum(CA.sizes(sp, action_style=action_style)), device, target_side=is_tgt)
+    split_dir = bool(a.get("split_direction", False))
+    actor = _build_one_policy(a, F_, seeds, sum(CA.sizes(sp, action_style=action_style)), device,
+                              target_side=is_tgt, split_direction=split_dir)
     if a.get("init_prior"):
         M.apply_actor_init_prior(actor, sp, a["init_prior"], action_style=action_style)
-    critic = _build_one_policy(c, F_, [critic_seed(s) for s in seeds], 1, device, target_side=False)
+    critic = _build_one_policy(c, F_, [critic_seed(s) for s in seeds], 1, device,
+                               target_side=False, split_direction=False)
     return actor, critic
 
 
@@ -893,10 +899,14 @@ def replay(actor: M.PolicyNet, X: torch.Tensor, segments: list[dict], env_cfg: d
 def stack_members(states: list[dict], P_actor: dict, F_: int, sp: dict, device, action_style: str = "impulse"):
     """Ensemble actor whose member j holds states[j] (ens.member_state of any trained ensemble): all checkpoints of
     all seeds replayed in one pass."""
-    is_tgt = (action_style == "target_side") or ("dir_h1.weight" in states[0])
+    st0 = states[0]
+    split_dir = ("dir_h1.weight" in st0) or bool(P_actor.get("split_direction", False))
+    out_w = st0["out.weight"] if "out.weight" in st0 else st0["h2.weight"]
+    tgt_out_dim = sum(CA.sizes(sp, action_style="target_side"))
+    is_tgt = (action_style == "target_side") or split_dir or (int(out_w.shape[-1]) == tgt_out_dim)
     astyle = "target_side" if is_tgt else "impulse"
     net = _build_one_policy(P_actor, F_, list(range(len(states))), sum(CA.sizes(sp, action_style=astyle)), device,
-                            target_side=is_tgt)
+                            target_side=is_tgt, split_direction=split_dir)
     for j, st in enumerate(states):
         EN.load_member(net, j, st)
     return net

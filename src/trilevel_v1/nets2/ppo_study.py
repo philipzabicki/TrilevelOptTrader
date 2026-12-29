@@ -429,7 +429,8 @@ def _run_seed_batch_on_fold(
     # Batched ES replay across all (E * len(thresholds)) checkpoints
     t_ev = time.perf_counter()
     flat_states = [ck_states[th][e] for e in range(E) for th in thresholds]
-    es_net = PPO.stack_members(flat_states, P["actor"], int(X_v.shape[1]), sp, device)
+    astyle = str(P["ppo"].get("action_style", "impulse"))
+    es_net = PPO.stack_members(flat_states, P["actor"], int(X_v.shape[1]), sp, device, action_style=astyle)
     es_raw = PPO.replay(es_net, X_v, [fd["per"]["es"]], env_c, fd["rows"], device, threads=replay_threads, records=True)
     del es_net
     if device.type == "cuda":
@@ -453,7 +454,7 @@ def _run_seed_batch_on_fold(
 
     val_by_seed: dict[str, dict | None] = {str(s): None for s in seeds}
     if val_states:
-        val_net = PPO.stack_members(val_states, P["actor"], int(X_v.shape[1]), sp, device)
+        val_net = PPO.stack_members(val_states, P["actor"], int(X_v.shape[1]), sp, device, action_style=astyle)
         val_raw = PPO.replay(val_net, X_v, [fd["per"]["val"]], env_c, fd["rows"], device, threads=replay_threads, records=True)
         del val_net
         if device.type == "cuda":

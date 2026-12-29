@@ -83,7 +83,7 @@ def test_target_action_dist_log_prob_inactive_size_and_entropy_grad():
     assert torch.all(size_ab.grad[1:3] == 0.0)
 
 
-def test_target_side_split_head_account_invariance_and_stack_parity():
+def test_target_side_unified_and_legacy_split_head_parity():
     sp = _sp()
     prior = {"weight_scale": 0.1, "lev_decay": 0.7, "tpsl_keep_bias": 2.5}
     spec_conv = {
@@ -100,11 +100,12 @@ def test_target_side_split_head_account_invariance_and_stack_parity():
                 "head_act": "SiLU", "init_prior": prior}
     spec_froz = {"kind": "frozen_head", "head_hidden": 32, "head_layers": 2, "head_act": "SiLU", "init_prior": prior}
 
+    # 1. Default target_side = ONE unified head seeing full [market, account], zero stay_bonus
     for spec in (spec_conv, spec_mlp, spec_froz):
         P = {"actor": spec, "critic": dict(spec, init_prior=None), "ppo": {"action_style": "target_side"}}
         actor, critic = PPO.build(P, 12, [10, 11, 12], sp, torch.device("cpu"))
-        assert actor.target_side and actor.dir_h1 is not None and not hasattr(actor, "stay_bonus")
-        assert not critic.target_side and critic.dir_h1 is None
+        assert actor.target_side and not actor.split_direction and actor.dir_h1 is None and not hasattr(actor, "stay_bonus")
+        assert not critic.target_side and not critic.split_direction and critic.dir_h1 is None
 
         x = torch.randn(3, 4, actor.L, 12)
         acc_flat = torch.zeros(3, 4, PPO.ACCOUNT_DIM)
@@ -116,25 +117,41 @@ def test_target_side_split_head_account_invariance_and_stack_parity():
         out_long = actor(x, acc_long)
         assert out_flat.shape == (3, 4, sum(CA.sizes(sp, action_style="target_side")))
 
-        # Direction logits [FLAT, LONG, SHORT] MUST be BITWISE INVARIANT to account state!
-        assert torch.equal(out_flat[..., :3], out_long[..., :3])
-        # Risk/execution logits (leverage, SL, TP, size) MUST still respond to account state!
+        # Unified head: BOTH direction logits and risk logits see account state
+        assert not torch.allclose(out_flat[..., :3], out_long[..., :3])
         assert not torch.allclose(out_flat[..., 3:], out_long[..., 3:])
 
-        # Step-0 leverage prior still active (~2x calm start), direction logits symmetric near 0
+        # Step-0 leverage prior active (~2x calm start), direction logits symmetric near 0 (no noop_bias!)
         lev_logits = out_flat[..., 3:3 + int(sp["lev_max"])].detach()
         assert float(lev_logits[..., 0].mean()) > float(lev_logits[..., -1].mean()) + 15.0
         assert float(out_flat[..., :3].detach().abs().mean()) < 0.5
 
-        # Finite gradients flow to BOTH direction head and risk head
         out_long.sum().backward()
         for p in actor.parameters():
             assert p.grad is not None and torch.isfinite(p.grad).all()
 
-        # stack_members auto-detects target_side and reproduces outputs identically
+        # stack_members auto-detects unified target_side even without explicit action_style and matches outputs
         states = [EN.member_state(actor, e) for e in range(3)]
         rebuilt = PPO.stack_members(states, spec, 12, sp, torch.device("cpu"))
-        assert rebuilt.target_side
+        assert rebuilt.target_side and not rebuilt.split_direction
+        with torch.no_grad():
+            assert torch.allclose(rebuilt(x, acc_long), out_long.detach(), atol=1e-5)
+
+    # 2. Optional legacy split_direction=True still loads & stays bitwise account-invariant on direction head
+    for spec_base in (spec_conv, spec_mlp, spec_froz):
+        spec = dict(spec_base, split_direction=True)
+        P = {"actor": spec, "critic": dict(spec_base, init_prior=None), "ppo": {"action_style": "target_side"}}
+        actor, _ = PPO.build(P, 12, [10, 11, 12], sp, torch.device("cpu"))
+        assert actor.target_side and actor.split_direction and actor.dir_h1 is not None
+        x = torch.randn(3, 4, actor.L, 12)
+        acc_flat = torch.zeros(3, 4, PPO.ACCOUNT_DIM); acc_flat[..., 6] = 1.0
+        acc_long = torch.randn(3, 4, PPO.ACCOUNT_DIM); acc_long[..., 0] = 2.5
+        out_flat, out_long = actor(x, acc_flat), actor(x, acc_long)
+        assert torch.equal(out_flat[..., :3], out_long[..., :3])
+        assert not torch.allclose(out_flat[..., 3:], out_long[..., 3:])
+        states = [EN.member_state(actor, e) for e in range(3)]
+        rebuilt = PPO.stack_members(states, spec_base, 12, sp, torch.device("cpu"))
+        assert rebuilt.target_side and rebuilt.split_direction
         with torch.no_grad():
             assert torch.allclose(rebuilt(x, acc_long), out_long.detach(), atol=1e-5)
 
