@@ -205,6 +205,10 @@ class ContinuousMemberEnv:
         self.markets = markets
         self.B = sum(int(n) for _, _, n in markets)
         self.sp = CA.spec(markets[0][1])
+        self.taker_rates = np.concatenate([
+            np.full(int(n), float(ec.get("taker_rate", 0.00045)), dtype=np.float64)
+            for _, ec, n in markets
+        ])
         self.cores = [hlsim.HlEnv(mkt, ecfg, int(n), self.threads) for mkt, ecfg, n in markets]
         self.ep = np.zeros(self.B, np.int64)
 
@@ -245,12 +249,32 @@ def digest(out: dict) -> str:
     return h.hexdigest()
 
 
-def reward(kind: str, out: dict, stats: dict) -> np.ndarray:
-    """The reward modes of rl.ppo_train.Trainer._rollout (same formulas)."""
+def reward(kind: str, out: dict, stats: dict, taker_rate: float | np.ndarray = 0.00045) -> np.ndarray:
+    """The reward modes of rl.ppo_train.Trainer._rollout plus symmetric & mark-to-close log-growth."""
     ea, eb = np.asarray(out["equity_after"], np.float64), np.asarray(out["equity_before"], np.float64)
     if kind == "log_growth":
         stats["log_floor"] = stats.get("log_floor", 0) + int((ea <= 1e-6).sum())
         return np.log(np.maximum(ea, 1e-6) / eb)
+    if kind == "log_growth_no_funding":
+        fund = np.asarray(out["funding"], np.float64)
+        ea2 = ea - fund
+        stats["log_floor"] = stats.get("log_floor", 0) + int((ea2 <= 1e-6).sum())
+        return np.log(np.maximum(ea2, 1e-6) / eb)
+    if kind == "log_growth_mtc_no_funding":
+        # Mark-to-close (liquidation-value) log-growth without funding:
+        # V_t = equity_t - |pos_t| * mark_t * taker_rate (pos is in 1e-5 BTC lots, mark in USD).
+        # Full round-trip taker fee is booked at open; closing has zero extra fee shock; open positions are never
+        # forcibly closed at truncation; telescopes exactly to log(equity_end / equity_0) across closed trades.
+        fund = np.asarray(out["funding"], np.float64)
+        pb = np.abs(np.asarray(out["pos_before"], np.float64)) * 1e-5
+        pa = np.abs(np.asarray(out["pos_after"], np.float64)) * 1e-5
+        mb = np.asarray(out["mark_before"], np.float64)
+        ma = np.asarray(out["mark_after"], np.float64)
+        rate = np.asarray(taker_rate, np.float64)
+        vb = np.maximum(eb - pb * mb * rate, 1e-6)
+        va = (ea - fund) - pa * ma * rate
+        stats["log_floor"] = stats.get("log_floor", 0) + int((va <= 1e-6).sum())
+        return np.log(np.maximum(va, 1e-6) / vb)
     if kind == "log_growth_open_free_no_funding":
         fund = np.asarray(out["funding"], np.float64)
         fees = np.asarray(out["fees"], np.float64)
@@ -495,7 +519,7 @@ class EnsTrainer:
                 if "lev_after" in o:
                     stats[e]["lev_sum"] = stats[e].get("lev_sum", 0.0) + float(np.asarray(o["lev_after"], np.float64).sum())
                 stats[e]["steps_total"] = stats[e].get("steps_total", 0) + int(self.B)
-                rw = reward(kind, o, stats[e])
+                rw = reward(kind, o, stats[e], taker_rate=getattr(env, "taker_rates", 0.00045))
                 stats[e]["reward_sum"] = stats[e].get("reward_sum", 0.0) + float(rw.sum())
                 rews.append(rw)
                 dones.append(done)

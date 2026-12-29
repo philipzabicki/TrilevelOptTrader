@@ -234,3 +234,51 @@ def test_ppo_env_cfg_size_frac_min_override_and_hlsim():
     assert 85.0 <= notional <= 115.0
     assert 0.085 <= pos_rel <= 0.115
 
+
+def test_symmetric_and_mtc_rewards_telescoping_and_zero_close_shock():
+    hlsim = pytest.importorskip("hlsim")
+    frag = "s3_es1"
+    if not (rldata.RL_ROOT / "fragments" / frag / "market.npz").exists():
+        pytest.skip(f"fragment {frag} not present")
+    env_c = dict(PN155.env_cfg())
+    mkt, meta = ENV.make_market(frag, book=False)
+    rate = float(meta["taker_rate"])
+    env_c["taker_rate"] = rate  # verify HlEnv accepts extra taker_rate key cleanly
+    sp = CA.spec(env_c)
+    core = hlsim.HlEnv(mkt, env_c, 1, 2)
+    o = core.reset_masked([123], [True])
+    eq0 = float(o["equity_after"][0]) if "equity_after" in o else float(env_c["equity0_usd"])
+
+    # Full closed round-trip: OPEN LONG (t=0), HOLD (t=1..4), CLOSE to FLAT (t=5)
+    seq = [1, 1, 1, 1, 1, 0]
+    r_sym, r_mtc, r_of = [], [], []
+    outs = []
+    for tgt in seq:
+        ps = CA.pos_side_from_account_np(o["obs"])
+        a = np.array([[float(tgt), 2.0, 0.0, 0.0, 0.5, 0.5, 0.5]], dtype=np.float32)
+        o = CA.step_target(core, a, ps, sp)
+        outs.append(o)
+        r_sym.append(float(PPO.reward("log_growth_no_funding", o, {}, taker_rate=rate)[0]))
+        r_mtc.append(float(PPO.reward("log_growth_mtc_no_funding", o, {}, taker_rate=rate)[0]))
+        r_of.append(float(PPO.reward("log_growth_open_free_no_funding", o, {}, taker_rate=rate)[0]))
+
+    # Ensure no funding occurred on these 6 minutes (pick a seed/step if needed; usually 6m has 0 funding)
+    tot_fund = sum(float(x["funding"][0]) for x in outs)
+    if abs(tot_fund) < 1e-12:
+        eq_end = float(outs[-1]["equity_after"][0])
+        true_lg = float(np.log(eq_end / eq0))
+        # Both symmetric AND mark-to-close MUST telescope to exact true log(equity_end / equity_0)!
+        assert sum(r_sym) == pytest.approx(true_lg, abs=1e-11)
+        assert sum(r_mtc) == pytest.approx(true_lg, abs=1e-11)
+        # Meanwhile open_free overstates true log-growth because open fee/slippage were refunded!
+        assert sum(r_of) > true_lg + 1e-4
+
+    # On the CLOSE step (index -1), mark-to-close has ZERO taker-fee shock vs symmetric:
+    # r_mtc[-1] - r_sym[-1] must be strictly positive (approximately +close_fee / equity)
+    close_out = outs[-1]
+    assert float(close_out["fees"][0]) > 0.0
+    assert r_mtc[-1] > r_sym[-1] + 0.5 * (float(close_out["fees"][0]) / float(close_out["equity_before"][0]))
+    # On the OPEN step (index 0), mark-to-close books the full round-trip fee upfront (strictly below symmetric)
+    assert r_mtc[0] < r_sym[0] - 0.5 * (float(outs[0]["fees"][0]) / float(outs[0]["equity_before"][0]))
+
+

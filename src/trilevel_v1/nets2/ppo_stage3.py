@@ -247,6 +247,7 @@ def allocate_continuous_markets(
         ep_ms = min(target_ms, max_ms)
         ec = dict(env_cfg)
         ec["episode_len_ms"] = float(ep_ms)
+        ec["taker_rate"] = float(meta["taker_rate"])
         markets.append((mkt, ec, int(n_acc)))
         infos.append({
             "n_frags": n_frags,
@@ -605,7 +606,8 @@ def run_pilot(cfg_path: Path, device: str = "cuda", compile_: bool = True) -> di
             ent_desc = f"{pp['entropy_coef']}->{pp['entropy_coef_end']}" if pp.get("entropy_coef_end") is not None else str(pp["entropy_coef"])
             C.log(f"[PPO {key}] Starting E={E} seeds {ppo_seeds} -> {thresholds[-1]:,} dec/seed | "
                   f"sig={sig_slice}({X_v.shape[1]}) B={pp['num_envs']} H={pp['rollout_len']} mb={pp['minibatch']} "
-                  f"ep={ep_days or '1h'} fmin={env_c['size_frac_min']:.2f} ent={ent_desc} ({pp.get('entropy_mode', 'legacy')}) lr={pp['lr_actor']}")
+                  f"ep={ep_days or '1h'} fmin={env_c['size_frac_min']:.2f} rew={pp['reward']} "
+                  f"g={pp['gamma']} lam={pp['gae_lambda']} ent={ent_desc} ({pp.get('entropy_mode', 'legacy')}) lr={pp['lr_actor']}")
 
             tr = PPO.EnsTrainer(
                 P, ppo_seeds, X_v, rows, env_c, frags,
