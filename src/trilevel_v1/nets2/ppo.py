@@ -521,7 +521,8 @@ class EnsTrainer:
                 stats[e]["steps_total"] = stats[e].get("steps_total", 0) + int(self.B)
                 rw = reward(kind, o, stats[e], taker_rate=getattr(env, "taker_rates", 0.00045))
                 stats[e]["reward_sum"] = stats[e].get("reward_sum", 0.0) + float(rw.sum())
-                rews.append(rw)
+                rscale = float(self.pp.get("reward_scale", 1.0))
+                rews.append(rw * rscale if rscale != 1.0 else rw)
                 dones.append(done)
                 terms.append(term)
                 nxt_outs.append(o)
@@ -618,7 +619,7 @@ class EnsTrainer:
             adv[:, :, t] = last
         b["value_target"] = adv + v
         if self.pp["adv_norm"] in ("rollout", "both"):
-            adv = standardize(adv, (1, 2), 1e-4)                         # torchrl GAE average_gae
+            adv = standardize(adv, (1, 2), 1e-8)                         # small eps safe for log_growth scale
         b["advantage"] = adv
 
     # ------------------------------------------------------------------------------------------ update
@@ -716,11 +717,19 @@ class EnsTrainer:
         frac = min(1.0, max(0.0, (self.decisions // self.E) / float(self._target_T)))
         return e0 + (float(e1) - e0) * frac
 
+    def _current_lr_mult(self) -> float:
+        end_f = self.pp.get("lr_end_frac")
+        if end_f is None or not self._target_T:
+            return 1.0
+        frac = min(1.0, max(0.0, (self.decisions // self.E) / float(self._target_T)))
+        return 1.0 + (float(end_f) - 1.0) * frac
+
     # ------------------------------------------------------------------------------------------ run
     def train_to(self, T: int, on_checkpoint=None, checkpoints=()) -> None:
         """Train until T decisions PER MEMBER; on_checkpoint(self) when the per-member count hits a checkpoint."""
         self._target_T = int(T)
         ck = set(int(c) for c in checkpoints)
+        rscale = float(self.pp.get("reward_scale", 1.0))
         while self.decisions // self.E < T:
             per = self.decisions // self.E
             if (T - per) % self.B:
@@ -733,6 +742,7 @@ class EnsTrainer:
                 self._gae(b)
             t1 = time.perf_counter()
             self.cur_ent = self._current_entropy_coef()
+            self.opt.lr = self._current_lr_mult()
             upd = self._update(b)
             if self.device.type == "cuda":
                 torch.cuda.synchronize()
@@ -743,8 +753,8 @@ class EnsTrainer:
             vt, val = b["value_target"].reshape(self.E, -1), b["value"].reshape(self.E, -1)
             ev = (1.0 - (vt - val).var(1) / vt.var(1).clamp_min(1e-12)).tolist()
             row = {"update": self.updates, "decisions_per_member": self.decisions // self.E, "steps": h,
-                   "entropy_coef": self.cur_ent, "collect_s": t1 - t0, "update_s": t2 - t1,
-                   "mean_reward": b["reward"].mean(dim=(1, 2)).tolist(), "explained_variance_pre": ev,
+                   "entropy_coef": self.cur_ent, "lr_mult": self.opt.lr, "collect_s": t1 - t0, "update_s": t2 - t1,
+                   "mean_reward": (b["reward"].mean(dim=(1, 2)) / rscale).tolist(), "explained_variance_pre": ev,
                    "env": self._last_stats, **upd,
                    "cuda_max_alloc_gb": torch.cuda.max_memory_allocated() / 2 ** 30 if self.device.type == "cuda"
                    else 0.0}

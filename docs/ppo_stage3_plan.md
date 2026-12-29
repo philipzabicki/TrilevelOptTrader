@@ -169,3 +169,34 @@ Wszystkie `24` próby Szczebla 1 i awans `p019` na Szczebel 2 ukończyły się c
    - **`uni_mlp_w16_sig12`:** `s90` i `s92` zgasły w `100% FLAT`, natomiast `s91` otworzyło **1 pozycję** pod `argmax` i trzymało ją **`16 943–20 160` minut z `0` zamknięć** (`when_FLAT: 72% FLAT / 28% SHORT`, po wejściu `when_SHORT: 91,7% SHORT`).
    - **`uni_conv_w32_sig12`:** **wszystkie `3/3` ziarna** otworzyły pod `argmax` dokładnie **1 pozycję** i **ani razu jej nie zamknęły** (`s90`: `12 128–16 954` min, `when_FLAT: 91% FLAT / 7% LONG` → `when_LONG: 91,6% LONG`; `s91`: `20 160` min `SHORT`, `99,5%` hold; `s92`: `20 160` min `LONG`, `99,8%` hold).
    - **Rozstrzygająca diagnoza:** kiedy jedna wspólna głowa widzi `account`, natychmiast odkrywa dokładną lukę w `log_growth_open_free_no_funding`: otwarcie z `FLAT` kosztuje w nagrodzie **`0,00`**, trzymanie do końca 14-dniowego epizodu kosztuje **`0,00`**, a **zamknięcie zawsze karze nagrodę `−4,5 bp` + poślizg**. Zatem optymalnym „obejściem” tej funkcji nagrody jest otworzyć 1 pozycję i nigdy jej nie zamykać (`closes = 0`). To ten sam mechanizm, który wcześniej blokował zamykanie w `impulse` (`P(CLOSE) < 0,5%` w `diag_f1_v3`). Następny krok (naprawa funkcji nagrody na symetryczny `log_growth` bez `open_free` albo dokładny `mark-to-close` z księgowaniem całego kosztu round-trip przy otwarciu i `0 bp` kary przy zamknięciu) u użytkownika.
+
+## 9. Przebudowa przestrzeni hiperparametrów pod `study_v2` (`nets2_ppo_space-2.0`, 2026-12-29)
+
+Zatwierdzone zmiany względem `nets2_ppo_space-1.1` (z pełnym rejestrem wyciętych/zamrożonych parametrów do ewentualnego powrotu):
+
+1. **Dłuższy horyzont GAE i gęstsze aktualizacje:**
+   - `gamma`: `[0,9900; 0,9998]` → **`[0,9980; 0,9999]`** (`1 − γ ∈ [1e-4; 2e-3]` log, dyskonto `8,3 h – 7 dni`).
+   - `gae_lambda`: `[0,850; 0,997]` → **`[0,950; 0,999]`** (`1 − λ ∈ [1e-3; 5e-2]` log, pamięć GAE `20 min – 16,7 h`).
+   - `rollout_len`: `{60, 120, 240, 480}` → **`{120, 240, 480, 720}` min** (`2–12 h`); `num_envs`: `{128, 256, 512}` → **`{64, 128, 256}`**; bezpiecznik `num_envs × rollout_len ≤ 65 536` (redukuje `num_envs`, zachowując pełne `rollout_len = 720` przy `64` kontach → `46 080` dec/akt.).
+2. **Entropia i `lr`:**
+   - `entropy_coef`: **`[5e-4; 5e-2]` (log)** z liniowym wygaszaniem do `0,0` pod `argmax`.
+   - `lr_actor`: **`[5e-5; 1e-3]` (log)**, `lr_critic_ratio ∈ [0,5; 3,0]` + nowy przełącznik **`lr_anneal ∈ {True, False}`** (liniowe zejście do `0,1 × lr` w `EnsAdamW` bez rekompilacji).
+3. **Naprawa skali numerycznej krytyka (`ppo.py`):**
+   - `reward_scale = 100,0` dla bezwymiarowych nagród `log_growth*` (log-wzrost w procentach, aby `smooth_l1(beta=1,0)` i `Adam(eps=1e-8)` pracowały w skali `O(0,01–1,0)`, przy logowaniu `mean_reward` nadal w jednostkach surowych); `eps` normalizacji przewag w `_gae` obniżone z `1e-4` do `1e-8`.
+4. **Rejestr parametrów wyciętych / zamrożonych z `nets2_ppo_space-1.1` (do ewentualnego przywrócenia):**
+
+| Usunięty / zamrożony parametr (`v1.1`) | Stary zakres w `v1.1` | Wartość zamrożona w `v2.0` | Powód |
+| --- | --- | --- | --- |
+| `prior_noop_bias` | `[0,5; 3,0]` | brak w `target_side` | Dotyczyło tylko trybu impulsowego `NOOP/CLOSE/BUY/SELL` |
+| `use_actor_prior`, `prior_w_scale`, `prior_tpsl_keep` | `{T,F}`, `{0,05; 0,1; 0,25}`, `[1,0; 3,0]` | zawsze aktywny, `0,1`, `2,5` | Zredukowano `4` wymiary prioru do jednego `prior_lev_decay ∈ [0,2; 1,0]` |
+| `actor_act`, `critic_act` | `{SiLU, GELU, ReLU}` (×2) | `SiLU` | Kosmetyka podwajająca wymiary TPE |
+| `actor_norm`, `critic_norm` | `{ln, rms}` (×2) | `ln` | Kosmetyka podwajająca wymiary TPE |
+| `actor_patch_32/64`, `critic_patch_32/64` | `W32:{2,4}`, `W64:{4,8}` (×2) | `W32→2`, `W64→4`, `W128→8` (`T=16`) | Deterministyczne bezstratne pakowanie |
+| `W = 4` w `WINDOWS_SEQ` | `{4, 8, 16, 32, 64, 128}` | `{8, 16, 32, 64, 128}` | Pokryte przez `MLP W=4` |
+| `gru_ffn`, `conv_ffn`, `lru_ffn`, `attn_ffn` (×2) | `gru/lru:{0, 2}`, `conv/attn:{1,5; 2,0}` | `gru:none`, `conv/lru/attn:swiglu 2,0` | Redukcja warunkowych mikrozmiennych rodzin |
+| `lru_state`, `lru_phase` (×2) | `{64, 128}`, `{π/10, 2π}` | `64`, `π/10` | Zostawiono 1 główne pokrętło `lru_rmin ∈ {0,85; 0,95}` |
+| `critic_loss` | `{smooth_l1, l2}` | `smooth_l1` | Odporność na rzadkie skoki / likwidacje |
+| `adv_norm` | `{both, minibatch, rollout}` | `both` | Stabilny standard PPO |
+| `grad_clip` | `{0,5; 1,0; 2,0}` | `1,0` | Stabilny standard PPO |
+| `entropy_on`, `entropy_anneal` | `{T, F}`, `{T, F}` | zawsze włączona, wygaszana `→ 0` | Zgodność eksploracji na starcie z `argmax` na końcu |
+| `use_weight_decay` + ciągłe `weight_decay` | `{F, T}` + `[1e-5; 1e-2]` log | jedna zmienna `{0,0; 1e-4; 1e-3}` | 2 zmienne scalone w 1 |

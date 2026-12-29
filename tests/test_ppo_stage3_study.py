@@ -82,7 +82,8 @@ def test_all_five_families_build_forward_backward_and_stack():
         acc = torch.randn(3, 5, PPO.ACCOUNT_DIM)
         ya = actor(xa, acc)
         yc = critic(xc, acc)
-        assert ya.shape == (3, 5, sum(CA.sizes(sp))), tag
+        astyle = cfg["ppo"].get("action_style", "impulse")
+        assert ya.shape == (3, 5, sum(CA.sizes(sp, action_style=astyle))), tag
         assert yc.shape == (3, 5, 1), tag
         assert torch.isfinite(ya).all() and torch.isfinite(yc).all(), tag
 
@@ -93,7 +94,7 @@ def test_all_five_families_build_forward_backward_and_stack():
 
         # Verify stack_members reproduces actor outputs exactly
         st = [EN.member_state(actor, e) for e in range(3)]
-        actor_re = PPO.stack_members(st, cfg["actor"], F_, sp, torch.device("cpu"))
+        actor_re = PPO.stack_members(st, cfg["actor"], F_, sp, torch.device("cpu"), action_style=astyle)
         with torch.no_grad():
             assert torch.allclose(actor_re(xa, acc), ya.detach(), atol=1e-5), tag
 
@@ -106,10 +107,19 @@ def test_ppo_space_random_and_tpe_proposals_60_trials():
         sampler=optuna.samplers.TPESampler(seed=42, n_startup_trials=20, multivariate=True, group=True),
     )
     seen_fams = set()
+    seen_rollouts = set()
     for i in range(60):
         t = study.ask()
         cfg = PSP.suggest(t)
+        pp = cfg["ppo"]
         seen_fams.add(cfg["actor"]["family"])
+        seen_rollouts.add(pp["rollout_len"])
+        assert pp["num_envs"] * pp["rollout_len"] <= PSP.MAX_ROLLOUT_BATCH
+        assert 0.9980 <= pp["gamma"] <= 0.9999
+        assert 0.950 <= pp["gae_lambda"] <= 0.999
+        assert pp["entropy_coef_end"] == 0.0
+        assert pp["reward_scale"] == pytest.approx(100.0)
+        assert pp["action_style"] == "target_side"
         desc = PSP.describe(cfg)
         assert "wejście=" in desc and "aktor=" in desc and "krytyk=" in desc
 
@@ -130,6 +140,36 @@ def test_ppo_space_random_and_tpe_proposals_60_trials():
         study.tell(t, float(-0.2 + 0.01 * (i % 7)))
 
     assert seen_fams == set(PSP.FAMILIES)
+    assert 720 in seen_rollouts
+
+
+def test_reward_scale_tiny_gae_std_and_lr_annealing():
+    # 1. Verify _gae rollout standardization with tiny log_growth scale (std ~ 2e-5 << old eps 1e-4)
+    tr = object.__new__(PPO.EnsTrainer)
+    tr.pp = {"gamma": 0.9997, "gae_lambda": 0.99, "adv_norm": "rollout", "lr_end_frac": 0.1}
+    tr.E = 2
+    tr._target_T = 1000
+    tr.decisions = 0
+    g = torch.Generator().manual_seed(7)
+    r_raw = torch.randn(2, 4, 30, generator=g) * 1e-5
+    v_raw = torch.zeros_like(r_raw)
+    done = torch.zeros(2, 4, 30, dtype=torch.bool)
+    b1 = {"reward": r_raw.clone(), "value": v_raw.clone(), "next_value": v_raw.clone(), "done": done, "terminated": done}
+    b100 = {"reward": r_raw * 100.0, "value": v_raw.clone(), "next_value": v_raw.clone(), "done": done, "terminated": done}
+    tr._gae(b1)
+    tr._gae(b100)
+    # Standardized advantages must have unit std (NOT crushed by 1e-4) and match between scale=1 and scale=100!
+    assert torch.allclose(b1["advantage"].std(dim=(1, 2)), torch.ones(2), atol=1e-3)
+    assert torch.allclose(b1["advantage"], b100["advantage"], atol=1e-5)
+    # Value targets scale cleanly by 100x for smooth_l1 / Adam numerical health
+    assert torch.allclose(b100["value_target"], b1["value_target"] * 100.0, atol=1e-6)
+
+    # 2. Verify linear LR annealing multiplier 1.0 -> 0.1 across training
+    assert tr._current_lr_mult() == pytest.approx(1.0)
+    tr.decisions = 1000  # 500 per member = 50%
+    assert tr._current_lr_mult() == pytest.approx(0.55)
+    tr.decisions = 2000  # 1000 per member = 100%
+    assert tr._current_lr_mult() == pytest.approx(0.1)
 
 
 def test_template_config_null_guard():
