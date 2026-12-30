@@ -177,7 +177,13 @@ def test_ladder_median_rung3_and_scale_invariance():
     assert M10.ladder_step_v10(me, trials, {110: _res(110, 0.00), 111: _res(111, 0.09)}, seeds) == ("tell", [110, 111])  # mean 0.045 < 0.05
     assert M10.ladder_step_v10(me, trials, {110: _res(110, 0.00), 111: _res(111, 0.10)}, seeds) == ("run", [112, 113])   # mean 0.05 >= 0.05
 
-    # Exact scale invariance across 100x and 0.01x rescaling
+    # Rung-3 upper quartile Q75 of (+0.20, +0.05, -0.10) = +0.125
+    assert M10.ladder_step_v10(me, trials, {110: _res(110, 0.10), 111: _res(111, 0.14)}, seeds, rung3_q=0.75) == ("tell", [110, 111])  # mean 0.12 < 0.125
+    assert M10.ladder_step_v10(me, trials, {110: _res(110, 0.10), 111: _res(111, 0.15)}, seeds, rung3_q=0.75) == ("run", [112, 113])   # mean 0.125 >= 0.125
+    with pytest.raises(ValueError):
+        M10.gate_rung3_quantile(0.0, earlier, 1.5)
+
+    # Exact scale invariance across 100x and 0.01x rescaling (both Q50 and Q75)
     for scale in (0.01, 100.0):
         scaled_earlier = [
             dict(t, Y=t["Y"] * scale if t["admissible"] else t["Y"]) for t in earlier
@@ -185,6 +191,8 @@ def test_ladder_median_rung3_and_scale_invariance():
         scaled_trials = scaled_earlier + [me]
         assert M10.ladder_step_v10(me, scaled_trials, {110: _res(110, 0.0), 111: _res(111, 0.09 * scale)}, seeds) == ("tell", [110, 111])
         assert M10.ladder_step_v10(me, scaled_trials, {110: _res(110, 0.0), 111: _res(111, 0.10 * scale)}, seeds) == ("run", [112, 113])
+        assert M10.ladder_step_v10(me, scaled_trials, {110: _res(110, 0.10 * scale), 111: _res(111, 0.14 * scale)}, seeds, rung3_q=0.75) == ("tell", [110, 111])
+        assert M10.ladder_step_v10(me, scaled_trials, {110: _res(110, 0.10 * scale), 111: _res(111, 0.15 * scale)}, seeds, rung3_q=0.75) == ("run", [112, 113])
 
     # Waits if an earlier trial is still RUNNING
     waiting = earlier[:-1] + [dict(earlier[-1], state="RUNNING")] + [me]
@@ -292,6 +300,7 @@ for name, cfg_path in [
         "n_random": sum(1 for x in p["startup"] if x["origin"] == "random"),
         "n_startup": len(p["startup"]),
         "ready_to_run": p["ready_to_run"],
+        "rung3_q": M10.rung3_quantile(),
         "blocked_without_random_n": blocked,
         "has_meta10_code": "src/trilevel_v1/extopt/meta10.py" in p["code"],
         "has_es_select_code": "src/trilevel_v1/nets2/es_select.py" in p["code"],
@@ -306,6 +315,9 @@ print(json.dumps(out))
     assert len(d["b1"]["hof_trials"]) == 2 and d["b1"]["n_startup"] == 22
     assert len(d["b2"]["hof_trials"]) == 5 and d["b2"]["n_startup"] == 25
     assert len(d["b3"]["hof_trials"]) == 3 and d["b3"]["n_startup"] == 23
+    assert d["b1"]["rung3_q"] == 0.5
+    assert d["b2"]["rung3_q"] == 0.75
+    assert d["b3"]["rung3_q"] == 0.75
     for b in ("b1", "b2", "b3"):
         assert d[b]["W"]["lo"] == 1 and d[b]["W"]["hi"] == 60
         assert d[b]["total_trials"] == 128

@@ -375,7 +375,7 @@ Aby wyeliminować ślepą plamkę liniowego `h_min ∈ [1, 720]` (w `meta9`: `0/
 3. **Drabinka `1 → 2 → 4` bez stałej `near_leader = 0,25`:**
    - 4 świeże ziarna `[110, 111, 112, 113]` (wspólne dla 3 pasm dla bezpośredniej porównywalności).
    - Szczebel 1 → 2 (`s2`): `v1 ≥ mediana(wcześniejsze)` (niedopuszczalne = `−∞`; puste → przechodzi).
-   - Szczebel 2 → 3 (`s3, s4`): `średnia(v1, v2) ≥ mediana(wcześniejsze dopuszczalne próby z ≥ 2 ziarnami)` (puste → przechodzi; w pełni niezmiennicze względem skali metryki).
+   - Szczebel 2 → 3 (`s3, s4`): `średnia(v1, v2) ≥ kwantyl Q` wcześniejszych dopuszczalnych prób z `≥ 2` ziarnami (puste → przechodzi; w pełni niezmiennicze względem skali metryki): mediana `Q = 0,50` w Pasmie 1, **górny kwartyl `Q = 0,75` w Pasmach 2 i 3** (decyzja 2026-12-31 00:52).
    - Ocena równoległa GP (`gp_assess_v10`) skaluje `h_min` logarytmicznie w obrębie pasma `[lo, hi] → [0, 1]`.
 4. **Stała reguła Hall of Fame:** utworzono [reports/stage1_hall_of_fame_v3.json](../reports/stage1_hall_of_fame_v3.json) z dopisanymi liderami `meta9` (`t46`, `t29`, `t60`, `t105`; `14` unikalnych wpisów); aktualizacja HoF po każdym ukończonym study Etapu 1 jest odtąd stałą regułą projektu.
 5. **Stan:** zatwierdzone `startup.random.n = 20` (`22 / 25 / 23` próby startowe, `106 / 103 / 105` prób TPE) oraz sekwencyjne uruchomienie Pasma 1 → Pasma 2 → Pasma 3 po `128` prób (2026-12-30).
