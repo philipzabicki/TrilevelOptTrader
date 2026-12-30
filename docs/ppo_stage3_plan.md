@@ -265,4 +265,19 @@ Wszystkie `24` próby ukończyły się czysto (`0` błędów, `0` OOM, `0` likwi
   2. **Krótkie okno aktora `W ∈ [8, 16]` (1-minutowe bez pakowania) zdecydowanie wygrywa:** wszystkie 4 najlepsze konfiguracje (`p020 W=8`, `p003 W=8`, `p022 W=16`, `p021 W=10`) mają `W ≤ 16`, podczas gdy przy `W ≥ 40` odpadło `12/12` prób już na Foldzie 1 (`0` zaliczonych par).
   3. Study jest wstrzymane na `24/24` zgodnie z planem — gotowe do wznowienia do pełnych `64` prób (`--total 64`, ok. `12–15 h` po zawężeniu TPE w okolice szybkich `Conv/MLP` przy `B = 128/256`) po akceptacji użytkownika.
 
+### 10.2. Nocne wznowienie (`52` ukończone próby, `19,1 h` łącznie, 2026-12-30) i pełna diagnoza wag
+
+Na prośbę użytkownika study wznowiono na noc (zatrzymane czysto o `09:58` po zapisie Foldu 1 próby `p052`):
+- **Bilans po `52` ukończonych próbach (`p000–p051`, `0` błędów, `0` likwidacji, szczyt VRAM `2,03 GB`):** `15/52` dopuszczalnych `6/6` (`Conv 8/24`, `MLP 6/18`, `Attn 1/4`, `LRU 0/5`, `GRU 0/2`), tylko **`4/52`** z dodatnim `SQN` i tylko **`2/52`** z dodatnim `PnL`:
+  - `#1` **`p020`** (`TPE`, `Conv W=8`): `SQN +0,4035`, **`+2,36 $/3m` (`+0,24%`)**, `DD 1,14%`, `153` zamkn. (`0/18` SL/TP)
+  - `#2` **`p003`** (`anchor`, `MLP W=8`): `SQN +0,3774`, `−0,13 $/3m`, `DD 0,28%`, `135` zamkn. (`18/12`)
+  - `#3` **`p047`** (`TPE`, `MLP W=16`): `SQN +0,1968` (`s100 −0,035`, `s101 +0,428`), **`−24,29 $/3m`**, `DD 4,36%`, `1265` zamkn. (`203/41`)
+  - `#4` **`p022`** (`TPE`, `Conv W=16 / LRU W=40`): `SQN +0,0615`, **`+2,17 $/3m` (`+0,22%`)**, `DD 0,91%`, `195` zamkn. (`8/3`)
+- **Bezpośrednia diagnoza zapisanych wag `p020` i `p003` (rzeczywiste PPO vs ten sam kierunek przy `100% / 1×`):**
+  1. **Enkoder `LRU+Conv` NIE jest przeuczony na TRAIN:** `mean max_p = 0,7239` (TRAIN) vs `0,7338` (ES) vs `0,7342` (VAL), `||z_best|| = 10,18` vs `10,05`.
+  2. **Rozmiar pozycji zduszony do `1,0–4,7%` kapitału (`10–47 $`):** po wymuszeniu `100% / 1×` na tych samych decyzjach kierunku `p020`, 3-miesięczny PnL skoczył **`19×`** (`+2,36 $ → +44,75 $`, `s100 +56,6 $ / s101 +32,9 $`, `SQN +0,4381`), podczas gdy dla `p003` spadł z `−0,13 $` na `−26,53 $` (`SQN −0,062`). Pod `log_growth` dla słabego kierunku (`μ ≈ 0,1%/m`) optymalny rozmiar Kelly’ego `f* = μ / σ²` wynosi dokładnie `~4%`, a gradient głowy `size Beta` wchodzi tylko w krokach otwarcia z `FLAT` (`~0,2%` kroków).
+  3. **Niedopasowanie horyzontu (`t105` `12–48 h` vs rollout `2–4 h`) i skalpowanie `z_best`:** korelacja pozycji `p020` z `p_long − p_short` enkodera wynosiła `−0,18..+0,21`, a mediana czasu transakcji `43–180 min` (wobec `~1500 min` dla `LRU+Conv` na `t105`, które samo na `1×` robi **`+261 $/3m` = `+26,1%`**, `DD 6,6%`, `SQN +0,677`).
+  4. **Ślepota `SQN` (i czystego Calmara) na wielkość pozycji:** zarówno `SQN`, jak i czyste `log_growth / max_dd` skracają ułamek rozmiaru `f` w liczniku i mianowniku (co sprawiło, że `p003` na `1%` czy stratne `p047` na `−24,3 $` były wysoko w rankingu). Użytkownik zdecydował o przejściu w TPE i ES na **Calmara** — z propozycją podłogi obsunięcia **`Calmar_floor = log_growth / max(max_dd, dd_floor)`** (100% niezależne od kwoty w USD, a eliminuje lukę na `1%` pozycji) oraz otwartym wyborem szybszego Oracle’a (`t60`, `h_min = 122 min`) vs pozostania przy `t105`.
+
+
 
