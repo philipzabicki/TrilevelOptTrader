@@ -359,7 +359,28 @@ Aby usunąć główną przyczynę szumu i załamań wykrytą po `stage1_final_ch
 
 Na panelu niezależnym `indep10` (2 ziarna `49, 50`) pod `ce_1se + sharpe_h + cl>=2` najwyższe wyniki osiągnęły `t123` (`+0,702`, `+49,5 USDC/m`), `t142` (`+0,485`, `+37,0`), `t02` (`+0,442`, `+32,1`), `t16` (`+0,324`; pod `no_patience + log_growth`: `+0,661`, `+50,0 USDC/m`), natomiast `t09` (`meta8/t187`) pozostał słaby (`−0,004` pod `ce_1se`, `+0,140` pod `no_patience`). Decyzja o wyborze docelowej reguły ES (`ce_1se + sharpe_h + cl>=2` jako faworyt vs `no_patience + log_growth + cl>=2` jako alternatywa o najszerszym zasięgu `15/17` Oracle’ów) należy do użytkownika.
 
+## Meta-study v10 — 3 pasma `h_min` i bezparametrowa metryka `log_growth_dd` (decyzje 2026-12-30)
+
+Aby wyeliminować ślepą plamkę liniowego `h_min ∈ [1, 720]` (w `meta9`: `0/25` losowych poniżej `98 min` i `141/168` prób przy `h_min ≥ 420`) oraz ślepotę `SQN` i surowego Calmara na skalę pozycji, Etap 1 przechodzi na driver [src/trilevel_v1/extopt/meta10.py](../src/trilevel_v1/extopt/meta10.py) (bez zmian w zamrożonych modułach `meta5–meta9`):
+
+1. **3 osobne study pasmowe po `h_min` (skala logarytmiczna wewnątrz każdego pasma, `f/τ/W` bez zmian):**
+   - **Pasmo 1** ([configs/meta10_b1.json](../configs/meta10_b1.json)): `h_min ∈ [2, 30]` min (`log = true`), start z `2` wpisów Hall of Fame v3 (`v5/t77 h=14`, `v5/t70 h=6`).
+   - **Pasmo 2** ([configs/meta10_b2.json](../configs/meta10_b2.json)): `h_min ∈ [31, 120]` min (`log = true`), start z `5` wpisów Hall of Fame v3 (`v1.1/t06 h=103`, `v2/t13 h=53`, `v2/t19 h=71`, `v3/t24 h=43`, `meta9/t29 h=114`).
+   - **Pasmo 3** ([configs/meta10_b3.json](../configs/meta10_b3.json)): `h_min ∈ [121, 360]` min (`log = true`), start z `3` wpisów Hall of Fame v3 (`v4/t221 h=174`, `v4/t258 h=338`, `meta9/t60 h=122`).
+   - Budżet: **`128` prób na pasmo (`3 × 128` łącznie)**; wspólne `shared_subdir = trilevel_meta_v7` (natychmiastowe użycie już policzonych ścieżek Oracle’a Lagrange’a).
+2. **Bezparametrowa metryka `log_growth_dd` w ES i walidacji:**
+   - Wzór (dokładny w log-skali na godzinowych log-zwrotach kapitału `h`): `log_growth_dd = log(E_end / E_0) + log(1 − max_dd) = log((E_end / E_0) · (1 − max_dd))`. Zero ręcznych stałych, niezmiennicza względem kapitału początkowego, ściśle wrażliwa na wielkość pozycji i ściśle monotoniczna przy stratach.
+   - **ES:** `ce_1se + log_growth_dd + es_closes >= 2` (remis → wcześniejszy checkpoint, potem mniejsze `θ`); replay `hlsim` na ES uruchamiany wyłącznie dla checkpointów dopuszczonych przez `ce_1se` (~2,2× szybciej, wynik bit-w-bit identyczny).
+   - **Walidacja:** per ziarno chronologiczne złączenie 3 rozłącznych miesięcy walidacyjnych (VIII+IX+X) w jedną 3-miesięczną krzywą godzinową → `log_growth_dd_3m(s)`; wynik próby `Y` = średnia po ocenionych ziarnach (nigdy nie mieszamy różnych ziaren w jednej krzywej).
+3. **Drabinka `1 → 2 → 4` bez stałej `near_leader = 0,25`:**
+   - 4 świeże ziarna `[110, 111, 112, 113]` (wspólne dla 3 pasm dla bezpośredniej porównywalności).
+   - Szczebel 1 → 2 (`s2`): `v1 ≥ mediana(wcześniejsze)` (niedopuszczalne = `−∞`; puste → przechodzi).
+   - Szczebel 2 → 3 (`s3, s4`): `średnia(v1, v2) ≥ mediana(wcześniejsze dopuszczalne próby z ≥ 2 ziarnami)` (puste → przechodzi; w pełni niezmiennicze względem skali metryki).
+   - Ocena równoległa GP (`gp_assess_v10`) skaluje `h_min` logarytmicznie w obrębie pasma `[lo, hi] → [0, 1]`.
+4. **Stała reguła Hall of Fame:** utworzono [reports/stage1_hall_of_fame_v3.json](../reports/stage1_hall_of_fame_v3.json) z dopisanymi liderami `meta9` (`t46`, `t29`, `t60`, `t105`; `14` unikalnych wpisów); aktualizacja HoF po każdym ukończonym study Etapu 1 jest odtąd stałą regułą projektu.
+5. **Stan:** kod i plany gotowe, pole `startup.random.n = null` czeka na zatwierdzenie przed pierwszym `--start`.
+
 ## Na przyszłość
 
 - Sampler oparty na modelu gaussowskim (Optuna `GPSampler`) zamiast TPE — naturalnie uwzględnia szum oceny.
-- Bezpiecznik wyboru pary `(checkpoint, próg θ)` na early-stopping Studenta (zbadany powyżej w `bench_es_rules.py`, gotowy w `nets2/es_select.py`, czeka na zatwierdzenie do nowego study Etapu 1 i Etapu 2).
+- Docelowo po `meta10`: jedna wspólna wielozadaniowa sieć Etapu 2 na unii cech z Top-3 pasmowych Oracle’ów (3 głowy znormalizowanej CE), przekazująca do PPO bogaty wspólny `latent` pod metryką `log_growth_dd`.

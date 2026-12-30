@@ -1,0 +1,127 @@
+{
+ "protocol_version": "trilevel_meta_v10_b1",
+ "_comment": "Meta-study v10 Band 1 (stage 1, short-horizon h_min in [2, 30] min log-uniform, parameter-free log_growth_dd objective in ES and Val, ce_1se + log_growth_dd + es_closes>=2, median Rung-3 gate, Stage-1 v2 rp-2.2 selector). Driver trilevel_v1.extopt.meta10 --config configs/meta10_b1.json.",
+ "decisions": {
+  "bands_h_min": "user 2026-12-30: 3 separate Stage-1 studies by h_min band (log-uniform inside each band): Band 1 [2, 30] min, Band 2 [31, 120] min, Band 3 [121, 360] min; f, tau, W unchanged from meta9",
+  "objective_and_es": "user 2026-12-30: parameter-free log_growth_dd = log(E_end/E_0) + log(1 - max_dd) in both ES (ce_1se + log_growth_dd + es_closes >= 2) and Validation (per-seed chronological 3-month hourly equity pool, trial Y = mean over seeds)",
+  "ladder": "user 2026-12-30: keep 1 -> 2 -> 4 ladder with 4 fresh seeds; replace arbitrary near_leader=0.25 with parameter-free Option A Rung-3 median gate (mean2 >= median of earlier admissible >=2-seed trials)",
+  "start_list": "user 2026-12-30: band-filtered Hall of Fame v3 (incl. meta9 leaders; permanent rule to update HoF after every completed Stage-1 study), then random startup points (unlimited_p=0.1 inherited from meta9; startup.random.n awaiting user confirmation)",
+  "budget": "user 2026-12-30: 128 trials per band (3 x 128 total)"
+ },
+ "run": {
+  "root": "data/results/trilevel",
+  "run_label": "trilevel_meta_v10_b1",
+  "shared_subdir": "trilevel_meta_v7",
+  "_note": "shared_subdir trilevel_meta_v7 reuses already-solved Lagrangian Oracle paths across meta7-meta10"
+ },
+ "space": {
+  "h_min": {
+   "lo": 2,
+   "hi": 30,
+   "log": true,
+   "type": "int",
+   "unit": "minutes"
+  }
+ },
+ "sampler_seed": 101,
+ "seeds": {
+  "ladder": [
+   110,
+   111,
+   112,
+   113
+  ],
+  "final_extra": null,
+  "_note": "4 fresh ladder seeds shared across meta10 bands b1/b2/b3 for direct cross-band comparability; final_extra decided after search"
+ },
+ "startup": {
+  "seed_trials": {
+   "measures": "reports/stage1_hall_of_fame_v3.json"
+  },
+  "latin_hypercube": null,
+  "random": {
+   "n": null,
+   "seed": 202612301,
+   "unlimited_p": 0.1,
+   "_note": "undecided: startup.random.n (null until user confirms count before --start); unlimited_p=0.1 inherited from meta8/meta9"
+  }
+ },
+ "total_trials": 128,
+ "final": {
+  "top": null
+ },
+ "oracle": {
+  "solver": "lagrange",
+  "module": "src/trilevel_v1/oracle_lagrange.py",
+  "function": "solve_lagrange (largest reachable count <= K; K None = the lam 0 pass, the exact unlimited optimum)",
+  "threads": 4,
+  "references": "references_lagrange"
+ },
+ "selector": {
+  "bakeoff_config": "configs/feature_selector_bakeoff_v1.json",
+  "name": "rounds",
+  "top_k": 8,
+  "threshold": 0.0002,
+  "stage1_v2": {
+   "name": "trilevel_meta_v10_b1",
+   "engine": "stage1_v2_rp22-1.0",
+   "budget": 1024,
+   "pilot": 40,
+   "startup": 32,
+   "batch": 8,
+   "top": 8,
+   "diverse_alpha": 1.0,
+   "train_small": 8192,
+   "train_large": 24576,
+   "validation": 4096,
+   "split_validation": true,
+   "full_pool_rounds": true,
+   "rp_semantics": "rp4-3.1(rp-2.2)",
+   "threshold": 0.0002
+  }
+ },
+ "objective": {
+  "pnl_config": "configs/meta5_pnl_v2.json",
+  "measure": "log_growth_dd",
+  "es_rule": {
+   "checkpoint_rule": "ce_1se",
+   "metric": "log_growth_dd",
+   "min_es_closes": 2,
+   "smooth_theta": false
+  },
+  "min_val_closes": 1,
+  "inadmissible_value": -10.0
+ },
+ "execution_model": {
+  "source": "7c08f67 configs/rl_env_taker_tpsl_v1.json",
+  "exec_model": "curve"
+ },
+ "oracle_code_hash": "eb17bd8b6755c740",
+ "execution": {
+  "python_cpu": ".venv/Scripts/python.exe",
+  "python_seed_run": ".worktrees/rl-hyperliquid-env/.venv-rl/Scripts/python.exe",
+  "rl_data": ".worktrees/rl-hyperliquid-env/data/rl",
+  "oracle_threads": 20,
+  "seed_runs": 2,
+  "selector_workers": 9,
+  "numba_threads_seed_run": 6,
+  "replay_threads": 6,
+  "hlsim_pylib": ".cache/pylib"
+ },
+ "ladder": {
+  "rungs": [
+   1,
+   2,
+   4
+  ],
+  "rung2_gate": "upper half of earlier trials (>= median, inadmissible = -inf; empty -> pass)",
+  "rung3_gate": "median_admissible_rung2: mean(s1, s2) >= median of earlier admissible trials with >= 2 seeds (empty -> pass)",
+  "violation": "folds not passed by the failing seed (>= 1); refused labels = folds + 1",
+  "tpe_lag": 1
+ },
+ "gp": {
+  "starts_during": 5,
+  "starts_final": 20
+ },
+ "reuse_v6_seed_runs": null
+}
