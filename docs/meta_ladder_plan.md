@@ -378,7 +378,7 @@ Aby wyeliminować ślepą plamkę liniowego `h_min ∈ [1, 720]` (w `meta9`: `0/
    - Szczebel 2 → 3 (`s3, s4`): `średnia(v1, v2) ≥ mediana(wcześniejsze dopuszczalne próby z ≥ 2 ziarnami)` (puste → przechodzi; w pełni niezmiennicze względem skali metryki).
    - Ocena równoległa GP (`gp_assess_v10`) skaluje `h_min` logarytmicznie w obrębie pasma `[lo, hi] → [0, 1]`.
 4. **Stała reguła Hall of Fame:** utworzono [reports/stage1_hall_of_fame_v3.json](../reports/stage1_hall_of_fame_v3.json) z dopisanymi liderami `meta9` (`t46`, `t29`, `t60`, `t105`; `14` unikalnych wpisów); aktualizacja HoF po każdym ukończonym study Etapu 1 jest odtąd stałą regułą projektu.
-5. **Stan:** kod i plany gotowe, pole `startup.random.n = null` czeka na zatwierdzenie przed pierwszym `--start`.
+5. **Stan:** zatwierdzone `startup.random.n = 20` (`22 / 25 / 23` próby startowe, `106 / 103 / 105` prób TPE) oraz sekwencyjne uruchomienie Pasma 1 → Pasma 2 → Pasma 3 po `128` prób (2026-12-30).
 
 ## Na przyszłość
 

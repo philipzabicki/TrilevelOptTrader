@@ -5,7 +5,7 @@
   "bands_h_min": "user 2026-12-30: 3 separate Stage-1 studies by h_min band (log-uniform inside each band): Band 1 [2, 30] min, Band 2 [31, 120] min, Band 3 [121, 360] min; f, tau, W unchanged from meta9",
   "objective_and_es": "user 2026-12-30: parameter-free log_growth_dd = log(E_end/E_0) + log(1 - max_dd) in both ES (ce_1se + log_growth_dd + es_closes >= 2) and Validation (per-seed chronological 3-month hourly equity pool, trial Y = mean over seeds)",
   "ladder": "user 2026-12-30: keep 1 -> 2 -> 4 ladder with 4 fresh seeds; replace arbitrary near_leader=0.25 with parameter-free Option A Rung-3 median gate (mean2 >= median of earlier admissible >=2-seed trials)",
-  "start_list": "user 2026-12-30: band-filtered Hall of Fame v3 (incl. meta9 leaders; permanent rule to update HoF after every completed Stage-1 study), then random startup points (unlimited_p=0.1 inherited from meta9; startup.random.n awaiting user confirmation)",
+  "start_list": "user 2026-12-30: band-filtered Hall of Fame v3 (incl. meta9 leaders; permanent rule to update HoF after every completed Stage-1 study), then 20 random startup points (unlimited_p=0.1 inherited from meta9)",
   "budget": "user 2026-12-30: 128 trials per band (3 x 128 total)"
  },
  "run": {
@@ -40,10 +40,10 @@
   },
   "latin_hypercube": null,
   "random": {
-   "n": null,
+   "n": 20,
    "seed": 202612303,
    "unlimited_p": 0.1,
-   "_note": "undecided: startup.random.n (null until user confirms count before --start); unlimited_p=0.1 inherited from meta8/meta9"
+   "_note": "user 2026-12-30: 20 random startup trials after band-filtered HoF v3, unlimited_p=0.1 inherited from meta8/meta9"
   }
  },
  "total_trials": 128,

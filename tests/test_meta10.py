@@ -257,7 +257,7 @@ def test_log_uniform_h_min_random_points_and_tpe_and_gp(monkeypatch):
 def test_meta10_band_plans_and_undecided_guard():
     code = """
 import json
-from trilevel_v1.extopt import meta10 as M10, meta6 as B
+from trilevel_v1.extopt import meta10 as M10
 
 out = {}
 for name, cfg_path in [
@@ -267,12 +267,18 @@ for name, cfg_path in [
 ]:
     M10.configure(cfg_path)
     cfg = M10.config()
-    p = M10.plan(cfg, allow_undecided=True)
+    p = M10.plan(cfg, allow_undecided=False)
+    orig_own = M10.own
+    o_null = orig_own()
+    o_null["startup"]["random"]["n"] = None
+    M10.own = lambda o=o_null: o
     blocked = False
     try:
         M10.plan(cfg, allow_undecided=False)
     except RuntimeError as e:
         blocked = "startup.random.n" in str(e)
+    finally:
+        M10.own = orig_own
     out[name] = {
         "protocol": p["protocol_version"],
         "driver": p["driver_version"],
@@ -282,8 +288,9 @@ for name, cfg_path in [
         "seeds": p["seeds"],
         "es_rule": p["objective"]["es_rule"],
         "measure": p["objective"]["measure"],
-        "hof_trials": [(x["source_study"], x["source_trial"], x["params"]["h_min"]) for x in p["startup"]],
-        "undecided": p.get("undecided"),
+        "hof_trials": [(x["source_study"], x["source_trial"], x["params"]["h_min"]) for x in p["startup"] if x["origin"] == "seed"],
+        "n_random": sum(1 for x in p["startup"] if x["origin"] == "random"),
+        "n_startup": len(p["startup"]),
         "ready_to_run": p["ready_to_run"],
         "blocked_without_random_n": blocked,
         "has_meta10_code": "src/trilevel_v1/extopt/meta10.py" in p["code"],
@@ -296,17 +303,17 @@ print(json.dumps(out))
     assert d["b1"]["band"] == {"lo": 2, "hi": 30, "log": True, "type": "int", "unit": "minutes"}
     assert d["b2"]["band"] == {"lo": 31, "hi": 120, "log": True, "type": "int", "unit": "minutes"}
     assert d["b3"]["band"] == {"lo": 121, "hi": 360, "log": True, "type": "int", "unit": "minutes"}
-    assert len(d["b1"]["hof_trials"]) == 2
-    assert len(d["b2"]["hof_trials"]) == 5
-    assert len(d["b3"]["hof_trials"]) == 3
+    assert len(d["b1"]["hof_trials"]) == 2 and d["b1"]["n_startup"] == 22
+    assert len(d["b2"]["hof_trials"]) == 5 and d["b2"]["n_startup"] == 25
+    assert len(d["b3"]["hof_trials"]) == 3 and d["b3"]["n_startup"] == 23
     for b in ("b1", "b2", "b3"):
         assert d[b]["W"]["lo"] == 1 and d[b]["W"]["hi"] == 60
         assert d[b]["total_trials"] == 128
+        assert d[b]["n_random"] == 20
         assert d[b]["seeds"] == {"ladder": [110, 111, 112, 113]}
         assert d[b]["measure"] == "log_growth_dd"
         assert d[b]["es_rule"] == {"checkpoint_rule": "ce_1se", "metric": "log_growth_dd", "min_es_closes": 2, "smooth_theta": False}
-        assert d[b]["undecided"] == ["startup.random.n"]
-        assert d[b]["ready_to_run"] is False
+        assert d[b]["ready_to_run"] is True
         assert d[b]["blocked_without_random_n"] is True
         assert d[b]["has_meta10_code"] and d[b]["has_es_select_code"] and d[b]["has_hof_v3_input"]
 
