@@ -32,14 +32,15 @@ Write-Chain ("meta10 chain starting: bands={0}, total={1}, pid={2}" -f ($Bands -
 
 foreach ($b in $Bands) {
     $cfg = "configs/meta10_$b.json"
+    $mod = if ($b -eq "b1") { "trilevel_v1.extopt.meta10" } else { "trilevel_v1.extopt.meta10_q75" }
     $logOut = "$root\data\results\trilevel\meta10_$b.log"
     $logErr = "$root\data\results\trilevel\meta10_$b.err.log"
     $ts = Get-Date -Format "yyyyMMdd_HHmmss"
     if (Test-Path $logOut) { Move-Item -Force $logOut "$root\data\results\trilevel\meta10_${b}_$ts.log" }
     if (Test-Path $logErr) { Move-Item -Force $logErr "$root\data\results\trilevel\meta10_${b}_$ts.err.log" }
-    Write-Chain ("=== START {0} ({1}, total={2}) ===" -f $b, $cfg, $Total)
+    Write-Chain ("=== START {0} ({1}, module={2}, total={3}) ===" -f $b, $cfg, $mod, $Total)
     $proc = Start-Process -FilePath $py `
-        -ArgumentList @("-m", "trilevel_v1.extopt.meta10", "--config", $cfg, "--run", "--start", "--total", "$Total") `
+        -ArgumentList @("-m", $mod, "--config", $cfg, "--run", "--start", "--total", "$Total") `
         -WorkingDirectory $root `
         -NoNewWindow -PassThru -Wait `
         -RedirectStandardOutput $logOut `

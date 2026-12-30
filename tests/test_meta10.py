@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from trilevel_v1.extopt import meta10 as M10
+from trilevel_v1.extopt import meta10_q75 as M10Q
 from trilevel_v1.extopt import space as S
 from trilevel_v1.nets2 import es_select as ES
 
@@ -178,10 +179,10 @@ def test_ladder_median_rung3_and_scale_invariance():
     assert M10.ladder_step_v10(me, trials, {110: _res(110, 0.00), 111: _res(111, 0.10)}, seeds) == ("run", [112, 113])   # mean 0.05 >= 0.05
 
     # Rung-3 upper quartile Q75 of (+0.20, +0.05, -0.10) = +0.125
-    assert M10.ladder_step_v10(me, trials, {110: _res(110, 0.10), 111: _res(111, 0.14)}, seeds, rung3_q=0.75) == ("tell", [110, 111])  # mean 0.12 < 0.125
-    assert M10.ladder_step_v10(me, trials, {110: _res(110, 0.10), 111: _res(111, 0.15)}, seeds, rung3_q=0.75) == ("run", [112, 113])   # mean 0.125 >= 0.125
+    assert M10Q.ladder_step_q(me, trials, {110: _res(110, 0.10), 111: _res(111, 0.14)}, seeds, rung3_q=0.75) == ("tell", [110, 111])  # mean 0.12 < 0.125
+    assert M10Q.ladder_step_q(me, trials, {110: _res(110, 0.10), 111: _res(111, 0.15)}, seeds, rung3_q=0.75) == ("run", [112, 113])   # mean 0.125 >= 0.125
     with pytest.raises(ValueError):
-        M10.gate_rung3_quantile(0.0, earlier, 1.5)
+        M10Q.gate_rung3_quantile(0.0, earlier, 1.5)
 
     # Exact scale invariance across 100x and 0.01x rescaling (both Q50 and Q75)
     for scale in (0.01, 100.0):
@@ -191,8 +192,8 @@ def test_ladder_median_rung3_and_scale_invariance():
         scaled_trials = scaled_earlier + [me]
         assert M10.ladder_step_v10(me, scaled_trials, {110: _res(110, 0.0), 111: _res(111, 0.09 * scale)}, seeds) == ("tell", [110, 111])
         assert M10.ladder_step_v10(me, scaled_trials, {110: _res(110, 0.0), 111: _res(111, 0.10 * scale)}, seeds) == ("run", [112, 113])
-        assert M10.ladder_step_v10(me, scaled_trials, {110: _res(110, 0.10 * scale), 111: _res(111, 0.14 * scale)}, seeds, rung3_q=0.75) == ("tell", [110, 111])
-        assert M10.ladder_step_v10(me, scaled_trials, {110: _res(110, 0.10 * scale), 111: _res(111, 0.15 * scale)}, seeds, rung3_q=0.75) == ("run", [112, 113])
+        assert M10Q.ladder_step_q(me, scaled_trials, {110: _res(110, 0.10 * scale), 111: _res(111, 0.14 * scale)}, seeds, rung3_q=0.75) == ("tell", [110, 111])
+        assert M10Q.ladder_step_q(me, scaled_trials, {110: _res(110, 0.10 * scale), 111: _res(111, 0.15 * scale)}, seeds, rung3_q=0.75) == ("run", [112, 113])
 
     # Waits if an earlier trial is still RUNNING
     waiting = earlier[:-1] + [dict(earlier[-1], state="RUNNING")] + [me]
@@ -265,17 +266,20 @@ def test_log_uniform_h_min_random_points_and_tpe_and_gp(monkeypatch):
 def test_meta10_band_plans_and_undecided_guard():
     code = """
 import json
-from trilevel_v1.extopt import meta10 as M10
+from trilevel_v1.extopt import meta10 as M10, meta10_q75 as M10Q
 
 out = {}
-for name, cfg_path in [
-    ("b1", "configs/meta10_b1.json"),
-    ("b2", "configs/meta10_b2.json"),
-    ("b3", "configs/meta10_b3.json"),
+for name, cfg_path, use_q75 in [
+    ("b1", "configs/meta10_b1.json", False),
+    ("b2", "configs/meta10_b2.json", True),
+    ("b3", "configs/meta10_b3.json", True),
 ]:
-    M10.configure(cfg_path)
+    if use_q75:
+        M10Q.configure(cfg_path)
+    else:
+        M10.configure(cfg_path)
     cfg = M10.config()
-    p = M10.plan(cfg, allow_undecided=False)
+    p = M10Q.plan(cfg, allow_undecided=False) if use_q75 else M10.plan(cfg, allow_undecided=False)
     orig_own = M10.own
     o_null = orig_own()
     o_null["startup"]["random"]["n"] = None
@@ -300,9 +304,10 @@ for name, cfg_path in [
         "n_random": sum(1 for x in p["startup"] if x["origin"] == "random"),
         "n_startup": len(p["startup"]),
         "ready_to_run": p["ready_to_run"],
-        "rung3_q": M10.rung3_quantile(),
+        "rung3_q": M10Q.rung3_quantile() if use_q75 else 0.5,
         "blocked_without_random_n": blocked,
         "has_meta10_code": "src/trilevel_v1/extopt/meta10.py" in p["code"],
+        "has_meta10_q75_code": "src/trilevel_v1/extopt/meta10_q75.py" in p["code"],
         "has_es_select_code": "src/trilevel_v1/nets2/es_select.py" in p["code"],
         "has_hof_v3_input": "reports/stage1_hall_of_fame_v3.json" in p["v6_inputs"],
     }
@@ -315,9 +320,9 @@ print(json.dumps(out))
     assert len(d["b1"]["hof_trials"]) == 2 and d["b1"]["n_startup"] == 22
     assert len(d["b2"]["hof_trials"]) == 5 and d["b2"]["n_startup"] == 25
     assert len(d["b3"]["hof_trials"]) == 3 and d["b3"]["n_startup"] == 23
-    assert d["b1"]["rung3_q"] == 0.5
-    assert d["b2"]["rung3_q"] == 0.75
-    assert d["b3"]["rung3_q"] == 0.75
+    assert d["b1"]["rung3_q"] == 0.5 and not d["b1"]["has_meta10_q75_code"]
+    assert d["b2"]["rung3_q"] == 0.75 and d["b2"]["has_meta10_q75_code"]
+    assert d["b3"]["rung3_q"] == 0.75 and d["b3"]["has_meta10_q75_code"]
     for b in ("b1", "b2", "b3"):
         assert d[b]["W"]["lo"] == 1 and d[b]["W"]["hi"] == 60
         assert d[b]["total_trials"] == 128
@@ -331,15 +336,20 @@ print(json.dumps(out))
 
 
 def test_meta10_does_not_break_frozen_meta8_or_meta9_plans():
+    # Always preserve original fee_schedule_history.json bytes so running pytest never flips CRLF->LF under a live coordinator.
     code8 = """
 import json, os
 os.environ["TRILEVEL_META_LADDER_CONFIG"] = "configs/meta8_v1.json"
 from trilevel_v1.extopt import common as C, meta6 as B, meta_ladder as ML
 ML.configure()
 cfg = B.config()
-with B.fee_crlf():
-    old = C.jread(C.run_dir(cfg) / "plan.json")
-    new = B.plan(cfg, old["startup"])
+orig_fee = B.FEE.read_bytes()
+try:
+    with B.fee_crlf():
+        old = C.jread(C.run_dir(cfg) / "plan.json")
+        new = B.plan(cfg, old["startup"])
+finally:
+    B.FEE.write_bytes(orig_fee)
 top_diffs = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
 code_diffs = sorted(k for k in set(old["code"]) | set(new["code"]) if old["code"].get(k) != new["code"].get(k))
 print(json.dumps({"top_diffs": top_diffs, "code_diffs": code_diffs}))
@@ -349,9 +359,13 @@ import json
 from trilevel_v1.extopt import common as C, meta6 as B, meta9
 meta9.configure()
 cfg = B.config()
-with B.fee_crlf():
-    old = C.jread(C.run_dir(cfg) / "plan.json")
-    new = B.plan(cfg, old["startup"])
+orig_fee = B.FEE.read_bytes()
+try:
+    with B.fee_crlf():
+        old = C.jread(C.run_dir(cfg) / "plan.json")
+        new = B.plan(cfg, old["startup"])
+finally:
+    B.FEE.write_bytes(orig_fee)
 top_diffs = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
 code_diffs = sorted(k for k in set(old["code"]) | set(new["code"]) if old["code"].get(k) != new["code"].get(k))
 print(json.dumps({"top_diffs": top_diffs, "code_diffs": code_diffs}))
@@ -361,3 +375,18 @@ print(json.dumps({"top_diffs": top_diffs, "code_diffs": code_diffs}))
         d = json.loads(_run_py(code))
         assert set(d["top_diffs"]) <= {"code"}, d
         assert set(d["code_diffs"]) <= {"src/trilevel_v1/rl/cont_action.py"}, d
+
+    # Also verify Band 1 saved plan matches byte-for-bit if present on disk!
+    if (ROOT / "data/results/trilevel/trilevel_meta_v10_b1/plan.json").exists():
+        code_b1 = """
+from trilevel_v1.extopt import meta6 as B, meta10 as M10
+M10.configure("configs/meta10_b1.json")
+orig_fee = B.FEE.read_bytes()
+try:
+    with B.fee_crlf():
+        B.require_plan(M10.config())
+finally:
+    B.FEE.write_bytes(orig_fee)
+print("B1_EXACT_MATCH")
+"""
+        assert "B1_EXACT_MATCH" in _run_py(code_b1)

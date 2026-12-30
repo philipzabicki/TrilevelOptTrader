@@ -385,33 +385,19 @@ def propose_v10(cfg: dict, trials: list[dict], number: int, lag: int, exclude=fr
     raise RuntimeError("TPE could not propose a distinct Oracle configuration")
 
 
-def rung3_quantile() -> float:
-    q = float(own()["ladder"].get("rung3_quantile", 0.5))
-    if not (0.0 <= q <= 1.0):
-        raise ValueError(f"ladder.rung3_quantile must be in [0, 1], got {q!r}")
-    return q
-
-
-# ------------------------------------------------------------------------------------------------ ladder (quantile Rung 3)
-def gate_rung3_quantile(mean2: float, earlier: list[dict], quantile: float = 0.5) -> bool:
-    """Parameter-free Rung-3 quantile gate (user 2026-12-30/31: 0.5 median in Band 1, 0.75 upper quartile in Bands 2-3):
-    advance to 4 seeds iff mean(s1, s2) >= quantile of earlier admissible trials with >= 2 seeds (empty -> pass).
+# ------------------------------------------------------------------------------------------------ ladder (median Rung 3)
+def gate_rung3_median(mean2: float, earlier: list[dict]) -> bool:
+    """Parameter-free Rung-3 gate (Option A, user 2026-12-30):
+    advance to 4 seeds iff mean(s1, s2) >= median of earlier admissible trials with >= 2 seeds (empty -> pass).
     """
-    q = float(quantile)
-    if not (0.0 <= q <= 1.0):
-        raise ValueError(f"rung3_quantile must be in [0, 1], got {q!r}")
     vals = [float(t["Y"]) for t in earlier if t.get("admissible") and len(t.get("seeds") or {}) >= 2]
     if not vals:
         return True
-    return mean2 >= float(np.quantile(vals, q))
+    return mean2 >= float(np.median(vals))
 
 
-def gate_rung3_median(mean2: float, earlier: list[dict]) -> bool:
-    return gate_rung3_quantile(mean2, earlier, 0.5)
-
-
-def ladder_step_v10(trial: dict, trials: list[dict], results: dict, seeds: list[int], rung3_q: float = 0.5):
-    """Pure-function 1 -> 2 -> 4 seed ladder with parameter-free quantile gates at Rung 2 (median) and Rung 3 (`rung3_q`)."""
+def ladder_step_v10(trial: dict, trials: list[dict], results: dict, seeds: list[int]):
+    """Pure-function 1 -> 2 -> 4 seed ladder with parameter-free median gates at Rung 2 and Rung 3."""
     s1, s2, s3, s4 = (int(s) for s in seeds)
     r1 = results.get(s1)
     if r1 is None:
@@ -432,7 +418,7 @@ def ladder_step_v10(trial: dict, trials: list[dict], results: dict, seeds: list[
     if r3 is None and r4 is None and s3 not in results and s4 not in results:
         if earlier is None:
             return "wait", None
-        if not gate_rung3_quantile((r1["value"] + r2["value"]) / 2.0, earlier, rung3_q):
+        if not gate_rung3_median((r1["value"] + r2["value"]) / 2.0, earlier):
             return "tell", [s1, s2]
         return "run", [s3, s4]
     if r3 is None or r4 is None:
@@ -947,7 +933,6 @@ def run(start: bool = False, total: int | None = None) -> None:
     cfg = config()
     rules = pnl_rules()
     seeds = ladder_seeds()
-    rq = rung3_quantile()
     n_f = len(B.calendar(cfg)["folds"])
     with C.coordinator_lock(cfg), B.fee_crlf():
         spec = B.require_plan(cfg, start)
@@ -995,7 +980,7 @@ def run(start: bool = False, total: int | None = None) -> None:
                         continue
                     res = {s: B.seed_result(cfg, t["teacher_id"], s) for s in seeds}
                     res = {s: r for s, r in res.items() if r is not None or (t["teacher_id"], s) in lanes.runs}
-                    action, ss = ladder_step_v10(t, led["trials"], res, seeds, rung3_q=rq)
+                    action, ss = ladder_step_v10(t, led["trials"], res, seeds)
                     if action == "run":
                         for s in ss:
                             if lanes.seed(t["name"], t["teacher_id"], s) and t["state"] == R.PENDING:
