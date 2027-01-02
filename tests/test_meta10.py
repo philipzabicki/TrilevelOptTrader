@@ -44,6 +44,26 @@ def test_hall_of_fame_v3_appends_meta9_leaders_and_preserves_v2():
         assert S.record(p) == x["params"]
 
 
+def test_hall_of_fame_v4_appends_meta10_band_leaders_and_preserves_v3():
+    v3 = json.loads((ROOT / "reports/stage1_hall_of_fame_v3.json").read_text(encoding="utf-8"))
+    v4 = json.loads((ROOT / "reports/stage1_hall_of_fame_v4.json").read_text(encoding="utf-8"))
+    assert v3["unique_param_sets"] == 14
+    assert v4["unique_param_sets"] == 20
+    assert v4["hall_of_fame"][: len(v3["hall_of_fame"])] == v3["hall_of_fame"]
+    added = v4["hall_of_fame"][len(v3["hall_of_fame"]) :]
+    assert [(x["study"], x["leader"], x["params"]["h_min"]) for x in added] == [
+        ("trilevel_meta_v10_b1", "t72", 14),
+        ("trilevel_meta_v10_b1", "t86", 16),
+        ("trilevel_meta_v10_b2", "t77", 118),
+        ("trilevel_meta_v10_b2", "t65", 106),
+        ("trilevel_meta_v10_b3", "t103", 220),
+        ("trilevel_meta_v10_b3", "t72", 160),
+    ]
+    for x in v4["hall_of_fame"]:
+        p = S.from_record(x["params"])
+        assert S.record(p) == x["params"]
+
+
 def test_log_growth_dd_math_and_properties():
     # Exact identity: E0=1000 -> peak 1200 -> trough 960 (20% DD) -> end 1152 (+15.2%)
     eq = np.array([1000.0, 1200.0, 960.0, 1152.0])

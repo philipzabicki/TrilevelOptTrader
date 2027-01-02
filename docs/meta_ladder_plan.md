@@ -378,7 +378,17 @@ Aby wyeliminować ślepą plamkę liniowego `h_min ∈ [1, 720]` (w `meta9`: `0/
    - Szczebel 2 → 3 (`s3, s4`): `średnia(v1, v2) ≥ kwantyl Q` wcześniejszych dopuszczalnych prób z `≥ 2` ziarnami (puste → przechodzi; w pełni niezmiennicze względem skali metryki): mediana `Q = 0,50` w Pasmie 1, **górny kwartyl `Q = 0,75` w Pasmach 2 i 3** (decyzja 2026-12-31 00:52).
    - Ocena równoległa GP (`gp_assess_v10`) skaluje `h_min` logarytmicznie w obrębie pasma `[lo, hi] → [0, 1]`.
 4. **Stała reguła Hall of Fame:** utworzono [reports/stage1_hall_of_fame_v3.json](../reports/stage1_hall_of_fame_v3.json) z dopisanymi liderami `meta9` (`t46`, `t29`, `t60`, `t105`; `14` unikalnych wpisów); aktualizacja HoF po każdym ukończonym study Etapu 1 jest odtąd stałą regułą projektu.
-5. **Stan:** zatwierdzone `startup.random.n = 20` (`22 / 25 / 23` próby startowe, `106 / 103 / 105` prób TPE) oraz sekwencyjne uruchomienie Pasma 1 → Pasma 2 → Pasma 3 po `128` prób (2026-12-30).
+5. **Wyniki końcowe wszystkich 3 pasm `meta10` (`3 × 128 = 384` prób, `920` przebiegów ziaren, `0` błędów, 2026-12-30 → 2027-01-02):**
+   - **Pasmo 1 (`h_min ∈ [2, 30]`, `Q50`, `124/128` dop., `344` ziarna, `seed_sd=0,120`, `signal_sd=0,074`):**
+     - **`b1/t72` (`#1` surowo / `#2` GP):** **`+0,0694`** (`3/4+`, `GP −0,0364`), **`+162,5 $/3m` (`+54,2 $/m`**, VIII `+144` / IX `+31` / X `−12`), **`DD 7,9%`**, ref. **`SQN +0,90`**, `f=3,87, h_min=14, τ=2,33e-2, W=59` (`27,5` tr/m, med. trzymania `12,8 h`, `61% L / 39% S`).
+     - `#2` `b1/t90` (`+0,0534`, `+168,5 $/3m`, `DD 9,4%`, `SQN +0,94`, `f=8,21 h=18 W=50`), `#3` `b1/t75` (`+0,0356`, `GP #4`, `DD 8,5%`, `f=4,23 h=11 W=60`); `GP #1` `b1/t86` (`GP −0,0364`, `f=4,16 h=16 W=58`).
+   - **Pasmo 2 (`h_min ∈ [31, 120]`, `Q75` `meta10_q75`, `16h 58m`, `118/128` dop., `287` ziaren, `seed_sd=0,135`, `signal_sd=0,055`):**
+     - **`b2/t77` (`#1` surowo):** **`−0,0053`** (`2/4+`, `GP #14 −0,0751`), **`+120,0 $/3m` (`+40,0 $/m`**, VIII `+171` / IX `−16` / X `−35`), `DD 10,4%`, ref. `SQN +0,55`, `f=2,30, h_min=118, τ=5,78e-2, W=9`.
+     - `#2` `b2/t59` (`−0,0128`, `h=100 W=6`), `#3` `b2/t118` (`−0,0158`, `GP #4`, `+121,8 $/3m`, `h=105 W=19`), `GP #1` `b2/t65` (`−0,0217`, `GP −0,0641`, `f=1,15 h=106 W=9`). Uwaga: TPE w Pasmie 2 skupiło się na `W < 25` (`101` prób vs tylko `9` z `W ≥ 40`).
+   - **Pasmo 3 (`h_min ∈ [121, 360]`, `Q75` `meta10_q75`, `16h 47m`, `121/128` dop., `289` ziaren, `seed_sd=0,111`, `signal_sd=0,090` — najwyższe SNR `0,81`):**
+     - **`b3/t103` (`#1` surowo / `#3` GP):** **`+0,0482`** (**`4/4` dodatnie ziarna!** `+0,029 / +0,031 / +0,115 / +0,017`, `GP −0,0156`), **`+153,8 $/3m` (`+51,3 $/m`**, **wszystkie 3 mies. dodatnie**: VIII `+126` / IX `+26` / X `+3`), **`DD 9,2%`**, ref. **`SQN +0,76`**, `f=2,41, h_min=220, τ=1,41e-2, W=58` (`32,8` tr/m, med. trzymania `12,2 h`, `64% L / 36% S`).
+     - **`b3/t63` (`#2` surowo / `#2` GP):** **`+0,0474`** (`4/4 ≥ 0`, `GP −0,0139`), `+152,5 $/3m`, `DD 9,0%`, `SQN +0,72`, `f=2,12 h=156 τ=4,29e-3 W=54`; `#3` `b3/t125` (`+0,0436`, `DD 8,6%`, `SQN +0,85`, `f=4,39 h=124 W=45`); `GP #1` `b3/t72` (`GP −0,0125`, `f=2,20 h=160 W=56`).
+   - Zgodnie ze stałą regułą Hall of Fame liderzy `b1`, `b2`, `b3` zostali dopisani do [reports/stage1_hall_of_fame_v4.json](../reports/stage1_hall_of_fame_v4.json) (`20` unikalnych zestawów). Decyzja o sprawdzeniu końcowym (świeże ziarna `114–116`) albo przejściu od razu do wielozadaniowego Etapu 2 należy do użytkownika.
 
 ## Na przyszłość
 
