@@ -104,6 +104,7 @@ granica RL 2026-08-01, reguła wykluczania dni bez mark (7a90426), 30-dniowa roz
 - Agent nie podejmuje samodzielnie decyzji planistycznych; nieuzgodnione wartości = `null` + pytanie.
 - Nie zmieniać wyników ani znaczenia przy optymalizacjach; testy bit-w-bit są ważne (2026-12-12).
 - Worktree tylko w `TrilevelOptTrader\.worktrees\<nazwa-gałęzi>`, nowe tylko za zgodą.
+- Użytkownik zatwierdza budżet każdego study; study zatrzymane świadomie lub po wyczerpaniu budżetu nie wznawiamy bez zgody, natomiast przerwania techniczne / błędy / restarty narzędzia w ramach zatwierdzonego budżetu wznawiamy automatycznie po naprawie (2027-01-02).
 - **Commit i push wszystkich zmian — stała zgoda** (2026-12-12 22:36). Bez force push.
 - **Stała reguła Hall of Fame (2026-12-30):** po każdym ukończonym study Etapu 1 dopisujemy jego liderów do kolejnej wersji pliku Hall of Fame (obecnie `reports/stage1_hall_of_fame_v5.json`), nie modyfikując zamrożonych poprzednich wersji.
 - Komunikacja: prostym językiem, bez skrótów typu A/B/s37; w monitorze pokazywać parametry lidera, nie tylko wynik.
