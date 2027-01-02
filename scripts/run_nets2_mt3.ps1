@@ -21,6 +21,7 @@ $env:TMP = "$root\.cache\tmp"
 $env:CUDA_CACHE_PATH = "$root\.cache\cuda"
 $env:TORCHINDUCTOR_CACHE_DIR = "$root\.cache\torchinductor"
 $env:TRITON_CACHE_DIR = "$root\.cache\triton"
+$env:TRITON_DEFAULT_FP_FUSION = "1"
 $env:OPENBLAS_NUM_THREADS = "1"
 $env:OMP_NUM_THREADS = "1"
 
@@ -39,7 +40,10 @@ if ($Start) { $argsList += "--start" }
 if ($NoCompile) { $argsList += "--no-compile" }
 
 Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] Launching nets2_mt: $py $($argsList -join ' ')"
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
 & $py @argsList 1>> $outLog 2>> $errLog
 $code = $LASTEXITCODE
+$ErrorActionPreference = $prevEap
 Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] Exited with code $code (logs: $outLog / $errLog)"
 exit $code
