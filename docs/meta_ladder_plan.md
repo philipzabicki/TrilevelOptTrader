@@ -388,7 +388,12 @@ Aby wyeliminować ślepą plamkę liniowego `h_min ∈ [1, 720]` (w `meta9`: `0/
    - **Pasmo 3 (`h_min ∈ [121, 360]`, `Q75` `meta10_q75`, `16h 47m`, `121/128` dop., `289` ziaren, `seed_sd=0,111`, `signal_sd=0,090` — najwyższe SNR `0,81`):**
      - **`b3/t103` (`#1` surowo / `#3` GP):** **`+0,0482`** (**`4/4` dodatnie ziarna!** `+0,029 / +0,031 / +0,115 / +0,017`, `GP −0,0156`), **`+153,8 $/3m` (`+51,3 $/m`**, **wszystkie 3 mies. dodatnie**: VIII `+126` / IX `+26` / X `+3`), **`DD 9,2%`**, ref. **`SQN +0,76`**, `f=2,41, h_min=220, τ=1,41e-2, W=58` (`32,8` tr/m, med. trzymania `12,2 h`, `64% L / 36% S`).
      - **`b3/t63` (`#2` surowo / `#2` GP):** **`+0,0474`** (`4/4 ≥ 0`, `GP −0,0139`), `+152,5 $/3m`, `DD 9,0%`, `SQN +0,72`, `f=2,12 h=156 τ=4,29e-3 W=54`; `#3` `b3/t125` (`+0,0436`, `DD 8,6%`, `SQN +0,85`, `f=4,39 h=124 W=45`); `GP #1` `b3/t72` (`GP −0,0125`, `f=2,20 h=160 W=56`).
-   - Zgodnie ze stałą regułą Hall of Fame liderzy `b1`, `b2`, `b3` zostali dopisani do [reports/stage1_hall_of_fame_v4.json](../reports/stage1_hall_of_fame_v4.json) (`20` unikalnych zestawów). Decyzja o sprawdzeniu końcowym (świeże ziarna `114–116`) albo przejściu od razu do wielozadaniowego Etapu 2 należy do użytkownika.
+   - Zgodnie ze stałą regułą Hall of Fame liderzy `b1`, `b2`, `b3` zostali dopisani do [reports/stage1_hall_of_fame_v4.json](../reports/stage1_hall_of_fame_v4.json) (`20` unikalnych zestawów).
+6. **Test weryfikacyjny `stage1_final_check_3` (2027-01-02, `1h 36m`, Top-3 każdego pasma × 3 świeże ziarna `114–116`, `27/27` dopuszczalnych, `0` błędów):**
+   - **Pasmo 1** ([configs/stage1_final_check_3_b1.json](../configs/stage1_final_check_3_b1.json)): **`#1 b1/t90` (`7s +0,0702`, `6/7+`, świeże `+0,0927` `3/3+`, `+61,3 $/m`, `DD 9,0%`, `SQN +0,91`)**, `#2 b1/t72` (`7s +0,0604`, `6/7+`, `sd=0,059`, świeże `+0,0483` `3/3+`, `+53,0 $/m`, `DD 8,4%`), `#3 b1/t75` (`7s +0,0445`, `+49,5 $/m`).
+   - **Pasmo 2** ([configs/stage1_final_check_3_b2.json](../configs/stage1_final_check_3_b2.json)): **`#1 b2/t77` (`7s −0,0382`, świeże `−0,0821`, `+29,3 $/m`, `DD 10,8%`)**, `#2 b2/t118` (`7s −0,0404`, `+32,9 $/m`), `#3 b2/t59` (`7s −0,0677`, `0/3+` na świeżych).
+   - **Pasmo 3** ([configs/stage1_final_check_3_b3.json](../configs/stage1_final_check_3_b3.json)): **`#1 b3/t103` (`7s +0,0674`, `6/7+`, świeże `+0,0930`, `+55,7 $/m`, `DD 8,4%`, `SQN +0,82`)**, **`#2 b3/t63` (`7s +0,0551`, `7/7+`, `sd=0,045`, świeże `+0,0653` `3/3+`, `+53,3 $/m`, `h=156`)**, `#3 b3/t125` (`7s +0,0049`, `h=124`, `+40,6 $/m`).
+   - Zwycięzca `b1/t90` dopisany do [reports/stage1_hall_of_fame_v5.json](../reports/stage1_hall_of_fame_v5.json) (`21` unikalnych zestawów). Wybór docelowej trójki Oracle’ów do wspólnego wielozadaniowego Etapu 2 u użytkownika.
 
 ## Na przyszłość
 

@@ -64,6 +64,19 @@ def test_hall_of_fame_v4_appends_meta10_band_leaders_and_preserves_v3():
         assert S.record(p) == x["params"]
 
 
+def test_hall_of_fame_v5_appends_final_check_3_winner_and_preserves_v4():
+    v4 = json.loads((ROOT / "reports/stage1_hall_of_fame_v4.json").read_text(encoding="utf-8"))
+    v5 = json.loads((ROOT / "reports/stage1_hall_of_fame_v5.json").read_text(encoding="utf-8"))
+    assert v4["unique_param_sets"] == 20
+    assert v5["unique_param_sets"] == 21
+    assert v5["hall_of_fame"][: len(v4["hall_of_fame"])] == v4["hall_of_fame"]
+    added = v5["hall_of_fame"][len(v4["hall_of_fame"]) :]
+    assert [(x["study"], x["leader"], x["params"]["h_min"]) for x in added] == [("trilevel_meta_v10_b1", "t90", 18)]
+    for x in v5["hall_of_fame"]:
+        p = S.from_record(x["params"])
+        assert S.record(p) == x["params"]
+
+
 def test_log_growth_dd_math_and_properties():
     # Exact identity: E0=1000 -> peak 1200 -> trough 960 (20% DD) -> end 1152 (+15.2%)
     eq = np.array([1000.0, 1200.0, 960.0, 1152.0])

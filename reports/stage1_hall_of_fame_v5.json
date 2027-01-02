@@ -1,0 +1,480 @@
+{
+ "rule": "user 2026-12-15 / 2026-12-21 / 2026-12-30 (permanent rule: append leaders after EVERY completed Stage-1 study / final check): one leader per stage-1 study and metric/check (incl. stage1_final_check_3_b1 winner b1/t90; b2/t77 and b3/t103 already in v4); full current parameter set (f_mode, f, h_min, tau, W)",
+ "hall_of_fame": [
+  {
+   "study": "oracle_external_opt_v1_1",
+   "objective": null,
+   "leader": "t06",
+   "value": -0.9025463968133209,
+   "raw_Y": -0.9025463968133209,
+   "how_chosen": "pareto.select (X-Y front, knee rule), extopt/run_20261115_causal/winner_check.json",
+   "complete_trials": 8,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 5.995542783779131,
+    "f_hex": "0x1.7fb6f91486692p+2",
+    "h_min": 103,
+    "tau": 0.0013545232516754028,
+    "tau_hex": "0x1.631484453d811p-10",
+    "W": 57
+   },
+   "same_params_as": null,
+   "how": "pareto.select (X-Y front, knee rule), extopt/run_20261115_causal/winner_check.json"
+  },
+  {
+   "study": "trilevel_single_selection_v2",
+   "objective": "student_log_equity_ratio",
+   "leader": "t13",
+   "value": -3.3003793650545954,
+   "raw_Y": -3.3003793650545954,
+   "how_chosen": "first metric (16 trials): X-Y Pareto knee, trilevel_single_selection_v2/pareto.json",
+   "complete_trials": 37,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "unlimited",
+    "f": null,
+    "f_hex": null,
+    "h_min": 53,
+    "tau": 0.00020797350459975876,
+    "tau_hex": "0x1.b426ecd274d1cp-13",
+    "W": 7
+   },
+   "same_params_as": null,
+   "how": "first metric (16 trials): X-Y Pareto knee, trilevel_single_selection_v2/pareto.json"
+  },
+  {
+   "study": "trilevel_single_selection_v2",
+   "objective": "student_log_equity_ratio",
+   "leader": "t19",
+   "value": -0.12737675893254521,
+   "raw_Y": -0.12737675893254521,
+   "how_chosen": "metric after the change: highest student_log_equity_ratio, trilevel_single_selection_v2/student_selection.json",
+   "complete_trials": 37,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.7038777862436769,
+    "f_hex": "0x1.6862ab50984e2p-1",
+    "h_min": 71,
+    "tau": 0.0032339125727862124,
+    "tau_hex": "0x1.a7e01979fa97fp-9",
+    "W": 12
+   },
+   "same_params_as": null,
+   "how": "metric after the change: highest student_log_equity_ratio, trilevel_single_selection_v2/student_selection.json"
+  },
+  {
+   "study": "trilevel_ninefold_student_v3",
+   "objective": "student_mean_ninefold_log_equity_ratio",
+   "leader": "t24",
+   "value": -0.27913527445644093,
+   "raw_Y": -0.27913527445644093,
+   "how_chosen": "highest student_mean_ninefold_log_equity_ratio (no selection file; highest stored value)",
+   "complete_trials": 58,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.25119533959910284,
+    "f_hex": "0x1.013959e1f16b3p-2",
+    "h_min": 43,
+    "tau": 0.00017364776471009015,
+    "tau_hex": "0x1.6c2a6f0df429cp-13",
+    "W": 33
+   },
+   "same_params_as": null,
+   "how": "highest student_mean_ninefold_log_equity_ratio (no selection file; highest stored value)"
+  },
+  {
+   "study": "trilevel_full_oracle_v4",
+   "objective": "student_log_equity_ratio",
+   "leader": "t221",
+   "value": -0.07486144789845296,
+   "raw_Y": -0.07486144789845296,
+   "how_chosen": "highest student_log_equity_ratio with the July zero-Oracle penalty, trilevel_full_oracle_v4/student_selection.json",
+   "complete_trials": 295,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.5445099574341961,
+    "f_hex": "0x1.16ca02570d6d4p-1",
+    "h_min": 174,
+    "tau": 0.004478041561782098,
+    "tau_hex": "0x1.2579120ed7f73p-8",
+    "W": 52
+   },
+   "same_params_as": null,
+   "how": "highest student_log_equity_ratio with the July zero-Oracle penalty, trilevel_full_oracle_v4/student_selection.json"
+  },
+  {
+   "study": "trilevel_full_oracle_v4",
+   "objective": "student_log_equity_ratio",
+   "leader": "t258",
+   "value": -1.0,
+   "raw_Y": -0.05270494906704825,
+   "how_chosen": "highest student_log_equity_ratio before the July zero-Oracle rule (penalised to -1 by that rule; user 2026-12-15 22:27: in the Hall of Fame anyway, the new study re-evaluates it)",
+   "complete_trials": 295,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.021906680186653735,
+    "f_hex": "0x1.66eb46bdcc899p-6",
+    "h_min": 338,
+    "tau": 0.007107237756105189,
+    "tau_hex": "0x1.d1c7a9ba34cd9p-8",
+    "W": 53
+   },
+   "same_params_as": null,
+   "how": "highest student_log_equity_ratio before the July zero-Oracle rule (penalised to -1 by that rule; user 2026-12-15 22:27: in the Hall of Fame anyway, the new study re-evaluates it)"
+  },
+  {
+   "study": "trilevel_meta_v5",
+   "objective": "student_relative_ce_drop_mean_3_months",
+   "leader": "t77",
+   "value": 0.16608971217559862,
+   "raw_Y": 0.16608971217559862,
+   "how_chosen": "CE drop, leader by seed averaging (docs/STAN_PROJEKTU.md journal 12-09)",
+   "complete_trials": 80,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 35.568467373103715,
+    "f_hex": "0x1.1c8c389f42968p+5",
+    "h_min": 14,
+    "tau": 5.1283734081390845e-05,
+    "tau_hex": "0x1.ae32faf818f49p-15",
+    "W": 30
+   },
+   "same_params_as": null,
+   "how": "CE drop, leader by seed averaging (docs/STAN_PROJEKTU.md journal 12-09)"
+  },
+  {
+   "study": "trilevel_meta_v5",
+   "objective": "student_relative_ce_drop_mean_3_months",
+   "leader": "t70",
+   "value": 0.16217244061065045,
+   "raw_Y": 0.16217244061065045,
+   "how_chosen": "SQN rescoring of v5 with seeds 38-41 (docs/STAN_PROJEKTU.md journal 12-12)",
+   "complete_trials": 80,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 59.01891670495526,
+    "f_hex": "0x1.d826bdcd290c2p+5",
+    "h_min": 6,
+    "tau": 6.583778216927238e-05,
+    "tau_hex": "0x1.1424c7c2b1bd7p-14",
+    "W": 51
+   },
+   "same_params_as": null,
+   "how": "SQN rescoring of v5 with seeds 38-41 (docs/STAN_PROJEKTU.md journal 12-12)"
+  },
+  {
+   "study": "trilevel_meta_v6",
+   "objective": "mean SQN of the search seeds",
+   "leader": "t01",
+   "value": 0.639590448686582,
+   "raw_Y": 0.639590448686582,
+   "how_chosen": "highest mean SQN of 2 seeds (study stopped after 71 trials, no final check)",
+   "complete_trials": 71,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.2438026367439861,
+    "f_hex": "0x1.f34ecbfbf3b02p-3",
+    "h_min": 594,
+    "tau": 0.0014823275982488577,
+    "tau_hex": "0x1.84955239caa3bp-10",
+    "W": 52
+   },
+   "same_params_as": null,
+   "how": "highest mean SQN of 2 seeds (study stopped after 71 trials, no final check)"
+  },
+  {
+   "study": "trilevel_meta_v7",
+   "objective": "mean SQN of the search seeds",
+   "leader": "t00",
+   "value": 0.639590448686582,
+   "raw_Y": 0.639590448686582,
+   "how_chosen": "final check of the top 3 on seeds 39-41 (trilevel_meta_v7/final.json)",
+   "complete_trials": 125,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.2438026367439861,
+    "f_hex": "0x1.f34ecbfbf3b02p-3",
+    "h_min": 594,
+    "tau": 0.0014823275982488577,
+    "tau_hex": "0x1.84955239caa3bp-10",
+    "W": 52
+   },
+   "same_params_as": "trilevel_meta_v6/t01",
+   "how": "final check of the top 3 on seeds 39-41 (trilevel_meta_v7/final.json)"
+  },
+  {
+   "study": "trilevel_meta_v8",
+   "objective": "mean SQN of the ladder seeds",
+   "leader": "t187",
+   "value": 0.5312364479176932,
+   "raw_Y": 0.5756421365905106,
+   "how_chosen": "highest raw 4-seed SQN (+0.576) in meta v8 and winner of stage1_final_check_1 (+0.531 across 7/7 positive seeds 42-48; user 2026-12-17 21:58 / 2026-12-21)",
+   "complete_trials": 213,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.48144106508156886,
+    "f_hex": "0x1.ecfee2f5e8301p-2",
+    "h_min": 637,
+    "tau": 0.0004976281803729505,
+    "tau_hex": "0x1.04e686150856cp-11",
+    "W": 6
+   },
+   "same_params_as": null,
+   "how": "highest raw 4-seed SQN (+0.576) in meta v8 and winner of stage1_final_check_1 (+0.531 across 7/7 positive seeds 42-48; user 2026-12-17 21:58 / 2026-12-21)"
+  },
+  {
+   "study": "trilevel_meta_v9",
+   "objective": "mean SQN of the ladder seeds",
+   "leader": "t46",
+   "value": 0.6563125458733718,
+   "raw_Y": 0.6563125458733718,
+   "how_chosen": "highest raw 4-seed SQN (+0.656) in meta v9 search (185 trials, Stage-1 v2 selector rp-2.2, legacy all+es_sqn)",
+   "complete_trials": 185,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 5.237351874320917,
+    "f_hex": "0x1.4f30c5ea7691bp+2",
+    "h_min": 575,
+    "tau": 0.0033444091051430115,
+    "tau_hex": "0x1.b65bbf764a11fp-9",
+    "W": 20
+   },
+   "same_params_as": null,
+   "how": "highest raw 4-seed SQN (+0.656) in meta v9 search (185 trials, Stage-1 v2 selector rp-2.2, legacy all+es_sqn)"
+  },
+  {
+   "study": "trilevel_meta_v9",
+   "objective": "mean SQN of the ladder seeds",
+   "leader": "t29",
+   "value": 0.2356711172187843,
+   "raw_Y": 0.269800397753566,
+   "how_chosen": "GP #1 (+0.236) in meta v9 search (185 trials; 4/4 positive search seeds, raw +0.270)",
+   "complete_trials": 185,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.2897132198384442,
+    "f_hex": "0x1.28aa9511b32d0p-2",
+    "h_min": 114,
+    "tau": 0.037343857156054844,
+    "tau_hex": "0x1.31ebbea622d34p-5",
+    "W": 10
+   },
+   "same_params_as": null,
+   "how": "GP #1 (+0.236) in meta v9 search (185 trials; 4/4 positive search seeds, raw +0.270)"
+  },
+  {
+   "study": "trilevel_meta_v9",
+   "objective": "mean SQN of the ladder seeds",
+   "leader": "t60",
+   "value": 0.17612734355045698,
+   "raw_Y": 0.4001116075825843,
+   "how_chosen": "winner of stage1_final_check_2 (+0.176 across 5 seeds 49-50, 53-55 under legacy all+es_sqn; GP #2 +0.235)",
+   "complete_trials": 185,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.24824841471172626,
+    "f_hex": "0x1.fc69aa33c4036p-3",
+    "h_min": 122,
+    "tau": 0.04970136358887799,
+    "tau_hex": "0x1.97275065c968fp-5",
+    "W": 14
+   },
+   "same_params_as": null,
+   "how": "winner of stage1_final_check_2 (+0.176 across 5 seeds 49-50, 53-55 under legacy all+es_sqn; GP #2 +0.235)"
+  },
+  {
+   "study": "trilevel_meta_v9",
+   "objective": "mean SQN of the ladder seeds",
+   "leader": "t105",
+   "value": 0.6042127256876686,
+   "raw_Y": 0.422352998170057,
+   "how_chosen": "winner of stage1_final_check_2 rescored under ce_1se + sharpe_h + es_closes>=2 (+0.604 across 7/7 positive seeds 49-55, fresh +0.757; selected for nets2 Stage 2)",
+   "complete_trials": 185,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 0.52132883688996,
+    "f_hex": "0x1.0aeb9d01cee5cp-1",
+    "h_min": 694,
+    "tau": 0.006062787111624724,
+    "tau_hex": "0x1.8d54b05df63c1p-8",
+    "W": 18
+   },
+   "same_params_as": null,
+   "how": "winner of stage1_final_check_2 rescored under ce_1se + sharpe_h + es_closes>=2 (+0.604 across 7/7 positive seeds 49-55, fresh +0.757; selected for nets2 Stage 2)"
+  },
+  {
+   "study": "trilevel_meta_v10_b1",
+   "objective": "mean 3-month log_growth_dd of the ladder seeds",
+   "leader": "t72",
+   "value": 0.06941021462434382,
+   "raw_Y": 0.06941021462434382,
+   "how_chosen": "highest raw 4-seed log_growth_dd (+0.0694, 3/4+, +54.2 USDC/m, DD 7.9%, ref SQN +0.90; GP #2 -0.0364) in meta10 Band 1 (h_min 2-30m, 128 trials)",
+   "complete_trials": 128,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 3.866840101341527,
+    "f_hex": "0x1.eef49dcf0fc48p+1",
+    "h_min": 14,
+    "tau": 0.02332554200158403,
+    "tau_hex": "0x1.7e2a6a03bad2cp-6",
+    "W": 59
+   },
+   "same_params_as": null,
+   "how": "highest raw 4-seed log_growth_dd (+0.0694, 3/4+, +54.2 USDC/m, DD 7.9%, ref SQN +0.90; GP #2 -0.0364) in meta10 Band 1 (h_min 2-30m, 128 trials)"
+  },
+  {
+   "study": "trilevel_meta_v10_b1",
+   "objective": "mean 3-month log_growth_dd of the ladder seeds",
+   "leader": "t86",
+   "value": -0.036401669033958056,
+   "raw_Y": -0.07814771954027067,
+   "how_chosen": "GP #1 (-0.0364, raw 4-seed -0.0781) in meta10 Band 1 (h_min 2-30m, 128 trials)",
+   "complete_trials": 128,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 4.1612593649981555,
+    "f_hex": "0x1.0a5212ccb5cfcp+2",
+    "h_min": 16,
+    "tau": 0.03598314488560862,
+    "tau_hex": "0x1.26c61fcfb59b2p-5",
+    "W": 58
+   },
+   "same_params_as": null,
+   "how": "GP #1 (-0.0364, raw 4-seed -0.0781) in meta10 Band 1 (h_min 2-30m, 128 trials)"
+  },
+  {
+   "study": "trilevel_meta_v10_b2",
+   "objective": "mean 3-month log_growth_dd of the ladder seeds",
+   "leader": "t77",
+   "value": -0.005256694985368515,
+   "raw_Y": -0.005256694985368515,
+   "how_chosen": "highest raw 4-seed log_growth_dd (-0.0053, +40.0 USDC/m, DD 10.4%, ref SQN +0.55) in meta10 Band 2 (h_min 31-120m, Q75, 128 trials)",
+   "complete_trials": 128,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 2.2992980560083116,
+    "f_hex": "0x1.264f661127f21p+1",
+    "h_min": 118,
+    "tau": 0.05777564634251707,
+    "tau_hex": "0x1.d94c4ff17be2ep-5",
+    "W": 9
+   },
+   "same_params_as": null,
+   "how": "highest raw 4-seed log_growth_dd (-0.0053, +40.0 USDC/m, DD 10.4%, ref SQN +0.55) in meta10 Band 2 (h_min 31-120m, Q75, 128 trials)"
+  },
+  {
+   "study": "trilevel_meta_v10_b2",
+   "objective": "mean 3-month log_growth_dd of the ladder seeds",
+   "leader": "t65",
+   "value": -0.06410944848535267,
+   "raw_Y": -0.021689657495778558,
+   "how_chosen": "GP #1 (-0.0641, raw 4-seed -0.0217, +36.6 USDC/m, DD 11.3%) in meta10 Band 2 (h_min 31-120m, Q75, 128 trials)",
+   "complete_trials": 128,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 1.1515630234444019,
+    "f_hex": "0x1.26ccd594fa01ap+0",
+    "h_min": 106,
+    "tau": 0.07673066612888496,
+    "tau_hex": "0x1.3a49ef59fb504p-4",
+    "W": 9
+   },
+   "same_params_as": null,
+   "how": "GP #1 (-0.0641, raw 4-seed -0.0217, +36.6 USDC/m, DD 11.3%) in meta10 Band 2 (h_min 31-120m, Q75, 128 trials)"
+  },
+  {
+   "study": "trilevel_meta_v10_b3",
+   "objective": "mean 3-month log_growth_dd of the ladder seeds",
+   "leader": "t103",
+   "value": 0.04819633428560777,
+   "raw_Y": 0.04819633428560777,
+   "how_chosen": "highest raw 4-seed log_growth_dd (+0.0482, 4/4+, +51.3 USDC/m, Aug+Sep+Oct all positive, DD 9.2%, ref SQN +0.76; GP #3 -0.0156) in meta10 Band 3 (h_min 121-360m, Q75, 128 trials)",
+   "complete_trials": 128,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 2.412048807083182,
+    "f_hex": "0x1.34be03eb63982p+1",
+    "h_min": 220,
+    "tau": 0.014083698243702114,
+    "tau_hex": "0x1.cd7e9fae84fadp-7",
+    "W": 58
+   },
+   "same_params_as": null,
+   "how": "highest raw 4-seed log_growth_dd (+0.0482, 4/4+, +51.3 USDC/m, Aug+Sep+Oct all positive, DD 9.2%, ref SQN +0.76; GP #3 -0.0156) in meta10 Band 3 (h_min 121-360m, Q75, 128 trials)"
+  },
+  {
+   "study": "trilevel_meta_v10_b3",
+   "objective": "mean 3-month log_growth_dd of the ladder seeds",
+   "leader": "t72",
+   "value": -0.012531520490240838,
+   "raw_Y": -0.04717017259899725,
+   "how_chosen": "GP #1 (-0.0125, raw 2-seed -0.0472) in meta10 Band 3 (h_min 121-360m, Q75, 128 trials)",
+   "complete_trials": 128,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 2.198190842339306,
+    "f_hex": "0x1.195e51491b64cp+1",
+    "h_min": 160,
+    "tau": 0.03136812948143671,
+    "tau_hex": "0x1.00f7bc484d87bp-5",
+    "W": 56
+   },
+   "same_params_as": null,
+   "how": "GP #1 (-0.0125, raw 2-seed -0.0472) in meta10 Band 3 (h_min 121-360m, Q75, 128 trials)"
+  },
+  {
+   "study": "trilevel_meta_v10_b1",
+   "objective": "mean 3-month log_growth_dd of the ladder seeds",
+   "leader": "t90",
+   "value": 0.0702487174063448,
+   "raw_Y": 0.053379264158220696,
+   "how_chosen": "winner of stage1_final_check_3_b1 (+0.0702 across 7 seeds 110-116, 6/7+, fresh 114-116 mean +0.0927 3/3+, +61.3 USDC/m, DD 9.0%, ref SQN +0.91)",
+   "complete_trials": 128,
+   "full_current_params": true,
+   "params": {
+    "f_mode": "finite",
+    "f": 8.207917164816871,
+    "f_hex": "0x1.06a741e5e54bdp+3",
+    "h_min": 18,
+    "tau": 0.020573264116983767,
+    "tau_hex": "0x1.511286237b8b9p-6",
+    "W": 50
+   },
+   "same_params_as": null,
+   "how": "winner of stage1_final_check_3_b1 (+0.0702 across 7 seeds 110-116, 6/7+, fresh 114-116 mean +0.0927 3/3+, +61.3 USDC/m, DD 9.0%, ref SQN +0.91)"
+  }
+ ],
+ "unique_param_sets": 21,
+ "excluded": [
+  {
+   "study": "oracle_external_opt_v1",
+   "where": "extopt/run_20261115",
+   "reason": "TECHNICAL_INVALID (protocol_invalid.json: future rows in the feature-study hash), 2 trials; rerun as oracle_external_opt_v1_1"
+  },
+  {
+   "study": "trilevel_meta_v5 superseded runs",
+   "where": "trilevel/trilevel_meta_v5/superseded_20261208_*",
+   "reason": "restarts of v5 replaced on 2026-12-08 (protocol changed), not separate studies"
+  }
+ ]
+}

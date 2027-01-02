@@ -18,7 +18,7 @@ Nie wracaj do nich bez decyzji użytkownika.
   i nieuzgodnione wybory badawcze; tych ostatnich nie wypełniaj własnymi wartościami domyślnymi (w configu `null`,
   kod bez defaultu). Wykonaj niezależną część pracy, a brakujące decyzje przedstaw jako konkretne pytania.
 - Użytkownik zatwierdza budżet każdego study. Nie wznawiaj wstrzymanych ani zatrzymanych przebiegów bez zgody.
-- **Stała reguła Hall of Fame (2026-12-30):** po każdym ukończonym study Etapu 1 dopisujemy jego liderów do kolejnej wersji Hall of Fame (obecnie `reports/stage1_hall_of_fame_v4.json`), pozostawiając wcześniejsze pliki HoF bez zmian.
+- **Stała reguła Hall of Fame (2026-12-30):** po każdym ukończonym study Etapu 1 dopisujemy jego liderów do kolejnej wersji Hall of Fame (obecnie `reports/stage1_hall_of_fame_v5.json`), pozostawiając wcześniejsze pliki HoF bez zmian.
 - Holdout to zawsze ostatni miesiąc danych (obecnie 2026-11-01 → 2026-12-01) i jest zamknięty.
 - Luki w danych modelujemy, nigdy nie wykluczamy dni ani wierszy.
 - Optymalizacje nie zmieniają wyników ani znaczenia; testy bit-w-bit są ważne.
