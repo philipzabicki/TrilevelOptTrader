@@ -3113,6 +3113,17 @@ Pomiar na rzeczywistej karcie NVIDIA RTX 4060 Laptop 8 GB (`PyTorch 2.14.1+cu130
 - **Wybrany backend w kodzie (`_should_compile_policy` w `ppo.py`):** `cuDNN eager` dla `GRU`, `torch.compile(dynamic=False)` (Triton) dla `MLP`, `ConvNeXt`, `LRU` i `RoPE Attention` (`1,58–1,91×` szybciej w ciepłym treningu i niższy VRAM niż eager).
 - **Odtworzenie:** `python scripts/bench_ppo_stage3_families.py --device cuda --n-updates 4` oraz `pytest -p no:cacheprovider tests/test_ppo_stage3_study.py tests/test_nets2_stage2.py tests/test_nets2.py tests/test_perf_policy.py` (`61/61`).
 
+### Etap 2 wielozadaniowy (`nets2_stage2_mt3_v1`, 3 głowy `b1/t90 + b2/t77 + b3/t103`, `F = 638`, `2 → 3` ziarna), 2027-01-02
+
+Pomiar rzeczywistego przebiegu smoke na NVIDIA RTX 4060 Laptop 8 GB (`PyTorch 2.14.1+cu130`, Triton 3.9, `bf16`, `.venv-rl`, `src/trilevel_v1/nets2/mt_{inputs,model,train,search}.py`, `configs/nets2_stage2_mt3_v1.json`, `X = (847 511, 638)`, `q = (847 511, 3, 3)`, `rp-2.2`, `exec_model = "curve"`, `replay_threads = 12`):
+- **Jednorazowy odczyt unii cech i segmentów `hlsim` (`31` unikalnych generatorów / `638` kolumn + 3 etykiety Wyroczni):** `22,9 s`.
+- **Rung 1 (`E = 2` ziarna `[120, 121]`, `torch.compile=True` Triton, 3 foldy, `t105v1:n005` `LRU+Conv W32/1m d128`, `414 601` param.):** `340,7 s` (z zimną kompilacją Triton), szczyt VRAM **`3,439 GB`**, 3-foldowy spadek CE **`+11,10%`** (`b1_t90 +9,86%`, `b2_t77 +12,29%`, `b3_t103 +11,15%`).
+- **Pełne Rung 2 (`E = 3` ziarna `[120, 121, 122]`, `cuDNN eager`, `t105v1:n000` `GRU W16/1m d128`, `248 585` param., 3 foldy + wsadowy 2-wywołaniowy replay `hlsim` wszystkich 3 głów × `(3 ziarna + 1 zespół)`):**
+  - **Całkowity czas ściany:** **`179,0 s` (`< 3 min`!)** — trening `27,7 / 17,0 / 17,6 s` (`62,3 s` łącznie), 3-głowowy wsadowy replay `hlsim` `23,5 / 26,5 / 28,0 s` (`78,0 s` łącznie dla wszystkich `3 × 4 = 12` strumieni × 3 foldy!), szczyt VRAM **`2,629 GB`**.
+  - **Jakość wielozadaniowa:** spadek CE **`+12,57%`** (`b1_t90 +10,44%`, `b2_t77 +14,86%`, `b3_t103 +12,43%`); replay `log_growth_dd`: `b1_t90 +0,0571` (`+168,4 $/3m`, `DD 9,2%`), `b2_t77 −0,1081` (`+48,8 $/3m`, `DD 13,6%`), `b3_t103 +0,0455` (`+127,4 $/3m`, `DD 7,2%`).
+- **Zgodność bit-w-bit:** `_score_fold_mt_batched` (2 wywołania `hlsim`/fold) daje wyniki identyczne z osobnym wywołaniem `meta5_pnl.replay_many` + `meta10.choose_pair_v10` per `(głowa, ziarno)` i `(głowa, zespół)` (`test_score_fold_mt_batched_exact_parity_with_independent_replay`); brak zmian w zamrożonych planach `meta10` (`20/20` testów `pytest tests/test_nets2_mt.py tests/test_meta10.py tests/test_perf_policy.py`).
+- **Szacowany czas całego 64-próbowego study (`2 → 3` ziarna, ASHA `eta=3`, `prune_fold1 eta=2`):** ok. **`3,5–4,5 h`** na RTX 4060 (vs `5 h 50 m` dla `t105_v2` przy `3 → 6`).
+
 
 
 

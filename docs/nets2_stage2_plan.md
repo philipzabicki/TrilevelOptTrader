@@ -136,3 +136,17 @@ Wnioski po łącznych **`192` architekturach (`v1` + `v2`, `0` błędów)**:
 ## 6. Zrealizowane rozszerzenia przestrzeni Etapu 2 (2026-12-26)
 
 Wszystkie punkty (0–4) z pierwotnej listy „Na przyszłość” z 2026-12-24 zostały zaimplementowane w `nets2-1.1` / `nets2_space-2.0` / `nets2_asha-1.1` / `nets2_search-2.0` i zweryfikowane testami jednostkowymi (`50/50`) oraz rzeczywistym przebiegiem GPU na RTX 4060 (`E = 6`, `F = 468`).
+
+## 7. Wspólny wielozadaniowy Etap 2 (`nets2_stage2_mt3_v1`, 2027-01-02)
+
+Na mocy decyzji użytkownika z 2026-12-30 i 2027-01-02 zbudowano izolowany wielozadaniowy stos (`src/trilevel_v1/nets2/mt_inputs.py`, `mt_model.py`, `mt_train.py`, `mt_search.py`, `scripts/report_nets2_mt.py`, `scripts/run_nets2_mt3.ps1`, `configs/nets2_stage2_mt3_v1.json`) bez modyfikacji zamrożonych plików `meta10` i `nets2`:
+- **3 głowy Wyroczni (po 1 liderze z każdego pasma `meta10` / `stage1_final_check_3`) + unia cech po metryce Etapu 1 (`log_growth_dd`):**
+  - `b1_t90` (`h_min = 18`, `f = 8,21`, `W = 50`, cechy `s113`: `+0,1447`, `149` kol.)
+  - `b2_t77` (`h_min = 118`, `f = 2,30`, `W = 9`, cechy `s112`: `+0,0807`, `228` kol.)
+  - `b3_t103` (`h_min = 220`, `f = 2,41`, `W = 58`, cechy `s116`: `+0,1813`, `311` kol.)
+  - Zdeduplikowana unia (`rp-2.2`): **`31` unikalnych generatorów / `638` kolumn** (`25` bazowych + `613` z generatorów).
+- **Wspólna sieć i loss:** wspólny enkoder z pełnej przestrzeni `nets2_space-2.0` (`embed -> z` o wymiarze `d_z`) + 3 równoległe głowy klasyfikacyjne uczone średnią ze **znormalizowanego CE** `(1/3) sum_h CE_h / CE_const_train_h` (każde `CE_const` liczone przyczynowo per fold).
+- **Drabinka i ewolucja:** **`2 → 3`** świeże ziarna (`[120, 121] → [122]`), ASHA `eta = 3` (`min_completed = 16`, `prune_fold1 = true`, `eta_fold1 = 2`, `min_completed_fold1 = 12`), elityzm `elite_k = 8` bez `PRUNED_FOLD1`.
+- **Rung 2 (ocena handlowa):** niezależny replay każdej z 3 głów pod bezparametrową metryką **`log_growth_dd`** i regułą ES **`ce_1se + log_growth_dd + es_closes >= 2`** (wszystkie `3` głowy × `(3 ziarna + 1 zespół)` w dokładnie **2 wsadowych wywołaniach `hlsim` na fold**, zweryfikowane bit-w-bit w `tests/test_nets2_mt.py`). Raport: każda głowa osobno + średnia 3-głowowa (`mean_3h_log_growth_dd`) + 3-kopiowy zespół.
+- **Budżet i start:** **`64` próby** (`10` unikalnych architektur startowych: `t105v1:n005`, `t105v1:n000`, `t105v1:n033`, `t105v2:n062` + `6` pozostałych kanonicznych baz `space.py`, następnie `14` losowych i `40` ewolucji).
+- **Weryfikacja RTX 4060 (smoke 2027-01-02, szczegóły w [PERFORMANCE.md](PERFORMANCE.md)):** `20/20` testów `pytest`, `LRU+Conv` Rung 1 `E=2` (`CE +11,10%`, `3,44 GB`, `341 s` z zimnym Tritonem), `GRU` pełne 3-foldowe Rung 2 `E=3` + 3-głowowy replay `hlsim` (`179 s`, `2,63 GB`, `CE +12,57%`: `b1 +10,44%` / `b2 +14,86%` / `b3 +12,43%`; replay `b1 +0,0571` / `b2 −0,1081` / `b3 +0,0455`). Study czeka na „start” użytkownika.

@@ -1,0 +1,101 @@
+{
+ "protocol_version": "nets2_stage2_mt3_v1",
+ "_comment": "Wspolny wielozadaniowy Etap 2 (nets2_mt) na unii cech 3 liderow pasm meta10 po metryce Etapu 1 log_growth_dd (b1/t90:s113 + b2/t77:s112 + b3/t103:s116 -> 31 generatorow / 638 kolumn, rp-2.2). Wspolny enkoder z pelnej przestrzeni nets2_space-2.0 + 3 rownolegle glowy znormalizowanego CE, drabinka ziaren 2 -> 3 (swieze [120, 121] -> [122]), przesiew ASHA po 3-glowowym spadku CE (eta=3, prune_fold1 eta=2, elite_k=8), ocena Rung 2 niezaleznie per glowa + srednia 3-glowowa pod bezparametrowa metryka log_growth_dd i regula ES ce_1se + log_growth_dd + es_closes >= 2. Budzet pierwszego przydzialu: 64 proby (10 bazowych + 14 losowych + 40 ewolucji). Zatwierdzone przez uzytkownika 2027-01-02.",
+ "run": {
+  "root": "data/results/trilevel",
+  "run_label": "nets2_stage2_mt3_v1"
+ },
+ "source": {
+  "rp_semantics": "rp-2.2",
+  "heads": [
+   {
+    "name": "b1_t90",
+    "driver": "meta10",
+    "study_config": "configs/meta10_b1.json",
+    "trial": "t90",
+    "feature_seed": 113
+   },
+   {
+    "name": "b2_t77",
+    "driver": "meta10_q75",
+    "study_config": "configs/meta10_b2.json",
+    "trial": "t77",
+    "feature_seed": 112
+   },
+   {
+    "name": "b3_t103",
+    "driver": "meta10_q75",
+    "study_config": "configs/meta10_b3.json",
+    "trial": "t103",
+    "feature_seed": 116
+   }
+  ]
+ },
+ "seeds": {
+  "rung1": [
+   120,
+   121
+  ],
+  "rung2_extra": [
+   122
+  ]
+ },
+ "objective": {
+  "measure": "log_growth_dd",
+  "inadmissible_value": -10.0
+ },
+ "es_rule": {
+  "checkpoint_rule": "ce_1se",
+  "metric": "log_growth_dd",
+  "min_es_closes": 2,
+  "smooth_theta": false
+ },
+ "asha": {
+  "eta": 3.0,
+  "min_completed": 16,
+  "prune_fold1": true,
+  "eta_fold1": 2.0,
+  "min_completed_fold1": 12,
+  "max_promotions": null
+ },
+ "startup": {
+  "seed": 20270102,
+  "include_baselines": true,
+  "seed_from": [
+   {
+    "trials_path": "data/results/trilevel/nets2_stage2_t105_v1/trials.json",
+    "tag_prefix": "t105v1",
+    "names": [
+     "n005",
+     "n000",
+     "n033"
+    ]
+   },
+   {
+    "trials_path": "data/results/trilevel/nets2_stage2_t105_v2/trials.json",
+    "tag_prefix": "t105v2",
+    "names": [
+     "n062"
+    ]
+   }
+  ],
+  "n_random": 14
+ },
+ "evolution": {
+  "population_size": 32,
+  "elite_k": 8,
+  "tournament_k": 5,
+  "explore_p": 0.2,
+  "crossover_p": 0.25
+ },
+ "training": {
+  "lr_min_ratio": 0.01
+ },
+ "limits": {
+  "max_params_per_member": 2500000
+ },
+ "execution": {
+  "replay_threads": 12
+ },
+ "total_trials": 64
+}
