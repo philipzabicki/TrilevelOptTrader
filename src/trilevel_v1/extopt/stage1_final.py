@@ -36,6 +36,16 @@ def configure_source(fc: dict):
         M9.CONFIG = C.ROOT / src["config"]
         M9.configure()
         return G, B, ML, R
+    if driver in ("meta10", "meta10_q75"):
+        from types import SimpleNamespace
+        from . import meta6 as B, meta10 as M10, meta_ladder as ML, run as R
+        if driver == "meta10":
+            M10.configure(src["config"])
+        else:
+            from . import meta10_q75 as M10Q
+            M10Q.configure(src["config"])
+        G = SimpleNamespace(assess=lambda pts, starts=20: M10.gp_assess_v10(M10.config(), pts, starts=starts))
+        return G, B, ML, R
     raise SystemExit(f"unknown source_study.driver: {driver!r}")
 
 
@@ -112,7 +122,7 @@ def main(argv=None) -> int:
                          "final_value": y, "admissible": adm,
                          "final_seeds_mean": B.trial_value(rs[len(t["seeds"]):], rules)[0],
                          "seeds": {str(r["seed"]): {"value": r["value"], "admissible": r["admissible"]} for r in rs}})
-        rows.sort(key=lambda r: -r["final_value"])
+        rows.sort(key=lambda r: (not bool(r["admissible"]), -float(r["final_value"])))
         C.jwrite({"name": fc["name"], "source_study": fc["source_study"]["config"], "rule": fc["value"],
                   "final_seeds": seeds, "selection": {k: sel[k] for k in ("raw_top", "gp_top", "picks")},
                   "leader": rows[0]["name"], "trials": rows, "t": C.now()}, out / "result.json")

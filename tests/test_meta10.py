@@ -410,3 +410,35 @@ finally:
 print("B1_EXACT_MATCH")
 """
         assert "B1_EXACT_MATCH" in _run_py(code_b1)
+
+
+def test_stage1_final_check_3_configures_meta10_bands_and_matches_plans():
+    if not (ROOT / "data/results/trilevel/trilevel_meta_v10_b3/plan.json").exists():
+        pytest.skip("meta10 b1-b3 results not on this machine")
+    expected = {
+        "b1": ("trilevel_v1.extopt.meta10", ["t72", "t90", "t75"]),
+        "b2": ("trilevel_v1.extopt.meta10_q75", ["t77", "t59", "t118"]),
+        "b3": ("trilevel_v1.extopt.meta10_q75", ["t103", "t63", "t125"]),
+    }
+    for b, (exp_mod, exp_picks) in expected.items():
+        code = f"""
+import json
+from trilevel_v1.extopt import common as C, stage1_final as SF
+fc = C.jread(C.ROOT / "configs/stage1_final_check_3_{b}.json")
+G, B, ML, R = SF.configure_source(fc)
+cfg = B.config()
+orig_fee = B.FEE.read_bytes()
+try:
+    with B.fee_crlf():
+        B.require_plan(cfg)
+finally:
+    B.FEE.write_bytes(orig_fee)
+led = R.load_ledger(cfg)
+pool = [t for t in led["trials"] if t["state"] == R.COMPLETE and t.get("admissible")]
+raw = [t["name"] for t in sorted(pool, key=lambda t: -t["Y"])[:int(fc["selection"]["raw_top"])]]
+print(json.dumps({{"module": B.MODULE, "raw": raw, "seeds": fc["final_seeds"]}}))
+"""
+        d = json.loads(_run_py(code))
+        assert d["module"] == exp_mod
+        assert d["raw"] == exp_picks
+        assert d["seeds"] == [114, 115, 116]

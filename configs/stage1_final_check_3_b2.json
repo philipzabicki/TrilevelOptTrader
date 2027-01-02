@@ -1,0 +1,26 @@
+{
+ "name": "stage1_final_check_3_b2",
+ "title": "Test końcowy etapu 1, nr 3 — Pasmo 2 (h_min 31–120 min, źródło: trilevel_meta_v10_b2)",
+ "decisions": {
+  "2027-01-02": "user: quick verification check on Top 3 per band across 3 fresh seeds (114, 115, 116); Band 2 picks raw_top=3 (t77, t59, t118 — all 4-seed ladder trials, total 7 seeds each)",
+  "seeds": "114, 115, 116 = next fresh seeds never used in Stage 1/2/3 (meta10 ladder used 110-113)"
+ },
+ "source_study": {
+  "driver": "meta10_q75",
+  "config": "configs/meta10_b2.json",
+  "note": "seed runs are written into trilevel_meta_v10_b2/runs (children are meta10_q75 --seed-run on the v10_b2 plan)"
+ },
+ "selection": {
+  "raw_top": 3,
+  "gp_top": 0,
+  "gp_starts": 20,
+  "refill_on_overlap": null,
+  "candidates": "told trials of trilevel_meta_v10_b2, state COMPLETE and admissible (118/128)"
+ },
+ "final_seeds": [
+  114,
+  115,
+  116
+ ],
+ "value": "mean 3-month log_growth_dd over ladder seeds (110-113) + final seeds (114-116); any inadmissible seed -> -10.0; leader = highest"
+}
